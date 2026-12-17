@@ -232,8 +232,6 @@ public class CirclesScreensGuardTest {
       Matcher m = counted.matcher(code(read(p)));
       while (m.find()) for (String f : new String[] {"one", "other"}) if (!words.has(m.group(1) + "#" + f)) missing.add(m.group(1) + "#" + f);
     }
-    // the server that takes contour names sends these; on one that does not, what needs them is not offered
-    missing.removeIf(k -> k.startsWith("contour.name."));
     // agreed, and kept here until desk-core sends it (PendingWordsTest): the screen falls back to that copy
     for (Path p : screens()) for (String k : new ArrayList<>(missing)) if (code(read(p)).contains("w(\"" + k + "\") ?: cw.get(\"" + k + "\")") && CircleWords.of("en").has(k)) missing.remove(k);
     assertTrue("the demo's words lack " + missing, missing.isEmpty());

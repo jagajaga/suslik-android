@@ -56,16 +56,16 @@ class SusCircleController(context: Context, tdlib: Tdlib, private val circle: St
     val rows = ArrayList<ListItem>()
     for (i in intentsOf(a)) {
       val id = i.optString("id")
-      if (!grants() && Circles.needsContours(id) && id !in intents) continue
+      if (!takesNames() && Circles.needsContours(id) && id !in intents) continue
       rows += row(R.id.btn_suslikCircleIntent, R.drawable.baseline_help_outline_24, cw.intent(id).orEmpty(), cw.precision(intents[id] ?: "none"),
         if (intents.containsKey(id)) SusMemoryRows.GREEN else SusMemoryRows.GREY, i)
     }
     addCard(rows)
     // where trips and quotes may come from
-    if (grants()) w("whereFrom")?.let { addHeader(it) }
+    if (takesNames()) w("whereFrom")?.let { addHeader(it) }
     val allowed = Circles.contours(policy)
     val cs = a.optJSONArray("contours") ?: JSONArray()
-    if (grants()) addCard((0 until cs.length()).mapNotNull { cs.optJSONObject(it) }.map { c ->
+    if (takesNames()) addCard((0 until cs.length()).mapNotNull { cs.optJSONObject(it) }.map { c ->
       val never = c.optBoolean("never_out")
       val id = c.optString("id")
       toggle(R.id.btn_suslikCircleContour, if (never) R.drawable.baseline_lock_24 else R.drawable.baseline_label_24, contourName(id, contourHint(c)),
@@ -73,7 +73,7 @@ class SusCircleController(context: Context, tdlib: Tdlib, private val circle: St
     })
     val presets = a.optJSONArray("presets")
     val offered = if (presets == null) emptyList() else (0 until presets.length()).mapNotNull { presets.optJSONObject(it) }.mapNotNull { p ->
-      if (grants()) p else p.optJSONObject("policy")?.let { Circles.withoutContours(it) }?.let { JSONObject().put("policy", it) }
+      if (takesNames()) p else p.optJSONObject("policy")?.let { Circles.withoutContours(it) }?.let { JSONObject().put("policy", it) }
     }
     if (offered.isNotEmpty()) {
       w("presets")?.let { addHeader(it) }
@@ -89,12 +89,6 @@ class SusCircleController(context: Context, tdlib: Tdlib, private val circle: St
       w("delete")?.let { button(R.id.btn_suslikCircleDelete, R.drawable.baseline_delete_24, it, SusMemoryRows.RED) },
     ))
   }
-
-  /**
-   * Trips and quotes come only from a contour whose name he signed, and a server that does not take those names yet sends
-   * no words for them: then nothing that needs a contour is offered, in a preset neither.
-   */
-  private fun grants(): Boolean = w("contour.name.confirm") != null
 
   private fun intentsOf(a: JSONObject): List<JSONObject> = (a.optJSONArray("intents") ?: JSONArray()).let { arr -> (0 until arr.length()).mapNotNull { arr.optJSONObject(it) } }
 
@@ -121,7 +115,7 @@ class SusCircleController(context: Context, tdlib: Tdlib, private val circle: St
       R.id.btn_suslikCircleIntent -> (payload(item) as? JSONObject)?.let { i ->
         val id = i.optString("id")
         val ps = i.optJSONArray("precisions") ?: return
-        val options = (0 until ps.length()).map { ps.optString(it) }.filter { grants() || !Circles.needsTrips(it) }
+        val options = (0 until ps.length()).map { ps.optString(it) }.filter { takesNames() || !Circles.needsTrips(it) }
         val current = Circles.intents(log.policy(circle))[id] ?: "none"
         pickOne(cw.intent(id).orEmpty(), options.map { cw.precision(it).orEmpty() }, options.indexOf(current)) { k ->
           val next = LinkedHashMap(Circles.intents(log.policy(circle)))
@@ -143,30 +137,34 @@ class SusCircleController(context: Context, tdlib: Tdlib, private val circle: St
         val cs = p.optJSONArray("contours")?.let { arr -> (0 until arr.length()).map { arr.optString(it) } } ?: emptyList()
         savePolicy(intents, cs, (p.opt("trip_lead_days") as? Number)?.toLong(), p.opt("quotes_auto") as? Boolean, SusCirclesStore.Read.SHEET)
       }
-      R.id.btn_suslikCircleMembers -> {
-        // a person is in one circle only: one who is in another is named here, and moves on their own page
-        val elsewhere = Save.elsewhere(log, circle)
-        val people = log.people().filter { it !in elsewhere }
-        val names = people.map { personName(it) }
-        val group = R.id.btn_suslikContourPick
-        val ticked = log.members(circle)
-        val items = names.mapIndexed { i, n -> ListItem(ListItem.TYPE_CHECKBOX_OPTION, i + 1, 0, n, i + 1, people[i] in ticked) }
-        val b = org.thunderdog.challegram.navigation.SettingsWrapBuilder(group).addHeaderItem((listOf(w("members").orEmpty()) +
-            elsewhere.mapNotNull { (p, c) -> said("circle.elsewhere", "person" to personName(p), "circle" to circleName(c).orEmpty()) }).joinToString("\n\n")).setRawItems(items)
-          .setAllowResize(items.size > 8).setIntDelegate { _, result ->
-            val chosen = people.filterIndexed { i, _ -> result.get(i + 1) == i + 1 }
-            save(w("save") ?: "", Save.members(log, circle, chosen))
-          }
-        w("save")?.let { b.setSaveStr(it) }
-        w("cancel")?.let { b.setCancelStr(it) }
-        showSettings(b)
-      }
+      R.id.btn_suslikCircleMembers -> members()
       R.id.btn_suslikCircleMember -> (payload(item) as? String)?.let { navigateTo(SusAskerController(context(), tdlib, it)) }
       R.id.btn_suslikCircleAuto -> navigateTo(SusCircleAutoController(context(), tdlib, circle))
       R.id.btn_suslikCircleDelete -> confirm(circleName(circle).orEmpty(), w("delete") ?: return, R.drawable.baseline_delete_24) {
         save(w("delete") ?: "", Save.deleteCircle(log, circle)) { navigateBack() }
       }
     }
+  }
+
+  /** Who is in this circle, ticked in Telegram X's own sheet. */
+  internal fun members() {
+    val log = SusCirclesStore.log(context()) ?: return
+    // a person is in one circle only: one who is in another is named here, and moves on their own page
+    val elsewhere = Save.elsewhere(log, circle)
+    val people = log.people().filter { it !in elsewhere }
+    val names = people.map { personName(it) }
+    val group = R.id.btn_suslikContourPick
+    val ticked = log.members(circle)
+    val items = names.mapIndexed { i, n -> ListItem(ListItem.TYPE_CHECKBOX_OPTION, i + 1, 0, n, i + 1, people[i] in ticked) }
+    val b = org.thunderdog.challegram.navigation.SettingsWrapBuilder(group).addHeaderItem((listOf(w("members").orEmpty()) +
+        elsewhere.mapNotNull { (p, c) -> said("circle.elsewhere", "person" to personName(p), "circle" to circleName(c).orEmpty()) }).joinToString("\n\n")).setRawItems(items)
+      .setAllowResize(items.size > 8).setIntDelegate { _, result ->
+        val chosen = people.filterIndexed { i, _ -> result.get(i + 1) == i + 1 }
+        save(w("save") ?: "", Save.members(log, circle, chosen))
+      }
+    w("save")?.let { b.setSaveStr(it) }
+    w("cancel")?.let { b.setCancelStr(it) }
+    showSettings(b)
   }
 
   override fun load() {

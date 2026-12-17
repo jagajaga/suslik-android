@@ -93,7 +93,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     }
     if (tripRows.isEmpty()) w("empty.trips")?.let { tripRows += row(R.id.btn_suslikCirclesTripsNone, R.drawable.baseline_flight_24, it, null, SusMemoryRows.GREY) }
     w("addTrip")?.let { tripRows += button(R.id.btn_suslikCirclesTripAdd, R.drawable.baseline_add_24, it) }
-    if (tripRows.isNotEmpty()) {
+    if (takesNames() && tripRows.isNotEmpty()) {
       w("trips")?.let { addHeader(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(tripRows)
     }

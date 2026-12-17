@@ -131,6 +131,12 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
 
   // ---------------------------------------------------------------- the contours' names that wait for his signature
 
+  /**
+   * Trips and quotes come only from a contour whose name he signed, and a server that does not take those names yet sends
+   * no words for them: then nothing that needs a contour is offered, no trip and no preset that has one either.
+   */
+  protected fun takesNames(): Boolean = w("contour.name.confirm") != null
+
   private var contourPage: Contours.Page? = null
 
   /** Memory's contours, for one that is in no signed list yet: asked quietly, and without them only the signed ones are offered. */

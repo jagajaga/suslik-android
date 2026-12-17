@@ -11,6 +11,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import me.jagajaga.suslik.core.SusException;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Before;
@@ -312,6 +314,23 @@ public class CardDaysTest {
     Map<String, String> no = Circles.unsent("{\"results\": [{\"ask\": \"ak_A\", \"state\": \"queued\"}, {\"ask\": \"ak_B\", \"state\": \"changed\", \"code\": \"stale_card\"}, {\"ask\": \"ak_C\", \"state\": \"refused\"}, {\"ask\": \"ak_D\"}]}");
     assertEquals("{ak_B=changed, ak_C=refused, ak_D=}", no.toString());
     for (String odd : new String[] {null, "", "{}", "{\"results\": null}"}) assertTrue(Circles.unsent(odd).isEmpty());
+  }
+
+  /** The demo's states for the captures show what they are named for. */
+  @Test public void theDemosOtherStates () throws Exception {
+    assertTrue(DemoCircles.setState("days"));
+    AskCard dana = t.verify(CardRulesTest.item(DANA), null), tomas = t.verify(CardRulesTest.item(TOMAS), null);
+    assertEquals("blocking", dana.readyCode);
+    assertEquals("checking", tomas.readyCode);
+    assertTrue(DemoCircles.setState("unread"));
+    assertEquals("unread", t.verify(CardRulesTest.item(DANA), null).readyCode);
+    assertTrue(DemoCircles.setState("nonames"));
+    assertFalse(DemoCircles.words().has("contour.name.confirm"));
+    assertTrue(DemoCircles.setState("ready"));
+    assertTrue(DemoCircles.words().has("contour.name.confirm"));
+    assertTrue(DemoCircles.setState("failing"));
+    assertTrue(DemoCircles.answer("POST", Circles.CHANGES, "{}") instanceof SusException);
+    assertTrue(DemoCircles.setState("ready"));
   }
 
   @Test public void theDemosCardsHaveTheirStatements () throws Exception {

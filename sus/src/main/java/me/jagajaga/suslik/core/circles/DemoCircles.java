@@ -192,7 +192,9 @@ public final class DemoCircles {
    * suspended (ready, Tomas suspended: his card held with no body, as desk-core redrafts it), no_approval (ready, Dana's
    * card not ready until a standard answer to her is approved), parts (ready, and Dana's question in two parts, one of
    * them without a draft: "Send the parts I can answer"), unnamed (ready, with neither his name nor his home time zone
-   * signed), off (404; the world stays as it is).
+   * signed), days (ready: Dana's answer tells days the day signer warns of, and Tomas' days are not checked yet), unread
+   * (ready: nobody could read Dana's question yet), nonames (ready, on a server that takes no contour names yet), failing
+   * (ready, and desk-core fails on every change), off (404; the world stays as it is).
    */
   public static synchronized boolean setState (String s) {
     if (!make(s)) return false;
@@ -202,6 +204,8 @@ public final class DemoCircles {
 
   private static boolean make (String s) {
     enrolForm = SetUp.FORM;
+    noNames = "nonames".equals(s);
+    failing = "failing".equals(s);
     switch (s) {
       case "off":
         enabled = false;
@@ -241,6 +245,31 @@ public final class DemoCircles {
         try {
           redraft("ak_DANAAVAIL00000001", card -> card.put("ready_reason", "no_approval"));
         } catch (Exception e) {
+          throw new IllegalStateException(e);
+        }
+        return true;
+      case "nonames": case "failing":
+        enabled = true;
+        reset("ready");
+        return true;
+      case "days": case "unread":
+        enabled = true;
+        reset("ready");
+        try {
+          if ("unread".equals(s)) redraft("ak_DANAAVAIL00000001", card -> {
+            for (String k : new String[] {"parse", "body", "flag"}) card.put(k, null);
+            card.put("parts", l());
+            card.put("ready_reason", "unread");
+          });
+          else {
+            redraft("ak_DANAAVAIL00000001", card -> {
+              Map<String, Object> f = new LinkedHashMap<>(Dcbor.map(Dcbor.map(card.get("flag"), "flag").get("obj"), "flag"));
+              f.put("flag", true);
+              card.put("flag", signedObj("day-signer", "flags", f));
+            });
+            redraft("ak_TOMASWHERE000002", card -> card.put("flag", null));
+          }
+        } catch (JSONException e) {
           throw new IllegalStateException(e);
         }
         return true;
@@ -953,6 +982,7 @@ public final class DemoCircles {
     try {
       JSONObject b = body == null || body.isEmpty() ? new JSONObject() : new JSONObject(body);
       if (genesis == null && !p.equals(Circles.STATE) && !p.equals(Circles.GENESIS)) return error(409, "Set up circles first.", "no_genesis");
+      if (failing && !"GET".equals(method)) return new SusException(500, "Server error");
       boolean unset = genesis == null;
       Object r = route(method, p, path, b);
       if (!"GET".equals(method) || unset) save();   // setting circles up moves on as it is polled
@@ -977,7 +1007,20 @@ public final class DemoCircles {
     return e;
   }
 
+  /** The server of the nonames state, whose words for contour names are missing, and the one of failing. */
+  private static boolean noNames, failing;
+
   static JSONObject words () throws JSONException {
+    JSONObject w = new JSONObject(served().toString());
+    // the words of a server that takes contour names, until they are vendored
+    for (String k : new String[] {"confirm", "confirmAll", "renamed", "text", "unsigned"}) {
+      if (noNames) w.remove("contour.name." + k);
+      else if (!w.has("contour.name." + k)) w.put("contour.name." + k, CircleWords.of(java.util.Locale.getDefault().getLanguage()).get("contour.name." + k));
+    }
+    return w;
+  }
+
+  private static JSONObject served () throws JSONException {
     // desk-core's own words (frontdesk/core_words.json, vendored byte for byte), so the demo words every screen as the
     // server does: a control whose key it lacks is missing in the captures as it would be in his app
     // in the phone's language when desk-core has it (a server answers in the asking phone's), else English
