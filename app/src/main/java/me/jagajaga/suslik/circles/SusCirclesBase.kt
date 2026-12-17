@@ -209,7 +209,7 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   private fun MutableList<ListItem>.narrowings() {
     showsNarrowings = true
     val box = SusCirclesStore.outbox(context()) ?: return
-    val list = box.narrowings()
+    val list = box.rows(SusCirclesStore.log(context()))
     // a decision that waited out its 24 hours, or what he took back when it may have reached the server already
     val ended = box.ended().mapNotNull { e ->
       val why = said(if (e.expired) "queue.expired" else "queue.taken_back")
@@ -240,8 +240,10 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
         n.notSentYet() -> R.drawable.baseline_schedule_24 to SusMemoryRows.AMBER
         else -> R.drawable.baseline_error_24 to SusMemoryRows.RED
       }
+      // a stop in force somewhere reads as one, not as the button that makes it
+      val title = if (n.stop() == null) null else if (somewhere) said("stop.on") else w("stopAll")
       listOfNotNull(
-        row(R.id.btn_suslikCirclesNarrow, icon, oneLine(n.shown), has.joinToString("\n").ifEmpty { null }, tile),
+        row(R.id.btn_suslikCirclesNarrow, icon, title ?: oneLine(n.shown), has.joinToString("\n").ifEmpty { null }, tile),
         if (refused) w("done")?.let { chipsRow(R.id.btn_suslikCirclesNarrowChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_check_24, it) to { box.dismiss(n) }))) } else null,
       )
     })

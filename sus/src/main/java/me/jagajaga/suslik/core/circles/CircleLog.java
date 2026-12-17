@@ -332,6 +332,17 @@ public final class CircleLog {
     return r == null || !"contour.name".equals(r.op()) || !contour.equals(r.body().get("contour")) ? null : text((String) r.body().get("name_sha"));
   }
 
+  /** Whether a lift.stop names the stop whose leaf hash is [leaf], by that or by its record. */
+  public boolean lifted (String leaf) {
+    String record = null;
+    if (state != null) for (Chains.Record r : state.records.get("release")) {
+      if (Circles.DECIDE.equals(r.env.get("op"))) continue;
+      if ("stop.all".equals(r.op()) && Proto.hex(Proto.leafHash(r.leaf)).equals(leaf)) record = r.hash;
+      else if ("lift.stop".equals(r.op()) && (leaf.equals(r.body().get("stop")) || r.body().get("stop").equals(record))) return true;
+    }
+    return false;
+  }
+
   /** The contours of the newest contours.set, each with its flags as he signed them (contour id → its row); none before the first. */
   public Map<String, Map<String, Object>> contours () {
     Map<String, Map<String, Object>> out = new LinkedHashMap<>();

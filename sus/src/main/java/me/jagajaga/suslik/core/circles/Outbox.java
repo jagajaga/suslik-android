@@ -109,6 +109,11 @@ public final class Outbox {
       return page;
     }
 
+    /** What a stop of every answer is lifted by (its leaf's hash); null for any other narrowing. */
+    public String stop () {
+      return Circles.Write.stopLeaf(body);
+    }
+
     /** Neither has it yet, and one still may. */
     public boolean notSentYet () {
       return server != Way.CONFIRMED && page != Way.CONFIRMED && (server == Way.WAITING || page == Way.WAITING);
@@ -351,6 +356,21 @@ public final class Outbox {
     reached.remove(w.idem);
   }
 
+  /**
+   * {@link #narrowings} as a page lists them: of several stops only the newest, and none once both ways have it or [log]
+   * has its lift. "All answers are stopped" stands on top then.
+   */
+  public List<Narrowing> rows (CircleLog log) {
+    List<Narrowing> out = new ArrayList<>(narrowings());
+    Narrowing stop = null;
+    for (Narrowing n : out) if (n.stop() != null) stop = n;
+    Narrowing newest = stop;
+    if (stop == null) return out;
+    boolean said = stop.server == Way.CONFIRMED && stop.page == Way.CONFIRMED || log != null && log.lifted(stop.stop());
+    out.removeIf(n -> n.stop() != null && (said || n != newest));
+    return out;
+  }
+
   /** The narrowings not over yet, and those over in the last minutes, oldest first. */
   public List<Narrowing> narrowings () {
     prune();
@@ -468,9 +488,10 @@ public final class Outbox {
     flush();
   }
 
-  /** He read that the server refused [n]: it is shown no more. */
+  /** He read that the server refused [n]: it is shown no more, and no earlier stop that is over comes back in its place. */
   public void dismiss (Narrowing n) {
     if (!n.serverRefused() || !narrowings.remove(n)) return;
+    if (n.stop() != null) narrowings.removeIf(o -> o.over() && o.stop() != null);
     save();
     if (listener != null) listener.moved();
   }

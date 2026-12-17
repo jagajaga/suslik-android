@@ -21,6 +21,7 @@ import java.util.Map;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -358,6 +359,47 @@ public class OutboxTest {
     o.add(write("asker.revoke", "dana"));
     phone.pageSays("{}", null);
     assertEquals("no other narrowing is a stop", Collections.singleton(hash), o.pageStops());
+  }
+
+  private static Circles.Write stop (long version) {
+    Map<String, Object> leaf = Proto.changeLeaf("release", "stop.all", "stop", version, DemoCircles.m("on", true));
+    return new Circles.Write("POST", Circles.CHANGES, Circles.body(DemoCircles.m("env", DemoCircles.m("op", "stop.all"), "leaves",
+      Collections.singletonList(DemoCircles.m("leaf", leaf, "index", 0L, "path", Collections.emptyList())), "sig", "c2ln" + version), null), "stop", "Stop all release");
+  }
+
+  /** Several stops are one row, the newest's, and none once both ways have it; Done on it means the earlier ones too. */
+  @Test public void severalStopsAreOneRow () {
+    Outbox o = phone.open();
+    o.add(write("asker.revoke", "dana"));
+    o.add(stop(7));
+    o.add(stop(8));
+    List<Outbox.Narrowing> rows = o.rows(null);
+    assertEquals(2, rows.size());
+    assertEquals("the others stay", "asker.revoke line", rows.get(0).shown);
+    assertSame("the newest", o.narrowings().get(2), rows.get(1));
+    for (int i = 0; i < 3; i++) phone.pageSays("{}", null);
+    phone.serverSays("{}", null);
+    phone.serverSays("{}", null);
+    assertEquals("the server has only the first", 2, o.rows(null).size());
+    phone.serverSays("{}", null);
+    assertEquals("both ways have it", Collections.singletonList("asker.revoke line"), o.rows(null).stream().map(n -> n.shown).collect(java.util.stream.Collectors.toList()));
+
+    GatewayError no = GatewayError.of(422, "{\"error\": \"x\", \"code\": \"refused\"}");
+    Phone other = new Phone();
+    o = other.open();
+    for (long v = 7; v < 10; v++) o.add(stop(v));
+    for (int i = 0; i < 3; i++) other.pageSays("{}", null);
+    other.serverSays(null, no);
+    other.serverSays(null, no);
+    o.dismiss(o.narrowings().get(1));
+    assertEquals("the one still on its way is not put away", 1, o.narrowings().size());
+    assertTrue(o.rows(null).isEmpty() || o.rows(null).get(0) == o.narrowings().get(0));
+    other.serverSays(null, no);
+    o.add(write("asker.revoke", "dana"));
+    other.pageSays("{}", null);
+    other.serverSays(null, no);
+    o.dismiss(o.narrowings().get(1));
+    assertEquals("Done on another row leaves the stop's", 1, o.rows(null).size());
   }
 
   @Test public void itSurvivesTheAppBeingKilledAndGoesOutWithoutATap () {

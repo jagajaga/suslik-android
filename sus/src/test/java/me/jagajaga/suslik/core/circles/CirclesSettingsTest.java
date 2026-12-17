@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -85,6 +86,7 @@ public class CirclesSettingsTest {
     List<String> all = new ArrayList<>(log.stops());
     all.add(leaf);
     assertEquals(all, log.stops(page));
+    for (String l : List.of(both.get(0), both.get(1), leaf)) assertFalse(log.lifted(l));
     Save s = Save.liftStops(log, page);
     assertEquals("one path, one envelope", Circles.CHANGES, s.path);
     for (int i = 0; i < 3; i++) {
@@ -95,6 +97,16 @@ public class CirclesSettingsTest {
     assertEquals("one thing he does, however many stops", TestLog.words().get("liftStop"), a.text());
     assertTrue(post(s.path, a.op, a.leaves, null) instanceof String);
     assertEquals(Collections.emptyList(), log.stops(page));
+    for (String l : List.of(both.get(0), both.get(1), leaf)) assertTrue("by its record and by its leaf", log.lifted(l));
+    Map<String, Object> next = Circles.stopAll(log);
+    assertTrue(post(Circles.CHANGES, "stop.all", Collections.singletonList(next), null) instanceof String);
+    assertFalse("a lift of others is not its", log.lifted(Proto.hex(Proto.leafHash(next))));
+    Outbox box = new OutboxTest.Phone().open();
+    Map<String, Object> signed = DemoCircles.m("env", DemoCircles.m("op", "stop.all"), "leaves", List.of(DemoCircles.m("leaf", next, "index", 0L, "path", List.of())), "sig", "c2ln");
+    box.add(new Circles.Write("POST", Circles.CHANGES, Circles.body(signed, null), "stop", "Stop all release"));
+    assertEquals(1, box.rows(log).size());
+    assertTrue(post(Circles.CHANGES, "lift.stop", Circles.liftStops(log, log.stops()), null) instanceof String);
+    assertEquals("lifted: it says nothing more", 0, box.rows(log).size());
     assertNull(Save.liftStops(log, page));
   }
 
