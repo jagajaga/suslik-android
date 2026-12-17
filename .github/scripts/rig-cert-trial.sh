@@ -39,7 +39,7 @@ for _ in $(seq 20); do [ -s "$W/port" ] && break; sleep 0.5; done
 link() { adb shell am start -a android.intent.action.VIEW -d "'$1'" $PKG >/dev/null; sleep 2; }
 try() {   # the pairing link, its sheet's first row, then what the server saw
   : > "$OUT/server.txt"; adb logcat -c; adb shell am force-stop $PKG; front
-  link "suslik://demo-pair-checks/on"; link "suslik://pair?server=https://127.0.0.1:28891&code=TRIAL234"; sleep 2
+  link "suslik://demo-pair-checks/on"; link "suslik://pair?server=https://127.0.0.1:28891&code=TRYA2345"; sleep 2
   cap "$OUT/$1-1-asks.png"
   local xy; xy=$(adb logcat -d -s Suslik:I | sed -n 's/^.*menus option|/option|/p' | awk -F'|' '$2 == "Connect" { print int(($3 + $5) / 2), int(($4 + $6) / 2) }' | tail -1)
   adb logcat -d -s Suslik:I | grep -E "menus (info|option)" | sed 's/^.*menus /menus /'
