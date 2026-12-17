@@ -384,6 +384,14 @@ public class OutboxTest {
     phone.serverSays("{}", null);
     assertEquals("both ways have it", Collections.singletonList("asker.revoke line"), o.rows(null).stream().map(n -> n.shown).collect(java.util.stream.Collectors.toList()));
 
+    Phone one = new Phone();
+    o = one.open();
+    o.add(stop(7));
+    one.serverSays("{}", null);
+    assertEquals("the asker page does not have it yet", 1, o.rows(null).size());
+    one.pageSays("{}", null);
+    assertTrue(o.rows(null).isEmpty());
+
     GatewayError no = GatewayError.of(422, "{\"error\": \"x\", \"code\": \"refused\"}");
     Phone other = new Phone();
     o = other.open();
@@ -633,6 +641,26 @@ public class OutboxTest {
       assertTrue("another circle's is its own: " + phone.log, phone.log.contains("sent on work"));
       assertTrue(why + ": the off says it all now", o.ended().isEmpty());
     }
+  }
+
+  /** Only a write that never left the phone, or was turned away unread, is surely not there. */
+  @Test public void aLostAnswerMayBeAnArrival () {
+    for (GatewayError e : new GatewayError[] {NO_NETWORK, new GatewayError(0, "Failed to connect to /192.0.2.1:443", ""), status(401), status(429)}) assertTrue(e.message, Circles.notReached(e));
+    for (GatewayError e : new GatewayError[] {null, new GatewayError(0, "Network error: timeout", ""), status(500)}) assertFalse(String.valueOf(e), Circles.notReached(e));
+  }
+
+  /** What a later off says better goes when that is answered, and by no clock: also one a screen has shown already. */
+  @Test public void whatTheOffSaysGoesWithItsAnswerOnly () throws Exception {
+    Outbox o = phone.open();
+    o.add(auto(true, "close"));
+    phone.serverSays(null, status(500));
+    o.add(auto(false, "close"));
+    JSONObject file = new JSONObject(phone.file);
+    file.getJSONArray("ended").getJSONObject(0).put("seenAt", phone.now);
+    phone.file = file.toString();
+    o = phone.open();
+    phone.now += 2 * Outbox.SHOWN_MS;
+    assertEquals(Collections.singletonList("on close"), shown(o.ended()));
   }
 
   /** Tried twice: the first may have reached the server, whatever the second says. */
@@ -992,6 +1020,17 @@ public class OutboxTest {
     o.resigned(o.items().get(0), auto(false, "close").body);
     phone.serverSays(null, HEADS);
     assertEquals("refused off close heads", phone.log.get(phone.log.size() - 1));
+    // the other way round
+    phone = new Phone();
+    o = phone.open();
+    o.add(auto(false, "close"));
+    phone.serverSays(null, STALE);
+    o.resigned(o.items().get(0), auto(false, "close").body);
+    phone.serverSays(null, HEADS);
+    assertEquals("resign off close", phone.log.get(phone.log.size() - 1));
+    o.resigned(o.items().get(0), auto(false, "close").body);
+    phone.serverSays(null, STALE);
+    assertEquals("refused off close stale", phone.log.get(phone.log.size() - 1));
   }
 
   /** The log has the off already (its own answer was lost): done, and nothing more is signed. */
@@ -1126,9 +1165,20 @@ public class OutboxTest {
     }
   }
 
+  @Test public void aDiscardOutlivesTheApp () {
+    Outbox o = phone.open();
+    o.add(write("settings.set", "s1"));
+    phone.serverSays(null, status(500));
+    assertTrue(o.discard(o.items().get(0)));
+    assertTrue(phone.open().items().isEmpty());
+    o.add(write("settings.set", "s2"));
+    assertTrue("the next one is simply sent", o.held().isEmpty());
+  }
+
   /** Discarded while it hangs: never sent again, and when the server took it after all, he sees that. */
   @Test public void discardedOnItsWay () {
-    for (String json : new String[] {null, "{}"}) {
+    for (Object answer : new Object[] {status(500), status(422), STALE, "{}"}) {
+      String json = answer instanceof String ? (String) answer : null;
       phone = new Phone();
       Outbox o = phone.open();
       o.add(write("settings.set", "s1"));
@@ -1137,7 +1187,7 @@ public class OutboxTest {
       assertTrue(o.discard(o.held().get(0)));
       Object[] s1 = phone.server.remove(0);
       assertEquals("what was behind it goes", "s2", phone.serverGot().about);
-      ((Outbox.Reply) s1[1]).done(json, json == null ? status(500) : null);
+      ((Outbox.Reply) s1[1]).done(json, json == null ? (GatewayError) answer : null);
       phone.serverSays("{}", null);
       phone.pass(Outbox.LAST_RETRY_MS);
       o.wake();

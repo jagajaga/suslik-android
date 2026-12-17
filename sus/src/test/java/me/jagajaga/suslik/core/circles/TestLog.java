@@ -25,7 +25,13 @@ final class TestLog {
 
   @SafeVarargs
   static void appendWith (CircleLog log, Map<String, Object> content, Map<String, Object>... leaves) throws Exception {
-    Proto.Prepared p = Circles.prepare(log, (String) leaves[0].get("op"), Proto.keyId(DemoCircles.devicePub()), ctr++, Arrays.asList(leaves));
+    appendAs(log, (String) leaves[0].get("op"), content, leaves);
+  }
+
+  /** The same under an envelope op of its own. */
+  @SafeVarargs
+  static void appendAs (CircleLog log, String op, Map<String, Object> content, Map<String, Object>... leaves) throws Exception {
+    Proto.Prepared p = Circles.prepare(log, op, Proto.keyId(DemoCircles.devicePub()), ctr++, Arrays.asList(leaves));
     Map<String, Object> wire = p.signed(Proto.unb64u(Proto.signRaw(DemoCircles.deviceKey(), p.message)));
     if (content != null) wire.put("content", content);
     DemoCircles.append(wire);

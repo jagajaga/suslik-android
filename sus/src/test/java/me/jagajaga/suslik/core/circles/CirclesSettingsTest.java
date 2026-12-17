@@ -110,6 +110,21 @@ public class CirclesSettingsTest {
     assertNull(Save.liftStops(log, page));
   }
 
+  /** No reader applies a change signed in a batch of decisions: there it stops nothing, and lifts nothing. */
+  @Test public void aStopInABatchOfDecisionsIsNone () throws Exception {
+    Map<String, Object> in = Circles.stopAll(log);
+    TestLog.appendAs(log, Circles.DECIDE, null, in);
+    String leaf = Proto.hex(Proto.leafHash(in));
+    assertEquals(Collections.emptyList(), log.stops());
+    assertEquals("the page has it", List.of(leaf), log.stops(List.of(leaf)));
+    TestLog.append(log, Circles.stopAll(log));
+    List<String> held = log.stops();
+    assertEquals(1, held.size());
+    TestLog.appendAs(log, Circles.DECIDE, null, Circles.liftStops(log, held).get(0));
+    assertEquals(held, log.stops());
+    assertFalse(log.lifted(held.get(0)));
+  }
+
   /** The asker page takes the hash of any narrowing in a lift: one that is no stop would let a removed device back in. */
   @Test public void aLiftNamesOnlyStops () throws Exception {
     String other = Proto.hex(Proto.leafHash(Proto.changeLeaf("approvers", "approver.revoke", "approver:x", 1, DemoCircles.m("key", "x"))));
@@ -138,6 +153,7 @@ public class CirclesSettingsTest {
     Save move = Save.movePerson(log, DemoCircles.TOMAS, DemoCircles.CLOSE);
     assertEquals("out of the old list first, then into the new one", java.util.Arrays.asList("circle:" + DemoCircles.WORK, "circle:" + DemoCircles.CLOSE),
       java.util.Arrays.asList(circleOf(move, 0), circleOf(move, 1)));
+    assertFalse("and not left in it", Dcbor.list(Dcbor.map(move.leaves.get(0).get("body"), "body").get("people"), "people").contains(DemoCircles.TOMAS));
   }
 
   private static String circleOf (Save s, int i) throws Exception {

@@ -161,6 +161,8 @@ public class CardRulesTest {
     AskCard.Held unread = AskCard.Held.open(verdict, Collections.emptyList());
     unread.shown();
     assertFalse("a reason this device cannot read was not shown", unread.wasShown());
+    assertTrue("what draft-check hid is a reason too", new AskCard.Held(verdict, DemoCircles.m("hidden", 2L)).readable());
+    assertFalse(new AskCard.Held(verdict, DemoCircles.m("hidden", 0L)).readable());
     held.shown();
     // another check's confirmation, or a verdict that was not held, confirms nothing
     AskCard.Send other = new AskCard.Send();

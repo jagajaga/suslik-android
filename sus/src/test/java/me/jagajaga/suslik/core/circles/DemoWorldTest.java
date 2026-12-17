@@ -50,8 +50,12 @@ public class DemoWorldTest {
 
   /** Signed and sent as the app does it, through the route. */
   private static Object send (CircleLog log, String path, String op, List<Map<String, Object>> leaves) throws Exception {
+    return DemoCircles.answer("POST", path, body(log, op, leaves));
+  }
+
+  private static String body (CircleLog log, String op, List<Map<String, Object>> leaves) throws Exception {
     Proto.Prepared p = Circles.prepare(log, op, Proto.keyId(DemoCircles.devicePub()), log.maxCounter(Proto.keyId(DemoCircles.devicePub())) + 1, leaves);
-    return DemoCircles.answer("POST", path, Circles.body(p.signed(Proto.unb64u(Proto.signRaw(DemoCircles.deviceKey(), p.message))), null));
+    return Circles.body(p.signed(Proto.unb64u(Proto.signRaw(DemoCircles.deviceKey(), p.message))), null);
   }
 
   private static String history () throws Exception {
@@ -61,13 +65,15 @@ public class DemoWorldTest {
   @Test public void whatWasSignedIsStillThereAfterARestart () throws Exception {
     CircleLog log = log();
     assertEquals("the first start makes a world", 1, fresh);
-    assertTrue(send(log, Circles.CHANGES, "stop.all", Collections.singletonList(Circles.stopAll(log))) instanceof String);
+    String stop = body(log, "stop.all", Collections.singletonList(Circles.stopAll(log)));
+    assertTrue(DemoCircles.answer("POST", Circles.CHANGES, stop) instanceof String);
     String before = history(), asks = AsksFlowTest.get(Circles.ASKS).getJSONArray("cards").toString();
     log.merge(AsksFlowTest.get(Circles.LOGS + "?since=" + log.since()));
     start("1");
     assertEquals(before, history());
     assertTrue("the same cards in the same order", new org.json.JSONArray(asks).similar(AsksFlowTest.get(Circles.ASKS).getJSONArray("cards")));
     assertEquals("what the app kept still belongs to it", 0, fresh);
+    assertTrue("the same envelope again is a replay", ((me.jagajaga.suslik.core.SusException) DemoCircles.answer("POST", Circles.CHANGES, stop)).body.contains("\"replay\""));
     // a change signed before the restart, over the log the app kept, is taken after it: no fork, no counter used twice
     assertTrue(send(log, Circles.CHANGES, "lift.stop", Circles.liftStops(log, Collections.singletonList(log.state().latest("release", "stop").hash))) instanceof String);
     log.merge(AsksFlowTest.get(Circles.LOGS + "?since=" + log.since()));
