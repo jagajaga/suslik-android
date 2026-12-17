@@ -234,6 +234,8 @@ public class CirclesScreensGuardTest {
     }
     // the server that takes contour names sends these; on one that does not, what needs them is not offered
     missing.removeIf(k -> k.startsWith("contour.name."));
+    // agreed, and kept here until desk-core sends it (PendingWordsTest): the screen falls back to that copy
+    for (Path p : screens()) for (String k : new ArrayList<>(missing)) if (code(read(p)).contains("w(\"" + k + "\") ?: cw.get(\"" + k + "\")") && CircleWords.of("en").has(k)) missing.remove(k);
     assertTrue("the demo's words lack " + missing, missing.isEmpty());
   }
 
@@ -261,7 +263,8 @@ public class CirclesScreensGuardTest {
           if (!Dcbor.map(langs.get(lang), lang).containsKey(k) && !missing.contains(lang + ":" + k)) missing.add(lang + ":" + k);
       }
     }
-    assertTrue("words.json lacks " + missing, missing.isEmpty());
+    for (String lang : langs.keySet()) missing.removeIf(m -> m.startsWith(lang + ":") && CircleWords.of(lang).has(m.substring(lang.length() + 1)));
+    assertTrue("neither words.json nor pending_words.json has " + missing, missing.isEmpty());
   }
 
   /**

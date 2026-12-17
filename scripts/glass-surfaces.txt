@@ -181,6 +181,9 @@ controller SusAskPreviewController glass list page (SusCirclesBase → SusList),
 controller SusAskerHistoryController glass list page (SusCirclesBase → SusList), a person ▸ asks history: frosted bar, inset cards, glass header buttons
 controller SusApproversController glass list page (SusCirclesBase → SusList), Circles ▸ approver devices and recovery code: frosted bar, inset cards, glass header buttons
 controller SusCirclesEnrolController glass list page (SusCirclesBase → SusList), Circles ▸ set up approval: frosted bar, inset cards, glass header buttons
+controller SusOwnerPage glass list page (SusCirclesBase → SusList), the base of the pages that sign the owner's name and home time zone: frosted bar, inset cards, glass header buttons
+controller SusOwnerHomeController glass list page (SusCirclesBase → SusList), Circles ▸ set-up's last step, his name and home time zone: frosted bar, inset cards, glass header buttons
+controller SusTimeZoneController glass list page (SusCirclesBase → SusList), Circles ▸ home time zone, searched in its header: frosted bar, inset cards, glass header buttons
 controller SusStatementsController glass list page (SusContoursBase → SusList), things people may know about me: frosted bar, inset cards, glass header buttons
 controller SusLiveController glass list page (SusList → RecyclerViewController): frosted bar, inset cards (status, ask, answer cards, transcript), glass header buttons
 controller SusMeetingsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons

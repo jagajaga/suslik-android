@@ -451,7 +451,11 @@ class SusAskPreviewController(context: Context, tdlib: Tdlib, private val previe
     }
     val rows = ArrayList<ListItem>()
     rows += foreign(R.id.btn_suslikAsksQuestionText, c.questionText(), null)
+    // without a draft, or with days that are not checked yet: why, as its card would say it
+    if (!c.hasBody() && c.parts().isEmpty() || c.hasBody() && !c.daysChecked(System.currentTimeMillis()))
+      rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_info_24, cw.ready(c.readyCode, personName(c.person())), null, SusMemoryRows.AMBER)
     rows += answerRows(c, personName(c.person()))
+    warningRow(c, personName(c.person()))?.let { rows += it }
     for (p in c.parts()) if (p["status"] != "draft") rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24,
       cw.intent(p["intent"] as? String ?: "other").orEmpty(), cw.reason(p["reason"] as? String ?: "other", personName(c.person())), SusMemoryRows.GREY)
     addCard(rows)
