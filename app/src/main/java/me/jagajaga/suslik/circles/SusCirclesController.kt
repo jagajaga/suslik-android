@@ -235,14 +235,24 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
   override fun getName(): CharSequence = (if (state != null && !setUp()) w("title.state") else null) ?: super.getName()
 
   override fun load() {
+    var asked = false
     api("GET", Circles.STATE) { o ->
       state = o
-      answer = answer ?: o
+      if (settings == null) answer = o
       SusCirclesStore.keepPresent(context(), true)
       SusCirclesStore.keepHost(context(), o.optString("asker_host").takeIf { o.opt("asker_host") is String })
       retitle()
       rebuild()
+      // before circles is set up the server refuses everything else, and that refusal would cover the button that sets it up
+      if (!asked && o.optString("genesis") == "done") {
+        asked = true
+        loadSettings()
+      }
     }
+    SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) rebuild() }
+  }
+
+  private fun loadSettings() {
     api("GET", Circles.SETTINGS) { o ->
       settings = o
       answer = o
@@ -256,7 +266,6 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       rebuild()
     }
     loadContours()
-    SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) rebuild() }
   }
 }
 

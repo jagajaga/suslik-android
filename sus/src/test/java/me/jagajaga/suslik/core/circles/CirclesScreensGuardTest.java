@@ -564,6 +564,11 @@ public class CirclesScreensGuardTest {
     String add = approvers.substring(approvers.indexOf("private fun addCode("));
     assertTrue("a device the chain has gets its pins, after its mac was checked, and is not added again", add.indexOf("Enrolment.macOk(") < add.indexOf("if (Enrolment.onChain(log.state(), pub)) return@send added()")
       && add.indexOf("if (Enrolment.onChain(log.state(), pub)) return@send added()") < add.indexOf("\"approver.add\""));
+    // before the set-up the server refuses all but the state (409 no_genesis), and a refusal covers the page with its button
+    String circles = code(read(DIR.resolve("SusCirclesController.kt")));
+    String load = circles.substring(circles.indexOf("override fun load()"), circles.indexOf("private fun loadSettings()"));
+    assertEquals("only the state is asked for at once", 2, load.split("api\\(", -1).length);
+    assertTrue(load.contains("api(\"GET\", Circles.STATE)") && load.contains("o.optString(\"genesis\") == \"done\""));
   }
 
   // a device GET /askers flags as copied (copied_at) is red and offers Revoke (red) and Re-invite, nothing to confirm,
