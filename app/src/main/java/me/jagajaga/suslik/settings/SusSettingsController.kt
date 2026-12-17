@@ -137,6 +137,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     R.id.btn_suslikInterfaceOptions -> 0xFF8E99A4.toInt()
     R.id.btn_suslikMeetingSettings -> 0xFF8B6CE0.toInt()
     R.id.btn_suslikSecure -> 0xFF5B6CD8.toInt()
+    R.id.btn_suslikCirclesSettings -> 0xFFF5A33A.toInt()
     R.id.btn_suslikConnections -> 0xFF22B3A0.toInt()
     R.id.btn_suslikBackups -> 0xFF3390EC.toInt()
     R.id.btn_suslikStoragePage -> 0xFF22B3A0.toInt()
