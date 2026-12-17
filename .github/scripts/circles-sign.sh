@@ -34,7 +34,7 @@ now() { cap "$OUT/$CS-$1.png"; echo "shot $CS-$1"; }   # at once (a toast is 3.5
 reset_asks() { front_link "settings/demo-circles-open-asks$ru"; sleep 6; }
 
 # 1. More on a card that has both: the parts he can answer, and a polite no, each read on a sheet before the fingerprint.
-for what in sendPartsICan politeNo; do
+for what in politeNo; do   # no card of the demo has parts to send on their own
   found=""
   for k in 0 1 2 3 4; do
     reset_asks
@@ -75,17 +75,33 @@ if xy=$(find_it row "$(word stopAll)"); then
   shot "$CS-stop-3-offline"; csdump
   cu has "$(word narrow.waiting)" >/dev/null || fail "$CS: Stop all offline does not say it is not sent yet"
   cu has "$(word narrow.server)" >/dev/null && fail "$CS: the server has a Stop all nobody sent"
-  adb shell am force-stop $PKG; sleep 2; adb logcat -c
-  CS_LANG=en   # a fresh start is in the phone's own language
-  front; sleep 8; front_link settings/circles; sleep 6
-  shot "$CS-stop-4-after-kill"; csdump
-  cu has "$(word narrow.waiting)" >/dev/null || fail "$CS: the Stop all is gone after the app was stopped"
-  adb logcat -c; front_link settings/demo-net-normal; sleep 5
-  adb logcat -d -s Suslik:I | grep "circles " | sed 's/^.*Suslik *: //' | tee "$OUT/$CS-stop-sent.txt"
-  grep -q "circles POST /api/v1/circles/changes" "$OUT/$CS-stop-sent.txt" || fail "$CS: the kept Stop all did not go to the server once the network was back"
-  grep -q "circles direct narrow to .*[^e]$" "$OUT/$CS-stop-sent.txt" || fail "$CS: the kept Stop all did not go to the asker page"
-  shot "$CS-stop-5-sent"; csdump
+  # the network back: both ways at once, with no tap, and the page says who has it
+  went() {
+    adb logcat -d -s Suslik:I | grep "circles " | sed 's/^.*Suslik *: //' | tee "$OUT/$CS-$1.txt"
+    grep -q "circles POST /api/v1/circles/changes" "$OUT/$CS-$1.txt" || fail "$CS: $1: the kept Stop all did not go to the server"
+    grep "circles direct narrow to " "$OUT/$CS-$1.txt" | grep -qv ": offline" || fail "$CS: $1: the kept Stop all did not go to the asker page"
+  }
+  adb logcat -c; front_link settings/demo-net-normal; sleep 5; went sent
+  shot "$CS-stop-4-sent"; csdump
   cu has "$(word narrow.server)" >/dev/null || fail "$CS: it does not say the server has it"
   cu has "$(word narrow.page)" >/dev/null || fail "$CS: it does not say the asker page has it"
 else fail "$CS: no Stop all on the page"; fi
+# The same through a force-stop. The demo signs its history again at every start, so its server then refuses the kept
+# change, which a real one does not: here only what is kept, that it goes both ways, and the asker page's answer count.
+front_link "settings/demo-circles-open-settings$ru"; sleep 6
+front_link settings/demo-net-offline; sleep 2
+adb logcat -c
+if xy=$(find_it row "$(word stopAll)"); then
+  adb shell input tap $xy; sheet 0 || fail "$CS: Stop all asked nothing (second)"
+  pick "$(word stopAll)"; b=$(csend); sheet "$b" && pick "$(word stopAll)"; sleep 2
+  adb shell am force-stop $PKG; sleep 2
+  front; sleep 8; front_link settings/circles; sleep 6
+  shot "$CS-stop-5-after-kill"; csdump
+  # the kept page is in the language it was read in, a fresh start in the phone's own
+  cu has "$(word narrow.waiting)" >/dev/null || { CS_LANG=en; cu has "$(word narrow.waiting)" >/dev/null; } || fail "$CS: the Stop all is gone after the app was stopped"
+  CS_LANG=en
+  adb logcat -c; front_link settings/demo-net-normal; sleep 5; went sent-after-kill
+  shot "$CS-stop-6-sent-after-kill"; csdump
+  cu has "$(word narrow.page)" >/dev/null || fail "$CS: after a stop it does not say the asker page has it"
+else fail "$CS: no Stop all on the page (second)"; fi
 front_link settings/demo-net-normal; sleep 1
