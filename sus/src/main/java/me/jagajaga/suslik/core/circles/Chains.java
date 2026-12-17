@@ -152,6 +152,8 @@ public final class Chains {
     /** The approvers seq of the recovery.cancel that cancelled it, or null. */
     public Long cancelled;
     public boolean settled;
+    /** Its target was revoked at once meanwhile: nothing of it is left to cancel. */
+    boolean overtaken;
 
     Revocation (long seq, String target, String by, long effectiveMs) {
       this.seq = seq;
@@ -624,7 +626,7 @@ public final class Chains {
         for (Revocation r : st.pendingRevocations) if (r.seq == (Long) seq) { rev = r; break; }
         Long cancelled = rot != null ? rot.cancelled : rev != null ? rev.cancelled : null;
         long due = rot != null ? rot.effectiveMs : rev != null ? rev.effectiveMs : 0;
-        if (rot == null && rev == null || cancelled != null || due <= t) throw new ApproverRefused("bad_cancel", "nothing pending to cancel");
+        if (rot == null && rev == null || cancelled != null || due <= t || rev != null && rev.overtaken) throw new ApproverRefused("bad_cancel", "nothing pending to cancel");
         if (rot != null) {                                  // a device, never the recovery key
           if (!"hardware".equals(s.kind)) throw new ApproverRefused("bad_cancel", "a rotation is cancelled by a device, never by the recovery key");
           out.cancels = "rotation";
@@ -680,7 +682,7 @@ public final class Chains {
           signer.lastRevokeMs = at;
           if (rule.atOnce) {
             target.revokedAt = i;                           // a device may retire itself
-            for (Revocation r : st.pendingRevocations) if (r.target.equals(target.key) && r.cancelled == null) r.settled = true;
+            for (Revocation r : st.pendingRevocations) if (r.target.equals(target.key) && r.cancelled == null) r.settled = r.overtaken = true;
           } else {
             st.pendingRevocations.add(new Revocation(i, target.key, signer.key, rule.effectiveMs));
           }

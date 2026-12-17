@@ -100,7 +100,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     val prefs = ArrayList<ListItem>()
     // no answer is drafted without these two: amber, and what waits for them, until he signed one
     val name = log.ownerName()
-    w("displayName")?.let { prefs += row(R.id.btn_suslikCirclesName, R.drawable.baseline_person_24, it, name ?: w("displayName.unset") ?: cw.get("displayName.unset"), if (name == null) SusMemoryRows.AMBER else SusMemoryRows.BLUE) }
+    w("displayName")?.let { prefs += row(R.id.btn_suslikCirclesName, R.drawable.baseline_person_24, it, name ?: w("displayName.unset"), if (name == null) SusMemoryRows.AMBER else SusMemoryRows.BLUE) }
     val home = OwnerHome.zone(log)
     w("homeTimeZone")?.let { prefs += row(R.id.btn_suslikCirclesHome, R.drawable.baseline_public_24, it, home?.let { z -> Zones.line(z, cw.lang) } ?: w("homeTimeZone.unset"), if (home == null) SusMemoryRows.AMBER else SusMemoryRows.BLUE) }
     w("digestTimes")?.let { prefs += row(R.id.btn_suslikCirclesDigest, R.drawable.baseline_access_time_24, it, s.optJSONObject("digest")?.optJSONArray("times")?.let { a -> (0 until a.length()).joinToString(", ") { i -> a.optString(i) } }, SusMemoryRows.BLUE) }

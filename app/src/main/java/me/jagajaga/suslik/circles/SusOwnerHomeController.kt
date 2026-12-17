@@ -71,7 +71,7 @@ class SusOwnerHomeController(context: Context, tdlib: Tdlib, private val ask: As
     val what = asked ?: (if (ask == Ask.BOTH) missing(context()) else ask).also { asked = it } ?: return@buildList
     if (what != Ask.ZONE) {
       addCard(listOf(name))
-      text(w("displayName.unset") ?: cw.get("displayName.unset"))
+      text(w("displayName.unset"))
     }
     if (what != Ask.NAME) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
