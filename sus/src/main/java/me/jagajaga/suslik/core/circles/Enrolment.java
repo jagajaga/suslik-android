@@ -340,6 +340,12 @@ public final class Enrolment {
     }
   }
 
+  /** Whether the chain holds [r], waiting or in force: it was taken, whatever became of the answer. */
+  public static boolean taken (Rotation r, Chains.State st) {
+    for (Chains.Rotation t : st.pendingRotations) if (t.cancelled == null && r.material.derived.recoveryPub().equals(t.recoveryPub)) return true;
+    return false;
+  }
+
   public static Rotation rotation (CircleLog log, List<byte[]> oldAuditSeeds) {
     return rotation(log, oldAuditSeeds, material());
   }
