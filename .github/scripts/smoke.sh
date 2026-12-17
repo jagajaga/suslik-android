@@ -732,13 +732,21 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
         # Speaker 3 start from the sample data.
         case "$page" in picker|speaker-match|*tab=naming|*tab=people) front_link settings/demo-naming-reset; sleep 1 ;; esac
         # page#end: the page scrolled to its end (a long sheet's last cards), captured as <name>-end.
-        end=""; case "$page" in *'#end') page=${page%'#end'}; end=1 ;; esac
+        # page#steps: the same list a slow drag at a time, each stop captured as <name>-step-1 … -step-6 (a card in the middle).
+        end=""; steps=""; case "$page" in *'#end') page=${page%'#end'}; end=1 ;; *'#steps') page=${page%'#steps'}; steps=1 ;; esac
         case "$page" in circles-sign|circles-setup|circles-setup-swap|circles-devices) ;; settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|connectors|extensions|live|selection|chipwrap|attach-plus|draft-versions|backup-destination) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_TEST_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *demo-organiser-note|*demo-organiser-failed) front_link "$page"; sleep 4 ;; *demo-organiser-tidy*) front_link "$page"; sleep 2 ;; *) front_link "$page" ;; esac
         sleep 3
         name=${page##*/}; name=${name//\?tab=/-}; name=${name%%.md}; name=${name//%20/-}
         if [ -n "$end" ]; then
           for _ in 1 2 3 4; do adb shell input swipe $((${1%%x*} / 2)) $((${1#*x} * 80 / 100)) $((${1%%x*} / 2)) $((${1#*x} * 20 / 100)) 300; sleep 1; done
           sleep 2; name="$name-end"
+        fi
+        if [ -n "$steps" ]; then
+          for n in 1 2 3 4 5 6; do
+            adb shell input swipe $((${1%%x*} / 2)) $((${1#*x} * 80 / 100)) $((${1%%x*} / 2)) $((${1#*x} * 30 / 100)) 2000; sleep 1
+            shot "capture-${1%%x*}-$theme-$name-step-$n"
+          done
+          name="$name-steps"
         fi
         case "$page" in tidy/*) name="tidy-$name" ;; esac
         case "$page" in
