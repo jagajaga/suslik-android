@@ -229,11 +229,12 @@ public final class AskCard {
   }
 
   /**
-   * Whether [other], the same ask's card drafted again, has what he read here: the same text in both languages, the same
-   * parts and the same warning. Then nothing he does needs a second look, and only what he signs names the newer card.
+   * Whether [other], the same ask's card drafted again, has what he read here: the same question from the same asker (the
+   * ask's id alone is only what the server says it is), the same text in both languages, the same parts and the same warning. Then nothing he does needs a second look, and only what he signs names the newer card.
    */
   public boolean sameDraft (AskCard other, long nowMs) {
-    return ok() && other.ok() && hasBody() == other.hasBody() && (!hasBody() || bodyText().equals(other.bodyText()) && String.valueOf(preview()).equals(String.valueOf(other.preview())))
+    return ok() && other.ok() && question().get("ask_sha256").equals(other.question().get("ask_sha256")) && to().equals(other.to())
+      && hasBody() == other.hasBody() && (!hasBody() || bodyText().equals(other.bodyText()) && String.valueOf(preview()).equals(String.valueOf(other.preview())))
       && said(parts()).equals(said(other.parts())) && days(nowMs) == other.days(nowMs) && Arrays.equals(warnedDays(nowMs), other.warnedDays(nowMs));
   }
 

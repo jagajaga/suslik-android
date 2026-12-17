@@ -241,6 +241,30 @@ public class CardDaysTest {
     }
   }
 
+  /** [ask]'s card of the question [text] from [asker], with nothing drafted for it. */
+  private AskCard undrafted (String ask, String asker, String person, String text) throws Exception {
+    JSONObject it = CardRulesTest.item(DANA);
+    Map<String, Object> card = CardRulesTest.obj(it), q = DemoCircles.m("text", text, "owner_only", false, "lang", "en", "tz", "Europe/Lisbon");
+    card.put("question", DemoCircles.m("ask", q, "ask_sha256", Proto.askSha256(q), "assertion",
+      Assertion.make(DemoCircles.key("passkey:" + asker), q, DemoCircles.HOST, Proto.b64u(new byte[16]), (Long) card.get("received_at"))));
+    for (String k : new String[] {"parse", "body", "flag"}) card.put(k, null);
+    card.put("ask", ask);
+    card.put("parts", new ArrayList<>());
+    card.put("asker", asker);
+    card.put("person", person);
+    AskCard c = t.verify(CardRulesTest.resigned(it, card), null);
+    assertTrue(c.failure + " " + c.failureDetail, c.ok());
+    return c;
+  }
+
+  /** His own answer is signed for the question he read: the same id under another one is no same draft, with nothing drafted for either. */
+  @Test public void anotherQuestionUnderTheSameIdIsAChange () throws Exception {
+    AskCard c = undrafted(DANA, DemoCircles.AS_DANA, DemoCircles.DANA, "Lunch on Friday?");
+    assertTrue(c.sameDraft(undrafted(DANA, DemoCircles.AS_DANA, DemoCircles.DANA, "Lunch on Friday?"), now));
+    assertFalse("another question", c.sameDraft(undrafted(DANA, DemoCircles.AS_DANA, DemoCircles.DANA, "Can I tell Ines?"), now));
+    assertFalse("another asker", c.sameDraft(undrafted(DANA, DemoCircles.AS_TOMAS, DemoCircles.TOMAS, "Lunch on Friday?"), now));
+  }
+
   /** What he reads before the fingerprint has the warning too, and a draft without its word is not signed. */
   @Test public void thePromptSaysTheWarning () throws Exception {
     AskCard c = t.verify(with(DANA, null, "flag", true, "from", "2020-01-01", "to", "2099-12-31"), null);
