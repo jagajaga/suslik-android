@@ -550,6 +550,25 @@ def owner():
             raise Missing(f"\"{want}\" on Settings, Circles", n.said)
 
 
+def trusted():
+    """Every part signs with the key the app pinned, and no page says the server shows an older state."""
+    faults = must("GET", "/keys", timeout=120)["faults"]
+    if faults:
+        raise Missing("every part's key the pinned one", "; ".join(faults))
+    for page in (circles, asks):
+        page()
+        shot(STEP + "-" + page.__name__)
+        said = [n.said for n in dump() if "older state" in n.said]
+        if said:
+            raise Missing(f"no line about an older state ({page.__name__})", said[0])
+
+
+def restarted(service):
+    must("POST", "/service", {"do": "restart", "service": service}, 300)
+    time.sleep(75)                                               # what it signs at its start, and the app's next look
+    trusted()
+
+
 def circle():
     circles()
     press("btn_suslikCirclesNew", secs=30)
@@ -1133,6 +1152,9 @@ def main():
     step("set-up", "the typed code, the recovery code typed back, the same number on both sides", set_up, ("pair",))
     step("no picture", "the recovery code is in no screenshot", secure, ("set-up",))
     step("owner", "his name and zone, signed, on Settings, Circles", owner, ("set-up",))
+    time.sleep(45)                                               # every part has looked at his first change
+    step("keys", "every part's key the pinned one, and no warning on his pages", trusted, ("set-up",))
+    step("keys after a restart", "the same once the asker page's part was restarted", lambda: restarted("desk-gate"), ("set-up",))
     step("circle", "a new circle on the page", circle, ("set-up",))
     step("may ask", "free or busy and plans, read on a sheet and signed", may_ask, ("circle",))
     step("someone", "Dana in that circle", someone, ("circle",))
@@ -1157,6 +1179,7 @@ def main():
         got = step("arrived", "every answer on their pages, taken by the pages' own check", lambda: arrived(sent, max(300, min(75 * 60, T0 + 125 * 60 - time.time()))))
         for k, t in (got or {}).items():
             print(f"  {k}: {mask(t)}")
+    step("all restarted", "the same once all parts were restarted", lambda: restarted("all"), ("set-up",))
     # the devices last: answers signed with a removed device's key that have not gone come back to their cards
     step("second device", "a second device that approves", second_device, ("set-up",))
     if os.environ.get("RIG_ITSELF", "1") == "1":
