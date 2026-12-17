@@ -276,11 +276,12 @@ public final class Signing {
 
   static {
     Map<String, Set<String>> m = new HashMap<>();
-    for (String op : new String[] {"policy.set", "circle.delete", "owner.name", "settings.set", "trip.confirm", "stop.all", "lift.stop", "asks.undo",
+    for (String op : new String[] {"policy.set", "circle.delete", "home.set", "settings.set", "trip.confirm", "stop.all", "lift.stop", "asks.undo",
       "hold.lift", "auto_switch.set", "asker.invite", "asker.confirm", "asker.revoke", "asker.suspend", "approver.add", "approver.revoke",
       "recovery.cancel", "contours.set", "statement.mark", "quote.mark", "policy.widen", "calendar.classify"}) m.put(op, Proto.set(op));
     m.put("circle.name", Proto.set("circle.name", "policy.set"));             // a new circle comes with its empty policy
     m.put("circle.members", Proto.set("circle.members", "policy.widen"));     // moving a person voids what was remembered
+    m.put("owner.name", Proto.set("owner.name", "home.set"));                 // the set-up's last step asks for both
     m.put("person.name", Proto.set("person.name", "circle.members"));         // a new person, put in a circle
     m.put("contour.name", Proto.set("contour.name", "contours.set"));         // a contour he names for the first time joins the list
     m.put("asker.pending", Proto.set("asker.pending", "asker.nonce"));        // the device recorded first, then its code
@@ -437,9 +438,20 @@ public final class Signing {
         made.put("contour:" + b.get("contour"), name);
         return one(name, was == null || was.equals(name) ? word("name") : word("contour.name.renamed", "name", name, "old", was));
       }
-      case "owner.name":
+      case "owner.name": {
         exact(b, "name", "lang");
-        return one(signed((String) b.get("name"), "his name"), word("displayName"));
+        String name = signed((String) b.get("name"), "his name");
+        if (!name.equals(b.get("name"))) throw new Refused(NO_LINE, "a name that does not read as it is");
+        return one(name, word("displayName"));
+      }
+      case "home.set": {
+        exact(b, "sha");
+        // only the row beside the change: rows() checked that it is this hash's, and desk-core needs it there
+        if (!rows.containsKey(b.get("sha"))) throw new Refused(NO_LINE, "a home whose zone is not beside it");
+        String zone = OwnerHome.shown(textOf(b.get("sha"), rows, used), OwnerHome.signed(log));
+        if (zone == null) throw new Refused(NO_LINE, "a home that is more than a time zone this phone knows");
+        return one(word("homeTimeZone"), zone);
+      }
       case "settings.set":
         return setting(b);
       case "trip.confirm": {
