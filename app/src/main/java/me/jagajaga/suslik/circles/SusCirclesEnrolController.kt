@@ -13,7 +13,6 @@ import me.jagajaga.suslik.core.circles.Dcbor
 import me.jagajaga.suslik.core.circles.Enrolment
 import me.jagajaga.suslik.core.circles.Proto
 import me.jagajaga.suslik.memory.SusMemoryRows
-import me.jagajaga.suslik.settings.addCard
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.telegram.Tdlib

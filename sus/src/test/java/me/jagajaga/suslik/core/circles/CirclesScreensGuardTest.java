@@ -339,9 +339,9 @@ public class CirclesScreensGuardTest {
     requireVendored(List.of());
   }
 
-  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at fix/circles-core-decide-lock,
+  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-audit-key-rotation,
   // byte for byte: re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
-  static final String CORE_WORDS_SHA256 = "853287e2eaf9a57eec3cc0a463dfabd2d7a1da2b0441091ef7469bfec136345f";
+  static final String CORE_WORDS_SHA256 = "384c99210b573736fb50c2eed710c42995ee4bf51afad82b6a83509564af7c7e";
 
   // desk-core's language packs (the demo renders answers, previews, days and its own trip question with them) are
   // jagajaga/suslik frontdesk/lang/<lang>.json at fix/circles-core-decide-lock, byte for byte
@@ -427,6 +427,21 @@ public class CirclesScreensGuardTest {
       && banners.contains("listOfNotNull(w(\"result.refused\"), w(\"needsServer\")).joinToString(\"\\n\")"));
   }
 
+  /** What is on its way, refused or not sent (Outbox has the rules, OutboxTest): each with its own words, and its one button. */
+  @Test public void whatIsNotDoneSaysSoWithItsButton () throws Exception {
+    String base = code(read(DIR.resolve("SusCirclesBase.kt")));
+    String rows = base.substring(base.indexOf("fun MutableList<ListItem>.narrowings()"), base.indexOf("protected fun row("));
+    assertTrue("a refusal is said where the page's tick would be", rows.contains("(w(\"narrow.server_refused\").takeIf { refused } ?: w(\"narrow.page\")).takeIf { n.page() == Outbox.Way.CONFIRMED }"));
+    assertTrue("amber, never the green tick", rows.contains("refused && somewhere -> R.drawable.baseline_warning_24 to SusMemoryRows.AMBER")
+      && rows.indexOf("refused && somewhere ->") < rows.indexOf("somewhere -> R.drawable.baseline_check_24 to SusMemoryRows.GREEN"));
+    assertTrue("until he has read it", rows.contains("if (refused) w(\"done\")?.let {") && rows.contains("{ box.dismiss(n) }"));
+    assertTrue("what waits can be discarded", rows.contains("box.held().flatMap { write ->") && rows.contains("w(\"queue.discard\")?.let {") && rows.contains("{ discard(box, write) }"));
+    assertTrue("and what it answered may be asked again", rows.contains("if (box.discard(write)) SusCirclesStore.askAgain(context(), write)"));
+    assertTrue("expired, or taken back", rows.contains("if (e.expired) w(\"queue.expired\") ?: w(\"result.refused\") else w(\"queue.taken_back\") ?: w(\"decided.undone\")"));
+    assertTrue("the chips stand under their row", base.contains("addCard(rows) { it.viewType == ROW_CHIPS }"));
+    assertTrue("a change sent at once says why it failed", code(read(DIR.resolve("SusCirclesStore.kt"))).contains("atOnce(it, json != null, e)"));
+  }
+
   // #140's client rules: a change sent at once gets one retry, never two (a 422 clock signed again at the server's time,
   // a 409 heads signed again at the heads it returned once the log is replayed); a queued one is never signed again for
   // its clock, but a 409 heads re-signs it once at the current heads; every recovery-key send takes the same path
@@ -444,7 +459,8 @@ public class CirclesScreensGuardTest {
     String resign = store.substring(store.indexOf("fun resignQueued("), store.indexOf("fun sendAtOnce("));
     assertTrue("signed again after a replay, over what core allows", resign.indexOf("refresh(ctx, tdlib) { ok ->") >= 0
       && resign.indexOf("refresh(ctx, tdlib) { ok ->") < resign.indexOf("Signing.again(w, l)") && resign.indexOf("Signing.again(w, l)") < resign.indexOf("approve("));
-    assertTrue("what core refuses to sign again is dropped aloud", resign.contains("return@refresh box.drop(w, GatewayError(409, \"heads\", \"\"))"));
+    assertTrue("what core refuses to sign again is dropped aloud", resign.contains("return@refresh box.drop(w, GatewayError(409, \"\", if (w.stale) \"stale\" else \"heads\"))"));
+    assertTrue("what the log has already is not signed again", resign.contains("if (w.stale && w.alreadyIn(l)) return@refresh box.done(w)") && resign.indexOf("box.done(w)") < resign.indexOf("Signing.again(w, l)"));
     assertTrue("put off, it stays", resign.contains("{ box.putOff(w) }) { sig ->") && resign.contains("box.resigned(w, Circles.body(prepared!!.signed(sig), a.extra))"));
     String atOnce = store.substring(store.indexOf("fun sendAtOnce("), store.indexOf("fun signContours("));
     assertTrue("the recovery-key path: the same rule", atOnce.contains("when (Circles.retry(e, true, clockTried, headsTried || replay == null)) {")

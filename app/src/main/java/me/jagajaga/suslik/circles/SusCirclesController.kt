@@ -10,7 +10,6 @@ import android.widget.Toast
 import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.Signing
 import me.jagajaga.suslik.memory.SusMemoryRows
-import me.jagajaga.suslik.settings.addCard
 import me.jagajaga.suslik.settings.addHeader
 import org.json.JSONObject
 import org.thunderdog.challegram.R

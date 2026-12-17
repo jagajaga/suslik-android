@@ -18,6 +18,7 @@ import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -380,6 +381,57 @@ public class SigningTest {
     refused("heads", "three heads", () -> Signing.again(w.needsResign(three), log));
     Circles.Write silent = new Circles.Write("POST", Circles.CHANGES, w.body, "", "");
     refused(Signing.NO_LINE, "one that does not say what it does", () -> Signing.again(silent.needsResign(log.heads()), log));
+  }
+
+  private static Circles.Write queued (CircleLog log, Map<String, Object> leaf, String shown) {
+    Proto.Prepared p = Circles.prepare(log, (String) leaf.get("op"), Proto.keyId(DemoCircles.devicePub()), log.maxCounter(Proto.keyId(DemoCircles.devicePub())) + 1, Collections.singletonList(leaf));
+    return new Circles.Write("POST", Circles.CHANGES, Circles.body(p.signed(Proto.unb64u(Proto.signRaw(DemoCircles.deviceKey(), p.message))), null), "", shown);
+  }
+
+  private static me.jagajaga.suslik.core.GatewayError send (Circles.Write w) {
+    Object a = DemoCircles.answer(w.method, w.path, w.body);
+    if (a instanceof String) return null;
+    me.jagajaga.suslik.core.SusException e = (me.jagajaga.suslik.core.SusException) a;
+    return me.jagajaga.suslik.core.GatewayError.of(e.code, me.jagajaga.suslik.core.GatewayError.wire(e));
+  }
+
+  /**
+   * The real order of it: an "on" whose answer was lost, then the "off", signed at the version the log had. The server
+   * refuses the "off" as `stale`; signed again at the version the replayed log has, it is taken, and it is off.
+   */
+  @Test public void anOffTheServerCallsStaleIsSignedAtTheNewVersion () throws Exception {
+    CircleLog phone = new CircleLog(log.pinned);
+    phone.merge(AsksFlowTest.get(Circles.LOGS));
+    Circles.Write on = queued(phone, Circles.autoSwitch(phone, DemoCircles.CLOSE, "availability", true), "on");
+    Circles.Write off = queued(phone, Circles.autoSwitch(phone, DemoCircles.CLOSE, "availability", false), "When I'm free: off");
+    assertNull("taken, and the answer lost", send(on));
+    // a higher counter than the "on" had, as the app's own counter gives
+    off = recounted(phone, off);
+    me.jagajaga.suslik.core.GatewayError e = send(off);
+    assertTrue(e + "", off.retriesStale(e));
+    Circles.Write w = off.needsVersion();
+    refused("stale", "the log is not read again yet: nothing newer", () -> Signing.again(w, phone));
+    phone.merge(AsksFlowTest.get(Circles.LOGS));
+    assertTrue("on there", phone.autoOn(DemoCircles.CLOSE, "availability"));
+    assertFalse(w.alreadyIn(phone));
+    Signing.Approved a = Signing.again(w, phone);
+    assertEquals("the same line", "When I'm free: off", a.text());
+    assertEquals(1, a.leaves.size());
+    assertEquals(phone.version("release", "auto:" + DemoCircles.CLOSE + ":availability"), a.leaves.get(0).get("base_version"));
+    Circles.Write again = queued(phone, a.leaves.get(0), a.text());
+    assertNull("and it is taken", send(again));
+    phone.merge(AsksFlowTest.get(Circles.LOGS));
+    assertFalse(phone.autoOn(DemoCircles.CLOSE, "availability"));
+    assertTrue("the log has it now: nothing to sign", w.alreadyIn(phone));
+    assertFalse("the on is not what the log has", on.alreadyIn(phone));
+    assertFalse("nor anything without a log", w.alreadyIn(new CircleLog(log.pinned)));
+  }
+
+  /** [w]'s leaves signed again with a counter past the one just used. */
+  private static Circles.Write recounted (CircleLog log, Circles.Write w) {
+    String key = Proto.keyId(DemoCircles.devicePub());
+    Proto.Prepared p = Circles.prepare(log, Circles.opOf(w.body), key, log.maxCounter(key) + 2, Circles.leavesOf(w.body));
+    return new Circles.Write(w.method, w.path, Circles.body(p.signed(Proto.unb64u(Proto.signRaw(DemoCircles.deviceKey(), p.message))), null), w.about, w.shown);
   }
 
   @Test public void aLineReadsAsOne () {

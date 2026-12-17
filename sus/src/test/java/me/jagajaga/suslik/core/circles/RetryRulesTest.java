@@ -121,6 +121,12 @@ public class RetryRulesTest {
     assertNotEquals("a new envelope, a new Idempotency-Key", w.idem, k2.idem);
     assertEquals("{\"new\": 1}", k2.body);
     assertEquals("a second heads refusal is shown", Circles.Retry.NONE, Circles.retry(headsRefusal(), false, false, k2.resigned));
+
+    Circles.Write s = Circles.Write.of(OutboxTest.write("stop.all", "stop").needsVersion().json());
+    assertTrue("refused at an old version: the same, across a restart", s.stale && s.resign() && !s.staleTried);
+    Circles.Write s2 = Circles.Write.of(s.resignedAs(s.body).json());
+    assertTrue("and its one retry", s2.staleTried && !s2.stale && !s2.resign());
+    assertFalse(s2.retriesStale(OutboxTest.STALE));
   }
 
   @Test public void headsAcceptIsSignedAtSendAndNeverQueued () {
