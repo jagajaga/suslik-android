@@ -225,6 +225,11 @@ public final class Save {
     return new Save("POST", Circles.CHANGES, "contours", leaves);
   }
 
+  /** His name, his home time zone, or the two together ({@link OwnerHome}). */
+  static Save ownerHome (List<Map<String, Object>> leaves) {
+    return new Save("POST", Circles.CHANGES, "owner", leaves);
+  }
+
   Save text (Circles.Named n, String text) {
     return named(n, text);
   }

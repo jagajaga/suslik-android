@@ -191,7 +191,8 @@ public final class DemoCircles {
    * stopped (ready, a confirmed trip, then Stop all release), held (ready, Dana's card with a held draft check),
    * suspended (ready, Tomas suspended: his card held with no body, as desk-core redrafts it), no_approval (ready, Dana's
    * card not ready until a standard answer to her is approved), parts (ready, and Dana's question in two parts, one of
-   * them without a draft: "Send the parts I can answer"), off (404; the world stays as it is).
+   * them without a draft: "Send the parts I can answer"), unnamed and home (ready: neither his name nor his home time
+   * zone signed, or both), off (404; the world stays as it is).
    */
   public static synchronized boolean setState (String s) {
     if (!make(s)) return false;
@@ -238,6 +239,8 @@ public final class DemoCircles {
           throw new IllegalStateException(e);
         }
         return true;
+      case "unnamed": case "home":
+        return ownerHome(s);
       case "behind":
         enabled = true;
         reset("ready");
@@ -577,7 +580,7 @@ public final class DemoCircles {
     CircleLog log = log();
     List<Map<String, Object>> a = new ArrayList<>();
     a.add(Circles.change(log, "changes", "approver.name", "approver:" + Proto.keyId(devicePub()), m("key", Proto.keyId(devicePub()), "name_sha", row(rows, own("Pixel (this phone)", "Pixel (этот телефон)")))));
-    a.add(Circles.ownerName(log, OWNER, ownerLang()));
+    if (!unnamed) a.add(Circles.ownerName(log, OWNER, ownerLang()));
     a.add(Circles.change(log, "changes", "circle.name", "circle:" + CLOSE, m("circle", CLOSE, "name_sha", row(rows, own("Close friends", "Близкие друзья")), "urgent", true)));
     a.add(Circles.change(log, "changes", "circle.name", "circle:" + WORK, m("circle", WORK, "name_sha", row(rows, own("Work", "Работа")), "urgent", false)));
     a.add(Circles.change(log, "changes", "person.name", "person:" + DANA, m("person", DANA, "name_sha", row(rows, "Dana Kirsch"))));
@@ -1590,5 +1593,27 @@ public final class DemoCircles {
         .put("recommended", unedited >= 20).put("line", allowed ? unedited + " of the recommended 20 unedited sends in a row" : "Quotes are never sent automatically."));
     }
     return o.put("rows", rows);
+  }
+
+  // ------------------------------------------------------------------------------------------ his name and home time zone
+
+  /** The world being made has no name of his. */
+  private static boolean unnamed;
+
+  /** The ready world, where no home time zone is signed: "unnamed" without his name too, "home" with a zone. */
+  private static boolean ownerHome (String s) {
+    enabled = true;
+    unnamed = "unnamed".equals(s);
+    try {
+      reset("ready");
+      if (unnamed) return true;
+      Map<String, String> rows = new HashMap<>();
+      sign(l3(Circles.change(log(), "changes", "home.set", "home", m("sha", row(rows, OwnerHome.content("Europe/Lisbon", null))))), rows);
+      return true;
+    } catch (Chains.ChainException e) {
+      throw new IllegalStateException(e);
+    } finally {
+      unnamed = false;
+    }
   }
 }
