@@ -64,6 +64,59 @@ public final class SusOrganiser {
     }
   }
 
+  /** A folder as it would be after the preview's folder part. */
+  public static final class Folder {
+    public final long id;
+    /** was: its title now when that changes, "" when not. */
+    public final String title, emoji, was;
+    public final int chats;
+    /** One he made or named: never merged, renamed or deleted. */
+    public final boolean yours;
+    /** The folders merged into it ("🧳 Trips"). */
+    public final List<String> from;
+
+    public Folder (long id, String title, String emoji, String was, int chats, boolean yours, List<String> from) {
+      this.id = id;
+      this.title = title;
+      this.emoji = emoji;
+      this.was = was;
+      this.chats = chats;
+      this.yours = yours;
+      this.from = from;
+    }
+
+    /** "🧳 Travel". */
+    public String name () {
+      return emoji.isEmpty() ? title : emoji + " " + title;
+    }
+
+    /** The row's second line: "24 chats · was Trips · with Flights, Hotels"; "9 chats · yours, stays as it is". */
+    public String line () {
+      StringBuilder b = new StringBuilder(chats == 1 ? "1 chat" : chats + " chats");
+      if (yours) b.append(" · yours, stays as it is");
+      if (!was.isEmpty()) b.append(" · was ").append(was);
+      if (!from.isEmpty()) b.append(" · with ").append(String.join(", ", from));
+      return b.toString();
+    }
+  }
+
+  /** The preview's folder part: his folders as approving would leave them; only when he says so (approve's folders). */
+  public static final class Folders {
+    public final int before, after;
+    /** text: "19 folders become 8"; detail: what happens to the chats. */
+    public final String text, detail;
+    /** In the folders' order. */
+    public final List<Folder> rows;
+
+    public Folders (int before, int after, String text, String detail, List<Folder> rows) {
+      this.before = before;
+      this.after = after;
+      this.text = text;
+      this.detail = detail;
+      this.rows = rows;
+    }
+  }
+
   public static final class Preview {
     public final int count;
     /** "Suslik can archive 54 chats you haven't needed"; title: "Archive 54 chats?" (the review's title). */
@@ -72,12 +125,19 @@ public final class SusOrganiser {
     public final List<Item> items;
     /** A "Tidy chats now" preview he asked for (not the daily one). */
     public final boolean manual;
+    /** What it would do to his folders, or null. */
+    public final Folders folders;
 
     public Preview (int count, String text, List<Item> items) {
       this(count, text, "", false, items);
     }
 
     public Preview (int count, String text, String title, boolean manual, List<Item> items) {
+      this(count, text, title, manual, items, null);
+    }
+
+    public Preview (int count, String text, String title, boolean manual, List<Item> items, Folders folders) {
+      this.folders = folders;
       this.count = count;
       this.text = text;
       this.title = title;
@@ -104,8 +164,15 @@ public final class SusOrganiser {
     public final long at;
     public final int count;
     public final String text;
+    /** "archived", "folders" (only tidied them) or "filed" (chats it put in a folder); "archived" from an older server. */
+    public final String kind;
 
     public Note (long run, long at, int count, String text) {
+      this(run, at, count, text, "archived");
+    }
+
+    public Note (long run, long at, int count, String text, String kind) {
+      this.kind = kind;
       this.run = run;
       this.at = at;
       this.count = count;
@@ -189,9 +256,9 @@ public final class SusOrganiser {
       return keepVisible.contains(chatId);
     }
 
-    /** A preview with chats in it, or null. */
+    /** A preview with chats or folders in it, or null. */
     public Preview offer () {
-      return enabled && preview != null && !preview.items.isEmpty() ? preview : null;
+      return enabled && preview != null && (!preview.items.isEmpty() || preview.folders != null) ? preview : null;
     }
 
     /** The server can tidy now and has levels (an older one has neither): the chat list's ⋮ offers Tidy chats now. */
@@ -226,11 +293,12 @@ public final class SusOrganiser {
             it.optString("code", ""), it.optBoolean("reference", false), it.optLong("lastOpened", 0)));
         }
         preview = new Preview(p.optInt("count", items.size()), p.optString("text", ""), p.optString("title", "").trim(),
-          p.optBoolean("manual", false), items);
+          p.optBoolean("manual", false), items, folders(p.optJSONObject("folders")));
       }
       Note note = null;
       JSONObject n = o.optJSONObject("note");
-      if (n != null && n.has("run")) note = new Note(n.optLong("run"), n.optLong("at"), n.optInt("count"), n.optString("text", ""));
+      if (n != null && n.has("run")) note = new Note(n.optLong("run"), n.optLong("at"), n.optInt("count"), n.optString("text", ""),
+        n.optString("kind", "archived"));
       Archiving archiving = null;
       JSONObject g = o.optJSONObject("archiving");
       if (g != null && g.optInt("count", 0) > 0) {
@@ -264,6 +332,26 @@ public final class SusOrganiser {
     }
   }
 
+  private static Folders folders (JSONObject f) {
+    if (f == null) return null;
+    List<Folder> rows = new ArrayList<>();
+    JSONArray a = f.optJSONArray("rows");
+    if (a != null) for (int i = 0; i < a.length(); i++) {
+      JSONObject r = a.optJSONObject(i);
+      if (r == null || r.optString("title", "").isEmpty()) continue;
+      List<String> from = new ArrayList<>();
+      JSONArray m = r.optJSONArray("from");
+      if (m != null) for (int k = 0; k < m.length(); k++) {
+        JSONObject o = m.optJSONObject(k);
+        if (o != null && !o.optString("title", "").isEmpty()) from.add(o.optString("title"));
+      }
+      rows.add(new Folder(r.optLong("id"), r.optString("title"), r.optString("emoji", ""), r.optString("was", ""),
+        r.optInt("chats"), r.optBoolean("yours", false), from));
+    }
+    if (rows.isEmpty()) return null;
+    return new Folders(f.optInt("before"), f.optInt("after"), f.optString("text", "").trim(), f.optString("detail", "").trim(), rows);
+  }
+
   // ------------------------------------------------------------------ request bodies
 
   /** POST approve: the preview minus the chats he unticked (they become Keep visible). */
@@ -271,6 +359,19 @@ public final class SusOrganiser {
     JSONArray a = new JSONArray();
     for (long id : exclude) a.put(id);
     return body("exclude", a);
+  }
+
+  /**
+   * The same with the folder part: [folders] true tidies them, false leaves them as they are for good, null when the
+   * preview had none (nothing is said about them).
+   */
+  public static String approveBody (Collection<Long> exclude, Boolean folders) {
+    if (folders == null) return approveBody(exclude);
+    try {
+      return new JSONObject(approveBody(exclude)).put("folders", folders.booleanValue()).toString();
+    } catch (Exception e) {
+      return approveBody(exclude);
+    }
   }
 
   /** POST undo of a whole daily run (the note's Undo). */
@@ -329,11 +430,12 @@ public final class SusOrganiser {
 
   /**
    * What the chat list shows the moment he presses Archive, before the server answers: the preview gone and the
-   * "Archiving n chats…" line (the server's answer and events then replace it). The rest of [v] stays.
+   * "Archiving n chats…" line, none for n 0 (only folders: the server's answer brings the note); the server's answer
+   * and events then replace it. The rest of [v] stays.
    */
   public static View approving (View v, int n) {
     View b = v != null ? v : EMPTY;
-    return new View(b.enabled, true, null, null, new Archiving(n, 0, 0, false, "", archivingText(n)),
+    return new View(b.enabled, true, null, null, n == 0 ? null : new Archiving(n, 0, 0, false, "", archivingText(n)),
       b.archivedToday, b.filedToday, b.suggestsToday, b.reasons, b.keepVisible, b.level, b.levels, b.undoRun);
   }
 
@@ -363,6 +465,10 @@ public final class SusOrganiser {
     if (p == null) return "";
     StringBuilder b = new StringBuilder();
     for (Item it : p.items) b.append(it.chatId).append(',');
+    if (p.folders != null) {
+      b.append("folders:").append(p.folders.before).append('>');
+      for (Folder f : p.folders.rows) b.append(f.id).append(',');
+    }
     return b.toString();
   }
 
@@ -384,6 +490,11 @@ public final class SusOrganiser {
     List<String> out = new ArrayList<>();
     int n = p.count > 0 ? p.count : p.items.size();
     if (!p.text.isEmpty()) out.add(p.text);
+    if (p.items.isEmpty() && p.folders != null) {
+      if (p.folders.after < p.folders.before) out.add("Tidy " + p.folders.before + " folders into " + p.folders.after);
+      out.add("Tidy your folders");
+      return out;
+    }
     out.add(n == 1 ? "Archive 1 unused chat" : "Archive " + n + " unused chats");
     out.add(n == 1 ? "1 chat to archive" : n + " chats to archive");
     return out;
@@ -393,6 +504,14 @@ public final class SusOrganiser {
   public static List<String> noteLabels (Note n) {
     List<String> out = new ArrayList<>();
     if (!n.text.isEmpty()) out.add(n.text + " · Undo");
+    if (n.kind.equals("folders")) {
+      out.add("Folders tidied · Undo");
+      return out;
+    }
+    if (n.kind.equals("filed")) {
+      out.add((n.count == 1 ? "Filed 1 chat" : "Filed " + n.count + " chats") + " · Undo");
+      return out;
+    }
     out.add((n.count == 1 ? "Archived 1 chat" : "Archived " + n.count + " chats") + " · Undo");
     out.add("Archived " + n.count + " · Undo");
     return out;
@@ -467,6 +586,18 @@ public final class SusOrganiser {
     return "Archive " + n;
   }
 
+  /** The same with the folder part switched on: "Archive 5 and tidy folders", "Tidy folders" when no chat is archived. */
+  public static String archiveButton (int n, boolean folders) {
+    if (!folders) return archiveButton(n);
+    return n == 0 ? "Tidy folders" : archiveButton(n) + " and tidy folders";
+  }
+
+  /** The title with the folder part: "Tidy your folders?" when only they change, else as without it. */
+  public static String reviewTitle (Preview p, int archiving, boolean folders) {
+    if (p != null && p.folders != null && archiving == 0 && (folders || p.items.isEmpty())) return "Tidy your folders?";
+    return reviewTitle(p, archiving);
+  }
+
   /** The review's title before any Keep is switched on: the server's "Archive 6 chats?", else the same words from the count. */
   public static String reviewTitle (Preview p) {
     if (p == null) return "Archive unused chats";
@@ -501,6 +632,32 @@ public final class SusOrganiser {
     out.add((n == 1 ? "Archived 1 chat" : "Archived " + n + " chats") + " · Undo");
     out.add("Archived " + n + " · Undo");
     return out;
+  }
+
+  /** The same when his folders were tidied with it ("Folders tidied" alone when no chat was archived). */
+  public static List<String> undoLabels (int n, boolean folders) {
+    if (!folders) return undoLabels(n);
+    List<String> out = new ArrayList<>();
+    if (n > 0) {
+      out.add((n == 1 ? "Archived 1 chat" : "Archived " + n + " chats") + ", tidied folders · Undo");
+      out.add("Archived " + n + ", tidied folders · Undo");
+    } else {
+      out.add("Folders tidied · Undo");
+    }
+    return out;
+  }
+
+  /** What Undo says it put back: "5 chats are back", "5 chats and your folders are back", "Your folders are back". */
+  public static String backText (int n, boolean folders) {
+    String chats = n == 1 ? "1 chat" : n + " chats";
+    if (!folders) return chats + (n == 1 ? " is back" : " are back");
+    return n == 0 ? "Your folders are back as they were" : chats + " and your folders are back";
+  }
+
+  /** The same for the note's Undo. */
+  public static String backText (Note n) {
+    if (n.kind.equals("filed")) return n.count == 1 ? "1 chat is out of its folder" : n.count + " chats are out of their folders";
+    return n.kind.equals("folders") ? backText(0, true) : backText(n.count, false);
   }
 
   /** Whether the Undo line of an Archive pressed at [atMillis] still shows at [nowMillis]. */

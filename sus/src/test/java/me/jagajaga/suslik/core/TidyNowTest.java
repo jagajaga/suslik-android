@@ -317,11 +317,11 @@ public class TidyNowTest {
     String archive = body(review, "fun archive(");
     assertTrue("exclude is the Keep switches'", archive.contains("val exclude = keeps.exclude(p)"));
     assertTrue("the count is what is not kept", archive.contains("val n = keeps.archiving(p)"));
-    assertTrue("approve gets both", archive.contains("SusChatOrganiser.approve(this, exclude, n)"));
-    assertTrue("the Undo line follows", archive.contains("SusChatOrganiser.showUndo(n)"));
+    assertTrue("approve gets both", archive.contains("SusChatOrganiser.approve(this, exclude, n, folders = if (p.folders != null) folders else null)"));
+    assertTrue("the Undo line follows", archive.contains("SusChatOrganiser.showUndo(n, folders)"));
     assertTrue("a row's tap flips its Keep switch", branch(body(review, "override fun onClick("), "R.id.btn_suslikOrganiserRow ->").contains("keeps.toggle(it.chatId)"));
-    assertTrue("the button counts live", body(review, "private fun archiveRow(").contains("SusOrganiser.archiveButton(n)"));
-    assertTrue("titled with the button's count", review.contains("SusOrganiser.reviewTitle(p, keeps.archiving(p))"));
+    assertTrue("the button counts live", body(review, "private fun archiveRow(").contains("SusOrganiser.archiveButton(n, tidies(p))"));
+    assertTrue("titled with the button's count", review.contains("SusOrganiser.reviewTitle(p, keeps.archiving(p), tidies(p))"));
     assertTrue("the title follows a row's tap", branch(body(review, "override fun onClick("), "R.id.btn_suslikOrganiserRow ->").contains("retitle()"));
     assertTrue("retitling updates the header itself (setName does not, for these screens)", body(review, "private fun retitle(").contains("headerView?.updateTextTitle(id, getName())"));
 

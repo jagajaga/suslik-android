@@ -263,6 +263,28 @@ public class SusOrganiserTest {
     return 0;
   }
 
+  /** The demo's folder part, as the gateway: tidied only when approved with it, one Undo, and still offered otherwise. */
+  @Test
+  public void demoTidiesFoldersWhenApproved () throws Exception {
+    FakeBackend b = new FakeBackend(1);
+    call(b, "POST", SusOrganiser.PATH + "/demo-reset", "{}");
+    SusOrganiser.Preview p = SusOrganiser.parse(call(b, "POST", SusOrganiser.PATH + "/demo-folders", "{}")).offer();
+    assertEquals("10 folders become 4", p.folders.text);
+    assertFalse("with the chats", p.items.isEmpty());
+    p = SusOrganiser.parse(call(b, "POST", SusOrganiser.PATH + "/demo-folders-only", "{}")).offer();
+    assertTrue(p.items.isEmpty());
+    SusOrganiser.View v = SusOrganiser.parse(call(b, "POST", SusOrganiser.APPROVE, SusOrganiser.approveBody(Collections.emptyList(), null)));
+    assertNotNull("an app that says nothing about folders: still offered", v.offer());
+    assertNull(v.note);
+    v = SusOrganiser.parse(call(b, "POST", SusOrganiser.APPROVE, SusOrganiser.approveBody(Collections.emptyList(), true)));
+    assertNull(v.offer());
+    assertNull("nothing is archiving", v.archiving);
+    assertEquals("folders", v.note.kind);
+    assertEquals("10 folders are now 4", v.note.text);
+    v = SusOrganiser.parse(call(b, "POST", SusOrganiser.UNDO, SusOrganiser.undoJobBody()));
+    assertNull(v.note);
+  }
+
   /**
    * As the gateway: a chat the organiser offers to archive (or archived) is never offered for a folder at the same time,
    * and is offered again once he keeps it.

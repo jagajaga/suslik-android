@@ -33,6 +33,18 @@ object OrganiserDemo {
         allChats(activity, 0)
         UI.post({ activity.navigation()?.currentStackItem?.let { SusChatOrganiser.openReview(it) } }, 1200)
       }
+      // The review with the folder part on top: 10 folders become 4.
+      "demo-organiser-folders" -> reset(activity) { folders(activity, "demo-folders") { SusChatOrganiser.openReview(it) } }
+      // Only folders to tidy: the pill, then its review.
+      "demo-organiser-folders-pill" -> reset(activity) { folders(activity, "demo-folders-only") { } }
+      "demo-organiser-folders-only" -> reset(activity) { folders(activity, "demo-folders-only") { SusChatOrganiser.openReview(it) } }
+      // "Tidy folders" pressed on it: All chats with "Folders tidied · Undo".
+      "demo-organiser-folders-done" -> reset(activity) {
+        folders(activity, "demo-folders-only") { main ->
+          SusChatOrganiser.openReview(main)
+          UI.post({ (activity.navigation()?.currentStackItem as? SusOrganiserController)?.demoArchive() }, 1500)
+        }
+      }
       // Archive pressed with every chat ticked, as the review does: All chats with "Archiving 4 chats…" and the
       // progress circle; the demo server holds it there after the first chat.
       "demo-organiser-archiving" -> reset(activity) {
@@ -91,6 +103,14 @@ object OrganiserDemo {
     activity.currentTdlib().client().send(SusFunctions.Api("POST", SusOrganiser.PATH + "/demo-reset", "{}")) { r ->
       (r as? TdApi.Text)?.let { SusEngine.applyOrganiser(it.text) }
       UI.post { then() }
+    }
+  }
+
+  /** The demo server's folder part ([route]), then [then] with the chat list. */
+  private fun folders(activity: MainActivity, route: String, then: (org.thunderdog.challegram.ui.MainController) -> Unit) {
+    activity.currentTdlib().client().send(SusFunctions.Api("POST", SusOrganiser.PATH + "/" + route, "{}")) { r ->
+      (r as? TdApi.Text)?.let { SusEngine.applyOrganiser(it.text) }
+      UI.post { allChats(activity, 0) { main -> UI.post({ then(main) }, 900) } }
     }
   }
 
