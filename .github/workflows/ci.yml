@@ -139,6 +139,9 @@ jobs:
     needs: changes
     if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && needs.changes.outputs.checks == 'true'
     runs-on: [self-hosted, suslik-linux]
+    permissions:
+      contents: read
+      issues: read
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -150,6 +153,8 @@ jobs:
         # The vendored registry follows its channel: check-features.sh compares it with jagajaga/suslik's branch named
         # like the pull request's base or the pushed branch when that is a channel (experimental), main otherwise, and
         # fails when that branch cannot be read (scripts/features_ref.py chooses it; nothing here overrides it).
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # without it the open issues are read under the machine's shared request limit
         run: scripts/check-features.sh
 
   unit:
