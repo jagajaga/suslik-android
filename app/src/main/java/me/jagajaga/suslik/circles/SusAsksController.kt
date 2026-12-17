@@ -242,7 +242,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     (c.item["previous"] as? Map<*, *>)?.let { p ->
       val q = me.jagajaga.suslik.core.circles.AskText.foreign(p["question"] as? String ?: "")
       val when_ = (p["at"] as? Long)?.let { When.day(it / 1000) }
-      rows += row(R.id.btn_suslikAsksPrevious, R.drawable.baseline_history_24, q, listOfNotNull(p["body"] as? String, when_).joinToString("\n").ifEmpty { null }, SusMemoryRows.GREY)
+      // desk-core keeps only the id of one that is over: without its question there is nothing to show
+      if (q.isNotBlank()) rows += row(R.id.btn_suslikAsksPrevious, R.drawable.baseline_history_24, q, listOfNotNull(p["body"] as? String, when_).joinToString("\n").ifEmpty { null }, SusMemoryRows.GREY)
     }
     if (mayApprove() && !queued && c.open()) rows += chipsRow(R.id.btn_suslikAsksChips, Chips(actions(c)))
     // approved and not gone: the part of the server that sends it is behind, so this is why it waits

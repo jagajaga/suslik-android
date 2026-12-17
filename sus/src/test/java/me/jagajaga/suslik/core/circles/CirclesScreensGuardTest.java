@@ -182,6 +182,11 @@ public class CirclesScreensGuardTest {
     assertFalse("no other place reads the digest's lines", asks.replace("val lines = d.optJSONArray(\"lines\")", "").contains("optJSONArray(\"lines\")"));
   }
 
+  /** desk-core sends only the id of an earlier question that is over: no row with an icon and no words. */
+  @Test public void anEarlierQuestionWithoutItsTextHasNoRow () throws IOException {
+    assertTrue(code(read(DIR.resolve("SusAsksController.kt"))).contains("if (q.isNotBlank()) rows += row(R.id.btn_suslikAsksPrevious,"));
+  }
+
   @Test public void aHeldVerdictIsConfirmedOnlyOnItsOwnScreen () throws IOException {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
     assertTrue("the Send chip asks the card", asks.contains("if (c.sendableInOneTap(now())) w(\"send\")"));
