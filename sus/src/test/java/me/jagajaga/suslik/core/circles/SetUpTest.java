@@ -252,6 +252,21 @@ public class SetUpTest {
     finish(code);
   }
 
+  /** The terminal was started again while he wrote: the bundle of the old run would only use the new one up. */
+  @Test public void theTerminalWasStartedAgainMeanwhile () throws Exception {
+    scan(server.login());
+    String code = make();
+    server.now += 16 * MIN;
+    String second = server.login();
+    s.typedBack(code);
+    assertEquals(Step.ENDED, send(false));
+    assertFalse("the new run waits: the server's own line says to scan it", s.codeEnded());
+    assertEquals(0, server.posts);
+    assertEquals(Step.READY, scan(second));
+    send(false);
+    finish(code);
+  }
+
   @Test public void theCodeRunsOutBeforeHeScansIt () throws Exception {
     String first = server.login();
     server.now += 16 * MIN;
