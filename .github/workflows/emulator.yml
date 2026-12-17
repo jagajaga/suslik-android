@@ -21,7 +21,7 @@ on:
         description: Set to 1 to run the release gate's checks instead of capturing
         default: ''
       mode:
-        description: demo (offline, no network) or gateway (test account on the SUSLIK_TEST_SERVER secret, a disposable test server)
+        description: demo (offline, no network) or gateway (test account on the SUSLIK_TEST_SERVER secret, a disposable test server), rig (the trial run against a server beside this job, rig.sh) or rig-cert (whether the app connects to it)
         default: demo
       minutes:
         description: Give up on the emulator step after this many minutes
@@ -110,7 +110,7 @@ jobs:
           ram-size: 3072M
           disable-animations: true
           emulator-options: -no-window -gpu ${{ inputs.gpu || 'swangle_indirect' }} ${{ inputs.features }} -noaudio -no-boot-anim -camera-back none -no-snapshot ${{ inputs.pcap && format('-tcpdump {0}/net.pcap', runner.temp) || '' }}
-          script: bash .github/scripts/smoke.sh suslik-emulator.apk shots
+          script: bash .github/scripts/${{ inputs.mode == 'rig-cert' && 'rig-cert-trial.sh' || inputs.mode == 'rig' && 'rig.sh' || 'smoke.sh' }} suslik-emulator.apk shots
       - name: Screenshots to the draft release captures-<branch>
         if: always()
         env:
