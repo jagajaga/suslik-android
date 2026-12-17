@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# The trial run: the app as the owner gets it, tapped through circles against a server beside this job (rig.py says what
+# it does). CAPTURE_PAGES says which parts: "pair" (connects the app and stops), "demo" (the same taps on the app's own
+# demo, with no server), else all of them.
+set -u
+APK=$1; OUT=$2; HERE=$(cd "$(dirname "$0")" && pwd)
+eval "$(sed -n '/^mkdir -p/,/^shot 01-login/p' "$HERE/smoke.sh" | grep -v '^HERE=')"
+LIVE=$!
+. "$HERE/rig-trust.sh"
+W=$(mktemp -d "$RUNNER_TEMP/rig.XXXX"); chmod 700 "$W"
+case "${CAPTURE_PAGES:-all}" in pair) PART=pair ;; demo) PART=demo ;; *) PART=all ;; esac
+if [ $PART != demo ]; then
+  # the server's files: the newest token beside this runner's own folder, and its authority
+  for _ in $(seq "${RIG_WAIT:-120}"); do
+    T=$(ls -t "$RUNNER_TEMP"/../../../*/_work/_temp/circles-rig/rig-token 2>/dev/null | head -1)
+    [ -n "$T" ] && break; sleep 10
+  done
+  [ -n "$T" ] || { fail "no server to try the app against"; exit 1; }
+  cp "$T" "$W/token"; cp "$(dirname "$T")/rig-ca.pem" "$W/ca.pem" || { fail "no authority beside the server's token"; exit 1; }
+  trust_ca "$W/ca.pem" || { fail "the server's authority could not be added"; exit 1; }
+  adb reverse tcp:28891 tcp:28891 >/dev/null
+fi
+adb shell setprop log.tag.SuslikTaps DEBUG
+adb shell svc power stayon true
+adb shell cmd alarm set-timezone Europe/Lisbon 2>/dev/null || adb shell setprop persist.sys.timezone Europe/Lisbon
+adb shell locksettings set-pin 2580 >/dev/null
+adb shell am force-stop "$PKG"; front
+python3 -I "$HERE/rig.py" $PART "$PKG" "$OUT" "$W" || FAIL=1
+kill "$LIVE" 2>/dev/null; sleep 1
+python3 -I "$HERE/rig.py" scrub "$PKG" "$OUT" "$W" || FAIL=1
+rm -rf "$W"
+exit $FAIL

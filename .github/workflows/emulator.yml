@@ -51,7 +51,7 @@ jobs:
     # Self-hosted (KVM on the CI build server's runners); the owner's repository only (scripts/check_workflows.py).
     if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, suslik-linux]
-    timeout-minutes: 120
+    timeout-minutes: 200
     env:
       BRANCH: ${{ inputs.branch || github.ref_name }}
     steps:
@@ -80,7 +80,7 @@ jobs:
       # the job ends.
       - name: Wait for one of the box's emulator slots
         timeout-minutes: 32
-        run: bash .github/scripts/ci-slot.sh take android-emulator 3 1800 7200 >> "$GITHUB_ENV"
+        run: bash .github/scripts/ci-slot.sh take android-emulator 3 1800 11400 >> "$GITHUB_ENV"
       # This runner's own emulator port, adb server and AVD: the host's other runners run emulators too.
       - name: Emulator slot
         id: slot

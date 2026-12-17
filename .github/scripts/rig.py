@@ -1,0 +1,876 @@
+"""The trial run's taps: pairs the app with a server, sets circles up, invites a person, answers her questions.
+
+rig.py pair|demo|all <package> <out> <private folder>    the private folder holds the server's token (none for demo)
+rig.py scrub <package> <out> <private folder>            takes every secret of the run out of <out>
+
+Each step is one line, "ok" or "FAIL", with what was expected and what was there, and a screenshot; a step that fails does
+not stop the ones that can go on without it. Codes, links and the token stand in no line, and screen dumps stay in the
+private folder. The server's other side (the terminal, the asker's phone) is a control server on this machine."""
+import json, os, re, struct, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request, zlib
+import xml.etree.ElementTree as ET
+
+MODE, PKG, OUT, PRIV = sys.argv[1:5]
+CONTROL, PIN = "http://127.0.0.1:28895", "2580"
+SECRETS = os.path.join(PRIV, "secrets")
+T0 = time.time()
+
+
+def secret(s):
+    """Kept in the private folder only, for the last look through what is handed out."""
+    if s:
+        with open(SECRETS, "a", encoding="utf-8") as f:
+            f.write(s.replace("\n", " ") + "\n")
+    return s
+
+
+def scrub():
+    """Every file that is handed out: a secret in one is a fault of the app or of this script, and is taken out."""
+    found, todo = 0, set()
+    if os.path.exists(SECRETS):
+        for s in open(SECRETS, encoding="utf-8").read().splitlines():
+            todo |= {s, s.replace(" ", ""), urllib.parse.quote(s, safe=""), s.replace(" ", "%s")}
+    todo = sorted((s for s in todo if len(s) >= 6), key=len, reverse=True)
+    for d, _, fs in os.walk(OUT):
+        for f in fs:
+            p = os.path.join(d, f)
+            raw = open(p, "rb").read()
+            new = raw
+            for s in todo:
+                new = new.replace(s.encode(), b"[taken out]")
+            if new != raw:
+                found += 1
+                open(p, "wb").write(new)
+                print(f"::error::a secret of the run was in {f}: taken out")
+    print(f"looked for {len(todo)} secrets in what is handed out: {'in ' + str(found) + ' files' if found else 'none there'}")
+    return 1 if found else 0
+
+
+if MODE == "scrub":
+    sys.exit(scrub())
+
+
+# ---------------------------------------------------------------- the emulator
+
+def adb(*a, raw=False, timeout=60):
+    try:
+        r = subprocess.run(["adb", *a], capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return b"" if raw else ""
+    return r.stdout if raw else r.stdout.decode("utf-8", "replace").replace("\r", "")
+
+
+def sh(cmd, **k):
+    return adb("shell", cmd, **k)
+
+
+class Node:
+    def __init__(self, n, i, box):
+        self.i, (self.x1, self.y1, self.x2, self.y2) = i, box
+        self.id, self.cls = n.get("resource-id", "").rpartition("/")[2], n.get("class", "")
+        self.text, self.desc, self.pkg = n.get("text", ""), n.get("content-desc", ""), n.get("package", "")
+
+    @property
+    def said(self):
+        return self.desc or self.text
+
+    @property
+    def at(self):
+        return (self.x1 + self.x2) // 2, (self.y1 + self.y2) // 2
+
+
+def dump():
+    """What is on screen, top to bottom; kept in no file."""
+    for _ in range(3):
+        sh("rm -f /sdcard/ui.xml")
+        sh("uiautomator dump /sdcard/ui.xml", timeout=25)
+        raw = adb("exec-out", "cat", "/sdcard/ui.xml", raw=True, timeout=15)
+        sh("rm -f /sdcard/ui.xml")
+        try:
+            root = ET.fromstring(raw)
+        except ET.ParseError:
+            time.sleep(0.7)
+            continue
+        out = []
+        for i, n in enumerate(root.iter("node")):
+            m = re.match(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", n.get("bounds", ""))
+            if m:
+                out.append(Node(n, i, tuple(map(int, m.groups()))))
+        return out
+    return []
+
+
+W, H = (int(v) for v in re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
+
+
+def tap(x, y):
+    sh(f"input tap {int(x)} {int(y)}")
+
+
+def back():
+    sh("input keyevent 4")
+    time.sleep(1)
+
+
+def swipe(a, b, ms=450):
+    sh(f"input swipe {W // 2} {int(H * a)} {W // 2} {int(H * b)} {ms}")
+    time.sleep(0.9)
+
+
+def keyboard_away():
+    if "mInputShown=true" in sh("dumpsys input_method"):
+        back()
+
+
+def windows():
+    """(the focused window's name, how many of the app's sheets and menus are up)"""
+    s = sh("dumpsys window windows")
+    f = re.findall(r"mCurrentFocus=Window\{\S+ \S+ ([^}]+)\}", s + sh("dumpsys window displays"))
+    return (f[-1] if f else ""), len(re.findall(r"Window #\d+ Window\{\S+ \S+ PopupWindow:", s))
+
+
+def link(uri):
+    sh(f"am start -a android.intent.action.VIEW -d '{uri}' {PKG}")
+    time.sleep(2)
+
+
+def wait(what, secs, fn, every=1.0):
+    """The first true answer of [fn] within [secs]; never a fixed time."""
+    end = time.time() + secs
+    while True:
+        v = fn()
+        if v:
+            return v
+        if time.time() > end:
+            raise Missing(what, f"not there after {secs} s")
+        time.sleep(every)
+
+
+class Missing(Exception):
+    def __init__(self, want, there):
+        super().__init__(want)
+        self.want, self.there = want, there
+
+
+def on_screen(ns, rid=None, says=None):
+    return [n for n in ns if (rid is None or n.id == rid) and (says is None or says.lower() in n.said.lower())]
+
+
+def labels(ns):
+    """What the page shows, for a failed step's line: no code and no link in it."""
+    out = [mask(n.said)[:70] for n in ns if n.said and n.pkg == PKG and not n.said.startswith("chips|")]
+    chips = [c.rpartition(":")[0] for n in ns if n.desc.startswith("chips|") for c in n.desc.split("|")[1:-1]]
+    return " / ".join(out[:14] + (["buttons: " + ", ".join(chips)] if chips else []))
+
+
+def mask(s):
+    s = re.sub(r"https?://\S+", "[link]", s)
+    s = re.sub(r"\b[A-Z2-7]{4,6}( [A-Z2-7]{4,6}){3,}( [A-Z2-7]{1,5})?\b", "[code]", s)
+    return re.sub(r"\b\d{3} ?\d{3}\b", "[six digits]", s).replace("\n", " ")
+
+
+def find(rid=None, says=None, secs=20, nth=0):
+    """A row of the page in reach of a finger: looked for down the page, then from its top."""
+    keyboard_away()
+    end, turn = time.time() + secs, 0
+    while True:
+        last = None
+        for _ in range(16):
+            ns = dump()
+            got = on_screen(ns, rid, says)
+            if len(got) > nth:
+                n = got[nth]
+                y = n.at[1]
+                if H * 0.11 < y < H * 0.88:
+                    return n
+                swipe(0.6, 0.35) if y >= H * 0.88 else swipe(0.35, 0.6)
+                ns = dump()
+                got = on_screen(ns, rid, says)
+                if len(got) > nth:
+                    return got[nth]
+            now = [(n.id, n.said, n.y1) for n in ns]
+            if now == last:
+                break
+            last = now
+            swipe(0.75, 0.35)
+        turn += 1
+        if time.time() > end:
+            raise Missing(says or rid, labels(ns))
+        for _ in range(10):
+            swipe(0.3, 0.85, 200)
+        if turn > 1:
+            time.sleep(2)
+
+
+def press(rid=None, says=None, **k):
+    n = find(rid, says, **k)
+    tap(*n.at)
+    time.sleep(0.8)
+    return n
+
+
+USED = [0.0]
+
+
+def choices():
+    """The newest sheet of choices the app said (SuslikTaps) that no tap has used yet: (when, [(label, x, y)])."""
+    out, rows = None, []
+    for x in adb("logcat", "-d", "-v", "epoch", "-s", "Suslik:I").splitlines():
+        if "menus option|" in x:
+            p = x.split("menus option|", 1)[1].split("|")
+            rows.append((p[0], (int(p[1]) + int(p[3])) / 2, (int(p[2]) + int(p[4])) / 2))
+        elif "menus options end" in x:
+            out, rows = (float(x.split()[0]), rows), []
+    return out if out and out[0] > USED[0] and out[1] else None
+
+
+def menu(label, secs=10):
+    """Taps [label] in the sheet of choices that has just come."""
+    when, rows = wait(f"the choices with \"{label}\"", secs, choices)
+    USED[0] = when
+    for name, x, y in rows:
+        if name == label:
+            tap(x, y)
+            time.sleep(0.8)
+            return
+    back()
+    raise Missing(f"\"{label}\" among the choices", ", ".join(mask(n) for n, _, _ in rows))
+
+
+def chips(ns, node):
+    """{label: where} of one row of buttons"""
+    out = {}
+    for c in node.desc.split("|")[1:]:
+        name, _, at = c.rpartition(":")
+        p = at.split(",")
+        if name and len(p) == 4:
+            left, right, top, bottom = map(int, p)
+            out[name] = node.x1 + (left + right) // 2, node.y1 + (top + bottom) // 2
+    return out
+
+
+def type_in(field, text, again=3):
+    """Into the field, a few signs at a time, and read back: the emulator's keys get lost now and then."""
+    for k in range(again):
+        tap(*field.at)
+        time.sleep(0.5)
+        now = value(field)
+        if now:
+            sh("input keyevent 123; " + "input keyevent " + " ".join(["67"] * (len(now) + 2)))
+        step = 6 if k == 0 else 2
+        for i in range(0, len(text), step):
+            sh("input text '" + text[i:i + step].replace(" ", "%s") + "'")
+        if value(field) == text:
+            return
+    raise Missing("the field holds what was typed", "it does not, after three tries")
+
+
+def value(field):
+    es = [n for n in dump() if n.cls.endswith("EditText")]
+    near = min(es, key=lambda n: abs(n.y1 - field.y1), default=None)
+    return near.text if near else ""
+
+
+def dialog(text, secs=8, ok=True):
+    """The one-line dialog: typed and saved."""
+    def up():
+        ns = dump()
+        return [n for n in ns if n.cls.endswith("EditText")] if any(n.id == "button1" for n in ns) else None
+    field = wait("a field to type in", secs, up)[0]
+    type_in(field, text)
+    if not ok:
+        return
+    b = wait("Save", 5, lambda: [n for n in dump() if n.id == "button1"])[0]
+    tap(*b.at)
+    time.sleep(1)
+    if any(n.id == "button1" for n in dump()):
+        back(), back()
+        raise Missing("the dialog takes it", "it stays open")
+
+
+def sign(name, sheet=None):
+    """The change's own sheet if it has one, then the system's prompt with the device PIN. Says which came."""
+    before, seen, end = None, [], time.time() + 25
+    while time.time() < end:
+        focus, popups = windows()
+        if "BiometricPrompt" in focus:
+            if "prompt" not in seen:
+                seen.append("prompt")
+                time.sleep(1.2)
+                sh(f"input text {PIN}")
+                sh("input keyevent 66")
+                time.sleep(1.5)
+                continue
+            time.sleep(0.7)
+            continue
+        if "prompt" in seen:
+            if sheet is True and "sheet" not in seen:
+                raise Missing(f"{name}: what is signed stands on a sheet first", "the prompt came at once")
+            return seen
+        stand_in = choices() if MODE == "demo" else None
+        if stand_in:                                            # the demo's prompt: a sheet of choices, its first row signs
+            USED[0] = stand_in[0]
+            tap(*stand_in[1][0][1:])
+            time.sleep(1)
+            seen.append("prompt")
+            continue
+        if popups and "sheet" not in seen and popups != before:
+            before = popups
+            time.sleep(1.4)
+            if windows()[1] and not (MODE == "demo" and choices()):
+                seen.append("sheet")
+                shot(STEP + "-sheet")
+                tap(W * 0.75, H - H * 0.04)
+                time.sleep(0.8)
+            continue
+        time.sleep(0.5)
+    shot(STEP + "-no-prompt")
+    back()
+    raise Missing(f"{name}: the prompt for the fingerprint or PIN", f"{' and '.join(seen) or 'nothing'} came; focus on {windows()[0]}")
+
+
+# ---------------------------------------------------------------- pictures
+
+def png(w, h, rgba):
+    rows = b"".join(b"\0" + rgba[y * w * 4:(y + 1) * w * 4] for y in range(h))
+    chunk = lambda k, d: struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows, 6)) + chunk(b"IEND", b"")
+
+
+def shot(name, hide=()):
+    """The screen as it is; [hide]: what stands in no picture that is handed out (an invitation's QR code)."""
+    raw = adb("exec-out", "screencap", raw=True)
+    if len(raw) < 16:
+        print(f"  no picture {name}")
+        return None
+    w, h = struct.unpack("<II", raw[:8])
+    px = bytearray(raw[len(raw) - w * h * 4:])
+    for n in hide:
+        for y in range(max(0, n.y1), min(h, n.y2)):
+            a, b = (y * w + max(0, n.x1)) * 4, (y * w + min(w, n.x2)) * 4
+            px[a:b] = b"\x80\x80\x80\xff" * ((b - a) // 4)
+    with open(os.path.join(OUT, name + ".png"), "wb") as f:
+        f.write(png(w, h, bytes(px)))
+    return bytes(px)
+
+
+# ---------------------------------------------------------------- the server's other side
+
+def call(method, path, body=None, timeout=60):
+    """(status, answer); its token is in no line."""
+    req = urllib.request.Request(CONTROL + path, None if body is None else json.dumps(body).encode(), method=method,
+                                 headers={"X-Rig-Token": TOKEN, "content-type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, json.load(r)
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read() or b"{}")
+        except ValueError:
+            return e.code, {}
+    except OSError as e:
+        return 0, {"error": type(e).__name__}
+
+
+def must(method, path, body=None, timeout=60):
+    code, o = call(method, path, body, timeout)
+    if code != 200:
+        raise Missing(f"{method} {path.split('?')[0]}", f"{code}: {mask(str(o.get('error')))[:300]}")
+    return o
+
+
+def keep_up():
+    """The server ends itself ten minutes after the last call."""
+    while True:
+        time.sleep(180)
+        code, o = call("GET", "/status")
+        if code == 200:
+            print(f"  [{at()}] server: {o.get('minutes_left')} min left, next turns {o.get('next_turn_min')}", flush=True)
+
+
+def at():
+    return f"{(time.time() - T0) / 60:5.1f} min"
+
+
+# ---------------------------------------------------------------- steps
+
+STEP, RESULTS, LEFT = "", [], {}
+
+
+def step(name, expected, fn, needs=()):
+    """Runs one step; [needs] are the steps it cannot go without. What [fn] returns is kept under the name."""
+    global STEP
+    STEP = f"{len(RESULTS) + 2:02d}-{name}"
+    lacking = [n for n in needs if n not in LEFT]
+    if lacking:
+        RESULTS.append((name, "not tried", expected, "needs " + ", ".join(lacking)))
+        print(f"[{at()}] not tried  {name}: needs {', '.join(lacking)}", flush=True)
+        return None
+    try:
+        got = fn()
+        LEFT[name] = got if got is not None else True
+        RESULTS.append((name, "ok", expected, ""))
+        print(f"[{at()}] ok         {name}: {expected}", flush=True)
+        return LEFT[name]
+    except Exception as e:                                       # noqa: BLE001 - the next steps may still go
+        want, there = (e.want, e.there) if isinstance(e, Missing) else (type(e).__name__, str(e)[:200])
+        there = mask(str(there))
+        RESULTS.append((name, "FAIL", expected, f"{want}: {there}"))
+        print(f"[{at()}] FAIL       {name}: expected {expected}; {mask(want)}: {there}", flush=True)
+        print(f"::error::{name}: {mask(want)}")
+        return None
+    finally:
+        ns = dump()
+        shot(STEP, hide=on_screen(ns, "btn_suslikAskerQr") + on_screen(ns, "btn_suslikAskerLink"))
+
+
+def circles():
+    """Settings > Circles, opened anew."""
+    for _ in range(3):
+        if windows()[1]:
+            back()
+    link("suslik://settings/circles")
+    time.sleep(1.5)
+
+
+def asks():
+    for _ in range(3):
+        if windows()[1]:
+            back()
+    link("suslik://asks")
+    time.sleep(2.5)
+
+
+def person(name):
+    circles()
+    press("btn_suslikCirclesPeople")
+    press("btn_suslikAskersPerson", name, secs=30)
+    time.sleep(2)
+
+
+def pair():
+    if MODE == "demo":
+        server, code = "demo", "DEMA2345"
+    else:
+        o = must("GET", "/pair")
+        server, code = o["gateway_https"], secret(o["pair_code"])
+    link("suslik://pair?server=" + urllib.parse.quote(server, safe="") + "&code=" + code)
+    menu("Connect", 15)
+    wait("the app past its sign-in page", 60, lambda: not any(n.cls.endswith("EditText") or "Sign in with a passkey" in n.said for n in (dump() or [Node({"class": "EditText"}, 0, (0,) * 4)])))
+
+
+def set_up():
+    circles()
+    typed = secret(must("POST", "/setup", {}, 300)["code"])
+    press("btn_suslikCirclesEnrol", secs=40)
+    press("btn_suslikEnrolType", secs=30)
+    dialog(typed.replace(" ", ""))
+    code = wait("the recovery code", 90, lambda: on_screen(dump(), "btn_suslikEnrolCode"))[0]
+    words = secret(re.match(r"[A-Z2-7 ]+", code.said)[0].strip())
+    if len(words.replace(" ", "")) != 26:
+        raise Missing("a recovery code of 26 signs", f"{len(words.replace(' ', ''))}")
+    px = shot(STEP + "-secure")
+    LEFT["no picture of the code"] = px is None or not any(px[i] or px[i + 1] or px[i + 2] for i in range(len(px) // 4, len(px) * 3 // 4, 4096))
+    tap(*code.at)
+    dialog(words.replace(" ", ""))
+    LEFT["recovery"] = words.replace(" ", "")
+    mine = wait("the number to compare", 60, lambda: on_screen(dump(), "btn_suslikEnrolFingerprint"))[0].said
+    there = wait("the terminal asks to compare", 60, lambda: must("GET", "/setup").get("number"))
+    shot(STEP + "-number")
+    if there not in mine:
+        raise Missing(f"the same number in both, {there}", mine)
+    must("POST", "/setup/yes", {}, 120)
+    wait("the page for his name and zone", 90, lambda: on_screen(dump(), "btn_suslikOwnerSave"))
+
+
+def secure():
+    if not LEFT.get("no picture of the code"):
+        raise Missing("a black picture while the recovery code is on screen", "the picture shows the page")
+
+
+def owner():
+    if not on_screen(dump(), "btn_suslikOwnerSave"):
+        circles()
+        press("btn_suslikCirclesName")
+        raise Missing("the page for both, right after the set-up", "it had to be opened by hand")
+    field = [n for n in dump() if n.cls.endswith("EditText")][0]
+    type_in(field, "Alex")
+    press("btn_suslikOwnerPhoneZone")
+    press("btn_suslikOwnerSave")
+    sign("his name and zone")
+    circles()
+    for rid, want in (("btn_suslikCirclesName", "Alex"), ("btn_suslikCirclesHome", "Lisbon")):
+        n = find(rid, secs=40)
+        if want not in n.said:
+            raise Missing(f"\"{want}\" on Settings, Circles", n.said)
+
+
+def circle():
+    circles()
+    press("btn_suslikCirclesNew", secs=30)
+    dialog("Close friends")
+    sign("a new circle")
+    press("btn_suslikCirclesCircle", "Close friends", secs=30)
+    time.sleep(2)
+
+
+def may_ask():
+    p = press("btn_suslikCirclePreset", secs=30)
+    if not p.said.strip(". "):
+        print("::warning::a ready choice of what a circle may ask has no words on its row")
+    sign("what they can ask", sheet=True)
+    n = find("btn_suslikCircleIntent", "When I'm free", secs=30)
+    wait("free or busy allowed", 30, lambda: "Nothing" not in find("btn_suslikCircleIntent", "When I'm free").said)
+    return n.said
+
+
+def someone():
+    circles()
+    press("btn_suslikCirclesInvite", secs=30)
+    press("btn_suslikAskerNew")
+    dialog("Dana")
+    menu("Close friends")
+    sign("a new person")
+    wait("her page, with Invite", 30, lambda: on_screen(dump(), "btn_suslikAskerCircle"))
+
+
+def invite():
+    press("btn_suslikAskerCanAsk")
+    sign("an invitation")
+    press("btn_suslikAskerLink", secs=30)                           # copies it
+    press("btn_suslikAskerPreview")                                 # a field to paste it into; nothing is asked
+    time.sleep(1)
+    sh("input keyevent 279")
+    time.sleep(1)
+    got = [n.text for n in dump() if n.cls.endswith("EditText")]
+    back(), back()
+    url = secret(next((t for t in got if t.startswith("https://")), None))
+    if not url:
+        raise Missing("the copied link", "nothing to paste")
+    for v in urllib.parse.parse_qs(urllib.parse.urlsplit(url).fragment).values():
+        secret(v[0])
+    return url
+
+
+def accept():
+    o = must("POST", "/asker/accept", {"link": LEFT["invite"], "name": "Dana"}, 120)
+    if o.get("device") != "registered" or o.get("code"):
+        raise Missing("a new device with no code yet", f"{o.get('device')}, code {'there' if o.get('code') else 'not there'}")
+
+
+def device(state, secs=90):
+    """Dana's device row once it says [state]."""
+    end = time.time() + secs
+    while True:
+        person("Dana")
+        n = find("btn_suslikAskerDevice", secs=15)
+        if state in n.said:
+            return n
+        if time.time() > end:
+            raise Missing(f"her device says \"{state}\"", n.said)
+        time.sleep(4)
+
+
+def confirm():
+    n = device("New device")
+    tap(*n.at)
+    menu("Confirm device")
+    sign("a code for her device")
+    code = wait("the code on her page", 90, lambda: must("GET", "/asker?name=Dana").get("code"), 3)
+    secret(code)
+    n = device("ode")                                               # "Waiting for the code", "Code sent to them"
+    tap(*n.at)
+    menu("Type the code they read out")
+    dialog(code.replace(" ", ""))
+    sign("her device")
+    wait("her page says confirmed", 120, lambda: must("GET", "/asker?name=Dana").get("device") == "confirmed", 4)
+    device("Confirmed")
+
+
+def questions():
+    """Early: an answer takes 10 to 70 minutes."""
+    out = {}
+    for k in ("tomorrow", "after_tomorrow", "full", "other"):
+        o = must("POST", "/asker/ask", {"name": "Dana", "key": k}, 90)
+        out[k] = o["ask"], o["text"]
+    return out
+
+
+def calendars():
+    """Every question about his calendars on Asks, answered as its first button says."""
+    done, end = 0, time.time() + 45 * 60
+    while time.time() < end:
+        asks()
+        ns = dump()
+        row = None
+        for _ in range(6):
+            row = next((n for n in ns if n.id == "btn_suslikAsksQuestionChips" and n.y2 < H * 0.93 and chips(ns, n)), None)
+            if row or not on_screen(ns, "btn_suslikAsksQuestion") and done:
+                break
+            swipe(0.7, 0.4)
+            ns = dump()
+        if row:
+            c = chips(ns, row)
+            label = "Mine" if "Mine" in c else next(iter(c))
+            shot(f"{STEP}-{done + 1}")
+            tap(*c[label])
+            time.sleep(0.6)
+            sign(f"\"{label}\"")
+            done += 1
+            print(f"  [{at()}] answered \"{label}\"", flush=True)
+            continue
+        if done and "Mine" not in labels(ns):
+            return done
+        time.sleep(45)
+    raise Missing("questions about his calendars on Asks", f"{done} answered in 45 minutes")
+
+
+def card(text, top=0.2):
+    """The card with this question, its text near the top: (its nodes, its buttons)."""
+    n = find("btn_suslikAsksQuestionText", text[:24], secs=20)
+    if n.y1 > H * (top + 0.15):
+        swipe(min(0.85, n.y1 / H), max(0.15, min(0.85, n.y1 / H) - (n.y1 / H - top)), 900)
+    for _ in range(5):
+        ns = dump()
+        i = next((k for k, m in enumerate(ns) if m.id == "btn_suslikAsksQuestionText" and text[:24].lower() in m.said.lower()), None)
+        if i is None:
+            swipe(0.35, 0.5)
+            continue
+        rest = ns[i:]
+        stop = next((k for k, m in enumerate(rest[1:], 1) if m.id == "btn_suslikAsksCard"), len(rest))
+        head = [m for m in ns[:i] if m.id == "btn_suslikAsksCard"][-1:]
+        row = next((m for m in rest[:stop] if m.id == "btn_suslikAsksChips"), None)
+        if row and row.y2 < H * 0.95:
+            return head + rest[:stop], chips(ns, row)
+        swipe(0.6, 0.45)
+    return head + rest[:stop] if i is not None else [], {}
+
+
+def ready(text, button, secs):
+    """Waits until the card of this question offers the button."""
+    end = time.time() + secs
+    there = ""
+    while time.time() < end:
+        asks()
+        try:
+            ns, c = card(text)
+            if button in c:
+                return ns, c
+            there = " / ".join(mask(n.said) for n in ns if n.said and not n.said.startswith("chips|"))[:300] + " / buttons: " + ", ".join(c)
+        except Missing as e:
+            there = e.there
+        time.sleep(30)
+    raise Missing(f"a card \"{text}\" with {button}", there)
+
+
+def answer(key, secs=40 * 60):
+    _, text = LEFT["questions"][key]
+    ns, c = ready(text, "Send", secs)
+    shot(STEP + "-card")
+    tap(*c["Send"])
+    time.sleep(0.5)
+    sign("an answer")
+    return said(text, ("Will send", "Will go out", "Waiting for", "Sent"))
+
+
+def said(text, any_of, secs=90):
+    end = time.time() + secs
+    while True:
+        asks()
+        ns, _ = card(text)
+        line = " ".join(n.said for n in ns[:1])
+        if any(a in line for a in any_of):
+            return line
+        if time.time() > end:
+            raise Missing(" or ".join(any_of), line)
+        time.sleep(5)
+
+
+def undo():
+    _, text = LEFT["questions"]["after_tomorrow"]
+    answer("after_tomorrow")
+    ns, c = card(text)
+    if "Undo" not in c:
+        raise Missing("Undo before its time", ", ".join(c))
+    tap(*c["Undo"])
+    time.sleep(0.5)
+    sign("taking it back")
+    ready(text, "Send", 180)                                        # the card comes back, to be answered again
+
+
+def polite_no():
+    _, text = LEFT["questions"]["other"]
+    ns, c = ready(text, "More", 600)
+    tap(*c["More"])
+    menu("Send a polite no")
+    sign("a polite no", sheet=True)
+    return said(text, ("Will send", "Will go out", "Waiting for", "Sent"))
+
+
+def preview():
+    person("Dana")
+    press("btn_suslikAskerPreview")
+    dialog("Is Alex free tomorrow?")
+    sign("a question tried out")
+    b = wait("a drafted answer, and that nothing was sent", 120, lambda: [n for n in dump() if n.id == "btn_suslikAsksBody"], 3)
+    return b[0].said
+
+
+def stop_all():
+    circles()
+    press("btn_suslikCirclesStopAll", secs=30)
+    sign("Stop all")
+    circles()
+    n = find("btn_suslikCirclesStopped", secs=60)
+    if len(on_screen(dump(), "btn_suslikCirclesStopped")) != 1:
+        raise Missing("one row that says answers are stopped", "more than one")
+    return n.said
+
+
+def release_again():
+    circles()
+    row = find("btn_suslikCirclesStoppedChips", secs=60)
+    c = chips([], row)
+    if "Release again" not in c:
+        raise Missing("Release again", ", ".join(c))
+    tap(*c["Release again"])
+    time.sleep(0.5)
+    sign("releasing again")
+
+    def gone():
+        circles()
+        return not on_screen(dump(), "btn_suslikCirclesStopped") and on_screen(dump(), "btn_suslikCirclesNew")
+    wait("no stop on the page", 90, gone, 4)
+
+
+def approvers():
+    circles()
+    press("btn_suslikCirclesApprovers", secs=30)
+    time.sleep(2)
+
+
+def second_device():
+    code, o = call("POST", "/device", {}, 90)
+    if code == 404:
+        raise Missing("a second device on the server's side", "it has none")
+    if code != 200:
+        raise Missing("POST /device", str(code))
+    approvers()
+    had = len(on_screen(dump(), "btn_suslikApproversKey"))
+    press("btn_suslikApproversAdd")
+    menu("Type the code they read out")
+    dialog(secret(o["code"]).replace(" ", ""))
+    menu("Add a device", 30)
+    sign("a second device")
+    approvers()
+    wait("one device more", 60, lambda: len(on_screen(dump(), "btn_suslikApproversKey")) == had + 1, 4)
+    o = wait("the new device is told which set-up it joined", 60, lambda: (lambda d: d if d.get("pins") else None)(must("GET", "/device")), 3)
+    if o["state"] != "added" or o["pins"] != "good":
+        raise Missing("the second device added, with the right set-up's number", f"{o['state']}, {o['pins']}")
+    LEFT["its keys"] = o.get("audit_keys")
+    return had
+
+
+def remove_device():
+    approvers()
+    rows = [n for n in on_screen(dump(), "btn_suslikApproversKey") if "✓" not in n.said and "ecovery" not in n.said]
+    if not rows:
+        raise Missing("the second device's row", labels(dump()))
+    tap(*rows[-1].at)
+    menu("Remove device")
+    sign("removing it")
+    approvers()
+    wait("it is gone from the list", 60, lambda: len(on_screen(dump(), "btn_suslikApproversKey")) == LEFT["second device"], 4)
+    o = must("GET", "/device")
+    if o["state"] != "removed" or o.get("audit_keys") != LEFT["its keys"]:
+        raise Missing("removed, with no new key", f"{o['state']}, {LEFT['its keys']} keys before and {o.get('audit_keys')} after")
+
+
+def new_code():
+    approvers()
+    press("btn_suslikApproversRotate")
+    dialog(LEFT["recovery"])
+    n = wait("the new recovery code", 90, lambda: on_screen(dump(), "btn_suslikApproversCode"))[0]
+    words = secret(re.match(r"[A-Z2-7 ]+", n.said)[0].strip()).replace(" ", "")
+    if words == LEFT["recovery"]:
+        raise Missing("another code", "the same one")
+    tap(*n.at)
+    dialog(words)
+    wait("the new code is taken", 60, lambda: not on_screen(dump(), "btn_suslikApproversCode") and on_screen(dump(), "btn_suslikApproversRotate"), 3)
+    LEFT["recovery"] = words
+
+
+def arrived(keys, secs):
+    """Her page has an answer to each, and its own check takes it."""
+    ids = {LEFT["questions"][k][0]: k for k in keys}
+    end = time.time() + secs
+    while True:
+        seen = {x["ask"]: x for x in must("GET", "/asker/asks?name=Dana", timeout=90)["asks"] if x["ask"] in ids}
+        bad = [f"{ids[i]}: {x['verdict']}" for i, x in seen.items() if x.get("verdict")]
+        if bad:
+            raise Missing("answers her page takes", "; ".join(bad))
+        have = [ids[i] for i, x in seen.items() if x["page"].get("state") == "answered" and x.get("verdict") == ""]
+        if len(have) == len(keys):
+            return {ids[i]: x["page"]["answer"]["body"]["text"] for i, x in seen.items()}
+        if time.time() > end:
+            raise Missing("every answer on her page", f"{', '.join(have) or 'none'} of {', '.join(keys)}")
+        time.sleep(60)
+
+
+def main():
+    if MODE != "demo":
+        code, o = call("GET", "/status")
+        if code != 200:
+            print(f"::error::the server's other side does not answer: {code}")
+            return 1
+        threading.Thread(target=keep_up, daemon=True).start()
+    step("pair", "the link connects the app", pair)
+    if MODE == "pair":
+        return
+    if MODE == "demo":
+        link("suslik://demo-circles-ready")
+        for name, want, fn, needs in (
+            ("circle", "a new circle on the page", circle, ()), ("may ask", "its ready choice, read on a sheet and signed", may_ask, ("circle",)),
+            ("someone", "Dana in that circle", someone, ("circle",)), ("invite", "a link that is copied by a tap", invite, ("someone",)),
+            ("stop all", "one card that says so", stop_all, ()), ("release again", "the card gone", release_again, ("stop all",))):
+            step(name, want, fn, needs)
+        return
+    step("set-up", "the typed code, the recovery code typed back, the same number on both sides", set_up, ("pair",))
+    step("no picture", "the recovery code is in no screenshot", secure, ("set-up",))
+    step("owner", "his name and zone, signed, on Settings, Circles", owner, ("set-up",))
+    step("circle", "a new circle on the page", circle, ("set-up",))
+    step("may ask", "free or busy and plans, read on a sheet and signed", may_ask, ("circle",))
+    step("someone", "Dana in that circle", someone, ("circle",))
+    step("invite", "a link that is copied by a tap", invite, ("someone",))
+    step("accept", "her device there, with no code yet", accept, ("invite",))
+    step("confirm", "her code typed, her device confirmed", confirm, ("accept",))
+    step("questions", "four questions asked", questions, ("confirm",))
+    step("second device", "a second device that approves", second_device, ("set-up",))
+    step("remove device", "that device gone", remove_device, ("second device",))
+    step("new recovery code", "a new code, typed back", new_code, ("set-up",))
+    step("polite no", "a polite no, read on a sheet", polite_no, ("questions",))
+    step("calendars", "his calendars sorted on Asks", calendars, ("set-up",))
+    step("preview", "a drafted answer, nothing sent", preview, ("calendars", "confirm"))
+    step("send", "the answer about tomorrow on its way", lambda: answer("tomorrow"), ("questions", "calendars"))
+    step("undo", "an answer taken back, its card there again", undo, ("questions", "calendars"))
+    step("send three days", "the answer about three days on its way", lambda: answer("full"), ("questions", "calendars"))
+    step("stop all", "one card that says so", stop_all, ("set-up",))
+    step("release again", "the card gone", release_again, ("stop all",))
+    sent = [k for k, s in (("tomorrow", "send"), ("full", "send three days"), ("other", "polite no")) if s in LEFT]
+    if sent:
+        got = step("arrived", "every answer on her page, taken by its own check", lambda: arrived(sent, 75 * 60), ("questions",))
+        for k, t in (got or {}).items():
+            print(f"  {k}: {mask(t)}")
+
+
+try:
+    TOKEN = "" if MODE == "demo" else secret(open(os.path.join(PRIV, "token"), encoding="ascii").read().strip())
+    main()
+finally:
+    if MODE == "all":
+        print("the server told that this is over:", call("POST", "/done", {})[0])
+    print("\nTHE LIST")
+    for name, how, want, there in RESULTS:
+        print(f"{how:10} {name}: expected {want}" + (f"; there: {there}" if there else ""))
+    with open(os.path.join(OUT, "list.txt"), "w", encoding="utf-8") as f:
+        f.writelines(f"{how:10} {name}: expected {want}" + (f"; there: {there}" if there else "") + "\n" for name, how, want, there in RESULTS)
+sys.exit(0 if RESULTS and all(r[1] == "ok" for r in RESULTS) else 1)
