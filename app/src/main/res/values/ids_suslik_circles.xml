@@ -84,11 +84,14 @@
   <item name="btn_suslikCircleUrgent" type="id"/>
   <item name="btn_suslikEnrolCode" type="id"/>
   <item name="btn_suslikEnrolFingerprint" type="id"/>
+  <item name="btn_suslikEnrolMakeNew" type="id"/>
   <item name="btn_suslikEnrolNewDevice" type="id"/>
+  <item name="btn_suslikEnrolPaper" type="id"/>
   <item name="btn_suslikEnrolQr" type="id"/>
   <item name="btn_suslikEnrolRecover" type="id"/>
   <item name="btn_suslikEnrolScan" type="id"/>
   <item name="btn_suslikEnrolScanPins" type="id"/>
+  <item name="btn_suslikEnrolSend" type="id"/>
   <item name="btn_suslikEnrolTofu" type="id"/>
   <item name="btn_suslikEnrolTofuContinue" type="id"/>
   <item name="btn_suslikEnrolTofuTerminal" type="id"/>
