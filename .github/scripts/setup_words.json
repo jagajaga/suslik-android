@@ -50,7 +50,9 @@
    "ready.none": "No answers can go together right now. Each draft says why: look at them one at a time.",
    "stop.detail": "No answer goes out until you choose “Release again”.",
    "stop.on": "Stop all release is on",
-   "write.stuck": "Your server keeps failing on this change. The ones after it are waiting."
+   "write.stuck": "Your server keeps failing on this change. The ones after it are waiting.",
+   "genesis.compare": "Check that your terminal shows the same number",
+   "banner.revoked": "This device was removed. It can't approve any more."
   },
   "ru": {
    "circle.elsewhere": "{person}: в круге «{circle}». Изменить это можно на странице этого человека.",
@@ -101,7 +103,9 @@
    "ready.none": "Сейчас отправить ответы вместе нельзя. На каждом черновике написано почему: просмотрите их по одному.",
    "stop.detail": "Ни один ответ не уйдёт, пока вы не нажмёте «Отвечать снова».",
    "stop.on": "Все ответы остановлены",
-   "write.stuck": "Сервер не может обработать это изменение. Следующие ждут."
+   "write.stuck": "Сервер не может обработать это изменение. Следующие ждут.",
+   "genesis.compare": "Проверьте, что терминал показывает то же число",
+   "banner.revoked": "Это устройство удалено и больше не может подтверждать."
   }
  }
 }

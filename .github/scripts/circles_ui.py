@@ -3,6 +3,7 @@
 circles_ui.py <dump.xml> chip <label> [n]   the n-th (0) chip with this label (SusChipsView says where each is)
 circles_ui.py <dump.xml> row <text>         the first row whose text or description contains the text
 circles_ui.py <dump.xml> id <button1>       the view with this id
+circles_ui.py <dump.xml> field -            what the open field holds
 circles_ui.py <dump.xml> code -             the 26 characters of the code on screen
 circles_ui.py <dump.xml> has <text>         exit 0 when it is on screen
 """
@@ -36,6 +37,12 @@ if what == 'id':
     for n, x1, y1, x2, y2 in ns:
         if n.get('resource-id', '').endswith('/' + want):
             print((x1 + x2) // 2, (y1 + y2) // 2)
+            sys.exit(0)
+    sys.exit(1)
+if what == 'field':
+    for n, *_ in ns:
+        if n.get('class', '').endswith('EditText'):
+            print(n.get('text', ''))
             sys.exit(0)
     sys.exit(1)
 if what == 'code':
