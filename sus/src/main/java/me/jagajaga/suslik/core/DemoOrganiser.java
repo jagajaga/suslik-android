@@ -50,7 +50,7 @@ final class DemoOrganiser {
   static final String[][] LEVELS = {
     {"gentle", "Gentle", "Only chats that are clearly done; Suslik asks the model about the rest"},
     {"normal", "Normal", "Also feeds after a week unopened and chats that went quiet for their rhythm"},
-    {"aggressive", "Aggressive", "Feeds after 2 days unopened, one-offs after 5 days, fading chats soon"},
+    {"aggressive", "Aggressive", "Keeps only what you used in the last 7 days, pinned, kept, or waiting for you"},
   };
 
   /** One daily run: the chats it archived, in order. */
@@ -73,6 +73,16 @@ final class DemoOrganiser {
   private String level = "gentle";
   /** demo-tidy-empty: the next Tidy finds nothing. */
   private boolean lean;
+  /** demo-folders: the preview has a folder part too (captures and tests); tidied: the run that tidied them. */
+  private boolean folders;
+  private long foldersRun;
+  /** The folder part as the gateway words it: title, emoji, chats, yours, its title now, the folders merged into it. */
+  private static final Object[][] FOLDERS = {
+    {"Travel", "\uD83E\uDDF3", 24, false, "Trips", new String[] {"Golvik", "Flights and hotels"}},
+    {"Suppliers", "\uD83D\uDCE6", 11, false, "", new String[] {"Invoices"}},
+    {"Cabin", "\uD83C\uDFE1", 9, true, "", new String[0]},
+    {"Work", "\uD83D\uDCBC", 17, false, "", new String[] {"Meetings", "Follow-ups", "Quarterly planning"}},
+  };
   /** The preview's chats (chatId → reason), empty once approved. */
   private final Map<Long, String> preview = new LinkedHashMap<>();
   private final Map<Long, Long> lastOpened = new LinkedHashMap<>();
@@ -116,6 +126,8 @@ final class DemoOrganiser {
     codes.clear();
     references.clear();
     manual = false;
+    folders = false;
+    foldersRun = 0;
     long now = System.currentTimeMillis() / 1000L;
     for (Object[] p : PICKS) {
       long id = fb.chatIdByTitle((String) p[0]);
@@ -128,7 +140,7 @@ final class DemoOrganiser {
   synchronized String view () {
     try {
       JSONObject o = new JSONObject().put("enabled", enabled).put("approved", approved);
-      if (preview.isEmpty()) {
+      if (preview.isEmpty() && !folders) {
         o.put("preview", JSONObject.NULL);
       } else {
         JSONArray items = new JSONArray();
@@ -139,9 +151,10 @@ final class DemoOrganiser {
             .put("lastOpened", lastOpened.containsKey(e.getKey()) ? lastOpened.get(e.getKey()) : 0L));
         }
         int n = preview.size();
-        String title = "Archive " + n + (n == 1 ? " chat?" : " chats?");
+        String title = n == 0 ? "Tidy your folders?" : "Archive " + n + (n == 1 ? " chat?" : " chats?");
         o.put("preview", new JSONObject().put("count", n).put("items", items).put("manual", manual).put("title", title)
-          .put("text", manual ? title : "Suslik can archive " + n + (n == 1 ? " chat" : " chats") + " you haven't needed"));
+          .put("folders", folders ? folderPart() : JSONObject.NULL)
+          .put("text", n == 0 ? "Suslik can tidy your folders: " + FOLDERS_TEXT : manual ? title : "Suslik can archive " + n + (n == 1 ? " chat" : " chats") + " you haven't needed"));
       }
       o.put("level", level);
       JSONArray levels = new JSONArray();
@@ -157,8 +170,12 @@ final class DemoOrganiser {
       } else {
         o.put("archiving", JSONObject.NULL);
       }
-      if (left == null && last != null && !last.chats.isEmpty()) {
-        o.put("note", new JSONObject().put("run", last.id).put("at", last.at).put("count", last.chats.size()).put("text", noteText(last)));
+      if (left == null && last != null && last.chats.isEmpty() && last.id == foldersRun) {
+        o.put("note", new JSONObject().put("run", last.id).put("at", last.at).put("count", 0).put("kind", "folders").put("text", FOLDERS_DONE)
+          .put("detail", "Each chat is in one folder now."));
+      } else if (left == null && last != null && !last.chats.isEmpty()) {
+        o.put("note", new JSONObject().put("run", last.id).put("at", last.at).put("count", last.chats.size()).put("kind", "archived")
+          .put("text", noteText(last) + (last.id == foldersRun ? "; " + FOLDERS_DONE : "")).put("detail", "They're in Archive, each with the reason."));
       } else {
         o.put("note", JSONObject.NULL);
       }
@@ -173,6 +190,20 @@ final class DemoOrganiser {
     } catch (Exception e) {
       return "{\"enabled\":false}";
     }
+  }
+
+  private static final String FOLDERS_TEXT = "10 folders become 4", FOLDERS_DONE = "10 folders are now 4";
+
+  private static JSONObject folderPart () throws Exception {
+    JSONArray rows = new JSONArray();
+    for (int i = 0; i < FOLDERS.length; i++) {
+      Object[] f = FOLDERS[i];
+      JSONArray from = new JSONArray();
+      for (String t : (String[]) f[5]) from.put(new JSONObject().put("title", t).put("emoji", ""));
+      rows.put(new JSONObject().put("id", i + 1).put("title", f[0]).put("emoji", f[1]).put("chats", f[2]).put("yours", f[3]).put("was", f[4]).put("from", from));
+    }
+    return new JSONObject().put("before", 10).put("after", 4).put("moved", 41).put("closed", 2).put("text", FOLDERS_TEXT)
+      .put("detail", "Each chat goes in one folder, its best one; chats you filed stay. 2 open folder questions close.").put("rows", rows);
   }
 
   /** "Archived Golvik weather, Acme invoice #2291 + 2", as the gateway words it. */
@@ -195,7 +226,7 @@ final class DemoOrganiser {
     try {
       JSONObject body = json != null && !json.isEmpty() ? new JSONObject(json) : new JSONObject();
       if ("GET".equals(method) && path.equals(SusOrganiser.PATH)) return view();
-      if ("POST".equals(method) && path.equals(SusOrganiser.APPROVE)) return approve(body.optJSONArray("exclude"));
+      if ("POST".equals(method) && path.equals(SusOrganiser.APPROVE)) return approve(body.optJSONArray("exclude"), body.has("folders") ? body.getBoolean("folders") : null);
       if ("POST".equals(method) && path.equals(SusOrganiser.UNDO)) return undo(body);
       if ("POST".equals(method) && path.equals(SusOrganiser.TIDY)) return tidy();
       if ("PUT".equals(method) && path.equals(SusOrganiser.LEVEL)) {
@@ -209,6 +240,11 @@ final class DemoOrganiser {
         return "400";
       }
       if ("POST".equals(method) && path.equals(SusOrganiser.PATH + "/demo-reset")) return reset();
+      if ("POST".equals(method) && path.startsWith(SusOrganiser.PATH + "/demo-folders")) {
+        folders = true;
+        if (path.endsWith("-only")) preview.clear();
+        return changed();
+      }
       if ("POST".equals(method) && path.equals(SusOrganiser.PATH + "/demo-lean")) {
         lean = true;
         return view();
@@ -241,7 +277,7 @@ final class DemoOrganiser {
     return null;
   }
 
-  private String approve (JSONArray exclude) throws Exception {
+  private String approve (JSONArray exclude, Boolean tidyFolders) throws Exception {
     if (left != null && failed != null) { // Try again: the job carries on with the chats still to archive
       failed = null;
       failAfterFirst = false;
@@ -252,7 +288,7 @@ final class DemoOrganiser {
       return changed();
     }
     if (left != null) return view(); // pressed again while it runs: nothing new
-    if (preview.isEmpty()) return view();
+    if (preview.isEmpty() && !folders) return view();
     Set<Long> out = new LinkedHashSet<>();
     if (exclude != null) for (int i = 0; i < exclude.length(); i++) out.add(exclude.getLong(i));
     approved = true;
@@ -267,6 +303,15 @@ final class DemoOrganiser {
     jobCount = left.size();
     jobDone = 0;
     jobRun = new Run(nextRun++, System.currentTimeMillis() / 1000L);
+    if (tidyFolders != null) { // not said (an app that does not show them): they stay offered
+      if (tidyFolders && folders) foldersRun = jobRun.id;
+      folders = false;
+    }
+    if (left.isEmpty()) { // only the folders: done at once
+      left = null;
+      if (foldersRun == jobRun.id) last = jobRun;
+      return changed();
+    }
     final int gen = generation;
     Thread t = new Thread(() -> archiveInBackground(gen), "demo-organiser");
     t.setDaemon(true);
@@ -332,6 +377,8 @@ final class DemoOrganiser {
   }
 
   private String undo (JSONObject body) {
+    long run = body.optBoolean("job", false) ? (jobRun != null ? jobRun.id : 0) : body.optLong("run", 0);
+    if (run > 0 && run == foldersRun) foldersRun = 0; // the folders as they were
     if (body.optBoolean("job", false)) {
       // His last approval's run: stopped when it still archives, its chats back; never another run.
       if (jobRun == null) return "";

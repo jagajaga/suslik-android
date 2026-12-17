@@ -76,22 +76,29 @@ object SusChatOrganiser {
    * He pressed Archive (the review) or Try again (the pill after a failure): the chats leave the chat list for the
    * Archive and the chat list shows "Archiving n chats…" at once, and the call goes in the background; the server
    * answers at once (202) and archives them one by one. When the call fails, the chats and the view from before are
-   * put back (unless the server has said something newer) with a toast. [carryOn]: Try again.
+   * put back (unless the server has said something newer) with a toast. [carryOn]: Try again. [folders]: the preview's
+   * folder part, on or off (null: it had none); with no chat to archive, only that goes.
    */
   @JvmStatic
   @JvmOverloads
-  fun approve(c: ViewController<*>, exclude: List<Long>, n: Int, carryOn: Boolean = false) {
+  fun approve(c: ViewController<*>, exclude: List<Long>, n: Int, carryOn: Boolean = false, folders: Boolean? = null) {
     if (approving) return
     approving = true
     val before = view()
     val ids = SusOrganiser.archivingIds(before.offer(), exclude)
     val shown = SusOrganiser.approving(before, n)
     SusEngine.setOrganiser(shown)
-    android.util.Log.i("Suslik", "organiser: approve $n, exclude ${exclude.size}")
-    move(c, SusFunctions.OrganiserArchive(ids.toLongArray(), false, carryOn, SusOrganiser.APPROVE, SusOrganiser.approveBody(exclude))) { v ->
+    android.util.Log.i("Suslik", "organiser: approve $n, exclude ${exclude.size}, folders $folders")
+    val body = SusOrganiser.approveBody(exclude, folders)
+    val done: (SusOrganiser.View?) -> Unit = { v ->
       approving = false
       if (v == null && view() === shown) SusEngine.setOrganiser(before)
     }
+    if (n == 0) { // only the folders: no chat moves on screen
+      call(c, "POST", SusOrganiser.APPROVE, body, done)
+      return
+    }
+    move(c, SusFunctions.OrganiserArchive(ids.toLongArray(), false, carryOn, SusOrganiser.APPROVE, body), done)
   }
 
   /** The pill's Try again after the archiving stopped: the server carries on with the chats still to archive. */
@@ -105,7 +112,7 @@ object SusChatOrganiser {
   @JvmStatic
   fun openReview(c: ViewController<*>) {
     if (view().offer() == null) {
-      UI.showToast("Nothing to archive right now", Toast.LENGTH_SHORT)
+      UI.showToast("Nothing to tidy right now", Toast.LENGTH_SHORT)
       return
     }
     c.navigateTo(SusOrganiserController(c.context(), c.tdlib()))
@@ -143,14 +150,18 @@ object SusChatOrganiser {
   /** When he last pressed Archive (millis; 0: not since the app started) and how many chats it archives. */
   private var undoAt = 0L
   private var undoCount = 0
+  /** Whether it tidied his folders too. */
+  private var undoFolders = false
 
   /** The Undo line to show on the chat list now ("Archived 5 chats · Undo" for [SusOrganiser.UNDO_MS]), or null. */
   fun undoLabels(): List<String>? =
-    if (SusOrganiser.undoShows(undoAt, System.currentTimeMillis())) SusOrganiser.undoLabels(undoCount) else null
+    if (SusOrganiser.undoShows(undoAt, System.currentTimeMillis())) SusOrganiser.undoLabels(undoCount, undoFolders) else null
 
   /** Archive pressed on the review: the chat list shows "Archived 5 chats · Undo" for 10 s (it hides by itself). */
   @JvmStatic
-  fun showUndo(n: Int) {
+  @JvmOverloads
+  fun showUndo(n: Int, folders: Boolean = false) {
+    undoFolders = folders
     undoAt = System.currentTimeMillis()
     undoCount = n
     SusFolderSuggestionsBanner.refreshLive()
@@ -170,10 +181,11 @@ object SusChatOrganiser {
   @JvmStatic
   fun undoJob(c: ViewController<*>) {
     val n = undoCount
+    val folders = undoFolders
     hideUndo()
     android.util.Log.i("Suslik", "organiser: undo last approval ($n)")
     move(c, SusFunctions.OrganiserArchive(LongArray(0), true, false, SusOrganiser.UNDO, SusOrganiser.undoJobBody())) { v ->
-      if (v != null) UI.showToast(if (n == 1) "1 chat is back" else "$n chats are back", Toast.LENGTH_SHORT)
+      if (v != null) UI.showToast(SusOrganiser.backText(n, folders), Toast.LENGTH_SHORT)
     }
   }
 
@@ -191,7 +203,7 @@ object SusChatOrganiser {
   fun undoRun(c: ViewController<*>, note: SusOrganiser.Note) {
     android.util.Log.i("Suslik", "organiser: undo run ${note.run}")
     call(c, "POST", SusOrganiser.UNDO, SusOrganiser.undoRunBody(note.run)) { v ->
-      if (v != null) UI.showToast(if (note.count == 1) "1 chat is back" else "${note.count} chats are back", Toast.LENGTH_SHORT)
+      if (v != null) UI.showToast(SusOrganiser.backText(note), Toast.LENGTH_SHORT)
     }
   }
 

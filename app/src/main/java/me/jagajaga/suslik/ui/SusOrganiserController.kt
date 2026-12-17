@@ -16,7 +16,10 @@ import me.jagajaga.suslik.core.SusOrganiser
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.SusList
 import me.jagajaga.suslik.settings.addCard
+import me.jagajaga.suslik.settings.addHeader
+import me.jagajaga.suslik.settings.addNote
 import org.thunderdog.challegram.R
+import org.thunderdog.challegram.component.base.SettingView
 import org.thunderdog.challegram.component.base.TogglerView
 import org.thunderdog.challegram.loader.ImageFile
 import org.thunderdog.challegram.support.RippleSupport
@@ -37,15 +40,22 @@ import org.thunderdog.challegram.widget.BetterChatView
  * chat he keeps to look things up) with a Keep switch, all off. "Archive 5" counts the chats not kept, live; it sends
  * the kept ones as exclude (they become Keep visible), closes at once (the chat list's pill follows the archiving) and
  * the chat list says "Archived 5 chats · Undo" for 10 s. "Not now" hides the chat list's pill until the preview changes.
+ * When the preview would change his folders too, they come first: a "Tidy folders" switch, on, with what it does, and
+ * each folder as it would be; the button then says both, and one Undo takes both back.
  */
 // feature: chats.organiser
 class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikOrganiser
-  override fun getName(): CharSequence = preview().let { p -> SusOrganiser.reviewTitle(p, keeps.archiving(p)) }
+  override fun getName(): CharSequence = preview().let { p -> SusOrganiser.reviewTitle(p, keeps.archiving(p), tidies(p)) }
 
   /** The Keep switches (all off at first: every chat is archived unless he keeps it). */
   private val keeps = SusOrganiser.Keeps()
   private var sending = false
+  /** The folder part's switch. */
+  private var foldersOn = true
+
+  /** Whether the button tidies his folders: the preview has that part and it is on. */
+  private fun tidies(p: SusOrganiser.Preview?): Boolean = p?.folders != null && foldersOn
 
   private fun preview(): SusOrganiser.Preview? = SusChatOrganiser.view().offer()
 
@@ -61,26 +71,60 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
     val p = preview()
     if (p == null) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-      add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, "Nothing to archive right now", false))
+      add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, "Nothing to tidy right now", false))
       return@buildList
     }
     keeps.retain(p)
+    p.folders?.let { f ->
+      addHeader("Folders")
+      val folders = ArrayList<ListItem>()
+      folders.add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_suslikOrganiserFolders, 0, "Tidy folders", false).setData(f))
+      if (foldersOn) for (r in f.rows) folders.add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikOrganiserFolder, 0, r.name(), false).setData(r))
+      addCard(folders)
+      if (f.detail.isNotEmpty()) addNote(f.detail)
+    }
+    if (p.items.isEmpty()) {
+      addCard(buttons())
+      addNote("Undo on the chat list puts your folders back as they were.")
+      return@buildList
+    }
     val head = if (p.manual) "Riskiest first. Switch on Keep for a chat you still need." else p.text.ifEmpty { "Suslik can archive these chats" }
     add(ListItem(ListItem.TYPE_HEADER_MULTILINE, 0, 0, head, false).setTextColorId(ColorId.textNeutral))
     val rows = ArrayList<ListItem>()
     for (it in p.items) rows.add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikOrganiserRow).setData(it))
-    rows.add(archiveRow(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikOrganiserArchive, R.drawable.baseline_archive_24, "", false)))
-    rows.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikOrganiserNotNow, R.drawable.baseline_close_24, "Not now", false))
+    rows.addAll(buttons())
     addCard(rows)
     add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0,
       "Archived chats stay in the Archive with the reason, and come back when something new arrives for you. Chats you keep stay where they are.", false))
   }
 
+  /** The review's actions, under what they are about. */
+  private fun buttons(): List<ListItem> = listOf(
+    archiveRow(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikOrganiserArchive,
+      if (preview()?.items?.isEmpty() == true) R.drawable.baseline_folder_24 else R.drawable.baseline_archive_24, "", false)),
+    ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikOrganiserNotNow, R.drawable.baseline_close_24, "Not now", false))
+
+  /** The folder part's rows: the switch with "19 folders become 8", then each folder with what goes in it. */
+  override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
+    when (val d = item.data) {
+      is SusOrganiser.Folders -> {
+        view.setName(item.string)
+        view.setData(d.text.replaceFirstChar { c -> c.uppercaseChar() })
+        view.toggler?.setRadioEnabled(foldersOn, isUpdate)
+      }
+      is SusOrganiser.Folder -> {
+        view.setName(d.name())
+        view.setData(d.line())
+      }
+    }
+  }
+
   /** "Archive 5", in the accent while a chat is not kept (else grey: a tap says why). */
   private fun archiveRow(item: ListItem): ListItem {
-    val n = keeps.archiving(preview())
-    item.setString(SusOrganiser.archiveButton(n))
-    item.setTextColorId(if (n > 0) ColorId.textNeutral else ColorId.textLight)
+    val p = preview()
+    val n = keeps.archiving(p)
+    item.setString(SusOrganiser.archiveButton(n, tidies(p)))
+    item.setTextColorId(if (n > 0 || tidies(p)) ColorId.textNeutral else ColorId.textLight)
     return item
   }
 
@@ -170,6 +214,13 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
 
   override fun onClick(v: View) {
     val item = v.tag as? ListItem ?: return
+    if (item.id == R.id.btn_suslikOrganiserFolders) {
+      foldersOn = adapter.toggleView(v)
+      rebuild() // its folders come and go with it, and the button says whether it tidies them
+      retitle()
+      logRows()
+      return
+    }
     when (item.id) {
       R.id.btn_suslikOrganiserRow -> {
         val it = item.data as? SusOrganiser.Item ?: return
@@ -202,16 +253,17 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
   private fun archive() {
     val p = preview() ?: return
     val n = keeps.archiving(p)
-    if (n == 0) {
-      UI.showToast("Every chat is kept: switch Keep off for one to archive it", Toast.LENGTH_SHORT)
+    val folders = tidies(p)
+    if (n == 0 && !folders) {
+      UI.showToast(if (p.items.isEmpty()) "Switch on Tidy folders, or press Not now" else "Every chat is kept: switch Keep off for one to archive it", Toast.LENGTH_SHORT)
       return
     }
     if (sending) return
     sending = true
     val exclude = keeps.exclude(p)
-    android.util.Log.i("Suslik", "organiser review: archive $n, exclude ${exclude.size}")
-    SusChatOrganiser.approve(this, exclude, n)
-    SusChatOrganiser.showUndo(n)
+    android.util.Log.i("Suslik", "organiser review: archive $n, exclude ${exclude.size}, folders $folders")
+    SusChatOrganiser.approve(this, exclude, n, folders = if (p.folders != null) folders else null)
+    SusChatOrganiser.showUndo(n, folders)
     navigateBack()
   }
 
@@ -248,6 +300,7 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
         v.getLocationOnScreen(at)
         val what = when (item.id) {
           R.id.btn_suslikOrganiserRow -> (item.data as? SusOrganiser.Item)?.let { "chat|${it.title}|${if (keeps.keeps(it.chatId)) "keep" else "archive"}" }
+          R.id.btn_suslikOrganiserFolders -> "folders|${if (foldersOn) "on" else "off"}"
           R.id.btn_suslikOrganiserArchive -> "archive|${item.string}"
           R.id.btn_suslikOrganiserNotNow -> "notnow"
           else -> null
