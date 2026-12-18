@@ -74,6 +74,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     add(row(R.id.btn_suslikPasskeys, R.drawable.baseline_vpn_key_24, str(SusStrings.PASSKEYS)))
     add(ListItem(ListItem.TYPE_SEPARATOR))
     add(row(R.id.btn_suslikDevices, R.drawable.baseline_devices_other_24, str(SusStrings.DEVICES_SHORT)))
+    // feature: settings.time_zone
     if (timeZone != null) {
       add(ListItem(ListItem.TYPE_SEPARATOR))
       add(row(R.id.btn_suslikTimeZone, R.drawable.baseline_public_24, SusTimeZone.TITLE))
