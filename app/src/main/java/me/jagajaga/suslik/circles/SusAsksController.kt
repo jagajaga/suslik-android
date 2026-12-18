@@ -306,6 +306,15 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     return true
   }
 
+  /** The demo captures (demo-circles-open-firstCard-in-reasons): the first card at the top of the list, under the digest. */
+  fun demoScrollToFirstCard(): Boolean {
+    if (!ready) return false
+    val i = adapter.items.indexOfFirst { item -> ((item.data as? SusMemoryRows.Info)?.payload ?: (item.data as? Tile)?.payload) is AskCard }
+    if (i < 0) return false
+    (getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.scrollToPositionWithOffset(i, org.thunderdog.challegram.tool.Screen.dp(12f))
+    return true
+  }
+
   /** The demo captures (demo-circles-open-heldMore-in-hold): More of the first card held with its person. */
   fun demoMoreHeld(): Boolean {
     if (!ready) return false

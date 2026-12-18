@@ -198,6 +198,15 @@ object SusDemoLinks {
         }
         // Settings ▸ Devices: every signed-in device with when it was added and last seen
         "devices" -> me.jagajaga.suslik.settings.SusDevicesController(activity, tdlib)
+        // Asks scrolled to its first card (the "reasons" state's: Tomas' four days the day signer found none for)
+        "firstCard" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib).also { c ->
+          var tries = 0
+          fun scroll() {
+            if (c.isDestroyed || gen != circlesGen) return
+            if (!c.demoScrollToFirstCard() && ++tries < 20) org.thunderdog.challegram.tool.UI.post({ scroll() }, 300)
+          }
+          org.thunderdog.challegram.tool.UI.post({ scroll() }, 1000)
+        }
         // a card held with its person, its More open: Release hold first
         "heldMore" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib).also { c ->
           var tries = 0

@@ -200,6 +200,7 @@ public class DemoWorldTest {
     long now = System.currentTimeMillis();
     assertEquals(Collections.singletonList(Proto.keyId(DemoCircles.pub("tablet"))), Chains.removedByRecovery(log.state(), now));
     assertEquals(CircleLog.DeviceState.APPROVER, log.deviceState(Proto.keyId(DemoCircles.devicePub()), now));
+    assertEquals("the line names it", "Tablet", log.approverName(Proto.keyId(DemoCircles.pub("tablet"))));
   }
 
   @Test public void aPhoneThatWasRemovedIsNoApprover () throws Exception {

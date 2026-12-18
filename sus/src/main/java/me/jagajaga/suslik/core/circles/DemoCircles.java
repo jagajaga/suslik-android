@@ -762,8 +762,11 @@ public final class DemoCircles {
     String agree = Seal.pub(scalar("tablet-agree"));
     sign(l3(AuditKeys.add(log(), pub("tablet"), agree, deviceSeeds).leaf), null);
     agreeFiles.put(AuditKeys.agreeSha(agree), agree);
+    String tablet = Proto.keyId(pub("tablet"));
+    Map<String, String> rows = new LinkedHashMap<>();
+    sign(l3(Circles.change(log(), "changes", "approver.name", "approver:" + tablet, m("key", tablet, "name_sha", row(rows, own("Tablet", "Планшет"))))), rows);
     byte[] fresh = Proto.random(32);
-    Map<String, Object> leaf = AuditKeys.revoke(log(), Proto.keyId(pub("tablet")), java.util.Collections.singletonMap(Proto.keyId(devicePub()), Seal.pub(deviceAgreeSeed())), deviceSeeds, fresh, System.currentTimeMillis()).leaf;
+    Map<String, Object> leaf = AuditKeys.revoke(log(), tablet, java.util.Collections.singletonMap(Proto.keyId(devicePub()), Seal.pub(deviceAgreeSeed())), deviceSeeds, fresh, System.currentTimeMillis()).leaf;
     deviceSeeds.add(fresh);
     Proto.Prepared p = Circles.prepare(log(), "approver.revoke", Proto.keyId(pub("recovery")), ++ctr, l3(leaf));
     append(p.signed(Proto.unb64u(Proto.signRaw(key("recovery"), p.message))));
