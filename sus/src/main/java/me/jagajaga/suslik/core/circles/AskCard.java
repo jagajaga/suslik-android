@@ -26,8 +26,22 @@ import java.util.Set;
  */
 public final class AskCard {
   public static final Set<String> QUOTE_INTENTS = Proto.set("recommendation", "preference", "status");
-  /** Intents whose answer reads the day table: the flag statement must say "no flag" for them. */
-  public static final Set<String> DAY_INTENTS = Proto.set("availability", "plans", "meeting_request");
+  /** Intents whose answer tells something about days: each of those needs the day signer's statement ({@link #days}). */
+  public static final Set<String> DAY_INTENTS = Proto.set("availability", "plans", "meeting_request", "whereabouts");
+
+  /** What the day signer's signed statement says of the days a draft tells. */
+  public enum Days {
+    /** It tells no days (a quote, a polite no, his own words). */
+    NONE,
+    /** Nothing on them is hidden. */
+    CLEAR,
+    /** Something on them is: the draft goes alone, under its warning, signed `flagged: true`. */
+    WARNED,
+    /** No statement over all of them yet: the draft cannot be sent. */
+    CHECKING,
+    /** The statement has run out and a new one is on its way: the same. */
+    CHECKED_AGAIN
+  }
 
   /** Why a card is refused (shown as card.failed, never with the card's own words). */
   public enum Failure { NONE, UPDATE, CARD_SIGNATURE, QUESTION, ASSERTION, PARSE, FLAG, RECEIPT, NO_LOG }
@@ -116,9 +130,9 @@ public final class AskCard {
     return v.get("obj") instanceof Map && "held".equals(map(v.get("obj")).get("class"));
   }
 
-  /** The Send chip: an open, verified card whose body answers every part, and not held (nor its asker suspended). */
-  public boolean sendableInOneTap () {
-    if (!ok() || !"open".equals(state()) || !hasBody() || held() || "suspended".equals(readyCode)) return false;
+  /** The Send chip: an open, verified card whose body answers every part, its days checked, and not held (nor its asker suspended). */
+  public boolean sendableInOneTap (long nowMs) {
+    if (!ok() || !open() || !hasBody() || held() || "suspended".equals(readyCode) || !daysChecked(nowMs)) return false;
     for (Map<String, Object> p : parts()) if (!"draft".equals(p.get("status"))) return false;
     return true;
   }
@@ -149,9 +163,106 @@ public final class AskCard {
     return card.get("widen") instanceof Map ? map(card.get("widen")) : null;
   }
 
-  public boolean blocking () {
-    for (Map<String, Object> r : risks()) if (Boolean.TRUE.equals(r.get("blocking"))) return true;
+  /**
+   * What the day signer says of the days this card's draft tells, at [nowMs]. Only its own statement counts, never
+   * desk-core's `risk`: one that does not cover every told day, or has run out, is none.
+   */
+  public Days days (long nowMs) {
+    String from = null, to = null;
+    for (Map<String, Object> p : parts()) {
+      Map<String, Object> r = map(p.get("range"));
+      if (!"draft".equals(p.get("status")) || !DAY_INTENTS.contains(str(p, "intent")) || r.isEmpty()) continue;
+      if (from == null || str(r, "from").compareTo(from) < 0) from = str(r, "from");
+      if (to == null || str(r, "to").compareTo(to) > 0) to = str(r, "to");
+    }
+    if (from == null) return Days.NONE;
+    Map<String, Object> f = statement();
+    if (!flagVerified || from.isEmpty() || str(f, "from").isEmpty() || str(f, "from").compareTo(from) > 0 || str(f, "to").compareTo(to) < 0
+      || !(f.get("flag") instanceof Boolean) || !(f.get("not_after") instanceof Long)) return Days.CHECKING;
+    if ((Long) f.get("not_after") <= nowMs) return Days.CHECKED_AGAIN;
+    return Boolean.TRUE.equals(f.get("flag")) ? Days.WARNED : Days.CLEAR;
+  }
+
+  /** Whether the draft's days allow it to be sent at all (alone, when they carry a warning). */
+  public boolean daysChecked (long nowMs) {
+    Days d = days(nowMs);
+    return d != Days.CHECKING && d != Days.CHECKED_AGAIN;
+  }
+
+  /** When the statement this card stands on runs out, or 0 when none does: the page looks again then. */
+  public long daysUntil (long nowMs) {
+    Days d = days(nowMs);
+    return d == Days.CLEAR || d == Days.WARNED ? (Long) statement().get("not_after") : 0;
+  }
+
+  /** The first and the last day the statement warns about, when it does. */
+  public String[] warnedDays (long nowMs) {
+    return days(nowMs) == Days.WARNED ? new String[] {str(statement(), "from"), str(statement(), "to")} : null;
+  }
+
+  private Map<String, Object> statement () {
+    return map(map(card.get("flag")).get("obj"));
+  }
+
+  private boolean risk (String code) {
+    for (Map<String, Object> r : risks()) if (code.equals(r.get("code"))) return true;
     return false;
+  }
+
+  /**
+   * Whether he still has to answer: an open ask, also one whose answer he took back or that came back unsent
+   * (`decided` says so, and the ask is open again). Only one on its way, waiting to go, or gone is answered.
+   */
+  public boolean open () {
+    return "open".equals(state()) && !answered(item.get("decided"));
+  }
+
+  /**
+   * Whether it may go in one batch ("Send N ready"): open, ready, its days still checked, its check not held. One whose
+   * days carry a warning was never ready.
+   */
+  public boolean goesTogether (long nowMs) {
+    return ok() && open() && ready && !held() && daysChecked(nowMs);
+  }
+
+  /** Nobody read it: it came over budget or under a hold, and is read and drafted only once the owner lets it through. */
+  private boolean heldUnread () {
+    return parts().isEmpty() && ("hold".equals(str(card, "ready_reason")) || "over_budget".equals(str(card, "ready_reason")));
+  }
+
+  /** Whether "Release hold" lets this question through: its person is on hold, or it was never read for being over budget. */
+  public boolean holdToRelease () {
+    if (!open()) return false;
+    if (heldUnread() || "hold".equals(str(card, "ready_reason"))) return true;
+    for (Map<String, Object> p : parts()) if ("hold".equals(p.get("reason"))) return true;
+    return false;
+  }
+
+  /** An answer is on its way, waits to go, or has gone. */
+  public boolean answered () {
+    return answered(item.get("decided"));
+  }
+
+  /**
+   * Whether [other], the same ask's card drafted again, has what he read here: the same question from the same asker (the
+   * ask's id alone is only what the server says it is), the same text in both languages, the same parts and the same warning. Then nothing he does needs a second look, and only what he signs names the newer card.
+   */
+  public boolean sameDraft (AskCard other, long nowMs) {
+    return ok() && other.ok() && question().get("ask_sha256").equals(other.question().get("ask_sha256")) && to().equals(other.to())
+      && hasBody() == other.hasBody() && (!hasBody() || bodyText().equals(other.bodyText()) && String.valueOf(preview()).equals(String.valueOf(other.preview())))
+      && said(parts()).equals(said(other.parts())) && days(nowMs) == other.days(nowMs) && Arrays.equals(warnedDays(nowMs), other.warnedDays(nowMs));
+  }
+
+  private static List<Object> said (List<Map<String, Object>> parts) {
+    List<Object> out = new ArrayList<>();
+    for (Map<String, Object> p : parts) for (String k : new String[] {"n", "intent", "status", "reason", "range", "slot"}) out.add(p.get(k));
+    return out;
+  }
+
+  static final Set<String> ANSWERED = Proto.set("queued", "undoing", "suspended", "sent");
+
+  static boolean answered (Object decided) {
+    return decided instanceof Map && ANSWERED.contains(str(map(decided), "state"));
   }
 
   /** The translations desk-llm-proxy signed (machine output, shown inside the "someone else's words" component). */
@@ -165,9 +276,9 @@ public final class AskCard {
     return out;
   }
 
-  /** "No AI reads this": the card has no parse, and the owner picks the intent himself (a parse.substitute leaf). */
+  /** "No AI reads this", as the asker chose: a card without a parse alone may only not be read yet. */
   public boolean noAi () {
-    return card.get("parse") == null;
+    return ownerOnly();
   }
 
   static String str (Map<String, Object> m, String k) {
@@ -215,7 +326,7 @@ public final class AskCard {
     }
     AskCard c = new AskCard(item, card, sha);
     c.check(signed, log, keys, nowMs);
-    if (c.ok()) c.workOutReady(log, today);
+    if (c.ok()) c.workOutReady(log, today, nowMs);
     return c;
   }
 
@@ -333,15 +444,20 @@ public final class AskCard {
   // ------------------------------------------------------------------------------------------ ready (§8.4, §15.2)
 
   @SuppressWarnings("unchecked")
-  private void workOutReady (CircleLog log, String today) {
+  private void workOutReady (CircleLog log, String today, long nowMs) {
     ready = false;
-    if (!"open".equals(state())) {
+    if (!open()) {
       readyCode = "no_draft";
       return;
     }
     // a suspended asker still asks, but its answers wait until the owner lifts it: held, the way a hold is
     if (suspended(log)) {
       readyCode = "suspended";
+      return;
+    }
+    // a question that came while its person is on hold, or over budget, is never read: no part says it, only the card does
+    if (heldUnread() || "hold".equals(str(card, "ready_reason"))) {
+      readyCode = str(card, "ready_reason");
       return;
     }
     if (held()) {
@@ -362,6 +478,11 @@ public final class AskCard {
     }
     boolean allDraft = !parts.isEmpty() && hasBody() && "template".equals(body().get("kind"));
     for (Map<String, Object> p : parts) if (!"draft".equals(p.get("status"))) allDraft = false;
+    if (card.get("parse") == null && ("unread".equals(str(card, "ready_reason")) || "unreadable".equals(str(card, "ready_reason")))) {
+      // the model was out of reach: asked again by itself, or not any more
+      readyCode = str(card, "ready_reason");
+      return;
+    }
     if (!allDraft) {
       readyCode = "no_draft";
       return;
@@ -374,7 +495,6 @@ public final class AskCard {
     List<Object> parsed = Collections.emptyList();
     Object pp = map(map(map(card.get("parse")).get("obj")).get("parse")).get("asks");
     if (pp instanceof List) parsed = (List<Object>) pp;
-    boolean dayIntent = false;
     for (Map<String, Object> p : parts) {
       long n = p.get("n") instanceof Long ? (Long) p.get("n") : -1;   // 0-based (suslik docs/API.md)
       if (n < 0 || n >= parsed.size()) {
@@ -386,11 +506,12 @@ public final class AskCard {
         readyCode = "no_draft";
         return;
       }
-      if (DAY_INTENTS.contains(str(p, "intent"))) dayIntent = true;
     }
-    if (blocking() || (dayIntent && !(flagVerified && Boolean.FALSE.equals(map(map(card.get("flag")).get("obj")).get("flag"))))) {
-      readyCode = "blocking";
-      return;
+    switch (days(nowMs)) {
+      case CHECKING: readyCode = "checking"; return;
+      case CHECKED_AGAIN: readyCode = "checked_again"; return;
+      case WARNED: readyCode = "blocking"; return;
+      default: break;
     }
     for (Map<String, Object> p : parts) {
       Map<String, Object> r = map(p.get("range"));
@@ -400,7 +521,8 @@ public final class AskCard {
       }
     }
     if (!receiptVerified) {
-      readyCode = "first_ask";
+      // no signed receipt says an answer of his ever reached her: the card's own risk says whether it is the first
+      readyCode = risk("first_ask") ? "first_ask" : "blocking";
       return;
     }
     if (!deviceConfirmed) {
@@ -445,9 +567,9 @@ public final class AskCard {
     return ok() && "first_ask".equals(readyCode);
   }
 
-  /** A card whose blocking flag fired is always signed alone (§8.4). */
-  public boolean signsAlone () {
-    return blocking();
+  /** A card whose days carry a warning is always signed alone (§8.4). */
+  public boolean signsAlone (long nowMs) {
+    return days(nowMs) == Days.WARNED;
   }
 
   // ------------------------------------------------------------------------------------------ the decision leaves
@@ -589,7 +711,10 @@ public final class AskCard {
   }
 
   /** The page leaf and the sender leaf of this card's decision (two leaves per decision). */
-  public List<Map<String, Object>> leaves (Send s, String headsApprovers) {
+  public List<Map<String, Object>> leaves (Send s, String headsApprovers, long nowMs) {
+    // his own words and a polite no tell nothing of the draft's days
+    Days days = "template".equals(s.kind) ? days(nowMs) : Days.NONE;
+    if (days == Days.CHECKING || days == Days.CHECKED_AGAIN) throw new ProtoException("days_unchecked: nothing signed says these days may be told");
     String[] texts = texts(s);
     String bodyText = texts[0], previewText = texts[1];
     String bodySha = bodySha(bodyText);
@@ -615,7 +740,7 @@ public final class AskCard {
       if (s.second) sender.put("second", true);
     }
     if (s.parts != null) sender.put("parts", s.parts);
-    if (blocking()) sender.put("flagged", true);
+    if (days == Days.WARNED) sender.put("flagged", true);
     if (s.widenLeaf != null) {
       checkWiden(s.widenLeaf);
       sender.put("widen", Proto.hex(Proto.leafHash(s.widenLeaf)));
@@ -721,12 +846,12 @@ public final class AskCard {
       this.detail = detail;
     }
 
-    /** Opens [verdict]'s sealed detail with the audit seed; the detail is null when it does not open. */
-    public static Held open (Map<String, Object> verdict, byte[] auditSeed) {
+    /** Opens [verdict]'s sealed detail with the audit seeds; the detail is null when it does not open. */
+    public static Held open (Map<String, Object> verdict, List<byte[]> auditSeeds) {
       Map<String, Object> d = null;
-      if (auditSeed != null && verdict.get("detail") instanceof String) {
+      if (verdict.get("detail") instanceof String) {
         try {
-          d = Dcbor.map(Dcbor.decode(Seal.open(auditSeed, "verdict", (String) verdict.get("detail"))), "a verdict's detail");
+          d = Dcbor.map(Dcbor.decode(Seal.openAny(auditSeeds, "verdict", (String) verdict.get("detail"))), "a verdict's detail");
         } catch (RuntimeException e) {
           d = null;
         }
@@ -749,15 +874,20 @@ public final class AskCard {
       return detail != null && (detail.get("hidden") instanceof Long && (Long) detail.get("hidden") > 0 || Boolean.TRUE.equals(detail.get("hidden")));
     }
 
+    /** Whether there is a reason he can read here: without one nothing confirms it. */
+    public boolean readable () {
+      return !names().isEmpty() || !contours().isEmpty() || hidden();
+    }
+
     private static List<String> strings (List<Object> l) {
       List<String> out = new ArrayList<>();
       for (Object o : l) if (o instanceof String) out.add((String) o);
       return out;
     }
 
-    /** The held reason is on screen. */
+    /** The held reason is on screen, when there is one to show. */
     public void shown () {
-      shown = true;
+      shown = readable();
     }
 
     public boolean wasShown () {

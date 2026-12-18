@@ -9,6 +9,8 @@ import me.jagajaga.suslik.cache.SusCache
 import me.jagajaga.suslik.core.GatewayError
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.core.circles.AskCard
+import me.jagajaga.suslik.core.circles.AskerHosts
+import me.jagajaga.suslik.core.circles.AuditKeys
 import me.jagajaga.suslik.core.circles.Chains
 import me.jagajaga.suslik.core.circles.CircleLog
 import me.jagajaga.suslik.core.circles.CircleWords
@@ -16,6 +18,7 @@ import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.Digest
 import me.jagajaga.suslik.core.circles.Outbox
 import me.jagajaga.suslik.core.circles.Proto
+import me.jagajaga.suslik.core.circles.SignedAnswers
 import me.jagajaga.suslik.core.circles.Signing
 import me.jagajaga.suslik.settings.SusDemo
 import okhttp3.MediaType.Companion.toMediaType
@@ -46,6 +49,9 @@ object SusCirclesStore {
   private var log: CircleLog? = null
   /** The chains that went behind what this device saw at the last refresh (heads.behind), empty when none. */
   var behind: List<String> = emptyList()
+
+  /** The server's parts that are not where this phone is, at the last refresh ([me.jagajaga.suslik.core.circles.Readers]). */
+  var readers: List<me.jagajaga.suslik.core.circles.Readers.Problem> = emptyList()
     private set
   /** The last replay failed: nothing is decided until it verifies (card.failed's words on every card). */
   var logFailure: String? = null
@@ -88,16 +94,27 @@ object SusCirclesStore {
   fun pinned(c: Context): String? = if (SusDemo.isActive) me.jagajaga.suslik.core.circles.DemoCircles.fingerprint() else prefs(c).getString("pinned", null)
 
   fun pin(c: Context, fingerprint: String) {
-    prefs(c).edit().putString("pinned", fingerprint).commit()
+    prefs(c).edit().putString("pinned", fingerprint).remove("keys_read").remove("agree_pubs").commit()
     log = null
     SusCache.forget(LOG_KEY)
   }
 
-  /** The asker host from the last state or askers answer (origin and RP ID of every assertion). */
-  fun host(c: Context): String? = if (SusDemo.isActive) me.jagajaga.suslik.core.circles.DemoCircles.HOST else prefs(c).getString("host", null)
+  /**
+   * The asker hosts the state and askers answers named, first learned first ([AskerHosts]): every narrowing goes to each,
+   * and only the first says the page has it.
+   */
+  fun hosts(c: Context): List<String> = if (SusDemo.isActive) listOf(me.jagajaga.suslik.core.circles.DemoCircles.HOST)
+    else AskerHosts.known(prefs(c).getString("host", null), prefs(c).getString("hosts", null))
 
+  /** The first asker host learned (origin and RP ID of every assertion, the host of every invitation link). */
+  fun host(c: Context): String? = hosts(c).firstOrNull()
+
+  /** A host the gateway names: added after those learned before it, never in the first one's place. */
   fun keepHost(c: Context, host: String?) {
-    if (!host.isNullOrEmpty()) prefs(c).edit().putString("host", host).apply()
+    if (SusDemo.isActive) return
+    val known = hosts(c)
+    val now = AskerHosts.learn(known, host)
+    if (now !== known) prefs(c).edit().putString("host", now.first()).putString("hosts", now.drop(1).joinToString("\n")).apply()
   }
 
   /** Whether this server has circles (the last state answer was not a 404): the Asks row and Settings ▸ Circles show. */
@@ -253,7 +270,16 @@ object SusCirclesStore {
         }
         // this device's approver state (suspended while a recovery removes it), for what it may sign
         send(tdlib, "GET", Circles.APPROVERS, null, null) { a, _ -> a?.let { runCatching { keepApprovers(c, JSONObject(it)) } } }
-        done(true)
+        // whether every part of the server has what this phone verified: at every refresh, not only after a change of his
+        send(tdlib, "GET", Circles.STATE, null, null) { s, _ ->
+          val now = s?.let { runCatching { me.jagajaga.suslik.core.circles.Readers.problems(l, JSONObject(it), System.currentTimeMillis()) }.getOrNull() } ?: return@send
+          if (l !== log) return@send
+          val changed = readers.map { Triple(it.reader, it.kind, it.why) } != now.map { Triple(it.reader, it.kind, it.why) }
+          readers = now
+          if (changed) listener?.moved()
+        }
+        // a new audit key comes with the chain that names it: read before anything sealed to it is opened
+        learnKeys(c, tdlib, false) { done(true) }
       } catch (x: Chains.ChainException) {
         if (l === log) logFailure = x.message
         android.util.Log.w("Suslik", "circles: the log does not verify: ${x.message}")
@@ -270,14 +296,20 @@ object SusCirclesStore {
     demoFresh = true
     log = null
     behind = emptyList()
+    readers = emptyList()
     logFailure = null
     SusCache.init(c)
     SusCache.forget(LOG_KEY)
     if (SusDemo.isActive) {
       digestMemory = null
-      prefs(c).edit().remove("digest_demo").apply()
+      prefs(c).edit().remove("digest_demo").remove("keys_read_demo").remove("agree_pubs_demo").apply()
       outbox?.takeIf { it.first == "demo" }?.let { outbox = null }
       outboxFile(c, "demo").delete()
+      own = null
+      ownFile(c, "demo").delete()
+      answersSigned = null
+      signedFile(c, "demo").delete()
+      SusCirclesEnrolController.forgetSetUp(c)
     }
   }
 
@@ -286,6 +318,85 @@ object SusCirclesStore {
     log = null
     SusCache.forget(LOG_KEY)
     keepPresent(c, false)
+    own = null
+    answersSigned = null
+    server(c)?.let { ownFile(c, it).delete(); signedFile(c, it).delete() }
+    SusCirclesEnrolController.forgetSetUp(c)
+  }
+
+  // ---------------------------------------------------------------- the audit keys (PROTOCOL.md §14)
+
+  private fun keyed(name: String) = if (SusDemo.isActive) name + "_demo" else name
+
+  /** The audit keys this device holds that the signed chain set: what is sealed for him opens with one of them. */
+  fun auditSeeds(c: Context): List<ByteArray> = AuditKeys.known(log(c)?.state(), SusApproverKey.auditSeeds(c))
+
+  /** Keeps [seed], drawn for a change about to be sent: its answer may never come, and then only this device knows it. */
+  fun keepAuditSeed(c: Context, seed: ByteArray): Boolean =
+    SusApproverKey.keepAuditSeeds(c, AuditKeys.kept(log(c)?.state(), SusApproverKey.auditSeeds(c) + seed))
+
+  /**
+   * The last verified copy of every device's key-agreement key, by its hash, and this device's own: the server may lose
+   * one, and that never keeps a stolen device in.
+   */
+  private fun keptAgree(c: Context): Map<String, String> {
+    val o = prefs(c).getString(keyed("agree_pubs"), null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+    val out = HashMap<String, String>()
+    o?.keys()?.forEach { out[it] = o.optString(it) }
+    SusApproverKey.agreeSeed(c)?.let { me.jagajaga.suslik.core.circles.Seal.pub(it) }?.let { out[AuditKeys.agreeSha(it)] = it }
+    return out
+  }
+
+  /** Each device's key-agreement key as far as it is known here, checked against the hash the signed chain names. */
+  fun agreePubs(c: Context): Map<String, String> = log(c)?.state()?.let { AuditKeys.agreePubs(it, null, keptAgree(c).values) } ?: emptyMap()
+
+  /**
+   * The same for a change that wraps a new audit key for [need]: the copies kept here when they are enough (and [again] is
+   * false), else the server's, waited for [KEYS_WAIT_MS] at most, since a device he removes must not wait for a list.
+   */
+  fun agreePubs(c: Context, tdlib: Tdlib, need: Set<String>, again: Boolean, done: (Map<String, String>) -> Unit) {
+    val have = agreePubs(c)
+    if (!again && have.keys.containsAll(need) || !me.jagajaga.suslik.cache.SusNet.online()) return done(have)
+    var said = false
+    val once = { if (!said) { said = true; done(agreePubs(c)) } }
+    UI.post({ once() }, KEYS_WAIT_MS)
+    learnKeys(c, tdlib, true) { once() }
+  }
+
+  private const val KEYS_WAIT_MS = 4000L
+
+  /**
+   * Reads this device's own wraps (GET /api/v1/approvers/audit-keys) when the approvers chain has grown since the last
+   * time, or it lacks the key in force: the seeds that check out against the signed chain are kept beside those it has.
+   */
+  private fun learnKeys(c: Context, tdlib: Tdlib, always: Boolean, done: () -> Unit) {
+    val st = log(c)?.state() ?: return done()
+    val me = st.approvers[SusApproverKey.keyId()] ?: return done()
+    val seq = st.seq("approvers")
+    if (me.revoked() || !always && prefs(c).getLong(keyed("keys_read"), -1) == seq && !lacksKey(c, st)) return done()
+    send(tdlib, "GET", Circles.AUDIT_KEYS, null, null) { json, _ ->
+      val o = json?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@send done()
+      val now = log(c)?.state() ?: return@send done()
+      val agree = AuditKeys.agreePubs(now, o, keptAgree(c).values)
+      prefs(c).edit().putString(keyed("agree_pubs"), JSONObject(agree.values.associateBy { AuditKeys.agreeSha(it) }).toString()).putLong(keyed("keys_read"), seq).apply()
+      SusApproverKey.agreeSeed(c)?.let { seed ->
+        val held = SusApproverKey.auditSeeds(c)
+        val l = AuditKeys.learn(now, o, me.key, seed, held)
+        if (!l.whole) android.util.Log.w("Suslik", "circles: an audit key for this device does not check out")
+        val keep = AuditKeys.kept(now, held + l.seeds)
+        if (keep.size != held.size || !keep.indices.all { keep[it].contentEquals(held[it]) }) SusApproverKey.keepAuditSeeds(c, keep)
+      }
+      done()
+    }
+  }
+
+  private fun lacksKey(c: Context, st: Chains.State) = AuditKeys.missing(st, SusApproverKey.auditSeeds(c), System.currentTimeMillis())
+
+  /** Whether this device approves and has read its wraps, and yet cannot open what is sealed now (audit_key.missing). */
+  fun keyMissing(c: Context): Boolean {
+    val st = log(c)?.state() ?: return false
+    val me = st.approvers[SusApproverKey.keyId()] ?: return false
+    return !me.revoked() && !suspended(c) && prefs(c).getLong(keyed("keys_read"), -1) == st.seq("approvers") && lacksKey(c, st)
   }
 
   // ---------------------------------------------------------------- the askers' keys
@@ -352,7 +463,9 @@ object SusCirclesStore {
 
   /** With no circles screen open: a refusal is said all the same; a new signature waits until he opens one. */
   private val unattended = object : Listener {
-    override fun sent(w: Circles.Write, json: String) {}
+    override fun sent(w: Circles.Write, json: String) {
+      starter?.let { sayUnsent(it, w, json) }
+    }
     override fun refused(w: Circles.Write, e: GatewayError) {
       starter?.let { askAgain(it, w) }
       UI.showToast(Circles.refusalWords(e) ?: me.jagajaga.suslik.core.PlainReason.of(e.status, e.message), android.widget.Toast.LENGTH_LONG)
@@ -410,7 +523,7 @@ object SusCirclesStore {
 
       override fun server(w: Circles.Write, reply: Outbox.Reply) = call(w.method, w.path, w.body, w.idem) { json, e -> reply.done(json, e) }
 
-      override fun host(): String? = host(app)
+      override fun hosts(): List<String> = hosts(app)
 
       override fun page(host: String, body: String, reply: Outbox.Reply) = postPage(host, body, reply)
     }, object : Outbox.Clock {
@@ -421,6 +534,79 @@ object SusCirclesStore {
     o.listener(listener ?: unattended)
     outbox = server to o
     return o
+  }
+
+  /** Answers the server took note of and does not send (the ask changed, or it was refused): he is told, and his card and text stay. */
+  fun sayUnsent(c: Context, w: Circles.Write, json: String) {
+    if (w.path != Circles.DECISIONS) return
+    if (signedAnswers(c).answered(w, json)) keepSignedAnswers(c)
+    Circles.unsent(json).values.map { if (it == "changed") "result.changed" else "result.refused" }.distinct().mapNotNull { word(c, it) ?: words.said(it) }
+      .takeIf { it.isNotEmpty() }?.let { UI.showToast(it.joinToString("\n"), android.widget.Toast.LENGTH_LONG) }
+  }
+
+  // ---------------------------------------------------------------- his own texts, not sent yet
+
+  private var own: Pair<String, me.jagajaga.suslik.core.circles.OwnTexts>? = null
+
+  private fun ownFile(c: Context, server: String) = java.io.File(c.filesDir, "circles-own-$server.json")
+
+  /** What he typed for the asks of the server he is signed in to. */
+  fun ownTexts(c: Context): me.jagajaga.suslik.core.circles.OwnTexts {
+    val server = server(c).orEmpty()
+    own?.takeIf { it.first == server }?.let { return it.second }
+    val kept = runCatching { android.util.AtomicFile(ownFile(c, server)).readFully().toString(Charsets.UTF_8) }.getOrNull()
+    return me.jagajaga.suslik.core.circles.OwnTexts.read(kept).also { own = server to it }
+  }
+
+  fun keepOwnTexts(c: Context) {
+    val (server, texts) = own ?: return
+    keepText(ownFile(c, server), texts.json())
+  }
+
+  private fun keepText(at: java.io.File, json: String) {
+    val file = android.util.AtomicFile(at)
+    try {
+      val out = file.startWrite()
+      try {
+        out.write(json.toByteArray())
+        file.finishWrite(out)
+      } catch (e: java.io.IOException) {
+        file.failWrite(out)
+        throw e
+      }
+    } catch (e: java.io.IOException) {
+      android.util.Log.e("Suslik", "circles: his text could not be kept", e)
+    }
+  }
+
+  fun dropOwnTexts(c: Context, ask: String) {
+    if (ownTexts(c).drop(ask)) keepOwnTexts(c)
+  }
+
+  // ---------------------------------------------------------------- what he signed as each answer
+
+  private var answersSigned: Pair<String, SignedAnswers>? = null
+
+  private fun signedFile(c: Context, server: String) = java.io.File(c.filesDir, "circles-signed-$server.json")
+
+  /** The answers he signed on this phone for the asks of the server he is signed in to. */
+  fun signedAnswers(c: Context): SignedAnswers {
+    val server = server(c).orEmpty()
+    answersSigned?.takeIf { it.first == server }?.let { return it.second }
+    val kept = runCatching { android.util.AtomicFile(signedFile(c, server)).readFully().toString(Charsets.UTF_8) }.getOrNull()
+    return SignedAnswers.read(kept).also { answersSigned = server to it }
+  }
+
+  private fun keepSignedAnswers(c: Context) {
+    val (server, answers) = answersSigned ?: return
+    keepText(signedFile(c, server), answers.json())
+  }
+
+  /** He signed [sends], each on its card of [cards]: their cards show it from now on, for the server's list has only the draft. */
+  fun keepSigned(c: Context, cards: List<AskCard>, sends: List<AskCard.Send>) {
+    val now = System.currentTimeMillis()
+    cards.forEachIndexed { i, card -> signedAnswers(c).put(card, sends[i], now) }
+    keepSignedAnswers(c)
   }
 
   /** Whether something about [about] (an ask, a person) waits to be sent. */
@@ -470,8 +656,9 @@ object SusCirclesStore {
       override fun onFailure(call: okhttp3.Call, e: java.io.IOException) = UI.post { reply.done(null, null) }
 
       override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
-        val code = response.use { it.code }
-        UI.post { if (code in 200..299) reply.done("{}", null) else reply.done(null, GatewayError(code, "", "")) }
+        val (code, text) = response.use { it.code to runCatching { it.peekBody(4096).string() }.getOrNull() }
+        // only desk-gate's own answer confirms; another 2xx is no answer, and is tried again
+        UI.post { if (Outbox.took(code, text)) reply.done("{}", null) else if (code in 200..299) reply.done(null, null) else reply.done(null, GatewayError(code, "", "")) }
       }
     })
   }
@@ -480,6 +667,9 @@ object SusCirclesStore {
   private val page by lazy { okhttp3.OkHttpClient.Builder().followRedirects(false).callTimeout(30, java.util.concurrent.TimeUnit.SECONDS).build() }
 
   // ---------------------------------------------------------------- signing
+
+  /** A stop of his holds, at the server or only at the asker page: no answer goes out. */
+  fun stopHolds(c: Context): Boolean = log(c)?.takeIf { it.verified() }?.stops(outbox(c)?.pageStops().orEmpty()).orEmpty().isNotEmpty()
 
   /** How a signature's lines are read: on the page he taps, or on a sheet of their own first. */
   enum class Read {
@@ -533,19 +723,24 @@ object SusCirclesStore {
    */
   fun signed(
     c: ViewController<*>, tdlib: Tdlib, title: String, what: String, a: Signing.Approved, method: String, path: String, about: String,
-    read: Read, needsServer: Boolean, refused: (GatewayError?) -> Unit, stopped: () -> Unit, done: (String?) -> Unit,
+    read: Read, needsServer: Boolean, refused: (GatewayError?) -> Unit, stopped: () -> Unit, remake: Remake? = null, done: (String?) -> Unit,
   ) {
     val ctx = c.context()
     val l = log(ctx)
     val key = SusApproverKey.keyId()
     if (l == null || !l.verified() || key == null) return refused(null)
+    // the senders refuse every answer while a stop holds, and one kept for later would come as a surprise
+    if ((a.op == Circles.DECIDE || a.op == Circles.DECIDE1) && stopHolds(ctx)) {
+      words.get("stop.detail")?.let { UI.showToast(it, android.widget.Toast.LENGTH_LONG) }
+      return stopped()
+    }
     // an approver change is never queued: it goes now or is refused (Circles.signedAtSend)
     val atSend = needsServer || Circles.signedAtSend(a.op, a.leaves)
     // what must go now is refused offline before it is signed, as the app's other server-only actions are (SusNet)
     if (atSend && !me.jagajaga.suslik.cache.SusNet.online()) return refused(GatewayError(0, "", "offline"))
     // a suspended device signs only stop.all, asker.revoke and asker.suspend: anything else is refused before signing
     if (suspended(ctx) && !Circles.suspendedMaySign(a.op, a.leaves)) return refused(null)
-    if (atSend) return signAndSend(c, tdlib, Sending(title, what, a, method, path, about, read, refused, stopped, done), null, null, false, false)
+    if (atSend) return signAndSend(c, tdlib, Sending(title, what, a, method, path, about, read, remake, refused, stopped, done), null, System::currentTimeMillis, false, false, false)
     val box = outbox(ctx) ?: return refused(null)
     var prepared: Proto.Prepared? = null
     approve(c, title, what, a, read, { prepare(ctx, l, key, a, System.currentTimeMillis())?.also { prepared = it }?.message }, stopped) { sig ->
@@ -559,40 +754,54 @@ object SusCirclesStore {
     Circles.prepare(l, a.op, key, SusApproverKey.nextCounter(c, l.maxCounter(key)), a.leaves, tsMs)
   }.onFailure { android.util.Log.w("Suslik", "circles: ${a.op} not signed", it) }.getOrNull()
 
+  /**
+   * Makes a change anew from the log as it is now, at [nowMs]: an approvers change wraps a key for the devices there are,
+   * and its first wraps can be out of date ([again]: the server said so). [done] gets it, or why it is not to be signed.
+   */
+  fun interface Remake {
+    fun make(again: Boolean, nowMs: Long, done: (Result<Signing.Approved>) -> Unit)
+  }
+
   /** A change signed at send time: what it is, to sign it again for its one retry. */
   class Sending(
-    val title: String, val what: String, val a: Signing.Approved, val method: String, val path: String, val about: String, val read: Read,
+    val title: String, val what: String, val a: Signing.Approved, val method: String, val path: String, val about: String, val read: Read, val remake: Remake?,
     val refused: (GatewayError?) -> Unit, val stopped: () -> Unit, val done: (String?) -> Unit,
-  )
+  ) {
+    /** The same to be signed again as [again]: he read the lines when he gave the first signature; others than those stand on a sheet first. */
+    fun again(again: Signing.Approved) = Sending(title, what, again, method, path, about, if (again.text() == a.text()) Read.ON_PAGE else Read.SHEET, remake, refused, stopped, done)
+  }
 
   /**
-   * Signs [s] (at [tsMs], else now) and sends it at once; a narrowing goes straight to the asker page at the same moment
-   * ([narrowing] is it, on its retry). A refusal gets one retry, never two ([Circles.retry]): a 422 `clock` signs again
-   * at the server's time, a 409 `heads` replays the log and signs again at the heads it returned once they are the ones
-   * this phone verified. Each is a new signature, so it may ask for a second biometric. After it, a refusal is shown in
-   * the server's words.
+   * Signs [s] (at [clock]'s time) and sends it at once; a narrowing goes straight to the asker page at the same moment
+   * ([narrowing] is it, on its retry), its envelope alone: the page takes nothing beside it. A refusal gets one retry,
+   * never two of a kind ([Circles.retry]): a 422 `clock` signs again at the server's time, a 409 `heads` replays the log
+   * and signs again at the heads it returned once they are the ones this phone verified, a 422 `bad_wraps` reads the log
+   * and the devices' keys again and wraps anew. Each is a new signature, so it may ask for a second biometric. After it, a
+   * refusal is shown in the server's words.
    */
-  private fun signAndSend(c: ViewController<*>, tdlib: Tdlib, s: Sending, narrowing: Outbox.Narrowing?, tsMs: Long?, clockTried: Boolean, headsTried: Boolean) {
+  private fun signAndSend(c: ViewController<*>, tdlib: Tdlib, s: Sending, narrowing: Outbox.Narrowing?, clock: () -> Long, clockTried: Boolean, headsTried: Boolean, wrapsTried: Boolean) {
     val ctx = c.context()
     val l = log(ctx)
     val key = SusApproverKey.keyId()
     if (l == null || !l.verified() || key == null) return s.refused(null)
     var prepared: Proto.Prepared? = null
-    // he read the lines when he gave the first signature
-    val read = if (clockTried || headsTried) Read.ON_PAGE else s.read
-    approve(c, s.title, s.what, s.a, read, { prepare(ctx, l, key, s.a, tsMs ?: System.currentTimeMillis())?.also { prepared = it }?.message }, s.stopped) { sig ->
-      val body = Circles.body(prepared!!.signed(sig), s.a.extra)
-      val n = if (Circles.narrows(s.a.leaves)) outbox(ctx)?.direct(narrowing, body, s.a.text(), s.about) else null
-      send(tdlib, s.method, s.path, body, java.util.UUID.randomUUID().toString()) { json, e ->
-        n?.let { outbox(ctx)?.atOnce(it, json != null) }
+    approve(c, s.title, s.what, s.a, s.read, { prepare(ctx, l, key, s.a, clock())?.also { prepared = it }?.message }, s.stopped) { sig ->
+      val signed = prepared!!.signed(sig)
+      val n = if (Circles.narrows(s.a.leaves)) outbox(ctx)?.direct(narrowing, Circles.body(signed, null), s.a.text(), s.about) else null
+      send(tdlib, s.method, s.path, Circles.body(signed, s.a.extra), java.util.UUID.randomUUID().toString()) { json, e ->
+        n?.let { outbox(ctx)?.atOnce(it, json != null, e) }
         if (json != null) return@send refresh(ctx, tdlib) { s.done(json) }
         val refusedAt = android.os.SystemClock.elapsedRealtime()
-        when (Circles.retry(e, true, clockTried, headsTried)) {
-          Circles.Retry.CLOCK -> signAndSend(c, tdlib, s, n, Circles.retryTs(e!!.serverTime, refusedAt, android.os.SystemClock.elapsedRealtime()), true, headsTried)
+        when (Circles.retry(e, true, clockTried, headsTried, wrapsTried || s.remake == null)) {
+          Circles.Retry.CLOCK -> signAndSend(c, tdlib, s.again(s.a), n, serverClock(e!!, refusedAt), true, headsTried, wrapsTried)
           Circles.Retry.HEADS -> refresh(ctx, tdlib) {
-            val again = log(ctx)?.takeIf { it.verified() && Circles.headsAre(e!!.heads, Circles.heads(it)) }?.let { now -> runCatching { Signing.again(s.a, now) }.getOrNull() }
-            if (again != null) signAndSend(c, tdlib, Sending(s.title, s.what, again, s.method, s.path, s.about, s.read, s.refused, s.stopped, s.done), n, null, clockTried, true)
-            else s.refused(e)
+            val now = log(ctx)?.takeIf { it.verified() && Circles.headsAre(e!!.heads, Circles.heads(it)) } ?: return@refresh s.refused(e)
+            val again = { a: Result<Signing.Approved> -> a.getOrNull()?.let { signAndSend(c, tdlib, s.again(it), n, clock, clockTried, true, wrapsTried) } ?: s.refused(e) }
+            if (s.remake != null) s.remake.make(false, clock(), again) else again(runCatching { Signing.again(s.a, now) })
+          }
+          Circles.Retry.WRAPS -> refresh(ctx, tdlib) { ok ->
+            if (!ok) return@refresh s.refused(e)
+            s.remake!!.make(true, clock()) { a -> a.getOrNull()?.let { signAndSend(c, tdlib, s.again(it), n, clock, clockTried, headsTried, true) } ?: s.refused(e) }
           }
           else -> s.refused(e)
         }
@@ -600,10 +809,14 @@ object SusCirclesStore {
     }
   }
 
+  /** The server's time from its 422 `clock` on, counted by what passes here, never by this device's wall clock. */
+  private fun serverClock(e: GatewayError, refusedAt: Long): () -> Long = { Circles.retryTs(e.serverTime, refusedAt, android.os.SystemClock.elapsedRealtime()) }
+
   /**
-   * Signs a queued write again at the current heads, after a 409 `heads` (its one retry): the log is replayed first, and
-   * the heads the server named must be ones this phone verified ([Signing.again]); the changes and what he read of them
-   * stay. He reads them again: it can be hours later.
+   * Signs a queued write again, after a 409 `heads` at the current heads, or after a 409 `stale` at the version its
+   * object has now (each its one retry): the log is replayed first, and the heads the server named must be ones this
+   * phone verified ([Signing.again]); the changes and what he read of them stay. He reads them again: it can be hours
+   * later. A stale one the log already has is done without a signature.
    */
   fun resignQueued(c: ViewController<*>, tdlib: Tdlib, w: Circles.Write, title: String) {
     val ctx = c.context()
@@ -612,9 +825,10 @@ object SusCirclesStore {
       val l = log(ctx)
       val key = SusApproverKey.keyId()
       if (!ok || l == null || !l.verified() || key == null || c.isDestroyed) return@refresh box.putOff(w)
+      if (w.stale && w.alreadyIn(l)) return@refresh box.done(w)
       val a = try { Signing.again(w, l) } catch (e: RuntimeException) {
         android.util.Log.w("Suslik", "circles: $w not signed again: ${e.message}")
-        return@refresh box.drop(w, GatewayError(409, "heads", ""))
+        return@refresh box.drop(w, GatewayError(409, "", if (w.stale) "stale" else "heads"))
       }
       var prepared: Proto.Prepared? = null
       approve(c, title, title, a, Read.FITS, { prepare(ctx, l, key, a, System.currentTimeMillis())?.also { prepared = it }?.message }, { box.putOff(w) }) { sig ->
@@ -625,26 +839,31 @@ object SusCirclesStore {
 
   /**
    * Sends a change the recovery key signed (no biometric: a rotation, a recovered device's add) at once, with the same
-   * one retry, never two: a 422 `clock` is signed again at the server's time by [signAt]; a 409 `heads`, when [replay]
-   * brings the log [signAt] signs against up to date, is signed again at the heads it returned.
+   * one retry of a kind: a 422 `clock` is signed again at the server's time by [signAt]; a 409 `heads`, when [replay]
+   * brings the log [signAt] signs against up to date, is signed again at the heads it returned; after a 422 `bad_wraps`
+   * it reads the devices' keys again too (its argument), and [signAt] wraps anew.
    */
   fun sendAtOnce(
-    tdlib: Tdlib, method: String, path: String, body: String, signAt: (Long) -> String, replay: ((((Boolean) -> Unit)) -> Unit)?,
-    heads: () -> Map<String, String>?, clockTried: Boolean, headsTried: Boolean, done: (String?, GatewayError?) -> Unit,
+    tdlib: Tdlib, method: String, path: String, body: String, signAt: (Long) -> String, replay: ((Boolean, (Boolean) -> Unit) -> Unit)?,
+    heads: () -> Map<String, String>?, done: (String?, GatewayError?) -> Unit,
+  ): Unit = sendAtOnce(tdlib, method, path, body, signAt, replay, heads, System::currentTimeMillis, false, false, false, done)
+
+  private fun sendAtOnce(
+    tdlib: Tdlib, method: String, path: String, body: String, signAt: (Long) -> String, replay: ((Boolean, (Boolean) -> Unit) -> Unit)?,
+    heads: () -> Map<String, String>?, clock: () -> Long, clockTried: Boolean, headsTried: Boolean, wrapsTried: Boolean, done: (String?, GatewayError?) -> Unit,
   ) {
     send(tdlib, method, path, body, java.util.UUID.randomUUID().toString()) { json, e ->
       if (json != null) return@send done(json, null)
       val refusedAt = android.os.SystemClock.elapsedRealtime()
-      when (Circles.retry(e, true, clockTried, headsTried || replay == null)) {
-        Circles.Retry.CLOCK -> {
-          val again = runCatching { signAt(Circles.retryTs(e!!.serverTime, refusedAt, android.os.SystemClock.elapsedRealtime())) }.getOrNull()
-            ?: return@send done(null, e)
-          sendAtOnce(tdlib, method, path, again, signAt, replay, heads, true, headsTried, done)
+      val again = { at: () -> Long, ct: Boolean, ht: Boolean, wt: Boolean ->
+        runCatching { signAt(at()) }.getOrNull()?.let { sendAtOnce(tdlib, method, path, it, signAt, replay, heads, at, ct, ht, wt, done) } ?: done(null, e)
+      }
+      when (Circles.retry(e, true, clockTried, headsTried || replay == null, wrapsTried || replay == null)) {
+        Circles.Retry.CLOCK -> again(serverClock(e!!, refusedAt), true, headsTried, wrapsTried)
+        Circles.Retry.HEADS -> replay!!.invoke(false) { _ ->
+          if (Circles.headsAre(e!!.heads, heads())) again(clock, clockTried, true, wrapsTried) else done(null, e)
         }
-        Circles.Retry.HEADS -> replay!!.invoke { _ ->
-          val again = if (Circles.headsAre(e!!.heads, heads())) runCatching { signAt(System.currentTimeMillis()) }.getOrNull() else null
-          if (again == null) done(null, e) else sendAtOnce(tdlib, method, path, again, signAt, replay, heads, clockTried, true, done)
-        }
+        Circles.Retry.WRAPS -> replay!!.invoke(true) { ok -> if (ok) again(clock, clockTried, headsTried, true) else done(null, e) }
         else -> done(null, e)
       }
     }
@@ -660,22 +879,21 @@ object SusCirclesStore {
     val ctx = c.context()
     val l = log(ctx) ?: return
     if (page == null || !l.verified() || deviceState(ctx) != me.jagajaga.suslik.core.circles.CircleLog.DeviceState.APPROVER) return
-    val list = page.contours.map { k ->
-      mapOf<String, Any>("id" to k.id, "version" to k.version.toLong(), "never_out" to (k.flag(me.jagajaga.suslik.core.Contours.NEVER_OUT)?.on == true),
-        "quotable_ok" to (k.flag(me.jagajaga.suslik.core.Contours.QUOTABLE_OK)?.on == true), "separate_storage" to false, "deleted" to false)
-    }
-    val leaf = Circles.contoursSet(l, list)
-    val now = l.state().latest("release", "contours")?.body()?.get("contours")
-    if (now == leaf["body"].let { (it as Map<*, *>)["contours"] }) return
+    val s = me.jagajaga.suslik.core.circles.Save.contours(l, page.contours) ?: return
     // each contour's row: its signed name, or the page's marked unverified (only while nothing gets looser), and its flags
     val a = try {
-      Signing(l, words) { k -> page.words.get(CONTOUR_FLAGS[k] ?: k) ?: word(ctx, k) }.contourHints(page.contours.associate { it.id to it.name }).change(leaf)
+      contourSigning(ctx, null, page).change(s.op(), s.leaves, s.extra(), null)
     } catch (e: RuntimeException) {
       return sayRefused(ctx, e)
     }
     signed(c, tdlib, page.words.get(me.jagajaga.suslik.core.Contours.W_SAVE) ?: page.title, page.title, a,
-      "POST", Circles.CHANGES, "contours", Read.FITS, false, { e -> e?.let { UI.showToast(me.jagajaga.suslik.core.PlainReason.of(it.status, it.message), android.widget.Toast.LENGTH_LONG) } }, {}) { }
+      s.method, s.path, s.about, Read.FITS, false, { e -> e?.let { UI.showToast(me.jagajaga.suslik.core.PlainReason.of(it.status, it.message), android.widget.Toast.LENGTH_LONG) } }, {}) { }
   }
+
+  /** [signing] for the contours' list: their names and flags are the Contours page's words, the rest [answer]'s. */
+  fun contourSigning(c: Context, answer: JSONObject?, page: me.jagajaga.suslik.core.Contours.Page?): Signing = Signing(log(c), words) { k ->
+    page?.words?.get(CONTOUR_FLAGS[k] ?: k) ?: answer?.optJSONObject("words")?.optString(k)?.takeIf { it.isNotBlank() } ?: word(c, k)
+  }.contourHints(page?.contours?.associate { it.id to it.name })
 
   /** The Contours page's words for a contour's flags. */
   private val CONTOUR_FLAGS = mapOf("contour.never_out" to me.jagajaga.suslik.core.Contours.W_NEVER_OUT,
@@ -686,6 +904,12 @@ object SusCirclesStore {
 
   /** The device's approver state (the banner): its pin and its kept log, with this device's key; never a fetch. */
   fun deviceState(c: Context): CircleLog.DeviceState = Circles.deviceState(pinned(c), log(c), SusApproverKey.keyId(), System.currentTimeMillis())
+
+  /**
+   * The approver key this phone joins with: a new one once its own verified log says the old one was removed, since the
+   * chain takes a key only once. Never because the server says so.
+   */
+  fun joiningKey(c: Context): String? = SusApproverKey.ensure(deviceState(c) == CircleLog.DeviceState.REVOKED)
 
   /** The banner for that state (app-local words), or null when this device approves. */
   fun banner(c: Context, answerWords: JSONObject? = null): String? = if (suspended(c)) suspendedLine(c, answerWords) else when (deviceState(c)) {

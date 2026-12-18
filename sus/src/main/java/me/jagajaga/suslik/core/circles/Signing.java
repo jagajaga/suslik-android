@@ -11,6 +11,7 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -100,12 +101,19 @@ public final class Signing {
   private final Words words;
   /** The server's own contour names (never signed): shown only marked unverified. */
   private final Map<String, String> contourHints = new HashMap<>();
+  private long now = System.currentTimeMillis();
 
   public Signing (CircleLog log, CircleWords cw, Words words) {
     if (log == null || !log.verified()) throw new Refused("no_log", "no verified log");
     this.log = log;
     this.cw = cw;
     this.words = words;
+  }
+
+  /** The time a card's signed statements are read at (the tests' vectors are of another year). */
+  Signing at (long ms) {
+    now = ms;
+    return this;
   }
 
   public Signing contourHints (Map<String, String> names) {
@@ -123,9 +131,15 @@ public final class Signing {
 
   /**
    * The same for a write that waited, from what it was signed as and the lines kept with it; refused when the heads the
-   * server named are not places in this device's own replay, or when nothing says what it does.
+   * server named are not places in this device's own replay, or when nothing says what it does. One refused as `stale`
+   * is signed at the versions the verified log has, never at what the server says they are.
    */
   public static Approved again (Circles.Write w, CircleLog log) {
+    if (w.stale) {
+      List<Map<String, Object>> now = Circles.atNewVersions(Circles.leavesOf(w.body), log);
+      if (now == null) throw new Refused("stale", "the log has nothing newer than it was signed at");
+      return new Approved(Circles.opOf(w.body), now, null, one(w.shown, null));
+    }
     if (w.resignAt == null || !log.knows(w.resignAt)) throw new Refused("heads", "the server named heads this log does not have");
     Map<String, Object> extra = Circles.extraOf(w.body);
     return new Approved(Circles.opOf(w.body), Circles.rebound(Circles.leavesOf(w.body), Circles.heads(log).get("approvers")),
@@ -263,12 +277,14 @@ public final class Signing {
 
   static {
     Map<String, Set<String>> m = new HashMap<>();
-    for (String op : new String[] {"policy.set", "circle.delete", "owner.name", "settings.set", "trip.confirm", "stop.all", "lift.stop", "asks.undo",
+    for (String op : new String[] {"policy.set", "circle.delete", "home.set", "settings.set", "trip.confirm", "stop.all", "lift.stop", "asks.undo",
       "hold.lift", "auto_switch.set", "asker.invite", "asker.confirm", "asker.revoke", "asker.suspend", "approver.add", "approver.revoke",
       "recovery.cancel", "contours.set", "statement.mark", "quote.mark", "policy.widen", "calendar.classify"}) m.put(op, Proto.set(op));
     m.put("circle.name", Proto.set("circle.name", "policy.set"));             // a new circle comes with its empty policy
     m.put("circle.members", Proto.set("circle.members", "policy.widen"));     // moving a person voids what was remembered
+    m.put("owner.name", Proto.set("owner.name", "home.set"));                 // the set-up's last step asks for both
     m.put("person.name", Proto.set("person.name", "circle.members"));         // a new person, put in a circle
+    m.put("contour.name", Proto.set("contour.name", "contours.set"));         // a contour he names for the first time joins the list
     m.put("asker.pending", Proto.set("asker.pending", "asker.nonce"));        // the device recorded first, then its code
     CARRIES = Collections.unmodifiableMap(m);
   }
@@ -278,6 +294,23 @@ public final class Signing {
     private final Map<String, String> texts = new HashMap<>();
     private final Map<String, String> calendars = new HashMap<>();
     private final Map<String, String> asks = new HashMap<>();
+    private final Set<String> stops = new HashSet<>();
+    private Set<String> devices;
+
+    /**
+     * The approving devices (their key ids) the page showed him before this change of them: each that came since is named in
+     * a line of its own, as it stays and is given what the others are.
+     */
+    public Beside devices (Collection<String> shown) {
+      devices = new HashSet<>(shown);
+      return this;
+    }
+
+    /** The stops only the asker page may have ({@link Outbox#pageStops}), for lift.stop. */
+    public Beside stops (Collection<String> direct) {
+      stops.addAll(direct);
+      return this;
+    }
 
     /** A fact's text, for quote.mark: found by its own hash, so another text never stands in for it. */
     public Beside text (String text) {
@@ -302,7 +335,8 @@ public final class Signing {
   public Approved change (String op, List<Map<String, Object>> leaves, Map<String, Object> extra, Beside beside) {
     Set<String> may = CARRIES.get(op);
     if (may == null || leaves == null || leaves.isEmpty()) throw new Refused(WRONG_CHANGE, op);
-    Map<String, String> rows = rows(extra);
+    boolean approvers = "approvers".equals(leaves.get(0).get("chain"));
+    Map<String, String> rows = rows(approvers ? null : extra);
     Set<String> used = new HashSet<>();
     Beside b = beside == null ? new Beside() : beside;
     List<Line> lines = new ArrayList<>();
@@ -312,10 +346,43 @@ public final class Signing {
       if (!"change".equals(leaf.get("t")) || !may.contains(leaf.get("op"))) throw new Refused(WRONG_CHANGE, op + " carries " + leaf.get("op"));
       lines.addAll(lines(leaf, rows, used, made, b));
     }
+    if (approvers) lines.addAll(wraps(op, leaves, extra, b.devices));
+    // however many stops hold, it is one thing he does
+    if ("lift.stop".equals(op)) lines = new ArrayList<>(lines.subList(0, 1));
     // desk-core takes an envelope's op from its first change
     if (!op.equals(leaves.get(0).get("op"))) throw new Refused(WRONG_CHANGE, op + " without its own change");
     if (!used.equals(rows.keySet())) throw new Refused(NO_LINE, "a text beside the change that nothing names");
     return new Approved(op, leaves, extra, lines);
+  }
+
+  /**
+   * The device keys and wraps beside an approvers change, checked against it; a line for each device left without the new
+   * audit key, and for each that is not among those he was [shown].
+   */
+  private List<Line> wraps (String op, List<Map<String, Object>> leaves, Map<String, Object> files, Set<String> shown) {
+    if (leaves.size() != 1) throw new Refused(WRONG_CHANGE, "one approvers change at a time");
+    List<String> out;
+    try {
+      out = AuditKeys.check(log.state(), op, Dcbor.map(leaves.get(0).get("body"), "body"), "", files, System.currentTimeMillis());
+    } catch (ProtoException e) {
+      throw new Refused(WRONG_CHANGE, e.getMessage());
+    }
+    List<Line> lines = new ArrayList<>();
+    for (String key : out) {
+      String said = words == null ? null : Circles.filled(words.get("audit_key.left_out"), "device", device(key));
+      // a device is removed even where the word is missing
+      lines.add(said == null ? new Line(device(key), cw.precision("none")) : new Line(said, null));
+    }
+    if (shown != null) for (Chains.Approver a : log.state().approvers.values()) {
+      if ("hardware".equals(a.kind) && !a.revoked() && !shown.contains(a.key)) lines.add(new Line(device(a.key), word("line.device.registered")));
+    }
+    return lines;
+  }
+
+  /** A device by its signed name, or by the start of its key id. */
+  private String device (String key) {
+    String name = blankToNull(log.approverName(key));
+    return name == null ? key.substring(0, Math.min(8, key.length())) : name;
   }
 
   public Approved change (Map<String, Object> leaf) {
@@ -388,9 +455,29 @@ public final class Signing {
         made.put("person:" + b.get("person"), name);
         return one(name, word("name"));
       }
-      case "owner.name":
+      case "contour.name": {
+        exact(b, "contour", "name_sha");
+        String text = textOf(b.get("name_sha"), rows, used), name = signed(text, "the contour's name");
+        // nothing is hidden in it: what he reads is the very text that is signed
+        if (!name.equals(text)) throw new Refused(NO_LINE, "a contour's name that does not read as it is");
+        String was = blankToNull(log.contourName((String) b.get("contour")));
+        made.put("contour:" + b.get("contour"), name);
+        return one(name, was == null || was.equals(name) ? word("name") : word("contour.name.renamed", "name", name, "old", was));
+      }
+      case "owner.name": {
         exact(b, "name", "lang");
-        return one(signed((String) b.get("name"), "his name"), word("displayName"));
+        String name = signed((String) b.get("name"), "his name");
+        if (!name.equals(b.get("name"))) throw new Refused(NO_LINE, "a name that does not read as it is");
+        return one(name, word("displayName"));
+      }
+      case "home.set": {
+        exact(b, "sha");
+        // only the row beside the change: rows() checked that it is this hash's, and desk-core needs it there
+        if (!rows.containsKey(b.get("sha"))) throw new Refused(NO_LINE, "a home whose zone is not beside it");
+        String zone = OwnerHome.shown(textOf(b.get("sha"), rows, used), OwnerHome.signed(log));
+        if (zone == null) throw new Refused(NO_LINE, "a home that is more than a time zone this phone knows");
+        return one(word("homeTimeZone"), zone);
+      }
       case "settings.set":
         return setting(b);
       case "trip.confirm": {
@@ -405,8 +492,12 @@ public final class Signing {
         return out;
       }
       case "stop.all":
-        return one(word("stopAll"), null);
+        if (!b.equals(Circles.m("on", true))) throw new Refused(WRONG_CHANGE, "a stop that stops nothing");
+        return one(word("stopAll"), cw.get("stop.detail"));
       case "lift.stop":
+        exact(b, "stop");
+        // the asker page takes the hash of any narrowing: one that is no stop would lift a removal
+        if (!log.stops(beside.stops).contains(b.get("stop"))) throw new Refused(WRONG_CHANGE, "a lift of what is no stop");
         return one(word("liftStop"), null);
       case "asks.undo":
         exact(b, "ask");
@@ -439,15 +530,15 @@ public final class Signing {
         if (!Boolean.FALSE.equals(b.get("on"))) throw new Refused(NO_LINE, "a suspension has no button here");
         return one(askerPerson(b.get("asker"), true), word("liftSuspension"));
       case "approver.add":
+        exact(b, "key", "pub", "kind", "agree_sha256", "wraps_sha256");
         if (!Proto.keyId((String) b.get("pub")).equals(b.get("key")) || !"hardware".equals(b.get("kind"))) throw new Refused(WRONG_CHANGE, "another key");
         return one(Proto.shortFingerprint(Proto.hx(Proto.unb64u((String) b.get("pub")))), word("addDevice"));
-      case "approver.revoke": {
-        exact(b, "key");
-        String key = (String) b.get("key"), name = blankToNull(log.approverName(key));
-        return one(name == null ? key.substring(0, Math.min(8, key.length())) : name, word("removeDevice"));
-      }
+      case "approver.revoke":
+        exact(b, "key", "audit_pub", "wraps_sha256");
+        return one(device((String) b.get("key")), word("removeDevice"));
       case "recovery.cancel":
-        exact(b, "seq");
+        // a rotation's: a recovery that is removing a device has no button here
+        exact(b, "seq", "audit_pub", "wraps_sha256");
         return one(word("newRecoveryCode"), word("cancelRotation"));
       case "policy.widen":
         // outside a card only taking one back: a widening is signed with the card it is about (decisions)
@@ -461,7 +552,7 @@ public final class Signing {
         return one(named, word(calendarWord((String) b.get("class"))));
       }
       case "contours.set":
-        return contoursSet(leaf, b);
+        return contoursSet(b, made);
       case "statement.mark":
       case "quote.mark":
         return mark(leaf, b, rows, used, beside);
@@ -512,14 +603,9 @@ public final class Signing {
     }
   }
 
-  private List<Line> contoursSet (Map<String, Object> leaf, Map<String, Object> b) {
+  private List<Line> contoursSet (Map<String, Object> b, Map<String, String> made) {
     exact(b, "contours");
-    Map<Object, Map<String, Object>> had = new HashMap<>();
-    Chains.Record last = latest(leaf);
-    if (last != null && last.body().get("contours") instanceof List) for (Object o : (List<?>) last.body().get("contours")) {
-      Map<String, Object> c = Dcbor.map(o, "a contour");
-      had.put(c.get("id"), c);
-    }
+    Map<String, Map<String, Object>> had = log.contours();
     List<Line> out = new ArrayList<>();
     for (Object o : Dcbor.list(b.get("contours"), "contours")) {
       Map<String, Object> c = Dcbor.map(o, "a contour"), was = had.get(c.get("id"));
@@ -530,7 +616,8 @@ public final class Signing {
         || Boolean.TRUE.equals(was.get("deleted")) && !Boolean.TRUE.equals(c.get("deleted")));
       List<String> flags = new ArrayList<>();
       for (String f : new String[] {"never_out", "quotable_ok", "separate_storage", "deleted"}) if (Boolean.TRUE.equals(c.get(f))) flags.add(word("contour." + f));
-      out.add(new Line(contour(c.get("id"), looser), String.join(", ", flags)));
+      String named = made.get("contour:" + c.get("id"));
+      out.add(new Line(named != null ? named : contour(c.get("id"), looser), String.join(", ", flags)));
     }
     return out;
   }
@@ -677,10 +764,18 @@ public final class Signing {
     List<Map<String, Object>> leaves = new ArrayList<>();
     List<Line> lines = new ArrayList<>();
     for (int i = 0; i < cards.size(); i++) {
-      leaves.addAll(cards.get(i).leaves(sends.get(i), heads));
+      leaves.addAll(cards.get(i).leaves(sends.get(i), heads, now));
       lines.addAll(decisionLines(cards.get(i), sends.get(i)));
     }
     return new Approved(Circles.decideOp(leaves), leaves, null, lines);
+  }
+
+  /** The warning a draft goes under: the days the day signer's statement names. */
+  public static String warning (CircleWords cw, AskCard card, String who, String[] days) {
+    String from = me.jagajaga.suslik.core.When.day(days[0]), to = me.jagajaga.suslik.core.When.day(days[1]);
+    String line = cw.risk("blocking_run", who, from, to, 1);
+    if (line == null || from == null || to == null) throw new Refused(NO_LINE, "no word for its warning");
+    return line;
   }
 
   /** What [send] of [card] sends, in lines. */
@@ -690,6 +785,8 @@ public final class Signing {
     if (!AskText.readable(t[0]) || !AskText.line(t[1]).isEmpty() && !AskText.readable(t[1])) throw new Refused(NO_LINE, "a text that does not read as it is");
     List<Line> out = one(t[0], word("askerWillSee", "person", who));
     if (!AskText.line(t[1]).isEmpty() && !t[1].equals(t[0])) out.add(new Line(t[1], word("label.inYourLanguage")));
+    String[] warned = "template".equals(send.kind) ? card.warnedDays(now) : null;
+    if (warned != null) out.add(new Line(warning(cw, card, person(card.person(), true), warned), null));
     for (Map<String, Object> p : card.leftOut(send)) {
       out.add(new Line(cw.intent(AskCard.str(p, "intent")), word("leftOut")));
     }

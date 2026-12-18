@@ -51,12 +51,15 @@ internal fun uiLocale(): java.util.Locale = org.thunderdog.challegram.core.Lang.
 /** A date pattern for [skeleton] ("MMMd", "yMMMd") in [uiLocale]: only for [me.jagajaga.suslik.ui.SusTime], which hands it to core When. */
 internal fun datePattern(skeleton: String, locale: java.util.Locale = uiLocale()): String = android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton)
 
-/** [rows] on one card (Telegram X's shadows; the liquid look's inset card), separated. Nothing for no rows. */
-fun MutableList<ListItem>.addCard(rows: List<ListItem>) {
+/**
+ * [rows] on one card (Telegram X's shadows; the liquid look's inset card), separated, except one that [joined] says
+ * belongs to the row above it. Nothing for no rows.
+ */
+fun MutableList<ListItem>.addCard(rows: List<ListItem>, joined: (ListItem) -> Boolean = { false }) {
   if (rows.isEmpty()) return
   add(ListItem(ListItem.TYPE_SHADOW_TOP))
   rows.forEachIndexed { i, r ->
-    if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
+    if (i > 0 && !joined(r)) add(ListItem(ListItem.TYPE_SEPARATOR))
     add(r)
   }
   add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))

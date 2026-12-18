@@ -54,7 +54,7 @@ public class AppSigningVectorsTest {
 
   /** A log whose genesis pins the vectors' component keys. */
   static CircleLog logOf (Map<String, Object> components) throws Exception {
-    Map<String, Object> g = Enrolment.bundle(Proto.random(16), DemoCircles.devicePub(), Enrolment.material(1, 1024), components, System.currentTimeMillis());
+    Map<String, Object> g = Enrolment.bundle(Proto.random(16), DemoCircles.devicePub(), Seal.pub(DemoCircles.deviceAgreeSeed()), Enrolment.material(1, 1024), components, System.currentTimeMillis());
     CircleLog log = new CircleLog(Enrolment.fingerprint(g));
     log.merge(new JSONObject().put("genesis", Proto.b64u(Dcbor.encode(g))).put("records", new JSONObject()));
     assertTrue(log.verified());
@@ -84,7 +84,7 @@ public class AppSigningVectorsTest {
       }
       // the two strings on screen are the two the leaf binds
       String[] texts = card.texts(send);
-      Map<String, Object> sender = card.leaves(send, "h").get(1), mine = new LinkedHashMap<>();
+      Map<String, Object> sender = card.leaves(send, "h", System.currentTimeMillis()).get(1), mine = new LinkedHashMap<>();
       assertEquals(s(c.get("name")), AskCard.bodySha(texts[0]), sender.get("body_sha256"));
       assertEquals(s(c.get("name")), AskCard.bodySha(texts[1]), sender.get("preview_sha256"));
       for (String k : new String[] {"kind", "parts", "body", "body_sha256", "preview_sha256"}) if (sender.containsKey(k)) mine.put(k, sender.get(k));
@@ -135,7 +135,7 @@ public class AppSigningVectorsTest {
         log.merge(answer);
       }
       Map<String, Object> leaf = what.equals("person") ? Circles.invite(log, id, 1).leaf
-        : Circles.policy(log, what.equals("circle") ? id : DemoCircles.WORK, what.equals("circle") ? Collections.emptyList() : Arrays.asList("ct_wk3mm8qa", id),
+        : Circles.policy(log, what.equals("circle") ? id : DemoCircles.WORK, what.equals("circle") ? Collections.emptyList() : Arrays.asList("ct_tr6vp4jc", id),
           Collections.singletonMap("availability", "free_busy_day"), 3, false);
       String name = c.get("name") + ", of a " + what;
       try {
@@ -219,7 +219,7 @@ public class AppSigningVectorsTest {
 
   @Test public void theServersObjectsVerifyAndOpen () throws Exception {
     Map<String, Object> v = section("objects");
-    byte[] seed = Proto.unhex(s(v.get("audit_seed_hex")));
+    List<byte[]> seed = Collections.singletonList(Proto.unhex(s(v.get("audit_seed_hex"))));
     CircleLog log = logOf(m(v.get("components")));
     int questions = 0, refused = 0, verdicts = 0, cards = 0;
     JSONArray served = new JSONArray();
@@ -298,7 +298,7 @@ public class AppSigningVectorsTest {
 
   @Test public void theServersAutomaticAnswersOpen () throws Exception {
     Map<String, Object> v = section("objects"), a = m(v.get("auto_summary"));
-    AutoSummary sum = AutoSummary.open(m(a.get("summary")), Proto.unhex(s(v.get("audit_seed_hex"))));
+    AutoSummary sum = AutoSummary.open(m(a.get("summary")), Collections.singletonList(Proto.unhex(s(v.get("audit_seed_hex")))));
     Map<String, Object> part = m(l(a.get("opened")).get(0));
     assertEquals(0, sum.unopened);
     assertEquals(part.get("sent"), sum.sent);
@@ -316,9 +316,9 @@ public class AppSigningVectorsTest {
       for (String k : new String[] {"question", "body", "auto"}) if (opened.get(k) instanceof String) want.add(row.get("at") + " " + k.equals("question") + " " + opened.get(k));
     }
     assertTrue("a question, what a card sent, his own answer and an automatic one: " + want, want.size() >= 4);
-    for (AskHistory.Item i : AskHistory.open(Proto.unhex(s(v.get("audit_seed_hex"))), rows)) got.add(i.atMs + " " + i.question + " " + i.text);
+    for (AskHistory.Item i : AskHistory.open(Collections.singletonList(Proto.unhex(s(v.get("audit_seed_hex")))), rows)) got.add(i.atMs + " " + i.question + " " + i.text);
     assertEquals(want, got);
-    assertTrue("nothing without this device's key", AskHistory.open(null, rows).isEmpty());
-    assertTrue("nor with another", AskHistory.open(Proto.random(32), rows).isEmpty());
+    assertTrue("nothing without this device's key", AskHistory.open(Collections.emptyList(), rows).isEmpty());
+    assertTrue("nor with another", AskHistory.open(Collections.singletonList(Proto.random(32)), rows).isEmpty());
   }
 }

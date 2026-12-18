@@ -91,7 +91,10 @@ object SusDemoLinks {
     // approversOffline (Remove device refused offline), approversOpenedOffline (the page with no network), enrol, batch (Send N ready), edit (Dana's card), settings (Settings ▸ Circles),
     // trip (the candidate trip's sheet), addTrip (a new trip: its page under the first-day
     // picker), editTrip (the candidate trip's page), reinvited (People who can ask after Re-invite
-    // everyone), history (Dana's asks and answers), preview (What would Dana get?), held (Edit's held check, its second step).
+    // everyone), settingsHome (Settings ▸ Circles down at his name and zone; -in-unnamed: neither signed yet), ownerHome (the set-up's last step), timeZone (its list), history (Dana's asks and answers), preview (What would Dana get?), held (Edit's held check, its second step).
+    // members (the circle's list to tick), editChanged (his text, and the draft that changed under it), heldUnreadable (a
+    // check whose reason this device can't read), stuck (a change the server keeps failing on). With -in-<state> a screen
+    // opens in that state: demo-circles-open-circle-in-nonames.
     // a sheet or field another capture left open would sit over the next screen
     if (page.startsWith("demo-circles-open-") || page.startsWith("demo-circles-show-")) {
       for (i in 0 until 4) activity.currentPopupWindow?.hideWindow(false) ?: break
@@ -104,10 +107,11 @@ object SusDemoLinks {
       // (the tap, the way back online) are for its own page only
       val gen = ++circlesGen
       if (me.jagajaga.suslik.settings.SusDemo.net(activity.applicationContext) != "normal") me.jagajaga.suslik.settings.SusDemo.setNet(activity.applicationContext, "normal")
-      me.jagajaga.suslik.core.circles.DemoCircles.setState("ready")
+      val inState = page.substringAfter("-in-", "ready")
+      if (!me.jagajaga.suslik.core.circles.DemoCircles.setState(inState)) return false
       me.jagajaga.suslik.circles.SusCirclesStore.demoReset(activity)
       val dana = "pe_dana2kir"
-      val c: org.thunderdog.challegram.navigation.ViewController<*> = when (val screen = page.removePrefix("demo-circles-open-")) {
+      val c: org.thunderdog.challegram.navigation.ViewController<*> = when (val screen = page.removePrefix("demo-circles-open-").substringBefore("-in-")) {
         "asks" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib)
         // Asks with the side menu open over it: the menu's Asks badge beside the page's "{n} waiting for you". Opened
         // as the side menu opens it (a top-level section): only those pages have the menu, so a pushed page kept it shut.
@@ -118,6 +122,16 @@ object SusDemoLinks {
           return true
         }
         "circle" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_close3fr")
+        "members" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_close3fr").also { c ->
+          org.thunderdog.challegram.tool.UI.post({ if (!c.isDestroyed && gen == circlesGen) c.members() }, 2500)
+        }
+        // a change that fails three times: it says so, and what can be done
+        "stuck" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib).also {
+          me.jagajaga.suslik.core.circles.DemoCircles.setState("failing")
+          val box = me.jagajaga.suslik.circles.SusCirclesStore.outbox(activity)
+          box?.add(me.jagajaga.suslik.core.circles.Circles.Write("POST", me.jagajaga.suslik.core.circles.Circles.CHANGES, "{}", "quiet", "Quiet hours: 22:00–07:00"))
+          for (i in 1L..3L) org.thunderdog.challegram.tool.UI.post({ if (gen == circlesGen) box?.wake() }, i * 600)
+        }
         "auto" -> me.jagajaga.suslik.circles.SusCircleAutoController(activity, tdlib, "tc_close3fr")
         "people" -> me.jagajaga.suslik.circles.SusAskersController(activity, tdlib)
         "person" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, dana)
@@ -174,17 +188,31 @@ object SusDemoLinks {
         }
         "enrol" -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
         "settings" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
-        "trip", "addTrip", "editTrip" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib, screen)
+        // the set-up's last step: his name and home time zone, neither signed yet; and the zones' list
+        "ownerHome" -> {
+          me.jagajaga.suslik.core.circles.DemoCircles.setState("unnamed")
+          me.jagajaga.suslik.circles.SusCirclesStore.demoReset(activity)
+          me.jagajaga.suslik.circles.SusOwnerHomeController(activity, tdlib, me.jagajaga.suslik.circles.SusOwnerHomeController.Ask.BOTH)
+        }
+        "timeZone" -> me.jagajaga.suslik.circles.SusTimeZoneController(activity, tdlib, me.jagajaga.suslik.core.circles.DemoCircles.asksAnswer(), "Europe/Lisbon")
+        "trip", "addTrip", "editTrip", "settingsHome" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib, screen)
         "history" -> me.jagajaga.suslik.circles.SusAskerHistoryController(activity, tdlib, dana)
         "reinvited" -> me.jagajaga.suslik.circles.SusAskersController(activity, tdlib, me.jagajaga.suslik.core.circles.DemoCircles.reinviteLinks())
-        "batch", "edit", "preview", "held" -> {
+        "batch", "edit", "editChanged", "preview", "held", "heldUnreadable" -> {
           val today = me.jagajaga.suslik.core.When.today()
           val cards = me.jagajaga.suslik.core.circles.DemoCircles.verifiedCards(today)
           val words = me.jagajaga.suslik.core.circles.DemoCircles.asksAnswer()
           when (screen) {
             "batch" -> me.jagajaga.suslik.circles.SusAsksBatchController(activity, tdlib, cards.filter { it.ready }, words)
             "edit" -> me.jagajaga.suslik.circles.SusAskEditController(activity, tdlib, cards.firstOrNull { it.ask() == "ak_DANAAVAIL00000001" } ?: return false, words)
-            "held" -> {
+            "editChanged" -> {
+              val ask = "ak_DANAAVAIL00000001"
+              val was = cards.firstOrNull { it.ask() == ask } ?: return false
+              me.jagajaga.suslik.core.circles.DemoCircles.setState("days")
+              me.jagajaga.suslik.circles.SusCirclesStore.ownTexts(activity).put(ask, me.jagajaga.suslik.core.circles.OwnTexts.Kind.WHOLE, "Yes, after lunch suits me best.", System.currentTimeMillis())
+              me.jagajaga.suslik.circles.SusAskEditController(activity, tdlib, was, words)
+            }
+            "held", "heldUnreadable" -> {
               val dana = cards.firstOrNull { it.ask() == "ak_DANAAVAIL00000001" } ?: return false
               val text = me.jagajaga.suslik.core.circles.DemoCircles.HELD_TEXT
               val verdict = me.jagajaga.suslik.core.circles.DemoCircles.heldVerdict(text)
@@ -193,7 +221,7 @@ object SusDemoLinks {
                 ownerText = text
                 check = me.jagajaga.suslik.core.circles.AskCard.checkSha(verdict)
               }
-              val held = me.jagajaga.suslik.core.circles.AskCard.Held.open(verdict, me.jagajaga.suslik.circles.SusApproverKey.auditSeed(activity))
+              val held = me.jagajaga.suslik.core.circles.AskCard.Held.open(verdict, if (screen == "held") me.jagajaga.suslik.circles.SusApproverKey.auditSeeds(activity) else emptyList())
               me.jagajaga.suslik.circles.SusAskHeldController(activity, tdlib, dana, words, text, send, held)
             }
             else -> me.jagajaga.suslik.circles.SusAskPreviewController(activity, tdlib, me.jagajaga.suslik.core.circles.DemoCircles.previewAnswer(), words)
@@ -205,7 +233,7 @@ object SusDemoLinks {
       return true
     }
     // demo-circles-show-<state>: that state, then its screen (enrol: setting circles up; stopped: Settings ▸ Circles;
-    // forged, empty, held: Asks); demo-circles-show-<state>-settings: that state's Settings ▸ Circles (empty: no trips
+    // forged, empty, held, parts: Asks); demo-circles-show-<state>-settings: that state's Settings ▸ Circles (empty: no trips
     // and no calendars yet).
     if (page.startsWith("demo-circles-show-")) {
       val settings = page.endsWith("-settings")
@@ -217,7 +245,7 @@ object SusDemoLinks {
       // seconds the slow emulator takes (Settings without Stop all release in the stopped capture)
       me.jagajaga.suslik.circles.SusCirclesStore.refresh(activity, tdlib) {
         activity.navigation().navigateTo(when {
-          state == "enrol" && !settings -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
+          state.startsWith("enrol") && !settings -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
           state == "stopped" || settings -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
           else -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib)
         })

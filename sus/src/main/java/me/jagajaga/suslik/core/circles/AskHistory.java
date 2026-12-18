@@ -33,15 +33,15 @@ public final class AskHistory {
     }
   }
 
-  public static List<Item> open (byte[] auditSeed, JSONArray items) {
+  public static List<Item> open (List<byte[]> auditSeeds, JSONArray items) {
     List<Item> out = new ArrayList<>();
-    if (auditSeed == null || items == null) return out;
+    if (items == null) return out;
     for (int i = 0; i < items.length(); i++) {
       JSONObject o = items.optJSONObject(i);
       if (o == null) continue;
       Map<String, Object> texts;
       try {
-        texts = Dcbor.map(Dcbor.decode(Seal.open(auditSeed, "audit", o.optString("sealed"))), "an audit row");
+        texts = Dcbor.map(Dcbor.decode(Seal.openAny(auditSeeds, "audit", o.optString("sealed"))), "an audit row");
       } catch (RuntimeException e) {
         continue;
       }

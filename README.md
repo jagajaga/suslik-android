@@ -87,9 +87,9 @@ Where this app stands (generated from `features.yml` by `scripts/docs_check.py -
 <!-- generated:features -->
 | App | done | partial | missing | not here on purpose |
 |---|---|---|---|---|
-| Android | 191 | 5 | 9 | 12 |
+| Android | 188 | 8 | 9 | 12 |
 
-**Android: 14 gaps**, each with its issue:
+**Android: 17 gaps**, each with its issue:
 
 - `asks.outgoing` missing (jagajaga/suslik-android#52)
 - `auth.pair.show_code` missing (jagajaga/suslik-android#25)
@@ -103,6 +103,9 @@ Where this app stands (generated from `features.yml` by `scripts/docs_check.py -
 - `asks.decide` partial (jagajaga/suslik-android#53)
 - `chat.inspector` partial (jagajaga/suslik-android#26)
 - `chat.selection.document` partial (jagajaga/suslik-android#26)
+- `circles.calendars` partial (jagajaga/suslik-android#51)
+- `circles.edit` partial (jagajaga/suslik-android#51)
+- `circles.settings` partial (jagajaga/suslik-android#51)
 - `connect.extensions` partial (jagajaga/suslik-android#25)
 - `inbox.reply` partial (jagajaga/suslik-android#24)
 

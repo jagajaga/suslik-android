@@ -35,6 +35,7 @@ import static org.junit.Assert.fail;
  */
 // feature: asks.list, asks.decide, asks.digest, asks.dismiss, asks.undo
 public class AsksFlowTest {
+  private static final String AGREE = Seal.pub(DemoCircles.deviceAgreeSeed());
   CircleLog log;
   final String today = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
 
@@ -149,7 +150,7 @@ public class AsksFlowTest {
     List<AskCard> cs = cards();
     List<Map<String, Object>> leaves = new ArrayList<>();
     String ha = log.heads().get("approvers");
-    for (AskCard c : cs) if (c.ready) leaves.addAll(c.leaves(new AskCard.Send(), ha));
+    for (AskCard c : cs) if (c.ready) leaves.addAll(c.leaves(new AskCard.Send(), ha, System.currentTimeMillis()));
     assertEquals(4, leaves.size());
     Object r = post("POST", Circles.DECISIONS, Circles.body(sign(Circles.decideOp(leaves), leaves, 100), null));
     assertTrue(String.valueOf(r), r instanceof String);
@@ -166,7 +167,7 @@ public class AsksFlowTest {
     AskCard plans = card(cards(), "ak_DANAPLANS0000003");
     AskCard.Send s = new AskCard.Send();
     s.widenLeaf = plans.widenLeaf(log, false);
-    List<Map<String, Object>> leaves = plans.leaves(s, log.heads().get("approvers"));
+    List<Map<String, Object>> leaves = plans.leaves(s, log.heads().get("approvers"), System.currentTimeMillis());
     assertEquals(3, leaves.size());
     assertEquals(Proto.hex(Proto.leafHash(leaves.get(2))), leaves.get(1).get("widen"));
     Object r = post("POST", Circles.DECISIONS, Circles.body(sign(Circles.decideOp(leaves), leaves, 101), null));
@@ -186,7 +187,7 @@ public class AsksFlowTest {
 
   private static void refused (AskCard c, AskCard.Send s, String why) {
     try {
-      c.leaves(s, "h");
+      c.leaves(s, "h", System.currentTimeMillis());
       fail(why + " was signed");
     } catch (ProtoException e) {
       assertTrue(e.getMessage(), e.getMessage().startsWith("wrong_widen"));
@@ -220,7 +221,7 @@ public class AsksFlowTest {
     s.widenLeaf = otherObj;
     refused(plans, s, "a widening of another person's object");
     s.widenLeaf = leaf;
-    assertEquals(3, plans.leaves(s, "h").size());
+    assertEquals(3, plans.leaves(s, "h", System.currentTimeMillis()).size());
   }
 
   // (3) exactly one widening rides on a Remember
@@ -235,13 +236,13 @@ public class AsksFlowTest {
     refused(plans, none, "a widening without a Remember");
     AskCard.Send one = new AskCard.Send();
     one.widenLeaf = plans.widenLeaf(log, false);
-    long widens = plans.leaves(one, "h").stream().filter(l -> "policy.widen".equals(l.get("op"))).count();
+    long widens = plans.leaves(one, "h", System.currentTimeMillis()).stream().filter(l -> "policy.widen".equals(l.get("op"))).count();
     assertEquals(1, widens);
   }
 
   @Test public void anOfflineDecisionIsQueuedWithItsKeyAndSentLater () throws Exception {
     AskCard dana = card(cards(), "ak_DANAAVAIL00000001");
-    List<Map<String, Object>> leaves = dana.leaves(new AskCard.Send(), log.heads().get("approvers"));
+    List<Map<String, Object>> leaves = dana.leaves(new AskCard.Send(), log.heads().get("approvers"), System.currentTimeMillis());
     Map<String, Object> signed = sign(Circles.decideOp(leaves), leaves, 102);
     OutboxTest.Phone phone = new OutboxTest.Phone();
     Outbox q = phone.open();
@@ -270,7 +271,7 @@ public class AsksFlowTest {
 
   @Test public void aBatchWithAChangeLeafOrAForgedSignatureIsRefusedByTheChains () throws Exception {
     AskCard dana = card(cards(), "ak_DANAAVAIL00000001");
-    List<Map<String, Object>> leaves = dana.leaves(new AskCard.Send(), log.heads().get("approvers"));
+    List<Map<String, Object>> leaves = dana.leaves(new AskCard.Send(), log.heads().get("approvers"), System.currentTimeMillis());
     Map<String, Object> signed = sign(Circles.decideOp(leaves), leaves, 105);
     signed.put("sig", Proto.b64u(Proto.random(64)));
     Object r = post("POST", Circles.DECISIONS, Circles.body(signed, null));
@@ -281,14 +282,14 @@ public class AsksFlowTest {
   /** The op by card count: one card under the batch op, or a batch under asks.decide1, is refused (code batch_op). */
   @Test public void aDecisionUnderTheWrongOpIsRefused () throws Exception {
     AskCard dana = card(cards(), "ak_DANAAVAIL00000001");
-    List<Map<String, Object>> one = dana.leaves(new AskCard.Send(), log.heads().get("approvers"));
+    List<Map<String, Object>> one = dana.leaves(new AskCard.Send(), log.heads().get("approvers"), System.currentTimeMillis());
     assertEquals(Circles.DECIDE1, Circles.decideOp(one));
     Object r = post("POST", Circles.DECISIONS, Circles.body(sign(Circles.DECIDE, one, 106), null));
     assertTrue(r instanceof SusException);
     assertEquals(400, ((SusException) r).code);
     List<Map<String, Object>> two = new ArrayList<>();
     String ha = log.heads().get("approvers");
-    for (AskCard c : cards()) if (c.ready) two.addAll(c.leaves(new AskCard.Send(), ha));
+    for (AskCard c : cards()) if (c.ready) two.addAll(c.leaves(new AskCard.Send(), ha, System.currentTimeMillis()));
     assertEquals(Circles.DECIDE, Circles.decideOp(two));
     r = post("POST", Circles.DECISIONS, Circles.body(sign(Circles.DECIDE1, two, 107), null));
     assertTrue(r instanceof SusException);
@@ -309,7 +310,7 @@ public class AsksFlowTest {
 
   /** Both of the demo's questions, opened, answered with one tap each, and gone from the next digest. */
   @Test public void theDigestsQuestionsAreAnsweredAndGone () throws Exception {
-    byte[] seed = Proto.unhex(DemoCircles.auditSeedHex());
+    List<byte[]> seed = DemoCircles.auditSeeds();
     Digest.Memory memory = new Digest.Memory();
     Digest.Opened got = Digest.openAll(log, get(Circles.DIGEST).getJSONArray("questions"), seed, memory);
     assertEquals(0, got.failed);
@@ -344,15 +345,19 @@ public class AsksFlowTest {
     assertTrue(Enrolment.typedBack(m.recoveryCode, Proto.groupedCode(m.typedCode()).toLowerCase()));
     assertFalse(Enrolment.typedBack(m.recoveryCode, "AAAAAAAAAAAAAAAAAAAAAAAAAA"));
     long ts = System.currentTimeMillis();
-    Map<String, Object> bundle = Enrolment.bundle(code.secret, DemoCircles.devicePub(), m, comps, ts);
+    Map<String, Object> bundle = Enrolment.bundle(code.secret, DemoCircles.devicePub(), AGREE, m, comps, ts);
     // the fingerprint is the committed genesis's (ts and a fresh salt behind C), never the bundle's own hash
     assertEquals(16, Proto.unb64u((String) bundle.get("salt")).length);
     String fp = Enrolment.fingerprint(bundle);
     assertEquals(Proto.dhash(Proto.committedGenesis(bundle)), fp);
     assertNotEquals(Proto.dhash(bundle), fp);
     assertFalse(Proto.committedGenesis(bundle).containsKey("ts") || Proto.committedGenesis(bundle).containsKey("salt"));
-    assertNotEquals("another salt, another fingerprint", fp, Enrolment.fingerprint(Enrolment.bundle(code.secret, DemoCircles.devicePub(), Enrolment.material(1, 1024), comps, ts)));
+    assertNotEquals("another salt, another fingerprint", fp, Enrolment.fingerprint(Enrolment.bundle(code.secret, DemoCircles.devicePub(), AGREE, Enrolment.material(1, 1024), comps, ts)));
     JSONObject post = new JSONObject().put("session", "es_demo").put("bundle", Dcbor.toJson(bundle)).put("blob", Proto.b64u(m.blobBytes));
+    assertTrue("the key the bundle names by hash comes beside it", post("POST", Circles.GENESIS, post.toString()) instanceof SusException);
+    post.put("agree_pubs", new JSONObject(Enrolment.agreePubs(DemoCircles.devicePub(), Seal.pub(Proto.random(32)))));
+    assertTrue("that one, no other", post("POST", Circles.GENESIS, post.toString()) instanceof SusException);
+    post.put("agree_pubs", new JSONObject(Enrolment.agreePubs(DemoCircles.devicePub(), AGREE)));
     Object r = post("POST", Circles.GENESIS, post.toString());
     assertTrue(String.valueOf(r), r instanceof String);
     assertEquals(Enrolment.fingerprint(bundle), new JSONObject((String) r).getString("fingerprint"));
@@ -362,7 +367,7 @@ public class AsksFlowTest {
     assertTrue(Enrolment.sameGenesis(bundle, get(Circles.GENESIS).getString("fingerprint")));
     // a bundle under another secret is refused
     DemoCircles.setState("enrol");
-    Map<String, Object> wrong = Enrolment.bundle(Proto.random(16), DemoCircles.devicePub(), Enrolment.material(1, 1024), comps, System.currentTimeMillis());
+    Map<String, Object> wrong = Enrolment.bundle(Proto.random(16), DemoCircles.devicePub(), AGREE, Enrolment.material(1, 1024), comps, System.currentTimeMillis());
     Object refused = post("POST", Circles.GENESIS, new JSONObject().put("bundle", Dcbor.toJson(wrong)).toString());
     assertTrue(refused instanceof SusException);
   }
@@ -372,15 +377,14 @@ public class AsksFlowTest {
     JSONObject p = get(Circles.APPROVERS + "/pending").getJSONObject("pending");
     assertTrue(Enrolment.macOk(Enrolment.pendingMac(secret, p.getString("pub"), p.getString("agree_pub")), p.getString("mac")));
     assertFalse("another code", Enrolment.macOk(Enrolment.pendingMac(Proto.random(16), p.getString("pub"), p.getString("agree_pub")), p.getString("mac")));
-    String wrap = Enrolment.auditWrap(p.getString("agree_pub"), Collections.singletonList(Proto.unhex(DemoCircles.auditSeedHex())));
-    Map<String, Object> leaf = Enrolment.addLeaf(log, p.getString("pub"), wrap);
-    assertTrue(post("POST", Circles.APPROVERS, Circles.body(sign("approver.add", Collections.singletonList(leaf), 111), null)) instanceof String);
+    AuditKeys.Change add = AuditKeys.add(log, p.getString("pub"), p.getString("agree_pub"), DemoCircles.auditSeeds());
+    assertTrue(post("POST", Circles.APPROVERS, Circles.body(sign("approver.add", Collections.singletonList(add.leaf), 111), add.beside)) instanceof String);
     log.merge(get(Circles.LOGS + "?since=" + log.since()));
     assertTrue(log.state().validKeys().containsKey(Proto.keyId(p.getString("pub"))));
-    // the new device opens its wrap with its agreement key
-    List<byte[]> seeds = Enrolment.openAuditWrap(Seal.agreement(DemoCircles.key("tablet-agree")), p.getString("agree_pub"),
-      (String) log.state().latest("approvers", "approver:" + Proto.keyId(p.getString("pub"))).body().get("audit_wrap"));
-    assertEquals(DemoCircles.auditSeedHex(), Proto.hex(seeds.get(0)));
+    // the new device reads its own wrap with its key-agreement key
+    AuditKeys.Learned got = AuditKeys.learn(log.state(), get(Circles.AUDIT_KEYS), Proto.keyId(p.getString("pub")), DemoCircles.scalar("tablet-agree"), Collections.emptyList());
+    assertTrue(got.whole);
+    assertEquals(AuditKeysTest.hex(DemoCircles.auditSeeds()), AuditKeysTest.hex(got.seeds));
     Map<String, Object> pins = new LinkedHashMap<>();
     pins.put("fingerprint", log.pinned);
     assertTrue(post("POST", Circles.APPROVERS + "/pending/pins", new JSONObject().put("pins", new JSONObject(pins)).put("mac", Enrolment.pinsMac(secret, pins)).toString()) instanceof String);

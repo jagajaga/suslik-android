@@ -186,6 +186,7 @@ public final class SusLink {
       }
       case INBOX: return SCHEME + "://inbox" + (id != null && !id.isEmpty() ? "/" + enc(id, false) : "");
       case FAVOURITES: return SCHEME + "://favourites";
+      case ASKS: return SCHEME + "://asks";
       case VIEW: return SCHEME + "://view/" + id + "?d=" + tab;
       case SKILL: return SCHEME + "://skill/" + id + (tab != null ? "?at=" + tab : "");
       case LIVE: return SCHEME + "://live" + (tab != null ? "?do=" + tab : "");

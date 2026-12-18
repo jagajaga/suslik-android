@@ -18,6 +18,7 @@ import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -28,7 +29,7 @@ import static org.junit.Assert.fail;
  */
 // feature: asks.decide, circles.edit, circles.stop_all
 public class SigningTest {
-  static final String TRAVEL = "ct_tr6vp4jc", FAMILY = "ct_fa2lk6xe", WORKS = "ct_wk3mm8qa", TASTES = "ct_ts3gu7ko";
+  static final String TRAVEL = "ct_tr6vp4jc", FAMILY = "ct_fa2lk6xe", WORKS = "ct_wb5tq2ny", TASTES = "ct_ts3gu7ko";
   CircleLog log;
 
   @Before public void world () throws Exception {
@@ -201,9 +202,10 @@ public class SigningTest {
     Map<String, String> none = new HashMap<>();
     for (String k : new String[] {"stopAll", "autoSwitch", "removePerson", "undo", "removeDevice"}) none.put(k, k);
     Signing s = new Signing(log, CircleWords.of("en"), none::get);
+    AuditKeys.Change removal = AuditKeys.revoke(log, Proto.keyId(DemoCircles.devicePub()), Collections.emptyMap(), DemoCircles.auditSeeds(), Proto.random(32), System.currentTimeMillis());
     for (Map<String, Object> leaf : Arrays.asList(Circles.stopAll(log), Circles.undo(log, "ak_1"), Circles.autoSwitch(log, "tc_gone", "availability", false),
-      Circles.revoke(log, "as_gone", null), Enrolment.revokeLeaf(log, Proto.keyId(DemoCircles.devicePub())))) {
-      assertFalse(s.change(leaf).lines.isEmpty());
+      Circles.revoke(log, "as_gone", null), removal.leaf)) {
+      assertFalse((leaf == removal.leaf ? s.change("approver.revoke", Collections.singletonList(leaf), removal.beside, null) : s.change(leaf)).lines.isEmpty());
       assertTrue(leaf.get("op") + " goes both ways", Circles.narrows(Collections.singletonList(leaf)));
     }
     Map<String, String> on = new HashMap<>(none);
@@ -213,10 +215,18 @@ public class SigningTest {
     assertFalse("nor is one beside another change", Circles.narrows(Arrays.asList(Circles.stopAll(log), Circles.setting(log, "quiet", DemoCircles.m("from", "22:00", "to", "07:00")))));
   }
 
+  @Test public void aStopStops () {
+    for (Map<String, Object> body : Arrays.asList(DemoCircles.m("on", false), DemoCircles.m("on", true, "until", 1L), DemoCircles.m())) {
+      Map<String, Object> leaf = new HashMap<>(Circles.stopAll(log));
+      leaf.put("body", body);
+      refused(Signing.WRONG_CHANGE, body.toString(), () -> TestLog.signing(log).change(leaf));
+    }
+  }
+
   @Test public void aQuoteIsMarkedByItsOwnText () {
     String text = "Alex likes Ilse Varnholm.";
     Map<String, Object> leaf = Circles.quoteMark(log, "edge:1", text, Collections.singletonList(FAMILY), Collections.singletonList(DemoCircles.CLOSE), Collections.singletonList(DemoCircles.TOMAS));
-    assertEquals(Arrays.asList(text, "Close friends: Circle", "Tomas Vell: People", "Family: Where trips and quotes may come from"),
+    assertEquals(Arrays.asList(text, "Close friends: Circle", "Tomas Vell: People", "Home: Where trips and quotes may come from"),
       texts(TestLog.signing(log).change("quote.mark", Collections.singletonList(leaf), null, new Signing.Beside().text(text))));
     refused(Signing.UNSIGNED_NAME, "another text", () -> TestLog.signing(log).change("quote.mark", Collections.singletonList(leaf), null, new Signing.Beside().text("Alex likes lunch.")));
     Map<String, Object> from = Circles.quoteMark(log, "edge:1", text, Collections.singletonList(TASTES), Collections.singletonList(DemoCircles.CLOSE), Collections.emptyList());
@@ -355,7 +365,7 @@ public class SigningTest {
     AskCard c = card("ak_DANAAVAIL00000001");
     Signing.Approved a = TestLog.signing(log).decision(c, new AskCard.Send());
     TestLog.append(log, Circles.change(log, "approvers", "approver.add", "approver:" + Proto.keyId(DemoCircles.pub("other")),
-      DemoCircles.m("key", Proto.keyId(DemoCircles.pub("other")), "pub", DemoCircles.pub("other"), "kind", "hardware")));
+      DemoCircles.m("key", Proto.keyId(DemoCircles.pub("other")), "pub", DemoCircles.pub("other"), "kind", "hardware", "agree_sha256", Proto.hex(Proto.sha256(Proto.ascii("agree"))), "wraps_sha256", Proto.hex(Proto.sha256(Proto.ascii("wraps"))))));
     Signing.Approved b = Signing.again(a, log);
     assertEquals(a.text(), b.text());
     assertEquals(log.heads().get("approvers"), b.leaves.get(0).get("heads_approvers"));
@@ -382,6 +392,57 @@ public class SigningTest {
     refused(Signing.NO_LINE, "one that does not say what it does", () -> Signing.again(silent.needsResign(log.heads()), log));
   }
 
+  private static Circles.Write queued (CircleLog log, Map<String, Object> leaf, String shown) {
+    Proto.Prepared p = Circles.prepare(log, (String) leaf.get("op"), Proto.keyId(DemoCircles.devicePub()), log.maxCounter(Proto.keyId(DemoCircles.devicePub())) + 1, Collections.singletonList(leaf));
+    return new Circles.Write("POST", Circles.CHANGES, Circles.body(p.signed(Proto.unb64u(Proto.signRaw(DemoCircles.deviceKey(), p.message))), null), "", shown);
+  }
+
+  private static me.jagajaga.suslik.core.GatewayError send (Circles.Write w) {
+    Object a = DemoCircles.answer(w.method, w.path, w.body);
+    if (a instanceof String) return null;
+    me.jagajaga.suslik.core.SusException e = (me.jagajaga.suslik.core.SusException) a;
+    return me.jagajaga.suslik.core.GatewayError.of(e.code, me.jagajaga.suslik.core.GatewayError.wire(e));
+  }
+
+  /**
+   * The real order of it: an "on" whose answer was lost, then the "off", signed at the version the log had. The server
+   * refuses the "off" as `stale`; signed again at the version the replayed log has, it is taken, and it is off.
+   */
+  @Test public void anOffTheServerCallsStaleIsSignedAtTheNewVersion () throws Exception {
+    CircleLog phone = new CircleLog(log.pinned);
+    phone.merge(AsksFlowTest.get(Circles.LOGS));
+    Circles.Write on = queued(phone, Circles.autoSwitch(phone, DemoCircles.CLOSE, "availability", true), "on");
+    Circles.Write off = queued(phone, Circles.autoSwitch(phone, DemoCircles.CLOSE, "availability", false), "When I'm free: off");
+    assertNull("taken, and the answer lost", send(on));
+    // a higher counter than the "on" had, as the app's own counter gives
+    off = recounted(phone, off);
+    me.jagajaga.suslik.core.GatewayError e = send(off);
+    assertTrue(e + "", off.retriesStale(e));
+    Circles.Write w = off.needsVersion();
+    refused("stale", "the log is not read again yet: nothing newer", () -> Signing.again(w, phone));
+    phone.merge(AsksFlowTest.get(Circles.LOGS));
+    assertTrue("on there", phone.autoOn(DemoCircles.CLOSE, "availability"));
+    assertFalse(w.alreadyIn(phone));
+    Signing.Approved a = Signing.again(w, phone);
+    assertEquals("the same line", "When I'm free: off", a.text());
+    assertEquals(1, a.leaves.size());
+    assertEquals(phone.version("release", "auto:" + DemoCircles.CLOSE + ":availability"), a.leaves.get(0).get("base_version"));
+    Circles.Write again = queued(phone, a.leaves.get(0), a.text());
+    assertNull("and it is taken", send(again));
+    phone.merge(AsksFlowTest.get(Circles.LOGS));
+    assertFalse(phone.autoOn(DemoCircles.CLOSE, "availability"));
+    assertTrue("the log has it now: nothing to sign", w.alreadyIn(phone));
+    assertFalse("the on is not what the log has", on.alreadyIn(phone));
+    assertFalse("nor anything without a log", w.alreadyIn(new CircleLog(log.pinned)));
+  }
+
+  /** [w]'s leaves signed again with a counter past the one just used. */
+  private static Circles.Write recounted (CircleLog log, Circles.Write w) {
+    String key = Proto.keyId(DemoCircles.devicePub());
+    Proto.Prepared p = Circles.prepare(log, Circles.opOf(w.body), key, log.maxCounter(key) + 2, Circles.leavesOf(w.body));
+    return new Circles.Write(w.method, w.path, Circles.body(p.signed(Proto.unb64u(Proto.signRaw(DemoCircles.deviceKey(), p.message))), null), w.about, w.shown);
+  }
+
   @Test public void aLineReadsAsOne () {
     assertEquals("Where I am: The city", new Signing.Line("Where I am", "The city").text());
     assertEquals("Alex can't answer this one. · Dana Kirsch will see this", new Signing.Line("Alex can't answer this one.", "Dana Kirsch will see this").text());
@@ -392,5 +453,39 @@ public class SigningTest {
     for (java.lang.reflect.Constructor<?> c : Signing.Approved.class.getDeclaredConstructors())
       assertTrue("private", java.lang.reflect.Modifier.isPrivate(c.getModifiers()) || c.isSynthetic());
     refused("no_log", "without a verified log", () -> new Signing(new CircleLog(log.pinned), CircleWords.of("en"), TestLog.words()::get));
+  }
+
+  /** Switching "urgent" signs the circle's name again: without a signed name on the phone there is nothing to sign. */
+  @Test public void urgentIsNeverSignedUnderAPlaceholder () {
+    Save s = Save.urgent(log, DemoCircles.CLOSE, true);
+    assertTrue("the name as it is signed now", s.texts.containsValue(log.circleName(DemoCircles.CLOSE)));
+    assertEquals(Boolean.TRUE, Dcbor.map(s.leaves.get(0).get("body"), "body").get("urgent"));
+    CircleLog bare = new CircleLog(log.pinned);          // the chains are not here yet, so no name is
+    assertNull(bare.circleName(DemoCircles.CLOSE));
+    assertNull(Save.urgent(bare, DemoCircles.CLOSE, true));
+  }
+
+  /**
+   * The demo counts versions as desk-core does: a leaf names the stored version plus the envelope's earlier leaves of the
+   * same object; a stale first leaf, a gap or a version named twice refuses the whole envelope.
+   */
+  @Test public void theDemoCountsTheLeavesOfAnEnvelope () throws Exception {
+    String obj = "settings:digest";
+    long v = log.version("changes", obj);
+    for (long[] wrong : new long[][] {{v + 1, v + 2}, {v, v}, {v, v + 2}, {v - 1, v}, {v, v - 1}}) {
+      if (wrong[0] < 0 || wrong[1] < 0) continue;
+      try {
+        TestLog.append(log, times(wrong[0], "08:00"), times(wrong[1], "09:00"));
+        fail("taken at versions " + Arrays.toString(wrong) + " over " + v);
+      } catch (Chains.ChainException expected) { /* the whole envelope */ }
+      log.merge(AsksFlowTest.get(Circles.LOGS));
+      assertEquals("nothing of a refused envelope stays", v, log.version("changes", obj));
+    }
+    TestLog.append(log, times(v, "08:00"), times(v + 1, "09:00"));
+    assertEquals(v + 2, log.version("changes", obj));
+  }
+
+  private static Map<String, Object> times (long version, String at) {
+    return Proto.changeLeaf("changes", "settings.set", "settings:digest", version, DemoCircles.m("key", "digest", "value", DemoCircles.m("times", Collections.singletonList(at))));
   }
 }

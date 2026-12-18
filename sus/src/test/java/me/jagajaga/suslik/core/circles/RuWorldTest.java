@@ -78,7 +78,7 @@ public class RuWorldTest {
     for (int i = 0; i < lines.length(); i++) shown.put("digest.line " + i, lines.getJSONObject(i).getString("text"));
     JSONArray qs = digest.getJSONArray("questions");
     for (int i = 0; i < qs.length(); i++) {
-      Map<String, Object> q = Digest.open(Proto.unhex(DemoCircles.auditSeedHex()), qs.getJSONObject(i).getString("sealed"));
+      Map<String, Object> q = Digest.open(DemoCircles.auditSeeds(), qs.getJSONObject(i).getString("sealed"));
       shown.put("question " + i, (String) q.get("text"));
       shown.put("question " + i + " detail", (String) q.get("detail"));
       int a = 0;
@@ -88,7 +88,7 @@ public class RuWorldTest {
     Object sum = digest.opt("summary");
     if (sum instanceof JSONObject) {
       @SuppressWarnings("unchecked")
-      AutoSummary s = AutoSummary.open((Map<String, Object>) Dcbor.fromJson(sum.toString()), Proto.unhex(DemoCircles.auditSeedHex()));
+      AutoSummary s = AutoSummary.open((Map<String, Object>) Dcbor.fromJson(sum.toString()), DemoCircles.auditSeeds());
       for (Map<String, Object> x : s.sent) {
         String body = (String) x.get("body"), preview = x.get("preview") instanceof String ? (String) x.get("preview") : null;
         shown.put("summary " + x.get("ask") + " body", body);
@@ -138,7 +138,7 @@ public class RuWorldTest {
   }
 
   @Test public void aRussianOwnersAsksScreenIsRussian () throws Exception {
-    for (String state : List.of("ready", "suspended", "no_approval", "held")) {
+    for (String state : List.of("ready", "suspended", "no_approval", "held", "hold")) {
       Set<String> allowed = new LinkedHashSet<>();
       Map<String, String> mine = new LinkedHashMap<>();
       Map<String, String> shown = screen(state, allowed, mine);

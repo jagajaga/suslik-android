@@ -9,6 +9,7 @@ import org.junit.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,7 +54,7 @@ public class AutoSummaryTest {
     String morning = part(SEED, DAY, l(m("ask", "ak_1", "person", "pe_tomas", "intent", "availability", "body", "Alex is free on Tuesday afternoon.")), l());
     String noon = part(SEED, DAY, l(m("ask", "ak_2", "person", "pe_ines", "intent", "plans", "body", "Alex has plans on Saturday evening.")),
       l(m("ask", "ak_3", "person", "pe_dana", "reason", "today")));
-    AutoSummary s = AutoSummary.open(summary(morning, noon), SEED);
+    AutoSummary s = AutoSummary.open(summary(morning, noon), Collections.singletonList(SEED));
     assertEquals(DAY, s.day);
     assertEquals(2, s.sentCount);
     assertEquals(1, s.fellBackCount);
@@ -72,7 +73,7 @@ public class AutoSummaryTest {
     String otherKind = Seal.seal(Seal.pub(SEED), "digest", Dcbor.encode(m("v", 1L, "k", "digest", "day", DAY, "sent", l(), "fell_back", l())));
     String otherPurpose = Seal.seal(Seal.pub(SEED), "verdict", Dcbor.encode(m("v", 1L, "k", "auto_summary", "day", DAY,
       "sent", l(m("ask", "ak_7", "person", "pe_x", "intent", "plans", "body", "Wrong purpose.")), "fell_back", l())));
-    AutoSummary s = AutoSummary.open(summary(good, otherKey, otherDay, otherKind, otherPurpose, "not-base64"), SEED);
+    AutoSummary s = AutoSummary.open(summary(good, otherKey, otherDay, otherKind, otherPurpose, "not-base64"), Collections.singletonList(SEED));
     assertEquals(5, s.unopened);
     assertEquals(1, s.sent.size());
     assertEquals("ak_1", s.sent.get(0).get("ask"));
@@ -82,14 +83,14 @@ public class AutoSummaryTest {
     String a = part(SEED, DAY, l(m("ask", "ak_1", "person", "pe_tomas", "intent", "availability", "body", "First."),
       m("ask", "ak_2", "person", "pe_ines", "intent", "plans"), m("person", "pe_ines", "intent", "plans", "body", "No ask.")), l());
     String b = part(SEED, DAY, l(m("ask", "ak_1", "person", "pe_tomas", "intent", "availability", "body", "Again.")), l(m("ask", "ak_3", "person", "pe_dana")));
-    AutoSummary s = AutoSummary.open(summary(a, b), SEED);
+    AutoSummary s = AutoSummary.open(summary(a, b), Collections.singletonList(SEED));
     assertEquals(1, s.sent.size());
     assertEquals("First.", s.sent.get(0).get("body"));
     assertTrue(s.fellBack.isEmpty());
   }
 
   @Test public void withoutTheAuditSeedOnlyTheCountsShow () {
-    AutoSummary s = AutoSummary.open(summary(part(SEED, DAY, l(m("ask", "ak_1", "person", "p", "intent", "plans", "body", "x")), l())), null);
+    AutoSummary s = AutoSummary.open(summary(part(SEED, DAY, l(m("ask", "ak_1", "person", "p", "intent", "plans", "body", "x")), l())), Collections.emptyList());
     assertEquals(2, s.sentCount);
     assertTrue(s.sent.isEmpty());
     assertEquals(1, s.unopened);
@@ -97,7 +98,7 @@ public class AutoSummaryTest {
 
   @Test public void theDemoSummaryOpensWithTheDemoSeed () throws Exception {
     Map<String, Object> demo = Dcbor.map(Dcbor.fromJson(DemoCircles.autoSummary(DAY).toString()), "summary");
-    AutoSummary s = AutoSummary.open(demo, Proto.unhex(DemoCircles.auditSeedHex()));
+    AutoSummary s = AutoSummary.open(demo, DemoCircles.auditSeeds());
     assertEquals(0, s.unopened);
     assertEquals(s.sentCount, s.sent.size());
     assertEquals(s.fellBackCount, s.fellBack.size());
@@ -111,7 +112,7 @@ public class AutoSummaryTest {
     DemoCircles.setState("ready");
     @SuppressWarnings("unchecked")
     Map<String, Object> summary = (Map<String, Object>) Dcbor.fromJson(DemoCircles.autoSummary("2026-12-14").toString());
-    AutoSummary s = AutoSummary.open(summary, Proto.unhex(DemoCircles.auditSeedHex()));
+    AutoSummary s = AutoSummary.open(summary, DemoCircles.auditSeeds());
     assertEquals(0, s.unopened);
     assertEquals(s.sentCount, s.sent.size());
     assertEquals(s.fellBackCount, s.fellBack.size());

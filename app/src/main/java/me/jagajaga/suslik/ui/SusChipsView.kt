@@ -28,9 +28,9 @@ import org.thunderdog.challegram.tool.Screen
 class SusChipsView(context: Context) : View(context) {
   /**
    * [dot]: a colour drawn as a dot in the icon's place (a legend: Graphs' circles), or null. [hint]: a quieter word
-   * after the label ("Catch up  1 min"), left out when the cell has no room for it.
+   * after the label ("Catch up  1 min"), left out when the cell has no room for it. [off]: drawn pale, and a tap does nothing.
    */
-  data class Chip(val icon: Int, val label: String, val dot: Int? = null, val hint: String? = null) {
+  data class Chip(val icon: Int, val label: String, val dot: Int? = null, val hint: String? = null, val off: Boolean = false) {
     val hasIcon: Boolean get() = icon != 0 || dot != null
   }
 
@@ -145,9 +145,9 @@ class SusChipsView(context: Context) : View(context) {
     demoBounds()
   }
 
-  /** Demo only: where each chip is, for the CI checks' real taps (chips are drawn on a canvas, not in the UI dump). */
+  /** For the checks only ([SusDemo.saysTaps]): where each chip is, for their real taps (chips are drawn on a canvas, not in the UI dump). */
   private fun demoBounds() {
-    if (me.jagajaga.suslik.settings.SusDemo.isActive) {
+    if (me.jagajaga.suslik.settings.SusDemo.saysTaps()) {
       val d = "chips|" + chips.indices.joinToString("|") { i -> chips[i].label + ":" + bounds[i].left.toInt() + "," + bounds[i].right.toInt() + "," + bounds[i].top.toInt() + "," + bounds[i].bottom.toInt() } + "|selected=" + selected
       if (contentDescription?.toString() != d) contentDescription = d
     }
@@ -163,6 +163,7 @@ class SusChipsView(context: Context) : View(context) {
       if (r.width() <= 0) return@forEachIndexed
       val on = i == selected || i in marked
       val accent = Theme.getColor(ColorId.iconActive)
+      val layer = if (chip.off) c.saveLayerAlpha(r, 102) else -1
       c.drawRoundRect(r, radius, radius, Paints.fillingPaint(if (on) accent else fill))
       if (i == pressed) c.drawRoundRect(r, radius, radius, Paints.fillingPaint(if (on) accent else fill))
       chip.dot?.let { color ->
@@ -195,12 +196,13 @@ class SusChipsView(context: Context) : View(context) {
       c.drawText(label, textLeft, baseline, paint)
       // One shared paint (Paints): the hint's quieter colour is set after the label is drawn.
       if (hint != null) c.drawText(hint, hintLeft, baseline, Paints.getRegularTextPaint(textSp, if (on) onAccent(accent) else Theme.getColor(ColorId.textLight)))
+      if (layer >= 0) c.restoreToCount(layer)
     }
   }
 
   @SuppressLint("ClickableViewAccessibility")
   override fun onTouchEvent(e: MotionEvent): Boolean {
-    val hit = bounds.indexOfFirst { it.contains(e.x, e.y) }
+    val hit = bounds.indexOfFirst { it.contains(e.x, e.y) }.takeIf { chips.getOrNull(it)?.off != true } ?: -1
     when (e.action) {
       MotionEvent.ACTION_DOWN -> {
         pressed = hit

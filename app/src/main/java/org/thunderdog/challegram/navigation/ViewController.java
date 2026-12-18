@@ -2719,7 +2719,7 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
     // it signs in from a setup link's confirm, before any demo session exists.
     final boolean suslikSignIn = this instanceof me.jagajaga.suslik.ui.SusLoginController
       && me.jagajaga.suslik.settings.SusDemo.INSTANCE.pairChecks(context);
-    if (me.jagajaga.suslik.core.FakeBackend.menuStateOn() || me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive() || suslikSignIn) {
+    if (me.jagajaga.suslik.core.FakeBackend.menuStateOn() || me.jagajaga.suslik.settings.SusDemo.INSTANCE.saysTaps() || suslikSignIn) {
       // Suslik (demo checks only): the UI dump misses this popup (drawn, and while it animates); say where each item is.
       final CharSequence suslikInfo = options.info;
       optionsWrap.postDelayed(() -> {

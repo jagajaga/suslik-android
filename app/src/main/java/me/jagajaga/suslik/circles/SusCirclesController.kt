@@ -7,10 +7,12 @@ package me.jagajaga.suslik.circles
 import android.content.Context
 import android.view.View
 import android.widget.Toast
+import me.jagajaga.suslik.core.circles.CircleLog
 import me.jagajaga.suslik.core.circles.Circles
+import me.jagajaga.suslik.core.circles.OwnerHome
+import me.jagajaga.suslik.core.circles.Save
 import me.jagajaga.suslik.core.circles.Signing
 import me.jagajaga.suslik.memory.SusMemoryRows
-import me.jagajaga.suslik.settings.addCard
 import me.jagajaga.suslik.settings.addHeader
 import org.json.JSONObject
 import org.thunderdog.challegram.R
@@ -26,7 +28,7 @@ import org.thunderdog.challegram.ui.ListItem
  * host; trips (confirm, edit, add) and Stop all release. Each Save is one signed change (POST /api/v1/circles/changes).
  */
 // feature: circles.edit, circles.settings, circles.calendars, circles.trips, circles.stop_all, askers.list, approvers.manage
-class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen: String? = null) : SusCirclesBase(context, tdlib) {
+class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen: String? = null) : SusOwnerPage(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikCircles
 
   private var state: JSONObject? = null
@@ -43,9 +45,10 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       return@buildList
     }
     banners()
+    contourNames(circles?.optJSONArray("contours"))
     text(line(settings, "text"))
-    // this phone has no approver key (none was made, or the old one stopped working): it can be added again from here
-    if (SusApproverKey.keyId() == null) w("addDevice")?.let { addCard(listOf(button(R.id.btn_suslikCirclesEnrol, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.GREEN))) }
+    // this phone is no approver (no key, the old one stopped working, or it was removed): it can be added from here
+    if (SusCirclesStore.deviceState(context()) in setOf(CircleLog.DeviceState.NOT_APPROVER, CircleLog.DeviceState.REVOKED)) w("addDevice")?.let { addCard(listOf(button(R.id.btn_suslikCirclesEnrol, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.GREEN))) }
     // the circles, from the verified log
     val rows = ArrayList<ListItem>()
     for (c in log.circles()) {
@@ -67,9 +70,8 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       w("approvers")?.let { row(R.id.btn_suslikCirclesApprovers, R.drawable.baseline_fingerprint_24, it, log.state().validKeys().keys.mapNotNull { k -> log.approverName(k) }.joinToString(", "), SusMemoryRows.BLUE) },
       w("recoveryCode")?.let { button(R.id.btn_suslikCirclesRecovery, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.AMBER) },
     ))
-    // Stop all release: a narrowing, so it also goes straight to the asker page; lifting it is an ordinary change
-    val stop = log.state().latest("release", "stop")
-    val stopRow = if (stop?.op() == "stop.all") w("liftStop")?.let { button(R.id.btn_suslikCirclesLiftStop, R.drawable.baseline_send_24, it, SusMemoryRows.GREEN, stop.hash) }
+    // Stop all release: a narrowing, so it also goes straight to the asker page; while one holds, the card on top lifts it
+    val stopRow = if (SusCirclesStore.stopHolds(context())) null
       else w("stopAll")?.let { button(R.id.btn_suslikCirclesStopAll, R.drawable.baseline_block_24, it, SusMemoryRows.RED) }
     if (stopRow != null) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -92,12 +94,16 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     }
     if (tripRows.isEmpty()) w("empty.trips")?.let { tripRows += row(R.id.btn_suslikCirclesTripsNone, R.drawable.baseline_flight_24, it, null, SusMemoryRows.GREY) }
     w("addTrip")?.let { tripRows += button(R.id.btn_suslikCirclesTripAdd, R.drawable.baseline_add_24, it) }
-    if (tripRows.isNotEmpty()) {
+    if (takesNames() && tripRows.isNotEmpty()) {
       w("trips")?.let { addHeader(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(tripRows)
     }
     val prefs = ArrayList<ListItem>()
-    w("displayName")?.let { prefs += row(R.id.btn_suslikCirclesName, R.drawable.baseline_person_24, it, log.ownerName() ?: s.optJSONObject("owner_name")?.optString("value"), SusMemoryRows.BLUE) }
+    // no answer is drafted without these two: amber, and what waits for them, until he signed one
+    val name = log.ownerName()
+    w("displayName")?.let { prefs += row(R.id.btn_suslikCirclesName, R.drawable.baseline_person_24, it, name ?: w("displayName.unset"), if (name == null) SusMemoryRows.AMBER else SusMemoryRows.BLUE) }
+    val home = OwnerHome.zone(log)
+    w("homeTimeZone")?.let { prefs += row(R.id.btn_suslikCirclesHome, R.drawable.baseline_public_24, it, home?.let { z -> Zones.line(z, cw.lang) } ?: w("homeTimeZone.unset"), if (home == null) SusMemoryRows.AMBER else SusMemoryRows.BLUE) }
     w("digestTimes")?.let { prefs += row(R.id.btn_suslikCirclesDigest, R.drawable.baseline_access_time_24, it, s.optJSONObject("digest")?.optJSONArray("times")?.let { a -> (0 until a.length()).joinToString(", ") { i -> a.optString(i) } }, SusMemoryRows.BLUE) }
     w("quietHours")?.let { prefs += row(R.id.btn_suslikCirclesQuiet, R.drawable.baseline_notifications_off_24, it, s.optJSONObject("quiet")?.let { q -> q.optString("from") + "–" + q.optString("to") }, SusMemoryRows.BLUE) }
     w("delivery")?.let { prefs += row(R.id.btn_suslikCirclesDelivery, R.drawable.baseline_send_24, it, line(s, "send_now_line"), SusMemoryRows.BLUE) }
@@ -119,23 +125,21 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     when (v.id) {
       R.id.btn_suslikCirclesEnrol -> navigateTo(SusCirclesEnrolController(context(), tdlib))
       R.id.btn_suslikCirclesCircle -> (payload(item) as? String)?.let { navigateTo(SusCircleController(context(), tdlib, it)) }
-      R.id.btn_suslikCirclesNew -> ask(w("newCircle") ?: return, "") { name ->
+      R.id.btn_suslikCirclesNew -> ask(w("newCircle") ?: return, "", needed = true) { name ->
         if (name.isEmpty() || log == null) return@ask false
         val id = Circles.newId("tc_")
-        val n = Circles.circleName(log, id, name, false)
-        signedChange(w("save") ?: name, listOf(n.leaf, Circles.policy(log, id, emptyList(), emptyMap(), 3, false)), "POST", Circles.TRUST_CIRCLES, id,
-          extra = mapOf("content" to mapOf(n.hash to n.row)))
-        log.putContent(n.hash, name)
+        save(w("save") ?: name, Save.newCircle(log, id, name))
         true
       }
       R.id.btn_suslikCirclesPeople -> navigateTo(SusAskersController(context(), tdlib))
       R.id.btn_suslikCirclesInvite -> SusAskersController.inviteNew(this, tdlib)
       R.id.btn_suslikCirclesApprovers, R.id.btn_suslikCirclesRecovery -> navigateTo(SusApproversController(context(), tdlib))
-      R.id.btn_suslikCirclesName -> ask(w("displayName") ?: return, log?.ownerName().orEmpty()) { name ->
-        if (name.isEmpty() || log == null) return@ask false
-        change(Circles.ownerName(log, name, java.util.Locale.getDefault().language))
+      R.id.btn_suslikCirclesName -> ask(w("displayName") ?: return, log?.ownerName().orEmpty(), needed = true) { name ->
+        if (OwnerHome.name(name).isEmpty()) return@ask false
+        saveOwner(name, null) { load() }
         true
       }
+      R.id.btn_suslikCirclesHome -> navigateTo(SusTimeZoneController(context(), tdlib, answer, log?.let { OwnerHome.zone(it) }))
       R.id.btn_suslikCirclesDigest -> ask(w("digestTimes") ?: return, "") { times ->
         val list = times.split(',', ' ').map { it.trim() }.filter { it.matches(Regex("\\d{2}:\\d{2}")) }
         if (list.isEmpty() || log == null) return@ask false
@@ -150,11 +154,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       }
       R.id.btn_suslikCirclesCalendars -> calendars()
       R.id.btn_suslikCirclesStopAll -> if (log != null) {
-        signedChange(w("stopAll") ?: return, listOf(Circles.stopAll(log)), "POST", Circles.CHANGES, "stop")
-      }
-      R.id.btn_suslikCirclesLiftStop -> {
-        val hash = payload(item) as? String ?: return
-        if (log != null) change(Circles.liftStop(log, hash))
+        save(w("stopAll") ?: return, Save.change(Circles.stopAll(log), "stop"))
       }
       R.id.btn_suslikCirclesTrip -> (payload(item) as? JSONObject)?.let { trip(it) }
       R.id.btn_suslikCirclesTripAdd -> navigateTo(SusTripController(context(), tdlib, Circles.newId("tr_"), null, answer))
@@ -167,19 +167,17 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     val sha = t.optString("sha")
     val actions = ArrayList<Pair<String, () -> Unit>>()
     // a trip whose days and place are not here cannot be confirmed: nothing would say what he confirms
-    if (t.optString("state") == "candidate" && SusCirclesStore.log(context())?.text(sha)?.let { Signing.trip(it) } != null) w("confirm")?.let { actions += it to { confirmTrip(id, sha, null, false) } }
+    if (t.optString("state") == "candidate" && SusCirclesStore.log(context())?.text(sha)?.let { Signing.trip(it) } != null) w("confirm")?.let { actions += it to { confirmTrip(id, sha, false) } }
     w("edit")?.let { actions += it to { navigateTo(SusTripController(context(), tdlib, id, sha, answer)) } }
-    w("delete")?.let { actions += it to { confirmTrip(id, sha, null, true) } }
+    w("delete")?.let { actions += it to { confirmTrip(id, sha, true) } }
     if (actions.isEmpty()) return
     choose(actions.map { it.first }) { i -> actions[i].second() }
   }
 
   /** trip.confirm with the contours its last record named (none for a new trip): who receives it follows the policies. */
-  private fun confirmTrip(id: String, sha: String, row: Map<String, Any?>?, deleted: Boolean) {
+  private fun confirmTrip(id: String, sha: String, deleted: Boolean) {
     val log = SusCirclesStore.log(context()) ?: return
-    val leaf = Circles.tripConfirm(log, id, sha, deleted)
-    signedChange(w(if (deleted) "delete" else "save") ?: "", listOf(leaf), "POST", Circles.CHANGES, "trip:" + id,
-      extra = row?.let { mapOf("content" to mapOf(sha to it)) })
+    save(w(if (deleted) "delete" else "save") ?: "", Save.trip(log, id, sha, null, deleted))
   }
 
   /**
@@ -208,7 +206,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     (0 until (trips?.length() ?: 0)).mapNotNull { trips?.optJSONObject(it) }.firstOrNull { it.optString("state") == "candidate" }
 
   /** The demo's captures (SusDemoLinks), once: the candidate trip's sheet ("trip"), a new trip's page with its first-day
-   *  picker ("addTrip"), the candidate's page ("editTrip"). */
+   *  picker ("addTrip"), the candidate's page ("editTrip"), or this page down at his name and zone ("settingsHome"). */
   private fun demoSheet() {
     val open = demoOpen ?: return
     demoOpen = null
@@ -218,13 +216,22 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       when (open) {
         "trip" -> candidate(trips)?.let { trip(it) }
         "addTrip" -> navigateTo(SusTripController(context(), tdlib, Circles.newId("tr_"), null, answer))
+        "settingsHome" -> showHome(0)
         "editTrip" -> candidate(trips)?.let { navigateTo(SusTripController(context(), tdlib, it.optString("id"), it.optString("sha"), answer)) }
       }
     }, 800)
   }
 
+  /** His name and home time zone, far down the page, brought to its top once their rows are there. */
+  private fun showHome(tries: Int) {
+    if (isDestroyed) return
+    val i = if (ready) adapter.indexOfViewById(R.id.btn_suslikCirclesName) else -1
+    if (i >= 0) (getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.scrollToPositionWithOffset(i, org.thunderdog.challegram.tool.Screen.dp(12f))
+    else if (tries < 20) UI.post({ showHome(tries + 1) }, 500)
+  }
+
   private fun change(leaf: Map<String, Any?>, beside: Signing.Beside? = null) {
-    signedChange(w("save") ?: "", listOf(leaf), "POST", Circles.CHANGES, leaf["obj"] as String, beside = beside)
+    save(w("save") ?: "", Save.change(leaf, leaf["obj"] as String), beside = beside)
   }
 
   /** Circles is set up here: the genesis done, its key pinned, the log verified (else the page is the state screen). */
@@ -237,14 +244,24 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
   override fun getName(): CharSequence = (if (state != null && !setUp()) w("title.state") else null) ?: super.getName()
 
   override fun load() {
+    var asked = false
     api("GET", Circles.STATE) { o ->
       state = o
-      answer = answer ?: o
+      if (settings == null) answer = o
       SusCirclesStore.keepPresent(context(), true)
       SusCirclesStore.keepHost(context(), o.optString("asker_host").takeIf { o.opt("asker_host") is String })
       retitle()
       rebuild()
+      // before circles is set up the server refuses everything else, and that refusal would cover the button that sets it up
+      if (!asked && o.optString("genesis") == "done") {
+        asked = true
+        loadSettings()
+      }
     }
+    SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) logCame() }
+  }
+
+  private fun loadSettings() {
     api("GET", Circles.SETTINGS) { o ->
       settings = o
       answer = o
@@ -253,7 +270,11 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       rebuild()
       demoSheet()
     }
-    SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) rebuild() }
+    api("GET", Circles.TRUST_CIRCLES) { o ->
+      circles = o
+      rebuild()
+    }
+    loadContours()
   }
 }
 
@@ -383,10 +404,7 @@ class SusTripController(context: Context, tdlib: Tdlib, private val trip: String
       if (from == null) pickDays()
       return
     }
-    val c = me.jagajaga.suslik.core.circles.CircleLog.newContent(content)
-    log.putContent(c.key, content)
-    signedChange(w("save") ?: "", listOf(Circles.tripConfirm(log, trip, c.key, false)), "POST", Circles.CHANGES, "trip:$trip",
-      extra = mapOf("content" to mapOf(c.key to c.value))) { navigateBack() }
+    save(w("save") ?: "", Save.trip(log, trip, null, content, false)) { navigateBack() }
   }
 
   override fun load() {}

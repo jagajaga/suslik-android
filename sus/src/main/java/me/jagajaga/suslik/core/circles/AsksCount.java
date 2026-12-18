@@ -8,7 +8,6 @@ package me.jagajaga.suslik.core.circles;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -38,8 +37,8 @@ public final class AsksCount {
     for (AskCard c : cards) {
       String ask = c.ask() != null ? c.ask() : c.item.get("ask") instanceof String ? (String) c.item.get("ask") : null;
       if (ask == null || !all.add(ask)) continue;
-      boolean decided = c.item.get("decided") instanceof Map;
-      if (!decided && !queued.test(ask) && (c.state() == null || "open".equals(c.state()))) waiting.add(ask);
+      // an answer he took back, or that came back unsent, still waits for him ([AskCard.answered])
+      if (!AskCard.answered(c.item.get("decided")) && !queued.test(ask) && (c.state() == null || "open".equals(c.state()))) waiting.add(ask);
     }
     for (String ask : collapsed) if (ask != null && all.add(ask) && !queued.test(ask)) waiting.add(ask);
     return new AsksCount(waiting.size(), all.size());

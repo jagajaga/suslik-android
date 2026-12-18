@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The owner's app's own replay of the four chains (GET /api/v1/logs; docs/CIRCLES.md §8.2, §15.2): the records and
@@ -57,6 +58,22 @@ public final class CircleLog {
     Merge (List<String> behind) {
       this.behind = behind;
     }
+  }
+
+  /** chain:seq → when a record came that this phone did not have while it was running; not kept. */
+  private final Map<String, Long> arrived = new HashMap<>();
+
+  /** When [chain]'s record [seq] came here, or, for one kept from before, when it was signed (never later than it came). */
+  long arrivedAt (String chain, long seq) {
+    Long at = arrived.get(chain + ":" + seq);
+    if (at != null) return at;
+    Object ts = state.records.get(chain).get((int) seq - 1).env.get("ts");
+    return ts instanceof Long ? (Long) ts : 0;
+  }
+
+  /** The head [chain] had at [seq] (0: the genesis). */
+  String headAt (String chain, long seq) {
+    return seq == 0 ? state.fingerprint : state.records.get(chain).get((int) seq - 1).hash;
   }
 
   /** The `since` query for the next GET /api/v1/logs: approvers:3,askers:0,… */
@@ -121,6 +138,7 @@ public final class CircleLog {
       }
     }
     List<String> behind = Chains.behind(st, seenSeqs, seenHeads);
+    if (state != null) for (String c : Proto.CHAINS) for (int i = records.get(c).size(); i < next.get(c).size(); i++) arrived.put(c + ":" + (i + 1), System.currentTimeMillis());
     this.genesis = g;
     records.clear();
     records.putAll(next);
@@ -251,6 +269,36 @@ public final class CircleLog {
     return true;
   }
 
+  /**
+   * The stop.all records that still hold, oldest first: each until a lift.stop names it. Two can stand at once (two of his
+   * devices), and one lift ends one: they share their object, so a second lift is signed once the first is in.
+   */
+  public List<String> stops () {
+    List<String> out = new ArrayList<>();
+    if (state != null) for (Chains.Record r : state.records.get("release")) {
+      if (Circles.DECIDE.equals(r.env.get("op"))) continue;   // no reader applies a change signed in a batch of decisions
+      if ("stop.all".equals(r.op())) out.add(r.hash);
+      else if ("lift.stop".equals(r.op())) out.remove(r.body().get("stop"));
+    }
+    return out;
+  }
+
+  /**
+   * {@link #stops} and those only the asker page has, by what a lift.stop names. [direct]: the leaf hashes of the stops
+   * the page confirmed ({@link Outbox#pageStops}). One this log has too is the log's; one a lift has named is over.
+   */
+  public List<String> stops (java.util.Collection<String> direct) {
+    List<String> out = stops();
+    Set<String> known = new java.util.HashSet<>();
+    if (state != null) for (Chains.Record r : state.records.get("release")) {
+      if (Circles.DECIDE.equals(r.env.get("op"))) continue;
+      if ("stop.all".equals(r.op())) known.add(Proto.hex(Proto.leafHash(r.leaf)));
+      else if ("lift.stop".equals(r.op())) known.add(String.valueOf(r.body().get("stop")));
+    }
+    for (String leaf : direct) if (known.add(leaf)) out.add(leaf);
+    return out;
+  }
+
   public long version (String chain, String obj) {
     return state == null ? 0 : state.version(chain, obj);
   }
@@ -282,6 +330,28 @@ public final class CircleLog {
   public String contourName (String contour) {
     Chains.Record r = latest("changes", "contour:" + contour);
     return r == null || !"contour.name".equals(r.op()) || !contour.equals(r.body().get("contour")) ? null : text((String) r.body().get("name_sha"));
+  }
+
+  /** Whether a lift.stop names the stop whose leaf hash is [leaf], by that or by its record. */
+  public boolean lifted (String leaf) {
+    String record = null;
+    if (state != null) for (Chains.Record r : state.records.get("release")) {
+      if (Circles.DECIDE.equals(r.env.get("op"))) continue;
+      if ("stop.all".equals(r.op()) && Proto.hex(Proto.leafHash(r.leaf)).equals(leaf)) record = r.hash;
+      else if ("lift.stop".equals(r.op()) && (leaf.equals(r.body().get("stop")) || r.body().get("stop").equals(record))) return true;
+    }
+    return false;
+  }
+
+  /** The contours of the newest contours.set, each with its flags as he signed them (contour id → its row); none before the first. */
+  public Map<String, Map<String, Object>> contours () {
+    Map<String, Map<String, Object>> out = new LinkedHashMap<>();
+    Chains.Record r = latest("release", "contours");
+    if (r != null && r.body().get("contours") instanceof List) for (Object o : (List<?>) r.body().get("contours")) {
+      Map<String, Object> c = Dcbor.map(o, "a contour");
+      out.put((String) c.get("id"), c);
+    }
+    return out;
   }
 
   public boolean circleUrgent (String circle) {

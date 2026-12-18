@@ -7,11 +7,16 @@ package me.jagajaga.suslik.circles
 import android.content.Context
 import android.view.View
 import android.widget.Toast
+import me.jagajaga.suslik.core.Contours
 import me.jagajaga.suslik.core.GatewayError
 import me.jagajaga.suslik.core.PlainReason
 import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.CircleWords
+import me.jagajaga.suslik.core.circles.ContourNames
 import me.jagajaga.suslik.core.circles.Outbox
+import me.jagajaga.suslik.core.circles.Readers
+import me.jagajaga.suslik.core.circles.Save
+import me.jagajaga.suslik.core.circles.SignedAnswers
 import me.jagajaga.suslik.core.circles.Signing
 import me.jagajaga.suslik.memory.SusMemoryRows
 import me.jagajaga.suslik.settings.SusList
@@ -52,6 +57,9 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   protected fun w(key: String, vararg args: Pair<String, String>): String? {
     return Circles.filled(template(key), *fill(args))
   }
+
+  /** [w], else the word kept here: for what only this app knows of (a write that waits, a text of his it keeps). */
+  protected fun said(key: String, vararg args: Pair<String, String>): String? = w(key, *args) ?: cw.said(key, *fill(args))
 
   /** A word as the server sent it, {placeholders} and all: only for what fills it itself ([Circles.deviceRow]). */
   protected fun template(key: String): String? = answer?.optJSONObject("words")?.optString(key)?.takeIf { it.isNotBlank() }
@@ -94,11 +102,103 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   /** The approver banner and the head-behind alarm, app-local, above everything else. */
   protected fun MutableList<ListItem>.banners() {
     SusCirclesStore.alarm()?.let { (title, text) -> addNote("$title. $text", ColorId.textNegative) }
+    for (p in SusCirclesStore.readers) Readers.line(p, cw)?.let { addNote(it, ColorId.textNegative) }
     SusCirclesStore.banner(context(), answer?.optJSONObject("words"))?.let { addNote(it, 0) }
+    if (SusCirclesStore.keyMissing(context())) (w("audit_key.missing") ?: SusCirclesStore.word(context(), "audit_key.missing"))?.let { addNote(it, ColorId.textNegative) }
     // an approver change an older version had queued was dropped: say it was not sent, once, in the answer's words
     if (answer != null && SusCirclesStore.takeDroppedApprover(context()) > 0)
       listOfNotNull(w("result.refused"), w("needsServer")).joinToString("\n").takeIf { it.isNotEmpty() }?.let { UI.showToast(it, Toast.LENGTH_LONG) }
+    stopped()
     narrowings()
+  }
+
+  /** "Stop all release" holds: said on top with the one button that ends it, which is not there while the stop itself is still on its way. */
+  private fun MutableList<ListItem>.stopped() {
+    if (!SusCirclesStore.stopHolds(context())) return
+    val lift = w("liftStop")?.takeIf { mayApprove() && SusCirclesStore.outbox(context())?.stopping() != true }
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    addCard(listOfNotNull(
+      row(R.id.btn_suslikCirclesStopped, R.drawable.baseline_block_24, said("stop.on").orEmpty(), said("stop.detail"), SusMemoryRows.RED),
+      lift?.let { chipsRow(R.id.btn_suslikCirclesStoppedChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_undo_24, it) to { liftStops(it) }))) },
+    ))
+  }
+
+  /** Every stop at once, now or not at all: a lift that waited would let answers out when he no longer expects it. */
+  private fun liftStops(title: String) {
+    val log = SusCirclesStore.log(context()) ?: return
+    val direct = SusCirclesStore.outbox(context())?.pageStops().orEmpty()
+    save(title, Save.liftStops(log, direct) ?: return load(), needsServer = true, beside = Signing.Beside().stops(direct))
+  }
+
+  // ---------------------------------------------------------------- the contours' names that wait for his signature
+
+  /**
+   * Trips and quotes come only from a contour whose name he signed, and a server that does not take those names yet sends
+   * no words for them: then nothing that needs a contour is offered, no trip and no preset that has one either.
+   */
+  protected fun takesNames(): Boolean = w("contour.name.confirm") != null
+
+  private var contourPage: Contours.Page? = null
+  private var contoursWanted = false
+
+  /** Memory's contours, for one that is in no signed list yet: asked quietly, and without them only the signed ones are offered. */
+  protected fun loadContours() {
+    contoursWanted = true   // before the log is read this device is no approver yet: asked again once it came
+    if (!mayConfirmNames()) return
+    me.jagajaga.suslik.cache.SusGet.get(this, null, Contours.PATH, false, { text, _ ->
+      if (!isDestroyed) {
+        contourPage = runCatching { Contours.parsePage(text) }.getOrNull()
+        rebuild()
+      }
+    }) { }
+  }
+
+  private fun mayConfirmNames() = mayApprove() && SusCirclesStore.deviceState(context()) == me.jagajaga.suslik.core.circles.CircleLog.DeviceState.APPROVER
+
+  /**
+   * A circle takes a contour only under a name he signed, so the names that wait are confirmed here: each as it will
+   * read, the one it takes the place of, and one save for all of them. [listed]: the trust circles' `contours`. Nothing
+   * without every word of it (a server that does not take the names yet).
+   */
+  protected fun MutableList<ListItem>.contourNames(listed: org.json.JSONArray?) {
+    if (listed == null || !mayConfirmNames()) return
+    val log = SusCirclesStore.log(context())?.takeIf { it.verified() } ?: return
+    val says = w("contour.name.text") ?: return
+    val unsigned = w("contour.name.unsigned") ?: return
+    val one = w("contour.name.confirm") ?: return
+    val all = w("contour.name.confirmAll") ?: return
+    val names = ContourNames(log, listed, contourPage?.takeIf { it.state == Contours.State.READY }?.contours, ContourNames.going(SusCirclesStore.outbox(context())?.held().orEmpty()))
+    if (names.waiting.isEmpty()) return
+    val single = names.waiting.size == 1
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    addCard(names.waiting.flatMap { n ->
+      val lock = n.neverOut() || (0 until listed.length()).any { i -> listed.optJSONObject(i)?.let { it.optString("id") == n.id && it.optBoolean("never_out") } == true }
+      listOfNotNull(
+        row(R.id.btn_suslikContourName, if (lock) R.drawable.baseline_lock_24 else R.drawable.baseline_label_24, n.name,
+          n.signed?.let { w("contour.name.renamed", "name" to n.name, "old" to it) } ?: unsigned, SusMemoryRows.AMBER),
+        // a contour that joins the list is signed with it, so then every name goes in one save
+        if (single || names.addsToList()) null
+        else chipsRow(R.id.btn_suslikContourNameChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_check_24, one) to { confirmNames(one, names, listOf(n)) }))),
+      )
+    } + (if (single) one else all).let { label ->
+      chipsRow(R.id.btn_suslikContourNameChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_check_24, label) to { confirmNames(label, names, names.waiting) })))
+    })
+    text(says)
+  }
+
+  private fun confirmNames(title: String, names: ContourNames, chosen: List<ContourNames.Waiting>) {
+    val log = SusCirclesStore.log(context()) ?: return
+    val save = names.save(chosen)
+    val a = try {
+      SusCirclesStore.contourSigning(context(), answer, contourPage).change(ContourNames.OP, save.leaves, save.extra(), null)
+    } catch (e: RuntimeException) {
+      return SusCirclesStore.sayRefused(context(), e)
+    }
+    SusCirclesStore.signed(this, tdlib, title, answer?.optString("title").orEmpty(), a, save.method, save.path, save.about, SusCirclesStore.Read.FITS, false,
+      { e -> refusedWrite(e) }, {}) {
+      save.texts.forEach { (hash, text) -> log.putContent(hash, text) }
+      if (!isDestroyed) load()
+    }
   }
 
   private var showsNarrowings = false
@@ -106,31 +206,59 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   /**
    * What was switched off and who has it (§8.2): each narrowing on its way, "not sent yet" until the server or the asker
    * page confirms it, then which of them did; and, while this device does not know the asker page's address, that only
-   * the server was asked.
+   * the server was asked. One the server refused stays until he has read it (Done). With them what else he signed and is
+   * not going through, each with Discard, and what is not sent any more.
    */
   private fun MutableList<ListItem>.narrowings() {
     showsNarrowings = true
     val box = SusCirclesStore.outbox(context()) ?: return
-    val list = box.narrowings()
-    // a decision that waited out its 24 hours: it says what was not sent
+    val list = box.rows(SusCirclesStore.log(context()))
+    // a decision that waited out its 24 hours, or what he took back when it may have reached the server already
     val ended = box.ended().mapNotNull { e ->
-      w("result.refused")?.let { row(R.id.btn_suslikCirclesNarrow, R.drawable.baseline_error_24, e.shown.replace("\n", " · "), it, SusMemoryRows.RED) }
+      val why = said(if (e.expired) "queue.expired" else "queue.taken_back")
+      why?.let { row(R.id.btn_suslikCirclesNarrow, R.drawable.baseline_error_24, oneLine(e.shown), it, if (e.expired) SusMemoryRows.RED else SusMemoryRows.AMBER) }
     }
-    if (list.isEmpty() && ended.isEmpty()) return
+    val held = box.held().flatMap { write ->
+      listOfNotNull(
+        row(R.id.btn_suslikCirclesNarrow, R.drawable.baseline_schedule_24, oneLine(write.shown), said(if (box.failing(write)) "write.stuck" else "narrow.waiting"), if (box.failing(write)) SusMemoryRows.RED else SusMemoryRows.AMBER),
+        said("queue.discard")?.let { chipsRow(R.id.btn_suslikCirclesNarrowChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_delete_24, it) to { discard(box, write) }))) },
+      )
+    }
+    if (list.isEmpty() && ended.isEmpty() && held.isEmpty()) return
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    addCard(ended + list.map { n ->
+    addCard(ended + held + list.flatMap { n ->
+      val refused = n.serverRefused()
       val has = listOfNotNull(
         w("narrow.server").takeIf { n.server() == Outbox.Way.CONFIRMED },
-        w("narrow.page").takeIf { n.page() == Outbox.Way.CONFIRMED },
+        (w("narrow.server_refused").takeIf { refused } ?: w("narrow.page")).takeIf { n.page() == Outbox.Way.CONFIRMED },
         (w("narrow.waiting") ?: w("willSendOnline")).takeIf { n.notSentYet() },
         // both ways refused it: it is not in force anywhere
         w("result.refused").takeIf { n.server() != Outbox.Way.CONFIRMED && n.page() != Outbox.Way.CONFIRMED && !n.notSentYet() },
         w("narrow.no_page").takeIf { box.noHost() && n.page() == Outbox.Way.WAITING },
       )
-      val sure = n.server() == Outbox.Way.CONFIRMED || n.page() == Outbox.Way.CONFIRMED
-      row(R.id.btn_suslikCirclesNarrow, if (sure) R.drawable.baseline_check_24 else if (n.notSentYet()) R.drawable.baseline_schedule_24 else R.drawable.baseline_error_24,
-        n.shown.replace("\n", " · "), has.joinToString("\n").ifEmpty { null }, if (sure) SusMemoryRows.GREEN else if (n.notSentYet()) SusMemoryRows.AMBER else SusMemoryRows.RED)
+      val somewhere = n.server() == Outbox.Way.CONFIRMED || n.page() == Outbox.Way.CONFIRMED
+      val (icon, tile) = when {
+        refused && somewhere -> R.drawable.baseline_warning_24 to SusMemoryRows.AMBER
+        somewhere -> R.drawable.baseline_check_24 to SusMemoryRows.GREEN
+        n.notSentYet() -> R.drawable.baseline_schedule_24 to SusMemoryRows.AMBER
+        else -> R.drawable.baseline_error_24 to SusMemoryRows.RED
+      }
+      // a stop in force somewhere reads as one, not as the button that makes it
+      val title = if (n.stop() == null) null else if (somewhere) said("stop.on") else w("stopAll")
+      listOfNotNull(
+        row(R.id.btn_suslikCirclesNarrow, icon, title ?: oneLine(n.shown), has.joinToString("\n").ifEmpty { null }, tile),
+        if (refused) w("done")?.let { chipsRow(R.id.btn_suslikCirclesNarrowChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_check_24, it) to { box.dismiss(n) }))) } else null,
+      )
     })
+  }
+
+  /** The lines he signed, as a row's title. */
+  private fun oneLine(shown: String) = shown.replace("\n", " · ")
+
+  /** Not sent any more: a digest question it answered may be asked again, and the page shows what it was about as it was. */
+  private fun discard(box: Outbox, write: Circles.Write) {
+    if (box.discard(write)) SusCirclesStore.askAgain(context(), write)
+    load()
   }
 
   /**
@@ -159,20 +287,31 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
    * A card's answer, each line labelled under it: what the asker will see ("Dana will see this"), then the same answer
    * in his own language when it differs ("In your language": the preview is no translation, §15). None without a body.
    */
-  protected fun answerRows(c: me.jagajaga.suslik.core.circles.AskCard, person: String, payload: Any? = null): List<ListItem> {
-    if (!c.hasBody()) return emptyList()
+  protected fun answerRows(c: me.jagajaga.suslik.core.circles.AskCard, person: String, payload: Any? = null): List<ListItem> =
+    if (c.hasBody()) textRows(c.bodyText(), c.preview(), person, payload) else emptyList()
+
+  /** The same for an answer he signed: what goes out, whatever the draft says. */
+  protected fun answerRows(a: SignedAnswers.Answer, person: String, payload: Any? = null): List<ListItem> = textRows(a.text, a.preview, person, payload)
+
+  private fun textRows(text: String, preview: String?, person: String, payload: Any?): List<ListItem> {
     val rows = ArrayList<ListItem>()
-    rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_send_24, c.bodyText(), w("askerWillSee", "person" to person), SusMemoryRows.BLUE, payload)
-    c.preview()?.takeIf { it.isNotBlank() && it != c.bodyText() }?.let {
+    rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_send_24, text, w("askerWillSee", "person" to person), SusMemoryRows.BLUE, payload)
+    preview?.takeIf { it.isNotBlank() && it != text }?.let {
       rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_translate_24, it, w("label.inYourLanguage"), SusMemoryRows.GREY, payload)
     }
     return rows
   }
 
-  /** Every asked part [c]'s own text leaves out, and why: what Send signs says it too. */
-  protected fun leftOutRows(c: me.jagajaga.suslik.core.circles.AskCard): List<ListItem> = c.parts().filter { it["status"] != "draft" }.map { p ->
+  /** The days the day signer's statement warns about, in red above the buttons: it is sent alone, with his eyes on it. */
+  protected fun warningRow(c: me.jagajaga.suslik.core.circles.AskCard, person: String): ListItem? = c.warnedDays(System.currentTimeMillis())?.let { days ->
+    row(R.id.btn_suslikAsksRisk, R.drawable.baseline_warning_24, Signing.warning(cw, c, person, days), null, SusMemoryRows.RED, negative = true)
+  }
+
+  /** Every asked part [c]'s own text leaves out, or [signed] when he signed less of it, and why: what Send signs says it too. */
+  protected fun leftOutRows(c: me.jagajaga.suslik.core.circles.AskCard, signed: SignedAnswers.Answer? = null): List<ListItem> = c.parts().filter { if (signed == null) it["status"] != "draft" else signed.leftOut.contains(it["n"] as? Long) }.map { p ->
     row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24, cw.intent(p["intent"] as? String ?: "other").orEmpty(),
-      cw.reason(p["reason"] as? String ?: "other", personName(c.person())), SusMemoryRows.GREY)
+      // a hold is the whole card's: its status line says it once
+      if (c.readyCode == "hold" && p["reason"] == "hold") null else cw.reason(p["reason"] as? String ?: "other", personName(c.person())), SusMemoryRows.GREY)
   }
 
   /** A switch row. */
@@ -197,6 +336,9 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   protected class Chips(val chips: List<Pair<SusChipsView.Chip, () -> Unit>>)
 
   protected fun chipsRow(id: Int, chips: Chips): ListItem = ListItem(ROW_CHIPS, id).setData(chips)
+
+  /** A card of this screen: the chips stand right under what they act on, with no line between. */
+  protected fun MutableList<ListItem>.addCard(rows: List<ListItem>) = addCard(rows) { it.viewType == ROW_CHIPS }
 
   /** A QR code row: the code drawn from [text] (an invite link, a device key, the pins), on the card's filling. */
   protected fun qrRow(id: Int, text: String): ListItem = ListItem(ROW_QR, id).setData(QrText(text))
@@ -279,23 +421,32 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
    */
   protected fun signed(
     title: String, method: String, path: String, about: String, needsServer: Boolean = false, read: SusCirclesStore.Read = SusCirclesStore.Read.FITS,
-    stopped: () -> Unit = {}, done: (String?) -> Unit = { load() }, make: (Signing) -> Signing.Approved,
+    stopped: () -> Unit = {}, remake: SusCirclesStore.Remake? = null, done: (String?) -> Unit = { load() }, make: (Signing) -> Signing.Approved,
   ) {
     val a = try { make(SusCirclesStore.signing(context(), answer)) } catch (e: RuntimeException) {
       stopped()
       return SusCirclesStore.sayRefused(context(), e)
     }
     SusCirclesStore.signed(this, tdlib, title, answer?.optString("title").orEmpty(), a, method, path, about, read, needsServer,
-      { e -> if (!isDestroyed) { stopped(); refusedWrite(e) } }, { if (!isDestroyed) stopped() }) { json -> if (!isDestroyed) done(json) }
+      { e -> if (!isDestroyed) { stopped(); refusedWrite(e) } }, { if (!isDestroyed) stopped() }, remake) { json -> if (!isDestroyed) done(json) }
   }
 
   /** The usual [signed]: one change (or several leaves of one kind) under [op], posted to [path]. */
   protected fun signedChange(
     title: String, leaves: List<Map<String, Any?>>, method: String, path: String, about: String, extra: Map<String, Any?>? = null,
     needsServer: Boolean = false, read: SusCirclesStore.Read = SusCirclesStore.Read.FITS, beside: Signing.Beside? = null, done: (String?) -> Unit = { load() },
-  ) = signed(title, method, path, about, needsServer, read, {}, done) { s -> s.change(leaves.first()["op"] as String, leaves, extra, beside) }
+  ) = signed(title, method, path, about, needsServer, read, {}, null, done) { s -> s.change(leaves.first()["op"] as String, leaves, extra, beside) }
+
+  /** Signs and sends a [Save] core made: its route, leaves and content; the names it signs are in this phone's log at once. */
+  protected fun save(
+    title: String, s: Save, needsServer: Boolean = false, read: SusCirclesStore.Read = SusCirclesStore.Read.FITS, beside: Signing.Beside? = null, done: (String?) -> Unit = { load() },
+  ) {
+    SusCirclesStore.log(context())?.let { log -> s.texts.forEach { (hash, text) -> log.putContent(hash, text) } }
+    signedChange(title, s.leaves, s.method, s.path, s.about, s.extra(), needsServer, read, beside, done)
+  }
 
   override fun sent(w: Circles.Write, json: String) {
+    SusCirclesStore.sayUnsent(context(), w, json)
     if (!isDestroyed) SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) load() }
   }
 
@@ -367,14 +518,28 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     if (SusCirclesStore.listener === this) SusCirclesStore.listener = null
   }
 
-  /** One line to type, [hint] in the empty field; [done] false keeps the field open in red. */
-  protected fun ask(title: String, value: String, hint: String = title, done: (String) -> Boolean) {
-    openInputAlert(title, hint, R.string.Save, R.string.Cancel, value, { _, typed -> done(typed.trim()) }, true)
+  /** One line to type, [hint] in the empty field; [done] false keeps the field open in red. [needed]: Save is grey while nothing is typed. */
+  protected fun ask(title: String, value: String, hint: String = title, needed: Boolean = false, done: (String) -> Boolean) {
+    val field = openInputAlert(title, hint, R.string.Save, R.string.Cancel, value, { _, typed -> done(typed.trim()) }, true)
+    if (!needed || field == null) return
+    val allow = {
+      field.rootView.findViewById<View>(android.R.id.button1)?.let { save ->
+        save.isEnabled = field.text.isNotBlank()
+        save.alpha = if (save.isEnabled) 1f else 0.4f
+      }
+      Unit
+    }
+    field.post { allow() }
+    field.editText.addTextChangedListener(object : android.text.TextWatcher {
+      override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+      override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+      override fun afterTextChanged(s: android.text.Editable?) = allow()
+    })
   }
 
   /** A recovery or device code to type: kept from the keyboard's memory, autofill and screenshots, its dialog's window too. */
   protected fun askCode(title: String, done: (String) -> Boolean) {
-    val field = openInputAlert(title, title, R.string.Save, R.string.Cancel, "", { _, typed -> done(typed.trim()) }, true) ?: return
+    val field = openInputAlert(title, "", R.string.Save, R.string.Cancel, "", { _, typed -> done(typed.trim()) }, true) ?: return
     me.jagajaga.suslik.secure.SusSecretsPage.secretField(field.editText, android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
     if (me.jagajaga.suslik.settings.SusDemo.isActive) return
     val secure = {
@@ -403,8 +568,14 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
       retitle()
       rebuild()
     }
-    // a title can be a name from the log (a person's page): it follows the log once it is here
-    SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) { retitle(); rebuild() } }
+    SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) logCame() }
+  }
+
+  /** The log is here: a title can follow it (a person's name, Settings once circles is set up), and so can the contours. */
+  protected fun logCame() {
+    retitle()
+    if (contoursWanted && contourPage == null) loadContours()
+    rebuild()
   }
 
   companion object {

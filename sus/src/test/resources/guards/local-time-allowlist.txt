@@ -17,6 +17,7 @@ me/jagajaga/suslik/core/MeetingExport.java | SimpleDateFormat | parses meeting-s
 me/jagajaga/suslik/core/TextComments.java | SimpleDateFormat | the prompt sent to the assistant, with its UTC offset written out
 me/jagajaga/suslik/core/SusPair.java | DateTimeFormatter | reads the server's HTTP Date header (clock check)
 me/jagajaga/suslik/graphs/SusGraphsController.kt | .take(10) | ten nodes of a list, not a time
+me/jagajaga/suslik/circles/SusOwnerHomeController.kt | SimpleDateFormat | a time zone's own offset ("GMT+01:00") on an Android without android.icu, not a time
 me/jagajaga/suslik/circles/SusCirclesStore.kt | .take(10) | the start of a server's hash in a file's name, not a time
 me/jagajaga/suslik/core/LiveJournal.java | "...HH:mm..." | the journal's UTC protocol stamp, never shown
 me/jagajaga/suslik/core/MeetingExport.java | "...HH:mm..." | parses meeting-sync's stamps (protocol), shows nothing

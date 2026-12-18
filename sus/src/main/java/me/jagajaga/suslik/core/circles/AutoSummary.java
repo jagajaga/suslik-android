@@ -41,9 +41,9 @@ public final class AutoSummary {
     this.unopened = unopened;
   }
 
-  /** [summary] the answer's AutoSummary (as dCBOR values); [auditSeed] this device's audit seed (null: nothing opens). */
+  /** [summary] the answer's AutoSummary (as dCBOR values); [auditSeeds] this device's audit seeds (none: nothing opens). */
   @SuppressWarnings("unchecked")
-  public static AutoSummary open (Map<String, Object> summary, byte[] auditSeed) {
+  public static AutoSummary open (Map<String, Object> summary, List<byte[]> auditSeeds) {
     String day = summary.get("day") instanceof String ? (String) summary.get("day") : "";
     long sentCount = summary.get("sent") instanceof Long ? (Long) summary.get("sent") : 0;
     long fellBackCount = summary.get("fell_back") instanceof Long ? (Long) summary.get("fell_back") : 0;
@@ -52,7 +52,7 @@ public final class AutoSummary {
     int unopened = 0;
     List<Object> parts = summary.get("sealed") instanceof List ? (List<Object>) summary.get("sealed") : Collections.emptyList();
     for (Object p : parts) {
-      Map<String, Object> part = auditSeed != null && p instanceof String ? openPart(auditSeed, (String) p) : null;
+      Map<String, Object> part = p instanceof String ? openPart(auditSeeds, (String) p) : null;
       if (part == null || !Long.valueOf(1).equals(part.get("v")) || !"auto_summary".equals(part.get("k")) || !day.equals(part.get("day"))) {
         unopened++;
         continue;
@@ -63,9 +63,9 @@ public final class AutoSummary {
     return new AutoSummary(day, sentCount, fellBackCount, sent, fellBack, unopened);
   }
 
-  private static Map<String, Object> openPart (byte[] seed, String sealed) {
+  private static Map<String, Object> openPart (List<byte[]> auditSeeds, String sealed) {
     try {
-      return Dcbor.map(Dcbor.decode(Seal.open(seed, PURPOSE, sealed)), "an automatic answers part");
+      return Dcbor.map(Dcbor.decode(Seal.openAny(auditSeeds, PURPOSE, sealed)), "an automatic answers part");
     } catch (RuntimeException e) {
       return null;
     }

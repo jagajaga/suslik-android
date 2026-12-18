@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import me.jagajaga.suslik.core.circles.DemoCircles
 import me.jagajaga.suslik.core.circles.Proto
+import me.jagajaga.suslik.core.circles.Seal
 import me.jagajaga.suslik.settings.SusDemo
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.navigation.ViewController
@@ -36,7 +37,9 @@ import javax.crypto.spec.GCMParameterSpec
  * This device's circles keys (docs/CIRCLES.md §8.2, §15.3): the **approver key**, a P-256 key in the Android keystore
  * (StrongBox when there is one) that signs only right after a strong biometric or the passcode, for every signature,
  * and is separate from the step-up key ([me.jagajaga.suslik.secure.SusPhoneKey], another alias); and the **audit
- * key**, an X-Wing seed kept only wrapped by a keystore AES key, which opens the digest's sealed questions. The
+ * keys**, X-Wing seeds that open what the front desk keeps sealed for him: every one this device was given, since each
+ * device removed and each new recovery code sets a new one. They reach it sealed to its **key-agreement key**, an X-Wing
+ * seed of its own ([me.jagajaga.suslik.core.circles.AuditKeys]). All are kept only wrapped by a keystore AES key. The
  * per-key counter of envelopes lives here too, and never goes down. The demo signs with DemoCircles' invented phone key,
  * behind the app's own option sheet in place of the prompt.
  */
@@ -44,7 +47,6 @@ import javax.crypto.spec.GCMParameterSpec
 object SusApproverKey {
   private const val ALIAS = "suslik-approver-v1"
   private const val WRAP_ALIAS = "suslik-audit-wrap-v1"
-  private const val AGREE_ALIAS = "suslik-approver-agree-v1"
   private const val PREFS = "suslik_circles_keys"
 
   private fun store(): KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -58,8 +60,12 @@ object SusApproverKey {
 
   fun keyId(): String? = publicKey()?.let { Proto.keyId(it) }
 
-  /** Makes the approver key when there is none; null when the phone cannot (no screen lock). */
-  fun ensure(): String? {
+  /**
+   * Makes the approver key when there is none, or a new one in place of one that was [removed]; null when the phone cannot
+   * (no screen lock). The audit keys stay whatever becomes of it: they open what was sealed before.
+   */
+  fun ensure(removed: Boolean): String? {
+    if (removed && !SusDemo.isActive && runCatching { store().deleteEntry(ALIAS) }.isFailure) return null
     publicKey()?.let { return it }
     fun make(strongBox: Boolean) {
       val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN)
@@ -85,43 +91,28 @@ object SusApproverKey {
     return publicKey()
   }
 
-  /** Drops the approver key and the audit key (this device was removed, or circles was reset on the host). */
-  fun forget(c: Context) {
-    if (!SusDemo.isActive) runCatching { store().deleteEntry(ALIAS) }
-    prefs(c).edit().remove("audit").remove("ctr").apply()
-  }
-
-  // ---------------------------------------------------------------- the key-agreement key (adding this device)
+  // ---------------------------------------------------------------- the key-agreement key
 
   /**
-   * This device's P-256 key-agreement key (PURPOSE_AGREE_KEY, Android 12+), which an enrolled device seals the audit
-   * key to when it adds this one (audit_wrap, PROTOCOL.md §14); null where the keystore has none (no wrap then).
+   * This device's key-agreement public key, which the chain names by hash and every new audit key is wrapped to. It
+   * belongs to the approver key: another approver key (a lock change ends one for good) is another device, and no two
+   * devices may name one. Null when this phone has no approver key or its keystore fails.
    */
-  fun agreePub(): String? {
-    if (SusDemo.isActive) return Proto.pubOfScalar(demoAgree)
-    if (android.os.Build.VERSION.SDK_INT < 31) return null
-    runCatching { store().getCertificate(AGREE_ALIAS)?.publicKey?.let { return Proto.pubOf(it) } }
-    return runCatching {
-      val spec = KeyGenParameterSpec.Builder(AGREE_ALIAS, KeyProperties.PURPOSE_AGREE_KEY)
-        .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1")).build()
-      KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore").apply { initialize(spec) }.generateKeyPair()
-      store().getCertificate(AGREE_ALIAS)?.publicKey?.let { Proto.pubOf(it) }
-    }.getOrNull()
-  }
+  fun agreePub(c: Context): String? = agreeSeed(c, true)?.let { Seal.pub(it) }
 
-  private val demoAgree: ByteArray by lazy { me.jagajaga.suslik.core.circles.Enrolment.newScalar() }
+  /** The key-agreement key's seed; null when there is none. */
+  fun agreeSeed(c: Context): ByteArray? = agreeSeed(c, false)
 
-  /** ECDH with the agreement key, for opening an audit_wrap. */
-  fun agreement(): me.jagajaga.suslik.core.circles.Seal.Agreement {
-    if (SusDemo.isActive) return me.jagajaga.suslik.core.circles.Seal.agreement(Proto.privFromScalar(demoAgree))
-    return me.jagajaga.suslik.core.circles.Seal.Agreement { eph ->
-      runCatching {
-        val ka = javax.crypto.KeyAgreement.getInstance("ECDH", "AndroidKeyStore")
-        ka.init(store().getKey(AGREE_ALIAS, null) as PrivateKey)
-        ka.doPhase(eph, true)
-        ka.generateSecret()
-      }.getOrNull()
-    }
+  private fun agreeSeed(c: Context, make: Boolean): ByteArray? {
+    if (SusDemo.isActive) return DemoCircles.deviceAgreeSeed()
+    val key = keyId() ?: return null
+    val p = prefs(c)
+    if (p.getString("agree_for", null) == key) p.getString("agree", null)?.let { open(it) }?.let { return it }
+    if (!make) return null
+    val seed = Proto.random(32)
+    val kept = runCatching { wrap(seed) }.getOrNull() ?: return null
+    // on disk before its public half goes anywhere
+    return if (p.edit().putString("agree", kept).putString("agree_for", key).commit()) seed else null
   }
 
   // ---------------------------------------------------------------- the counter
@@ -134,7 +125,7 @@ object SusApproverKey {
     return next
   }
 
-  // ---------------------------------------------------------------- the audit key
+  // ---------------------------------------------------------------- the audit keys
 
   private fun wrapKey(): SecretKey {
     (store().getKey(WRAP_ALIAS, null) as? SecretKey)?.let { return it }
@@ -144,22 +135,35 @@ object SusApproverKey {
     return g.generateKey()
   }
 
-  /** Keeps the audit seed, wrapped by the keystore key (never in the clear on disk). */
-  fun keepAuditSeed(c: Context, seed: ByteArray) {
-    if (SusDemo.isActive) return
+  private fun wrap(seed: ByteArray): String {
     val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, wrapKey()) }
     val ct = cipher.doFinal(seed)
-    prefs(c).edit().putString("audit", Proto.b64u(cipher.iv) + "." + Proto.b64u(ct)).apply()
+    return Proto.b64u(cipher.iv) + "." + Proto.b64u(ct)
   }
 
-  /** The audit seed, unwrapped; null when this device has none. */
-  fun auditSeed(c: Context): ByteArray? {
-    if (SusDemo.isActive) return Proto.unhex(DemoCircles.auditSeedHex())
-    val kept = prefs(c).getString("audit", null) ?: return null
-    return runCatching {
-      val (iv, ct) = kept.split('.').let { Proto.unb64u(it[0]) to Proto.unb64u(it[1]) }
-      Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, wrapKey(), GCMParameterSpec(128, iv)) }.doFinal(ct)
-    }.getOrNull()
+  private fun open(kept: String): ByteArray? = runCatching {
+    val (iv, ct) = kept.split('.').let { Proto.unb64u(it[0]) to Proto.unb64u(it[1]) }
+    Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, wrapKey(), GCMParameterSpec(128, iv)) }.doFinal(ct)
+  }.getOrNull()
+
+  /**
+   * Keeps the audit seeds, each wrapped by the keystore key (never in the clear on disk), in place of those kept before;
+   * false when they could not be. A new one is kept before the change that sets it is sent: its answer may never come.
+   * One the keystore does not open now stays as it is, since it may be this device's only copy.
+   */
+  fun keepAuditSeeds(c: Context, seeds: List<ByteArray>): Boolean {
+    if (SusDemo.isActive) return true.also { DemoCircles.keepAuditSeeds(seeds) }
+    val shut = keptSeeds(c).filter { open(it) == null }
+    val kept = runCatching { seeds.map { wrap(it) } }.getOrNull() ?: return false
+    return prefs(c).edit().putString("audit_seeds", (shut + kept).joinToString(" ")).commit()
+  }
+
+  private fun keptSeeds(c: Context): List<String> = prefs(c).getString("audit_seeds", null).orEmpty().split(' ').filter { it.isNotEmpty() }
+
+  /** The audit seeds kept, unwrapped; none when this device was given none. */
+  fun auditSeeds(c: Context): List<ByteArray> {
+    if (SusDemo.isActive) return DemoCircles.auditSeeds()
+    return keptSeeds(c).mapNotNull { open(it) }
   }
 
   // ---------------------------------------------------------------- signing

@@ -17,7 +17,7 @@ import java.util.Map;
  * and precision ids, reason, ready and risk codes, component names), the approver-state banner, "this card failed
  * verification", the head-behind alarm and the trust-on-first-use warning. Read from jagajaga/suslik's
  * frontdesk/vectors/words.json, shipped unchanged as the resource circles/words.json (CirclesVectorsTest pins the copy).
- * A reason or ready code with no entry shows reason.other / ready.no_draft; a risk code with no entry shows no line;
+ * A reason or ready code with no entry shows ready.no_draft; a risk code with no entry shows no line;
  * no word is ever made up for a code.
  */
 public final class CircleWords {
@@ -29,24 +29,33 @@ public final class CircleWords {
     this.words = words;
   }
 
-  private static volatile Map<String, Object> all;
+  private static volatile Map<String, Object> all, pending;
 
-  @SuppressWarnings("unchecked")
   static Map<String, Object> all () {
     Map<String, Object> a = all;
-    if (a != null) return a;
-    try (InputStream in = CircleWords.class.getClassLoader().getResourceAsStream("circles/words.json")) {
+    if (a == null) all = a = read("circles/words.json");
+    return a;
+  }
+
+  /** The agreed words the vendored files do not have yet: each is used only while they lack it. */
+  static Map<String, Object> pending () {
+    Map<String, Object> p = pending;
+    if (p == null) pending = p = read("circles/pending_words.json");
+    return p;
+  }
+
+  @SuppressWarnings("unchecked")
+  private static Map<String, Object> read (String resource) {
+    try (InputStream in = CircleWords.class.getClassLoader().getResourceAsStream(resource)) {
       if (in == null) throw new IllegalStateException("the app's own circles words are not in the build");
       ByteArrayOutputStream out = new ByteArrayOutputStream();
       byte[] buf = new byte[8192];
       int n;
       while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-      a = (Map<String, Object>) Dcbor.fromJson(new String(out.toByteArray(), StandardCharsets.UTF_8));
+      return (Map<String, Object>) Dcbor.fromJson(new String(out.toByteArray(), StandardCharsets.UTF_8));
     } catch (IOException e) {
       throw new IllegalStateException(e);
     }
-    all = a;
-    return a;
   }
 
   /** The words in [lang] (a language tag; "ru-RU" → "ru"), or English when the file has none for it. */
@@ -59,6 +68,7 @@ public final class CircleWords {
     if (!langs.containsKey(l)) l = "en";
     Map<String, String> m = new LinkedHashMap<>();
     for (Map.Entry<String, Object> e : ((Map<String, Object>) langs.get(l)).entrySet()) m.put(e.getKey(), (String) e.getValue());
+    for (Map.Entry<String, Object> e : Dcbor.map(Dcbor.map(pending().get("langs"), "langs").get(l), l).entrySet()) m.putIfAbsent(e.getKey(), (String) e.getValue());
     return new CircleWords(l, Collections.unmodifiableMap(m));
   }
 
@@ -79,6 +89,21 @@ public final class CircleWords {
     return w;
   }
 
+  /**
+   * The word for something only the app knows of (a change it could not send, a text it keeps): {@link #get}, else
+   * desk-core's own word as it is vendored here, for a server that does not send that one.
+   */
+  public String said (String key, String... args) {
+    String own = get(key, args);
+    if (own != null) return own;
+    Map<String, Object> core = coreWords;
+    if (core == null) coreWords = core = read("circles/core_words.json");
+    Object w = Dcbor.map(core.get(lang), lang).get(key);
+    return w instanceof String ? Circles.filled((String) w, args) : null;
+  }
+
+  private static volatile Map<String, Object> coreWords;
+
   public String intent (String id) {
     String w = get("intent." + id);
     return w != null ? w : get("intent.other");
@@ -96,13 +121,24 @@ public final class CircleWords {
     return w != null ? w : get("precision.none");
   }
 
-  /** A part's reason: its word, else reason.other. */
+  /** A part's reason: its word; for a code this version does not know, only what is true of every part without a draft: he can write the answer himself. */
   public String reason (String code, String person) {
     String w = get("reason." + code, "person", person);
-    return w != null ? w : get("reason.other", "person", person);
+    return w != null ? w : get("ready.no_draft", "person", person);
+  }
+
+  /**
+   * [c]'s ready line. A hold with no part is its person's: the question came under it and nobody read it. On a question that
+   * was read it can be "Stop all release" too, so nothing more is said there.
+   */
+  public String ready (AskCard c, String person) {
+    return "hold".equals(c.readyCode) && c.parts().isEmpty() ? get("hold.many") : ready(c.readyCode, person);
   }
 
   public String ready (String code, String person) {
+    if ("checking".equals(code)) return get("days.checking");
+    if ("checked_again".equals(code)) return get("days.checkedAgain");
+    if ("hold".equals(code)) return get("hold.line");
     String w = get("ready." + code, "person", person);
     return w != null ? w : get("ready.no_draft", "person", person);
   }

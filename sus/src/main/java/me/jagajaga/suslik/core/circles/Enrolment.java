@@ -4,6 +4,8 @@
  */
 package me.jagajaga.suslik.core.circles;
 
+import org.json.JSONObject;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -114,9 +116,16 @@ public final class Enrolment {
     return material(Recovery.T, Recovery.M_KIB);
   }
 
-  static Material material (int t, int mKib) {
-    byte[] code = Recovery.newCode(), salt = Proto.random(16);
+  /**
+   * The keys [code] gives with [salt], for a set-up begun before (the code typed from his paper): the audit key and the
+   * recovery approver are new, since neither was ever his to write down.
+   */
+  static Material material (byte[] code, byte[] salt, int t, int mKib) {
     return new Material(code, salt, Proto.random(32), newScalar(), Recovery.derived(code, salt, t, mKib));
+  }
+
+  static Material material (int t, int mKib) {
+    return material(Recovery.newCode(), Proto.random(16), t, mKib);
   }
 
   /**
@@ -143,14 +152,15 @@ public final class Enrolment {
 
   /**
    * The genesis bundle (PROTOCOL.md §4) with its HMAC under the enrolment secret (or the trust-on-first-use secret). Its
-   * order is what lets the blob pin it: every field but the blob's hash, then the blob over them, its hash, the HMAC.
+   * order is what lets the blob pin it: every field but the blob's hash, then the blob over them, its hash, the HMAC. The
+   * device is named with its key-agreement key's hash; the key itself is posted beside the bundle ({@link #agreePubs}).
    */
-  public static Map<String, Object> bundle (byte[] secret, String approverPub, Material m, Map<String, Object> components, long tsMs) {
+  public static Map<String, Object> bundle (byte[] secret, String approverPub, String agreePub, Material m, Map<String, Object> components, long tsMs) {
     Map<String, Object> b = new LinkedHashMap<>();
     b.put("v", (long) Proto.VERSION);
     List<Object> apps = new ArrayList<>();
-    apps.add(approver(approverPub, "hardware"));
-    apps.add(approver(m.recoveryApproverPub, "recovery"));
+    apps.add(device(approverPub, agreePub));
+    apps.add(recovery(m.recoveryApproverPub));
     b.put("approvers", apps);
     b.put("audit_pub", m.auditPub());
     b.put("recovery_pub", m.derived.recoveryPub());
@@ -158,6 +168,7 @@ public final class Enrolment {
     b.put("ts", tsMs);
     // 128 random bits that commit ts: the fingerprint and the asker page see C, not when circles was set up
     b.put("salt", Proto.b64u(Proto.random(16)));
+    m.blob = null;   // made again at a later time, the blob names the genesis it goes with: the same code, a new nonce
     seal(m, java.util.Collections.singletonList(m.auditSeed), b);
     b.put("blob_sha256", Proto.hx(m.blobBytes));
     b.put("hmac", "");
@@ -165,12 +176,18 @@ public final class Enrolment {
     return b;
   }
 
-  static Map<String, Object> approver (String pub, String kind) {
-    Map<String, Object> a = new LinkedHashMap<>();
-    a.put("key", Proto.keyId(pub));
-    a.put("pub", pub);
-    a.put("kind", kind);
-    return a;
+  /** A device in the genesis: {key, pub, kind, agree_sha256}. */
+  static Map<String, Object> device (String pub, String agreePub) {
+    return Circles.m("key", Proto.keyId(pub), "pub", pub, "kind", "hardware", "agree_sha256", AuditKeys.agreeSha(agreePub));
+  }
+
+  static Map<String, Object> recovery (String pub) {
+    return Circles.m("key", Proto.keyId(pub), "pub", pub, "kind", "recovery");
+  }
+
+  /** What is posted as `agree_pubs` beside the bundle: the one device's key-agreement key under its key id. */
+  public static Map<String, Object> agreePubs (String approverPub, String agreePub) {
+    return Circles.m(Proto.keyId(approverPub), agreePub);
   }
 
   /** The fingerprint the app shows beside the terminal's: the committed genesis's hash (Proto.fingerprint). */
@@ -231,6 +248,43 @@ public final class Enrolment {
     return opened(code, blobBytes, st, nowMs, true, Recovery.T, Recovery.M_KIB);
   }
 
+  /** Whether the device with the approver key [pub] is on the chain [st] already, and not removed. */
+  public static boolean onChain (Chains.State st, String pub) {
+    Chains.Approver a = st == null ? null : st.approvers.get(Proto.keyId(pub));
+    return a != null && !a.revoked();
+  }
+
+  /** What joining with the recovery code comes to, once the code has proved the genesis ({@link #recover}). */
+  public static final class Joining {
+    /** Every audit key the code gives. */
+    public final List<byte[]> seeds;
+    /** The recovery approver, which signs {@link #add}. */
+    public final byte[] approver;
+    /**
+     * approver.add for this device, or null when the chain has it already: the answer to an earlier try was lost, or it
+     * set circles up or was added and never pinned. The chain takes a key once, so what is left is to pin.
+     */
+    public final AuditKeys.Change add;
+
+    Joining (List<byte[]> seeds, byte[] approver, AuditKeys.Change add) {
+      this.seeds = seeds;
+      this.approver = approver;
+      this.add = add;
+    }
+  }
+
+  /** This device ([pub], [agreePub]) joins [log] with the recovery [code] and the recovery answer. Throws as {@link #recover} does. */
+  public static Joining joining (byte[] code, JSONObject recovery, CircleLog log, String pub, String agreePub, long nowMs) {
+    return joining(code, recovery, log, pub, agreePub, nowMs, Recovery.T, Recovery.M_KIB);
+  }
+
+  static Joining joining (byte[] code, JSONObject recovery, CircleLog log, String pub, String agreePub, long nowMs, int t, int mKib) {
+    Chains.State st = log.state();
+    Recovery.Contents c = opened(code, Proto.unb64u(recovery.optString("blob")), st, nowMs, false, t, mKib);
+    List<byte[]> seeds = AuditKeys.recovered(st, c, recovery.optJSONArray("audit_wraps"));
+    return new Joining(seeds, c.recoveryApprover, onChain(st, pub) ? null : AuditKeys.add(log, pub, agreePub, seeds));
+  }
+
   static Recovery.Contents opened (byte[] code, byte[] blobBytes, Chains.State st, long nowMs, boolean here, int t, int mKib) {
     if (!Proto.hx(blobBytes).equals(blobInForce(st, nowMs))) throw new ProtoException("the recovery blob is not the one in force");
     Map<String, Object> blob = Dcbor.map(Dcbor.decode(blobBytes), "the blob");
@@ -288,75 +342,55 @@ public final class Enrolment {
     return got != null && java.security.MessageDigest.isEqual(Proto.ascii(expected), Proto.ascii(got));
   }
 
-  /** The audit seeds sealed to a new device's agreement key (audit_wrap): dCBOR({audit_seeds: [hex, newest last]}). */
-  public static String auditWrap (String agreePub, List<byte[]> seeds) {
-    List<Object> hex = new ArrayList<>();
-    for (byte[] s : seeds) hex.add(Proto.hex(s));
-    Map<String, Object> m = new LinkedHashMap<>();
-    m.put("audit_seeds", hex);
-    return Seal.sealP256(agreePub, Seal.AUDIT_WRAP_INFO, Dcbor.encode(m));
-  }
-
-  /** The audit seeds from an audit_wrap, newest last. */
-  public static List<byte[]> openAuditWrap (Seal.Agreement agree, String agreePub, String wrap) {
-    Map<String, Object> m = Dcbor.map(Dcbor.decode(Seal.openP256(agree, agreePub, Seal.AUDIT_WRAP_INFO, wrap)), "the audit wrap");
-    List<byte[]> out = new ArrayList<>();
-    for (Object o : Dcbor.list(m.get("audit_seeds"), "audit_seeds")) out.add(Proto.unhex32(Dcbor.str(o, "a seed")));
-    if (out.isEmpty()) throw new ProtoException("no audit seed");
-    return out;
-  }
-
-  /** approver.add's change leaf for a new device ([log] gives the base_version). */
-  public static Map<String, Object> addLeaf (CircleLog log, String pub) {
-    return addLeaf(log, pub, null);
-  }
-
-  /** approver.add with the audit key wrapped to the new device ([auditWrap] null: none). */
-  public static Map<String, Object> addLeaf (CircleLog log, String pub, String auditWrap) {
-    Map<String, Object> body = new LinkedHashMap<>();
-    body.put("key", Proto.keyId(pub));
-    body.put("pub", pub);
-    body.put("kind", "hardware");
-    if (auditWrap != null) body.put("audit_wrap", auditWrap);
-    String obj = "approver:" + Proto.keyId(pub);
-    return Proto.changeLeaf("approvers", "approver.add", obj, log.version("approvers", obj), body);
-  }
-
-  public static Map<String, Object> revokeLeaf (CircleLog log, String keyId) {
-    Map<String, Object> body = new LinkedHashMap<>();
-    body.put("key", keyId);
-    String obj = "approver:" + keyId;
-    return Proto.changeLeaf("approvers", "approver.revoke", obj, log.version("approvers", obj), body);
-  }
-
   /** A rotation: new code, recovery approver, recovery and audit keys, and blob; signed with the OLD recovery approver. */
   public static final class Rotation {
     public final Material material;
-    public final Map<String, Object> leaf;
+    /** The change as it is signed now, and the wraps that go with it. */
+    public final AuditKeys.Change change;
 
-    Rotation (Material material, Map<String, Object> leaf) {
+    Rotation (Material material, AuditKeys.Change change) {
       this.material = material;
-      this.leaf = leaf;
+      this.change = change;
+    }
+
+    /** What is posted beside the envelope. */
+    public Map<String, Object> beside () {
+      Map<String, Object> b = new LinkedHashMap<>(change.beside);
+      b.put("blob", Proto.b64u(material.blobBytes));
+      return b;
     }
   }
 
-  public static Rotation rotation (CircleLog log, List<byte[]> oldAuditSeeds) {
-    return rotation(log, oldAuditSeeds, material());
+  /** Whether the chain holds [r], waiting or in force: it was taken, whatever became of the answer. */
+  public static boolean taken (Rotation r, Chains.State st) {
+    for (Chains.Rotation t : st.pendingRotations) if (t.cancelled == null && r.material.derived.recoveryPub().equals(t.recoveryPub)) return true;
+    return false;
   }
 
-  static Rotation rotation (CircleLog log, List<byte[]> oldAuditSeeds, Material m) {
-    List<byte[]> seeds = new ArrayList<>(oldAuditSeeds);
-    seeds.add(m.auditSeed);
-    seal(m, seeds, log.state().genesis);
-    Map<String, Object> nw = new LinkedHashMap<>();
-    nw.put("key", Proto.keyId(m.recoveryApproverPub));
-    nw.put("pub", m.recoveryApproverPub);
-    Map<String, Object> body = new LinkedHashMap<>();
-    body.put("new", nw);
-    body.put("recovery_pub", m.derived.recoveryPub());
-    body.put("audit_pub", m.auditPub());
-    body.put("blob_sha256", Proto.hx(m.blobBytes));
-    return new Rotation(m, Proto.changeLeaf("approvers", "recovery.rotate", "recovery", log.version("approvers", "recovery"), body));
+  /**
+   * A new recovery code for the log as it is at [nowMs], to be signed by the recovery key [signer] that is in force: a new
+   * audit key with it, for the new code and for every device but those the old recovery key added ([agree] has their
+   * keys). [seeds] are the audit keys there were: the new code opens them all.
+   */
+  public static Rotation rotation (CircleLog log, List<byte[]> seeds, String signer, Map<String, String> agree, long nowMs) {
+    return rotation(log, seeds, signer, agree, nowMs, material());
+  }
+
+  static Rotation rotation (CircleLog log, List<byte[]> seeds, String signer, Map<String, String> agree, long nowMs, Material m) {
+    List<byte[]> all = AuditKeys.known(log.state(), seeds);
+    all.add(m.auditSeed);
+    seal(m, all, log.state().genesis);
+    return again(m, log, seeds, signer, agree, nowMs);
+  }
+
+  /**
+   * The same new code, its wraps made anew for the devices there are now: one was added or removed, or the server found
+   * the first ones wrong. The code he wrote down and its blob stay.
+   */
+  public static Rotation again (Material m, CircleLog log, List<byte[]> seeds, String signer, Map<String, String> agree, long nowMs) {
+    Map<String, Object> body = Circles.m("new", Circles.m("key", Proto.keyId(m.recoveryApproverPub), "pub", m.recoveryApproverPub),
+      "recovery_pub", m.derived.recoveryPub(), "audit_pub", m.auditPub(), "blob_sha256", Proto.hx(m.blobBytes));
+    return new Rotation(m, AuditKeys.change(log, "recovery.rotate", "recovery", body, signer, agree, AuditKeys.known(log.state(), seeds), m.auditSeed, nowMs));
   }
 
   /** Whether a typed-back code is the one shown (spaces, dashes and case ignored). */

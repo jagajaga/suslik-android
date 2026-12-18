@@ -358,27 +358,9 @@ public class CirclesVectorsTest {
     }
   }
 
-  @Test public void auditWrapOpensTheVectorAndRoundTrips () throws IOException {
-    @SuppressWarnings("unchecked")
-    Map<String, Object> v = (Map<String, Object>) Dcbor.fromJson(new String(Files.readAllBytes(new File("src/test/resources/circles/audit-wrap.json").toPath()), StandardCharsets.UTF_8));
-    PrivateKey k = Proto.privFromScalar(Proto.unhex(s(v.get("agree_scalar_hex"))));
-    assertEquals(v.get("agree_pub"), Proto.pubOfScalar(Proto.unhex(s(v.get("agree_scalar_hex")))));
-    byte[] pt = Seal.openP256(Seal.agreement(k), s(v.get("agree_pub")), Seal.AUDIT_WRAP_INFO, s(v.get("sealed")));
-    assertEquals(v.get("plaintext_hex"), Proto.hex(pt));
-    List<byte[]> seeds = Enrolment.openAuditWrap(Seal.agreement(k), s(v.get("agree_pub")), s(v.get("sealed")));
-    assertEquals(2, seeds.size());
-    String mine = Enrolment.auditWrap(s(v.get("agree_pub")), seeds);
-    assertEquals(Proto.hex(seeds.get(1)), Proto.hex(Enrolment.openAuditWrap(Seal.agreement(k), s(v.get("agree_pub")), mine).get(1)));
-    PrivateKey other = Proto.privFromScalar(Enrolment.newScalar());
-    try {
-      Seal.openP256(Seal.agreement(other), s(v.get("agree_pub")), Seal.AUDIT_WRAP_INFO, mine);
-      fail("opened with another key");
-    } catch (ProtoException expected) { /* refused */ }
-  }
-
   @Test public void theRelaysMacsBindKeyAndPins () {
     byte[] secret = Proto.random(16);
-    String pub = Proto.pubOfScalar(Enrolment.newScalar()), agree = Proto.pubOfScalar(Enrolment.newScalar());
+    String pub = Proto.pubOfScalar(Enrolment.newScalar()), agree = Seal.pub(Proto.random(32));
     String mac = Enrolment.pendingMac(secret, pub, agree);
     assertTrue(Enrolment.macOk(mac, Enrolment.pendingMac(secret, pub, agree)));
     assertFalse("a swapped approver key", Enrolment.macOk(mac, Enrolment.pendingMac(secret, agree, pub)));
@@ -410,7 +392,7 @@ public class CirclesVectorsTest {
       Map<String, Object> plain = m(c.get("plain"));
       assertEquals(plain.get("recovery_approver"), Proto.hex(got.recoveryApprover));
       assertEquals(plain.get("pins"), got.pins);
-      assertEquals(l(plain.get("audit_seeds")).get(0), Proto.hex(got.auditSeed()));
+      assertEquals(l(plain.get("audit_seeds")), new ArrayList<Object>(AuditKeysTest.hex(got.auditSeeds)));
       Map<String, Object> forged = new LinkedHashMap<>(blob);
       byte[] ct = Proto.unb64u(s(blob.get("ct")));
       ct[0] ^= 1;
@@ -493,7 +475,7 @@ public class CirclesVectorsTest {
     log.merge(AsksFlowTest.get(Circles.LOGS));
     AskCard card = AskCard.verify(CardRulesTest.item("ak_DANAAVAIL00000001"), log, new AsksFlowTest().keys(), System.currentTimeMillis(),
       new java.text.SimpleDateFormat("yyyy-MM-dd").format(new java.util.Date()));
-    List<Map<String, Object>> mine = card.leaves(new AskCard.Send(), log.heads().get("approvers"));
+    List<Map<String, Object>> mine = card.leaves(new AskCard.Send(), log.heads().get("approvers"), System.currentTimeMillis());
     assertEquals(new java.util.TreeSet<>(m(m(ok.get("page")).get("leaf")).keySet()), new java.util.TreeSet<>(mine.get(0).keySet()));
     assertEquals(new java.util.TreeSet<>(m(m(ok.get("sender")).get("leaf")).keySet()), new java.util.TreeSet<>(mine.get(1).keySet()));
   }

@@ -237,12 +237,23 @@ object model. Suslik keeps both interfaces and replaces what is behind them:
   with no line, another change than its button's, or a grant under a name the signed log does not have is refused. What
   fits the fingerprint prompt stands in it, the rest on a sheet first (`SusSignSheet`). `Outbox` keeps a signed change in
   the app's files before it is first sent and sends it at launch, on return and when the network is back, until the
-  server takes it or refuses it (a 4xx; a server in trouble refuses nothing, and a 401 waits for the next sign-in); a decision ends unsent after
-  24 hours, and a change he takes back (on, then off) as soon as he does; a narrowing
+  server takes it or refuses it (a 4xx; a server in trouble refuses nothing, and a 401 waits for the next sign-in). What
+  is not going through says so with Discard; a decision ends unsent after 24 hours, and a change he takes back (on, then
+  off) as soon as he does. An "off" refused as `stale` (the "on" got there, its answer was lost) is signed once more at
+  the version the verified log has. A narrowing
   (Stop all, a revocation, Undo, an automatic switch off) also goes straight to the asker page at the same moment, and
-  the screen says which of the two has it. A server word with a {placeholder} nobody filled is never shown
+  the screen says which of the two has it, and keeps a refusal until he has read it. A server word with a {placeholder} nobody filled is never shown
   (`Circles.filled`). Tests: `AppSigningVectorsTest` (the server's own signed and sealed objects), `SigningTest`,
   `OutboxTest`, `UnfilledWordsTest`, `CirclesScreensGuardTest`.
+- Circles' audit keys (sus `core/circles/AuditKeys`, `circles/SusApproverKey`): what the front desk keeps for him is sealed
+  to the audit key in force, and every removed device, new recovery code and cancelled one sets a new one. The phone that
+  signs such a change draws the seed, keeps it, and wraps it in the same request for exactly the devices and the recovery
+  key that go on (`Chains.State.wrapDevices`, `wrapRecovery`); the signed record names the wraps by hash. Each device has an
+  X-Wing key-agreement key the chain names by hash, reads its own wraps back after the chain grew
+  (`SusCirclesStore.learnKeys`), and keeps the seeds the chain vouches for, so old and new items both open. A device whose
+  key is not at hand is left out and named, never a reason to keep a removed one in; a refusal `bad_wraps` is wrapped anew
+  once. Tests: `AuditKeysTest` (the server's `devices.json`, then the demo's front desk, which checks as desk-core does),
+  `ApproversFoldTest`, `RecoveryWorldTest`.
 - Memory ▸ Contours (circles phase 1; `memory/SusContoursController` and the `SusContour*` screens, sus `Contours`,
   `ContoursQueue`; features `contours.review`, `contours.edit`, `contours.floors`, `contours.quote`, `statements.edit`):
   a row on the Memory page only while GET /api/v1/contours answers (a 404, a server without circles, forgets the copy

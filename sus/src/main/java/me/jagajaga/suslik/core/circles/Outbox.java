@@ -54,8 +54,11 @@ public final class Outbox {
 
     void server (Circles.Write w, Reply reply);
 
-    /** The asker host, or null while this device does not know it. */
-    String host ();
+    /**
+     * The asker hosts in the order this device learned them ({@link AskerHosts}), empty while it knows none. Each gets
+     * every narrowing; only the first says the page has it.
+     */
+    List<String> hosts ();
 
     void page (String host, String body, Reply reply);
   }
@@ -79,8 +82,8 @@ public final class Outbox {
     void moved ();
   }
 
-  /** Where one way of a narrowing stands. */
-  public enum Way { WAITING, CONFIRMED, REFUSED }
+  /** Where one way of a narrowing stands; UNKNOWN when it is not tried again and no answer said which. */
+  public enum Way { WAITING, CONFIRMED, REFUSED, UNKNOWN }
 
   /** A narrowing and where each of its two ways stands; kept until both are over, and shown a while longer. */
   public static final class Narrowing {
@@ -92,6 +95,8 @@ public final class Outbox {
     Way server = Way.WAITING, page = Way.WAITING;
     /** The page still has to get [body] (it may have an earlier signature of the same change already). */
     boolean pageDue = true;
+    /** The hosts after the first that answered [body]: it goes to every other one, which may not say the page has it. */
+    final Set<String> others = new java.util.TreeSet<>();
     long doneAt;
 
     Narrowing (String id, String shown, String about, String body) {
@@ -109,9 +114,19 @@ public final class Outbox {
       return page;
     }
 
+    /** What a stop of every answer is lifted by (its leaf's hash); null for any other narrowing. */
+    public String stop () {
+      return Circles.Write.stopLeaf(body);
+    }
+
     /** Neither has it yet, and one still may. */
     public boolean notSentYet () {
       return server != Way.CONFIRMED && page != Way.CONFIRMED && (server == Way.WAITING || page == Way.WAITING);
+    }
+
+    /** Both ways are done and the server refused it: said until he has read it ({@link #dismiss}), whatever the page has. */
+    public boolean serverRefused () {
+      return server == Way.REFUSED && page != Way.WAITING;
     }
 
     private boolean over () {
@@ -120,7 +135,7 @@ public final class Outbox {
 
     JSONObject json () throws JSONException {
       return new JSONObject().put("id", id).put("shown", shown).put("about", about).put("body", body).put("server", server.name()).put("page", page.name())
-        .put("pageDue", pageDue).put("doneAt", doneAt);
+        .put("pageDue", pageDue).put("others", new JSONArray(others)).put("doneAt", doneAt);
     }
 
     static Narrowing of (JSONObject o) throws JSONException {
@@ -128,19 +143,30 @@ public final class Outbox {
       n.server = Way.valueOf(o.getString("server"));
       n.page = Way.valueOf(o.getString("page"));
       n.pageDue = o.getBoolean("pageDue");
+      JSONArray others = o.optJSONArray("others");
+      for (int i = 0; others != null && i < others.length(); i++) n.others.add(others.getString(i));
       n.doneAt = o.optLong("doneAt");
       return n;
     }
   }
 
-  /** What was not sent in the end: a decision whose 24 hours passed, or what a later narrowing took back. */
+  /**
+   * What is not sent any more: a decision whose 24 hours passed, or a change he took back that may have reached the
+   * server first (said until the server has answered what took it back).
+   */
   public static final class Ended {
     /** What it would have done, in the lines he signed. */
     public final String shown;
+    /** Its 24 hours passed; else he took it back. */
+    public final boolean expired;
+    /** What a change taken back was about ({@link Circles.Write#objects}); empty for an expired one. */
+    private final Set<String> about;
     private long seenAt;
 
-    Ended (String shown, long seenAt) {
+    Ended (String shown, boolean expired, Set<String> about, long seenAt) {
       this.shown = shown;
+      this.expired = expired;
+      this.about = about;
       this.seenAt = seenAt;
     }
   }
@@ -150,6 +176,8 @@ public final class Outbox {
   static final long FIRST_RETRY_MS = 5_000, LAST_RETRY_MS = 5 * 60_000;
   /** How long a finished narrowing still says which way has it. */
   static final long SHOWN_MS = 10 * 60_000;
+  /** How long a narrowing the server refused is kept for him to read. */
+  static final long REFUSED_MS = 7 * 24L * 3600_000;
   /** How long the asker host is still tried once the server has answered (which tells desk-gate too). */
   static final long PAGE_MS = 24L * 3600_000;
 
@@ -169,12 +197,24 @@ public final class Outbox {
   private final Set<String> asked = new HashSet<>(), putOff = new HashSet<>();
   /** The writes the server failed on since the last retry: they let a narrowing pass. */
   private final Set<String> failed = new HashSet<>();
+  /** How often in a row the server failed on a write. */
+  private final Map<String, Integer> tries = new HashMap<>();
+  static final int STUCK_TRIES = 3;
   private final List<Ended> ended = new ArrayList<>();
-  /** Those of {@link #ended} that were on their way when he took them back: the server may still have taken one. */
+  /**
+   * Those on their way when he took them back or discarded them: the server may still take one. With what
+   * {@link #ended} says of it, null when nothing does.
+   */
   private final Map<String, Ended> takenBack = new HashMap<>();
+  /** The writes that may have reached the server, whatever came back. */
+  private final Set<String> reached = new HashSet<>();
+  /** The last try of the server brought no answer, or there is no sign-in to try with: what waits says so. */
+  private boolean stuck;
   private int dropped;
   /** The sign-in the server answered 401 to: not tried again before {@link #signedIn}, or another one. */
   private String signedOut;
+  /** The leaf hashes of the stops the asker page confirmed: each holds there until a lift names it, also one the server never recorded. */
+  private final Set<String> pageStops = new java.util.LinkedHashSet<>();
 
   public Outbox (Disk disk, Net net, Clock clock) {
     this.disk = disk;
@@ -202,15 +242,29 @@ public final class Outbox {
       JSONArray ns = o == null ? null : o.optJSONArray("narrowings");
       for (int i = 0; ns != null && i < ns.length(); i++) narrowings.add(Narrowing.of(ns.getJSONObject(i)));
       JSONArray es = o == null ? null : o.optJSONArray("ended");
-      for (int i = 0; es != null && i < es.length(); i++) ended.add(new Ended(es.getJSONObject(i).getString("shown"), es.getJSONObject(i).optLong("seenAt")));
+      for (int i = 0; es != null && i < es.length(); i++) {
+        JSONObject e = es.getJSONObject(i);
+        // an older version kept no reason: it says only that it was not sent
+        Set<String> about = new HashSet<>();
+        JSONArray as = e.optJSONArray("about");
+        for (int j = 0; as != null && j < as.length(); j++) about.add(as.getString(j));
+        ended.add(new Ended(e.getString("shown"), e.optBoolean("expired"), about, e.optLong("seenAt")));
+      }
+      JSONArray ps = o == null ? null : o.optJSONArray("pageStops");
+      for (int i = 0; ps != null && i < ps.length(); i++) pageStops.add(ps.getString(i));
+      JSONArray rs = o == null ? null : o.optJSONArray("reached");
+      // an older version did not say which: any of them may have
+      if (rs == null) for (Circles.Write w : items) reached.add(w.idem);
+      for (int i = 0; rs != null && i < rs.length(); i++) reached.add(rs.getString(i));
     } catch (JSONException | IllegalArgumentException e) {
       // a broken copy: what could be read stays
     }
     // one the app was sending itself when it was stopped: what the server answered is not known
     for (Narrowing n : narrowings) if (n.server == Way.WAITING && !queued(n)) {
-      n.server = Way.REFUSED;
+      n.server = Way.UNKNOWN;
       n.doneAt = clock.now();
     }
+    stuck = !items.isEmpty();
     if (dropped > 0 || json.startsWith("[")) save();
   }
 
@@ -221,14 +275,28 @@ public final class Outbox {
 
   private void save () {
     try {
-      JSONArray a = new JSONArray(), ns = new JSONArray(), es = new JSONArray();
-      for (Circles.Write w : items) a.put(w.json());
+      JSONArray a = new JSONArray(), ns = new JSONArray(), es = new JSONArray(), rs = new JSONArray();
+      for (Circles.Write w : items) {
+        a.put(w.json());
+        if (reached.contains(w.idem)) rs.put(w.idem);
+      }
       for (Narrowing n : narrowings) ns.put(n.json());
-      for (Ended e : ended) es.put(new JSONObject().put("shown", e.shown).put("seenAt", e.seenAt));
-      disk.write(new JSONObject().put("writes", a).put("narrowings", ns).put("ended", es).toString());
+      for (Ended e : ended) es.put(new JSONObject().put("shown", e.shown).put("expired", e.expired).put("about", new JSONArray(e.about)).put("seenAt", e.seenAt));
+      disk.write(new JSONObject().put("writes", a).put("narrowings", ns).put("ended", es).put("reached", rs).put("pageStops", new JSONArray(pageStops)).toString());
     } catch (JSONException e) {
       throw new IllegalStateException(e);
     }
+  }
+
+  /** The stops the asker page has from here ({@link CircleLog#stops(java.util.Collection)} says which still hold). */
+  public Set<String> pageStops () {
+    return Collections.unmodifiableSet(pageStops);
+  }
+
+  /** A stop that is still on its way to the server: there is nothing to lift yet that would stay lifted. */
+  public boolean stopping () {
+    for (Circles.Write w : items) if (Circles.Write.stopLeaf(w.body) != null) return true;
+    return false;
   }
 
   public void listener (Listener l) {
@@ -251,18 +319,77 @@ public final class Outbox {
     return false;
   }
 
+  /** The server failed on [w] at each of its last {@link #STUCK_TRIES} tries: waiting alone will not help, he may discard it. */
+  public boolean failing (Circles.Write w) {
+    return tries.getOrDefault(w.idem, 0) >= STUCK_TRIES;
+  }
+
+  /**
+   * The writes that are not going through, oldest first: what he signed and is not sent yet, with {@link #discard}. Not
+   * the narrowings ({@link #narrowings} says where they are), nor one sent this moment.
+   */
+  public List<Circles.Write> held () {
+    List<Circles.Write> out = new ArrayList<>();
+    for (Circles.Write w : items) if (!w.shown.isEmpty() && !w.narrows() && (stuck || w.resign())) out.add(w);
+    return out;
+  }
+
+  /**
+   * He does not want [w] sent any more; the others keep their order. False for a narrowing, which always goes, and for
+   * one no longer here. One already on its way is not sent again, and when the server took it after all it is reported sent.
+   */
+  public boolean discard (Circles.Write w) {
+    if (w.narrows() || !items.remove(w)) return false;
+    if (flying.contains(w.idem)) takenBack.put(w.idem, null);
+    forget(w);
+    settled(w);
+    if (items.isEmpty()) stuck = false;
+    save();
+    if (listener != null) listener.moved();
+    flush();
+    return true;
+  }
+
+  /** What [w] took back needs no word of its own once the server has answered [w]. */
+  private void settled (Circles.Write w) {
+    if (w.takesAway()) ended.removeIf(e -> !Collections.disjoint(e.about, w.objects()));
+  }
+
+  private void forget (Circles.Write w) {
+    tries.remove(w.idem);
+    failed.remove(w.idem);
+    asked.remove(w.idem);
+    putOff.remove(w.idem);
+    reached.remove(w.idem);
+  }
+
+  /**
+   * {@link #narrowings} as a page lists them: of several stops only the newest, and none once both ways have it or [log]
+   * has its lift. "All answers are stopped" stands on top then.
+   */
+  public List<Narrowing> rows (CircleLog log) {
+    List<Narrowing> out = new ArrayList<>(narrowings());
+    Narrowing stop = null;
+    for (Narrowing n : out) if (n.stop() != null) stop = n;
+    Narrowing newest = stop;
+    if (stop == null) return out;
+    boolean said = stop.server == Way.CONFIRMED && stop.page == Way.CONFIRMED || log != null && log.lifted(stop.stop());
+    out.removeIf(n -> n.stop() != null && (said || n != newest));
+    return out;
+  }
+
   /** The narrowings not over yet, and those over in the last minutes, oldest first. */
   public List<Narrowing> narrowings () {
     prune();
     return Collections.unmodifiableList(new ArrayList<>(narrowings));
   }
 
-  /** What ended unsent, for a screen that shows them: kept until one has, and a while longer. */
+  /** What ended unsent, for a screen that shows them: an expired one is kept until one has, and a while longer. */
   public List<Ended> ended () {
     expire();
     long now = clock.now();
-    boolean changed = ended.removeIf(e -> e.seenAt != 0 && now - e.seenAt > SHOWN_MS);
-    for (Ended e : ended) if (e.seenAt == 0) {
+    boolean changed = ended.removeIf(e -> e.about.isEmpty() && e.seenAt != 0 && now - e.seenAt > SHOWN_MS);
+    for (Ended e : ended) if (e.about.isEmpty() && e.seenAt == 0) {
       e.seenAt = now;
       changed = true;
     }
@@ -276,7 +403,7 @@ public final class Outbox {
     boolean any = false;
     for (Circles.Write w : new ArrayList<>(items)) if (!flying.contains(w.idem) && w.tooOld(now)) {
       items.remove(w);
-      ended.add(new Ended(w.shown, 0));
+      ended.add(new Ended(w.shown, true, Collections.emptySet(), 0));
       any = true;
     }
     if (any) save();
@@ -297,20 +424,23 @@ public final class Outbox {
    *
    * A narrowing, or a suspension, is his last word on what it is about: a change of the same object still waiting here (on, then off) ends
    * unsent. Both were signed at the version the log had, so the server takes only the first it gets: sent in order, it
-   * would take the "on" and refuse the "off". One already on its way is not sent a second time.
+   * would take the "on" and refuse the "off". One already on its way is not sent a second time. One that never reached
+   * the server needs no word of its own: the narrowing's says it all.
    */
   public boolean add (Circles.Write w) {
     if (w.approverChange()) return false;
     if (w.takesAway()) for (Circles.Write was : new ArrayList<>(items)) if (!was.takesAway() && !Collections.disjoint(was.objects(), w.objects())) {
       items.remove(was);
-      Ended e = new Ended(was.shown, 0);
-      ended.add(e);
+      Ended e = reached.contains(was.idem) ? new Ended(was.shown, false, was.objects(), 0) : null;
+      if (e != null) ended.add(e);
       if (flying.contains(was.idem)) takenBack.put(was.idem, e);
+      forget(was);
     }
     items.add(w);
     if (w.narrows()) narrowings.add(new Narrowing(w.idem, w.shown, w.about, w.body));
     save();
     flush();
+    if (stuck && listener != null) listener.moved();   // it waits behind what is not going through
     return true;
   }
 
@@ -321,7 +451,10 @@ public final class Outbox {
    */
   public Narrowing direct (Narrowing n, String body, String shown, String about) {
     if (n == null) narrowings.add(n = new Narrowing(java.util.UUID.randomUUID().toString(), shown, about, body));
-    else again(n, body);
+    else {
+      again(n, body);
+      n.server = Way.WAITING;
+    }
     save();
     page();
     return n;
@@ -330,11 +463,13 @@ public final class Outbox {
   private static void again (Narrowing n, String body) {
     n.body = body;
     n.pageDue = true;
+    n.others.clear();
     if (n.page == Way.REFUSED) n.page = Way.WAITING;
   }
 
-  public void atOnce (Narrowing n, boolean confirmed) {
-    n.server = confirmed ? Way.CONFIRMED : Way.REFUSED;
+  /** The server took it ([e] null), refused it, or gave no answer that says which. */
+  public void atOnce (Narrowing n, boolean confirmed, GatewayError e) {
+    n.server = confirmed ? Way.CONFIRMED : Circles.refuses(e) ? Way.REFUSED : Way.UNKNOWN;
     n.doneAt = clock.now();
     moved(n);
   }
@@ -345,9 +480,28 @@ public final class Outbox {
     if (i < 0) return;
     Circles.Write now = w.resignedAs(newBody);
     items.set(i, now);
-    for (Narrowing n : narrowings) if (n.body.equals(w.body)) again(n, newBody);
+    for (Narrowing n : narrowings) if (n.body.equals(w.body)) {
+      // signed at a newer version only for the server: the page that has the first one needs no second
+      if (w.stale && n.page == Way.CONFIRMED) n.body = newBody;
+      else again(n, newBody);
+    }
+    forget(w);
     save();
     flush();
+  }
+
+  /** The log already has what [w] does ({@link Circles.Write#alreadyIn}): it is done, and nothing is signed. */
+  public void done (Circles.Write w) {
+    if (items.remove(w)) over(w, "{}", null);
+    flush();
+  }
+
+  /** He read that the server refused [n]: it is shown no more, and no earlier stop that is over comes back in its place. */
+  public void dismiss (Narrowing n) {
+    if (!n.serverRefused() || !narrowings.remove(n)) return;
+    if (n.stop() != null) narrowings.removeIf(o -> o.over() && o.stop() != null);
+    save();
+    if (listener != null) listener.moved();
   }
 
   /** [w] will not be signed again (the heads it was refused at are not this log's): refused as the server did. */
@@ -394,7 +548,10 @@ public final class Outbox {
   private void server () {
     if (expire() && listener != null) listener.moved();
     String by = net.signIn();
-    if (by == null || by.equals(signedOut)) return;
+    if (by == null || by.equals(signedOut)) {
+      stuck(!items.isEmpty());
+      return;
+    }
     if (listener != null) for (Circles.Write w : new ArrayList<>(items)) if (w.resign() && !asked.contains(w.idem) && listener.resign(w)) asked.add(w.idem);
     if (sending != null) return;
     Circles.Write w = next();
@@ -404,42 +561,54 @@ public final class Outbox {
     }
     sending = w;
     flying.add(w.idem);
+    boolean before = !reached.add(w.idem);
+    if (!before) save();
     clock.after(HANG_MS, () -> {
       if (sending != w) return;
       sending = null;
+      stuck(true);
       server();
     });
     net.server(w, (json, e) -> {
       if (sending == w) sending = null;
       flying.remove(w.idem);
-      Ended back = takenBack.remove(w.idem);
-      if (back != null) {
-        if (json != null) {
-          ended.remove(back);
-          over(w, json, null);
-        }
+      if (!before && Circles.notReached(e)) reached.remove(w.idem);
+      if (takenBack.containsKey(w.idem)) {
+        Ended back = takenBack.remove(w.idem);
+        // taken after all, refused, or never there: each way it needs no word of its own
+        if (back != null && (json != null || Circles.refuses(e) || !before && Circles.notReached(e))) ended.remove(back);
+        if (json != null) over(w, json, null);
+        else save();
         server();
         return;
       }
       if (json == null && e != null && e.status == 401) {
         signedOut = by;
+        save();
         server();   // he may have signed in again meanwhile
         return;
       }
       if (json == null && !Circles.refuses(e)) {
         serverRetry.later(this::again);
+        save();
+        stuck(true);
         // it answered, so it is there: a narrowing behind this one is tried now
         if (e != null && e.status != 0) {
           failed.add(w.idem);
+          if (tries.merge(w.idem, 1, Integer::sum) == STUCK_TRIES && listener != null) listener.moved();
           server();
         }
         return;
       }
       serverRetry.reset();
+      stuck(!failed.isEmpty());
       int i = items.indexOf(w);
-      if (i >= 0 && json == null && Circles.retry(e, false, false, w.resigned) == Circles.Retry.HEADS) {
-        items.set(i, w.needsResign(e.heads));
+      boolean stale = w.retriesStale(e);
+      if (i >= 0 && json == null && (stale || Circles.retry(e, false, false, w.resigned) == Circles.Retry.HEADS)) {
+        items.set(i, stale ? w.needsVersion() : w.needsResign(e.heads));
+        reached.remove(w.idem);   // refused: it is not there
         save();
+        if (listener != null) listener.moved();
         server();
         return;
       }
@@ -447,6 +616,12 @@ public final class Outbox {
       over(w, json, e);
       server();
     });
+  }
+
+  private void stuck (boolean now) {
+    if (stuck == now) return;
+    stuck = now;
+    if (listener != null && !items.isEmpty()) listener.moved();
   }
 
   /** Everything that waits for the server is tried again, oldest first. */
@@ -460,6 +635,8 @@ public final class Outbox {
       n.server = json != null ? Way.CONFIRMED : Way.REFUSED;
       n.doneAt = clock.now();
     }
+    forget(w);
+    settled(w);
     save();
     if (listener == null) return;
     if (json != null) listener.sent(w, json); else listener.refused(w, e);
@@ -468,20 +645,28 @@ public final class Outbox {
 
   private void page () {
     prune();
-    String host = net.host();
-    if (host == null) return;
-    for (Narrowing n : new ArrayList<>(narrowings)) {
-      if (!n.pageDue || !posting.add(n.id)) continue;
+    List<String> hosts = net.hosts();
+    for (Narrowing n : new ArrayList<>(narrowings)) for (String host : hosts) {
+      // only the first host this device learned says the page has it: a later one may be a hijacked gateway's own
+      boolean first = host.equals(hosts.get(0));
+      if (!(first ? n.pageDue : !n.others.contains(host)) || !posting.add(n.id + " " + host)) continue;
       String body = n.body;
       net.page(host, body, (json, e) -> {
-        posting.remove(n.id);
+        posting.remove(n.id + " " + host);
         if (json == null && !Circles.refuses(e)) {
           pageRetry.later(this::page);
           return;
         }
-        if (n.body.equals(body)) n.pageDue = false;   // else it was signed again meanwhile: the new one still goes
-        if (json != null) n.page = Way.CONFIRMED;
-        else if (n.page != Way.CONFIRMED) n.page = Way.REFUSED;
+        if (n.body.equals(body)) {   // else it was signed again meanwhile: the new one still goes
+          if (first) n.pageDue = false;
+          else n.others.add(host);
+        }
+        if (first && json != null) {
+          n.page = Way.CONFIRMED;
+          String stop = Circles.Write.stopLeaf(body);
+          if (stop != null) pageStops.add(stop);
+        }
+        else if (first && n.page != Way.CONFIRMED) n.page = Way.REFUSED;
         moved(n);
         page();
       });
@@ -496,13 +681,33 @@ public final class Outbox {
 
   private void prune () {
     long now = clock.now();
-    boolean host = net.host() != null;
-    narrowings.removeIf(n -> n.server != Way.WAITING && now - n.doneAt > (n.pageDue && host ? PAGE_MS : SHOWN_MS));
+    List<String> hosts = net.hosts();
+    narrowings.removeIf(n -> n.server != Way.WAITING && now - n.doneAt > (n.server == Way.REFUSED ? REFUSED_MS : due(n, hosts) ? PAGE_MS : SHOWN_MS));
+  }
+
+  /** Some host still has to get [n]. */
+  private static boolean due (Narrowing n, List<String> hosts) {
+    for (int i = 0; i < hosts.size(); i++) if (i == 0 ? n.pageDue : !n.others.contains(hosts.get(i))) return true;
+    return false;
+  }
+
+  /**
+   * Whether desk-gate took a narrowing: 202 with {@code {"applied": n}}, n above zero. Any other answer in 2xx confirms
+   * nothing (a parked domain or a sign-in page answers 200 too): it is tried again. As on the Mac.
+   */
+  public static boolean took (int status, String body) {
+    if (status != 202 || body == null) return false;
+    try {
+      Object n = new JSONObject(body).opt("applied");
+      return (n instanceof Integer || n instanceof Long) && ((Number) n).longValue() > 0;
+    } catch (JSONException e) {
+      return false;
+    }
   }
 
   /** The asker host is not known: such a narrowing goes only to the server, and the screen says so. */
   public boolean noHost () {
-    return net.host() == null;
+    return net.hosts().isEmpty();
   }
 
   /** One way's own tries, further apart each time up to five minutes. */

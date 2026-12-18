@@ -60,6 +60,10 @@ public final class Chains {
     public final String key, pub, kind;
     /** The approvers seq that added it; 0 = the genesis. */
     public final long added;
+    /** A device's key-agreement key by its hash ({@link AuditKeys}); "" for the recovery approver, which has none. */
+    public final String agreeSha256;
+    /** The recovery key that added it, or that added the device that did while provisional; "" for any other. */
+    public final String via;
     /** The approvers seq of its revocation, or -1. */
     public long revokedAt = -1;
     /** When it was enrolled: the time its approver.add took effect (the genesis's ts). */
@@ -69,12 +73,14 @@ public final class Chains {
     /** When it last revoked another approver, or null. */
     public Long lastRevokeMs;
 
-    Approver (String key, String pub, String kind, long added, long addedMs) {
+    Approver (String key, String pub, String kind, long added, long addedMs, String agreeSha256, String via) {
       this.key = key;
       this.pub = pub;
       this.kind = kind;
       this.added = added;
       this.addedMs = addedMs;
+      this.agreeSha256 = agreeSha256;
+      this.via = via;
     }
 
     public boolean revoked () {
@@ -124,16 +130,15 @@ public final class Chains {
 
   public static final class Rotation {
     public final long seq, effectiveMs;
-    public final String recoveryPub, auditPub, old, newKey, newPub;
+    public final String recoveryPub, old, newKey, newPub;
     /** The approvers seq of the recovery.cancel that cancelled it, or null. */
     public Long cancelled;
     public boolean settled;
 
-    Rotation (long seq, long effectiveMs, String recoveryPub, String auditPub, String old, String newKey, String newPub) {
+    Rotation (long seq, long effectiveMs, String recoveryPub, String old, String newKey, String newPub) {
       this.seq = seq;
       this.effectiveMs = effectiveMs;
       this.recoveryPub = recoveryPub;
-      this.auditPub = auditPub;
       this.old = old;
       this.newKey = newKey;
       this.newPub = newPub;
@@ -147,12 +152,28 @@ public final class Chains {
     /** The approvers seq of the recovery.cancel that cancelled it, or null. */
     public Long cancelled;
     public boolean settled;
+    /** Its target was revoked at once meanwhile: nothing of it is left to cancel. */
+    boolean overtaken;
 
     Revocation (long seq, String target, String by, long effectiveMs) {
       this.seq = seq;
       this.target = target;
       this.by = by;
       this.effectiveMs = effectiveMs;
+    }
+  }
+
+  /** An audit key the approvers chain set: at the genesis (seq 0), by a revocation, a rotation or a rotation's cancel. */
+  public static final class AuditGen {
+    public final long seq;
+    public final String pub;
+    /** The rotation it came with, whose day it waits for; null when it is in force from its record on. */
+    public final Rotation rotation;
+
+    AuditGen (long seq, String pub, Rotation rotation) {
+      this.seq = seq;
+      this.pub = pub;
+      this.rotation = rotation;
     }
   }
 
@@ -172,7 +193,9 @@ public final class Chains {
     public final Map<String, String> components = new LinkedHashMap<>();
     /** Components added after the genesis that the app has no pin for (their published key is not visible here). */
     public final List<String> unpinnedComponents = new ArrayList<>();
-    public String recoveryPub, auditPub;
+    public String recoveryPub;
+    /** Every audit key the chain set, oldest first. */
+    public final List<AuditGen> auditGens = new ArrayList<>();
     public final List<Rotation> pendingRotations = new ArrayList<>();
     public final List<Revocation> pendingRevocations = new ArrayList<>();
     /** The newest env.ts on the approvers chain (null before its first record): when each of its records takes effect. */
@@ -285,6 +308,68 @@ public final class Chains {
       return pub;
     }
 
+    /**
+     * The audit key everything is sealed to at [nowMs]: the one set by the newest approvers record that has taken effect.
+     * The genesis', a revocation's and a rotation's cancel's count from their record on (a waiting revocation's too), a
+     * rotation's once its day has passed. Newest by seq: a rotation that takes effect after a later revocation does not
+     * bring back a key the revoked device was given.
+     */
+    public String effectiveAuditPub (long nowMs) {
+      String pub = "";
+      for (AuditGen g : auditGens) if (g.rotation == null || g.rotation.effectiveMs <= nowMs) pub = g.pub;
+      return pub;
+    }
+
+    /** The recovery key in force, then a pending rotation's. */
+    public List<String> recoveryPubs (long nowMs) {
+      List<String> out = new ArrayList<>();
+      out.add(effectiveRecoveryPub(nowMs));
+      for (Rotation r : pendingRotations) if (r.cancelled == null && r.effectiveMs > nowMs) out.add(r.recoveryPub);
+      return out;
+    }
+
+    private Revocation cancelled (Map<String, Object> body) {
+      for (Revocation r : pendingRevocations) if (Long.valueOf(r.seq).equals(body.get("seq"))) return r;
+      return null;
+    }
+
+    /**
+     * The recovery keys an approvers change wraps the audit keys for, exactly, in the state before it: a revocation's is
+     * a pending rotation's, else the one in force (once a rotation is pending the old code gets nothing new: it may be
+     * the leaked one); a rotation's the new one; a rotation's cancel's the one in force, which missed what was set while
+     * the rotation was pending. Nothing else has one.
+     */
+    public List<String> wrapRecovery (String op, Map<String, Object> body, long nowMs) {
+      List<String> pubs = recoveryPubs(nowMs);
+      switch (op) {
+        case "recovery.rotate": return Collections.singletonList((String) body.get("recovery_pub"));
+        case "approver.revoke": return pubs.size() > 1 ? pubs.subList(1, pubs.size()) : pubs;
+        case "recovery.cancel": return cancelled(body) == null ? pubs.subList(0, 1) : Collections.emptyList();
+        default: return Collections.emptyList();
+      }
+    }
+
+    /**
+     * The devices an approvers change by [signer] carries a wrapped audit key for, exactly, in the state before it,
+     * settled at [nowMs]: the new device of an approver.add; for a revocation every device still an approver, provisional
+     * ones too, but not its target nor a suspended one; for a rotation the same, but none the old recovery key (the
+     * signer) added; for a rotation's cancel as for a revocation, with no target; for a revocation's cancel its target,
+     * which got no wrap while it was suspended.
+     */
+    public java.util.Set<String> wrapDevices (String op, Map<String, Object> body, String signer, long nowMs) {
+      java.util.Set<String> out = new java.util.LinkedHashSet<>();
+      Revocation back = "recovery.cancel".equals(op) ? cancelled(body) : null;
+      if ("approver.add".equals(op)) out.add((String) body.get("key"));
+      else if (back != null) out.add(back.target);
+      else for (Approver a : approvers.values()) {
+        if (!"hardware".equals(a.kind) || a.revoked() || suspended(a.key, -1) || removedBy(a.key, nowMs)) continue;
+        if ("approver.revoke".equals(op) && a.key.equals(body.get("key"))) continue;
+        if ("recovery.rotate".equals(op) && a.via.equals(signer)) continue;
+        out.add(a.key);
+      }
+      return out;
+    }
+
     public Approver recoveryApprover () {
       for (Approver a : approvers.values()) if ("recovery".equals(a.kind) && !a.revoked()) return a;
       return null;
@@ -312,12 +397,18 @@ public final class Chains {
       List<Object> apps = Dcbor.list(g.get("approvers"), "approvers");
       if (apps.isEmpty()) throw new ChainException("the genesis names no approver");
       int recovery = 0, hardware = 0;
+      java.util.Set<Object> agree = new java.util.HashSet<>();
       for (Object o : apps) {
         Map<String, Object> a = Dcbor.map(o, "an approver");
-        if (!a.keySet().equals(Proto.set("key", "pub", "kind"))) throw new ChainException("an approver's key id does not match its key");
-        if ("recovery".equals(a.get("kind"))) recovery++;
-        else if ("hardware".equals(a.get("kind"))) hardware++;
-        else throw new ChainException("the genesis has one recovery approver and at least one device");
+        boolean device = "hardware".equals(a.get("kind"));
+        if (!device && !"recovery".equals(a.get("kind"))) throw new ChainException("the genesis has one recovery approver and at least one device");
+        if (!a.keySet().equals(device ? Proto.set("key", "pub", "kind", "agree_sha256") : Proto.set("key", "pub", "kind"))) {
+          throw new ChainException("a device is {key, pub, kind, agree_sha256}, the recovery approver {key, pub, kind}");
+        }
+        if (device) hardware++;
+        else recovery++;
+        if (device && !Proto.shaOk(a.get("agree_sha256"))) throw new ChainException("a device names its key-agreement key by its sha256");
+        if (device && !agree.add(a.get("agree_sha256"))) throw new ChainException("two devices name one key-agreement key");
         if (!Proto.keyId(Dcbor.str(a.get("pub"), "pub")).equals(a.get("key"))) throw new ChainException("an approver's key id does not match its key");
         Proto.loadPub((String) a.get("pub"));
       }
@@ -329,7 +420,7 @@ public final class Chains {
       if (Proto.unb64u(Dcbor.str(g.get("salt"), "salt")).length != 16) throw new ChainException("the genesis salt is not 128 bits");
       Dcbor.num(g.get("ts"), "ts");
       for (String k : new String[] {"audit_pub", "recovery_pub"}) {
-        if (Proto.unb64u(Dcbor.str(g.get(k), k)).length != Seal.PUB_LEN) throw new ChainException(k + " is not an X-Wing public key");
+        if (!Seal.pubOk(g.get(k))) throw new ChainException(k + " is not an X-Wing public key");
       }
     } catch (ProtoException e) {
       throw new ChainException("the genesis: " + e.getMessage());
@@ -378,10 +469,11 @@ public final class Chains {
     String gh = Proto.fingerprint(g);
     State st = new State(g, gh);
     st.recoveryPub = (String) g.get("recovery_pub");
-    st.auditPub = (String) g.get("audit_pub");
+    st.auditGens.add(new AuditGen(0, (String) g.get("audit_pub"), null));
     for (Object o : (List<Object>) g.get("approvers")) {
       Map<String, Object> a = (Map<String, Object>) o;
-      st.approvers.put((String) a.get("key"), new Approver((String) a.get("key"), (String) a.get("pub"), (String) a.get("kind"), 0, (Long) g.get("ts")));
+      String agree = a.get("agree_sha256") == null ? "" : (String) a.get("agree_sha256");
+      st.approvers.put((String) a.get("key"), new Approver((String) a.get("key"), (String) a.get("pub"), (String) a.get("kind"), 0, (Long) g.get("ts"), agree, ""));
     }
     for (Map.Entry<String, Object> e : ((Map<String, Object>) g.get("components")).entrySet()) st.components.put(e.getKey(), (String) e.getValue());
     Map<String, Map<Long, String>> ctrEnv = new HashMap<>();
@@ -534,7 +626,7 @@ public final class Chains {
         for (Revocation r : st.pendingRevocations) if (r.seq == (Long) seq) { rev = r; break; }
         Long cancelled = rot != null ? rot.cancelled : rev != null ? rev.cancelled : null;
         long due = rot != null ? rot.effectiveMs : rev != null ? rev.effectiveMs : 0;
-        if (rot == null && rev == null || cancelled != null || due <= t) throw new ApproverRefused("bad_cancel", "nothing pending to cancel");
+        if (rot == null && rev == null || cancelled != null || due <= t || rev != null && rev.overtaken) throw new ApproverRefused("bad_cancel", "nothing pending to cancel");
         if (rot != null) {                                  // a device, never the recovery key
           if (!"hardware".equals(s.kind)) throw new ApproverRefused("bad_cancel", "a rotation is cancelled by a device, never by the recovery key");
           out.cancels = "rotation";
@@ -566,25 +658,31 @@ public final class Chains {
     try {
       switch (op) {
         case "approver.add": {
-          java.util.Set<String> extra = new java.util.HashSet<>(b.keySet());
-          extra.removeAll(Proto.set("key", "pub", "kind", "audit_wrap"));
-          Object pub = b.get("pub"), key = b.get("key");
-          if (!extra.isEmpty() || !"hardware".equals(b.get("kind")) || !(pub instanceof String) || !(key instanceof String)
-            || !Proto.keyId((String) pub).equals(key) || st.approvers.containsKey(key)) {
+          Object pub = b.get("pub"), key = b.get("key"), agree = b.get("agree_sha256");
+          if (!b.keySet().equals(Proto.set("key", "pub", "kind", "agree_sha256", "wraps_sha256")) || !"hardware".equals(b.get("kind"))
+            || !(pub instanceof String) || !(key instanceof String) || !Proto.keyId((String) pub).equals(key) || st.approvers.containsKey(key)
+            || !Proto.shaOk(agree) || !Proto.shaOk(b.get("wraps_sha256"))) {
             throw new ChainException("approvers #" + i + ": a bad approver.add");
           }
           Proto.loadPub((String) pub);
-          Approver a = new Approver((String) key, (String) pub, "hardware", i, at);
+          for (Approver x : st.approvers.values()) if (x.agreeSha256.equals(agree)) throw new ChainException("approvers #" + i + ": another device named that key-agreement key");
+          // added by the recovery key, or by a device it added while that one was provisional
+          String via = "recovery".equals(signer.kind) ? signer.key : rule.provisionalUntil != 0 ? signer.via : "";
+          Approver a = new Approver((String) key, (String) pub, "hardware", i, at, (String) agree, via);
           a.provisionalUntil = rule.provisionalUntil;
           st.approvers.put((String) key, a);
           break;
         }
         case "approver.revoke": {
+          if (!b.keySet().equals(Proto.set("key", "audit_pub", "wraps_sha256")) || !Proto.shaOk(b.get("wraps_sha256"))) {
+            throw new ChainException("approvers #" + i + ": a revocation is {key, audit_pub, wraps_sha256}");
+          }
+          newAuditPub(st, i, b.get("audit_pub"), null);
           Approver target = st.approvers.get(b.get("key"));
           signer.lastRevokeMs = at;
           if (rule.atOnce) {
             target.revokedAt = i;                           // a device may retire itself
-            for (Revocation r : st.pendingRevocations) if (r.target.equals(target.key) && r.cancelled == null) r.settled = true;
+            for (Revocation r : st.pendingRevocations) if (r.target.equals(target.key) && r.cancelled == null) r.settled = r.overtaken = true;
           } else {
             st.pendingRevocations.add(new Revocation(i, target.key, signer.key, rule.effectiveMs));
           }
@@ -601,23 +699,31 @@ public final class Chains {
           break;
         }
         case "recovery.rotate": {
+          if (!b.keySet().equals(Proto.set("new", "recovery_pub", "audit_pub", "wraps_sha256", "blob_sha256")) || !Proto.shaOk(b.get("wraps_sha256"))
+            || !Proto.shaOk(b.get("blob_sha256"))) {
+            throw new ChainException("approvers #" + i + ": a rotation is {new, recovery_pub, audit_pub, wraps_sha256, blob_sha256}");
+          }
           Map<String, Object> nw = b.get("new") instanceof Map ? Dcbor.map(b.get("new"), "new") : Collections.emptyMap();
           Object nk = nw.get("key"), np = nw.get("pub");
-          if (!(nk instanceof String) || !(np instanceof String) || !Proto.keyId((String) np).equals(nk) || st.approvers.containsKey(nk)) {
+          if (!nw.keySet().equals(Proto.set("key", "pub")) || !(nk instanceof String) || !(np instanceof String) || !Proto.keyId((String) np).equals(nk) || st.approvers.containsKey(nk)) {
             throw new ChainException("approvers #" + i + ": a bad new recovery key");
           }
-          for (String k : new String[] {"recovery_pub", "audit_pub"}) {
-            if (!(b.get(k) instanceof String) || Proto.unb64u((String) b.get(k)).length != Seal.PUB_LEN) {
-              throw new ChainException("approvers #" + i + ": " + k + " is not an X-Wing key");
-            }
-          }
-          st.pendingRotations.add(new Rotation(i, at + RECOVERY_DELAY_MS, (String) b.get("recovery_pub"), (String) b.get("audit_pub"),
-            signer.key, (String) nk, (String) np));
+          if (!Seal.pubOk(b.get("recovery_pub"))) throw new ChainException("approvers #" + i + ": recovery_pub is not an X-Wing key");
+          Rotation rot = new Rotation(i, at + RECOVERY_DELAY_MS, (String) b.get("recovery_pub"), signer.key, (String) nk, (String) np);
+          newAuditPub(st, i, b.get("audit_pub"), rot);
+          st.pendingRotations.add(rot);
           break;
         }
         case "recovery.cancel": {
+          // a cancelled revocation gives its target the audit keys it missed while suspended; a cancelled rotation sets a
+          // new audit key, so the cancelled recovery key opens nothing sealed afterwards
+          boolean rotation = "rotation".equals(rule.cancels);
+          if (!b.keySet().equals(rotation ? Proto.set("seq", "audit_pub", "wraps_sha256") : Proto.set("seq", "wraps_sha256")) || !Proto.shaOk(b.get("wraps_sha256"))) {
+            throw new ChainException("approvers #" + i + ": a cancel is {seq, wraps_sha256}, a rotation's with its audit_pub");
+          }
+          if (rotation) newAuditPub(st, i, b.get("audit_pub"), null);
           long seq = (Long) b.get("seq");
-          if ("rotation".equals(rule.cancels)) {
+          if (rotation) {
             for (Rotation r : st.pendingRotations) if (r.seq == seq) { r.cancelled = i; break; }
           } else {
             for (Revocation r : st.pendingRevocations) if (r.seq == seq) { r.cancelled = i; break; }
@@ -633,6 +739,17 @@ public final class Chains {
   }
 
   /**
+   * A revocation, a rotation or a rotation's cancel sets a new audit key: an X-Wing key that was never an audit key of
+   * this chain, so none that a revoked device holds comes back.
+   */
+  private static void newAuditPub (State st, long i, Object pub, Rotation rotation) throws ChainException {
+    boolean isNew = Seal.pubOk(pub);
+    for (AuditGen g : st.auditGens) isNew &= !g.pub.equals(pub);
+    if (!isNew) throw new ChainException("approvers #" + i + ": audit_pub is not a new X-Wing key");
+    st.auditGens.add(new AuditGen(i, (String) pub, rotation));
+  }
+
+  /**
    * Rotations whose day, and recovery-key revocations whose 72 hours, had passed by [nowMs]: the old recovery key and
    * each target are revoked at approvers position [atSeq] (null: at the record that began it), and the new recovery
    * key takes its place.
@@ -642,9 +759,8 @@ public final class Chains {
       if (r.cancelled != null || r.effectiveMs > nowMs || r.settled) continue;
       Approver old = st.approvers.get(r.old);
       if (old != null && !old.revoked()) old.revokedAt = atSeq == null ? r.seq : atSeq;
-      st.approvers.put(r.newKey, new Approver(r.newKey, r.newPub, "recovery", r.seq, r.effectiveMs));
+      st.approvers.put(r.newKey, new Approver(r.newKey, r.newPub, "recovery", r.seq, r.effectiveMs, "", ""));
       st.recoveryPub = r.recoveryPub;
-      st.auditPub = r.auditPub;
       r.settled = true;
     }
     for (Revocation r : st.pendingRevocations) {

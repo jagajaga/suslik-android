@@ -167,6 +167,13 @@ public final class Proto {
     return hex(sha256(b));
   }
 
+  private static final java.util.regex.Pattern SHA256 = java.util.regex.Pattern.compile("[0-9a-f]{64}");
+
+  /** A sha256 as a record names one: exactly 64 lowercase hex digits. */
+  public static boolean shaOk (Object h) {
+    return h instanceof String && SHA256.matcher((String) h).matches();
+  }
+
   /** hex(sha256(dcbor(v))): the hash of a signed object, a record or a content row. */
   public static String dhash (Object v) {
     return hx(Dcbor.encode(v));

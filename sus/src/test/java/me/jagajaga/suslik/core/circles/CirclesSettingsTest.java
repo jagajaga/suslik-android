@@ -16,9 +16,11 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 /**
  * Settings ▸ Circles against the demo front desk: Stop all release and lifting it, trips (the typed line, confirming
@@ -46,10 +48,127 @@ public class CirclesSettingsTest {
     assertTrue(post(Circles.CHANGES, "stop.all", Collections.singletonList(Circles.stopAll(log)), null) instanceof String);
     Chains.Record stop = log.state().latest("release", "stop");
     assertEquals("stop.all", stop.op());
-    assertTrue(post(Circles.CHANGES, "lift.stop", Collections.singletonList(Circles.liftStop(log, stop.hash)), null) instanceof String);
+    assertTrue(post(Circles.CHANGES, "lift.stop", Circles.liftStops(log, List.of(stop.hash)), null) instanceof String);
     Chains.Record lifted = log.state().latest("release", "stop");
     assertEquals("lift.stop", lifted.op());
     assertEquals(stop.hash, lifted.body().get("stop"));
+  }
+
+  /** Two of his devices each stopped everything: lifting one leaves the other, and the page keeps its button. */
+  @Test public void everyStopIsLiftedOnItsOwn () throws Exception {
+    assertEquals(Collections.emptyList(), log.stops());
+    List<String> made = new ArrayList<>();
+    for (int i = 0; i < 2; i++) {
+      assertTrue(post(Circles.CHANGES, "stop.all", Collections.singletonList(Circles.stopAll(log)), null) instanceof String);
+      made.add(log.state().latest("release", "stop").hash);
+    }
+    assertEquals(made, log.stops());
+    assertTrue(post(Circles.CHANGES, "lift.stop", Circles.liftStops(log, List.of(made.get(1))), null) instanceof String);
+    assertEquals("lift.stop", log.state().latest("release", "stop").op());
+    assertEquals("the first still holds", made.subList(0, 1), log.stops());
+    assertTrue(post(Circles.CHANGES, "lift.stop", Circles.liftStops(log, List.of(made.get(0))), null) instanceof String);
+    assertEquals(Collections.emptyList(), log.stops());
+  }
+
+  /** One tap lifts every stop, also one that only the asker page has: the server refused it, or never recorded it. */
+  @Test public void releaseAgainLiftsEveryStop () throws Exception {
+    assertNull("nothing holds", Save.liftStops(log, Collections.emptyList()));
+    long first = log.version("release", "stop");
+    List<String> both = new ArrayList<>();
+    for (int i = 0; i < 2; i++) {
+      Map<String, Object> l = Circles.stopAll(log);
+      both.add(Proto.hex(Proto.leafHash(l)));
+      assertTrue(post(Circles.CHANGES, "stop.all", Collections.singletonList(l), null) instanceof String);
+    }
+    assertEquals("the page has both of them too", log.stops(), log.stops(both));
+    String leaf = Proto.hex(Proto.leafHash(Circles.stopAll(log)));   // signed, and never in the log
+    List<String> page = List.of(both.get(0), leaf);
+    List<String> all = new ArrayList<>(log.stops());
+    all.add(leaf);
+    assertEquals(all, log.stops(page));
+    for (String l : List.of(both.get(0), both.get(1), leaf)) assertFalse(log.lifted(l));
+    Save s = Save.liftStops(log, page);
+    assertEquals("one path, one envelope", Circles.CHANGES, s.path);
+    for (int i = 0; i < 3; i++) {
+      assertEquals(first + 2 + i, s.leaves.get(i).get("base_version"));
+      assertEquals(DemoCircles.m("stop", all.get(i)), s.leaves.get(i).get("body"));
+    }
+    Signing.Approved a = TestLog.signing(log).change("lift.stop", s.leaves, s.extra(), new Signing.Beside().stops(page));
+    assertEquals("one thing he does, however many stops", TestLog.words().get("liftStop"), a.text());
+    assertTrue(post(s.path, a.op, a.leaves, null) instanceof String);
+    assertEquals(Collections.emptyList(), log.stops(page));
+    for (String l : List.of(both.get(0), both.get(1), leaf)) assertTrue("by its record and by its leaf", log.lifted(l));
+    Map<String, Object> next = Circles.stopAll(log);
+    assertTrue(post(Circles.CHANGES, "stop.all", Collections.singletonList(next), null) instanceof String);
+    assertFalse("a lift of others is not its", log.lifted(Proto.hex(Proto.leafHash(next))));
+    Outbox box = new OutboxTest.Phone().open();
+    Map<String, Object> signed = DemoCircles.m("env", DemoCircles.m("op", "stop.all"), "leaves", List.of(DemoCircles.m("leaf", next, "index", 0L, "path", List.of())), "sig", "c2ln");
+    box.add(new Circles.Write("POST", Circles.CHANGES, Circles.body(signed, null), "stop", "Stop all release"));
+    assertEquals(1, box.rows(log).size());
+    assertTrue(post(Circles.CHANGES, "lift.stop", Circles.liftStops(log, log.stops()), null) instanceof String);
+    assertEquals("lifted: it says nothing more", 0, box.rows(log).size());
+    assertNull(Save.liftStops(log, page));
+  }
+
+  /** No reader applies a change signed in a batch of decisions: there it stops nothing, and lifts nothing. */
+  @Test public void aStopInABatchOfDecisionsIsNone () throws Exception {
+    Map<String, Object> in = Circles.stopAll(log);
+    TestLog.appendAs(log, Circles.DECIDE, null, in);
+    String leaf = Proto.hex(Proto.leafHash(in));
+    assertEquals(Collections.emptyList(), log.stops());
+    assertEquals("the page has it", List.of(leaf), log.stops(List.of(leaf)));
+    TestLog.append(log, Circles.stopAll(log));
+    List<String> held = log.stops();
+    assertEquals(1, held.size());
+    TestLog.appendAs(log, Circles.DECIDE, null, Circles.liftStops(log, held).get(0));
+    assertEquals(held, log.stops());
+    assertFalse(log.lifted(held.get(0)));
+  }
+
+  /** The asker page takes the hash of any narrowing in a lift: one that is no stop would let a removed device back in. */
+  @Test public void aLiftNamesOnlyStops () throws Exception {
+    String other = Proto.hex(Proto.leafHash(Proto.changeLeaf("approvers", "approver.revoke", "approver:x", 1, DemoCircles.m("key", "x"))));
+    for (List<String> bad : List.of(List.of(other), List.of(Proto.hex(Proto.leafHash(Circles.stopAll(log)))))) {
+      try {
+        TestLog.signing(log).change("lift.stop", Circles.liftStops(log, bad), null, new Signing.Beside().stops(List.of(Proto.hex(Proto.leafHash(Circles.stopAll(log))))));
+        fail("a lift of what is no stop was signed");
+      } catch (Signing.Refused e) {
+        assertEquals(Signing.WRONG_CHANGE, e.code);
+      }
+    }
+  }
+
+  /** One who is in another circle is named, and cannot be put in this list: the senders would count them in two. */
+  @Test public void aPersonOfAnotherCircleMovesOnTheirOwnPageOnly () throws Exception {
+    assertEquals(Collections.singletonMap(DemoCircles.TOMAS, DemoCircles.WORK), Save.elsewhere(log, DemoCircles.CLOSE));
+    List<String> all = new ArrayList<>(log.members(DemoCircles.CLOSE));
+    assertEquals(all.size(), Dcbor.list(Dcbor.map(Save.members(log, DemoCircles.CLOSE, all).leaves.get(0).get("body"), "body").get("people"), "people").size());
+    all.add(DemoCircles.TOMAS);
+    try {
+      Save.members(log, DemoCircles.CLOSE, all);
+      org.junit.Assert.fail("in two circles");
+    } catch (IllegalArgumentException expected) {
+      // refused before anything is signed
+    }
+    Save move = Save.movePerson(log, DemoCircles.TOMAS, DemoCircles.CLOSE);
+    assertEquals("out of the old list first, then into the new one", java.util.Arrays.asList("circle:" + DemoCircles.WORK, "circle:" + DemoCircles.CLOSE),
+      java.util.Arrays.asList(circleOf(move, 0), circleOf(move, 1)));
+    assertFalse("and not left in it", Dcbor.list(Dcbor.map(move.leaves.get(0).get("body"), "body").get("people"), "people").contains(DemoCircles.TOMAS));
+  }
+
+  private static String circleOf (Save s, int i) throws Exception {
+    return "circle:" + Dcbor.map(s.leaves.get(i).get("body"), "body").get("circle");
+  }
+
+  /** A preset on a server that takes no contour names yet: only what works without trips and quotes is left of it. */
+  @Test public void aPresetWithoutContoursFillsInOnlyWhatWorks () throws Exception {
+    JSONObject all = new JSONObject("{\"contours\": [], \"intents\": {\"availability\": \"free_busy_day\", \"whereabouts\": \"country\", \"recommendation\": \"quotable\", \"plans\": \"free_busy_travel_day\", \"meeting_request\": \"none\"}, \"trip_lead_days\": 3, \"quotes_auto\": true}");
+    JSONObject left = Circles.withoutContours(all);
+    assertEquals("{\"availability\":\"free_busy_day\"}", left.getJSONObject("intents").toString());
+    assertEquals(false, left.getBoolean("quotes_auto"));
+    assertEquals("the server's own stays as it was", 5, all.getJSONObject("intents").length());
+    org.junit.Assert.assertNull(Circles.withoutContours(new JSONObject("{\"contours\": [\"ct_a\"], \"intents\": {\"availability\": \"free_busy_day\"}}")));
+    org.junit.Assert.assertNull(Circles.withoutContours(new JSONObject("{\"contours\": [], \"intents\": {\"whereabouts\": \"city\"}}")));
   }
 
   /** The trip page's fields: two days from the date pickers, a country, a city or none. */

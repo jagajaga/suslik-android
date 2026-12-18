@@ -10,5 +10,6 @@ me/jagajaga/suslik/core/GraphText.java | * | a catalog entry the sources list do
 me/jagajaga/suslik/core/MemoryPage.java | * | the badge's fallback for a server without the sources list
 me/jagajaga/suslik/core/ExtensionSheet.java | memory.on | whether a module counts as set up (its sheet opens), not its memory state
 me/jagajaga/suslik/graphs/SusDataHealth.kt | catalog status | rows the sources list does not have: graph sources and things read directly
+me/jagajaga/suslik/circles/SusAskersController.kt | ready | the words for why a preview's answer waits (CircleWords.ready), not a memory source
 me/jagajaga/suslik/circles/SusAsksController.kt | ready | an ask card's "ready" (AskCard.ready, worked out from signed inputs), not a memory source
 me/jagajaga/suslik/ui/SusDemoLinks.kt | ready | the demo's ready ask cards (AskCard.ready) for the Send N ready capture, not a memory source

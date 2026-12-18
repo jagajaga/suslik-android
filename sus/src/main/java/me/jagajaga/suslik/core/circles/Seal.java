@@ -64,6 +64,15 @@ public final class Seal {
     return Proto.b64u(Proto.concat(k.mlkem.getPublicKey(), k.xPub()));
   }
 
+  /** The shape of an X-Wing public key in a record: base64url of 1216 bytes. Never throws. */
+  public static boolean pubOk (Object pub) {
+    try {
+      return pub instanceof String && Proto.unb64u((String) pub).length == PUB_LEN;
+    } catch (ProtoException e) {
+      return false;
+    }
+  }
+
   private static byte[] combine (byte[] ssM, byte[] ssX, byte[] ctX, byte[] pkX) {
     SHA3Digest d = new SHA3Digest(256);
     for (byte[] b : new byte[][] {ssM, ssX, ctX, pkX, XWING_LABEL}) d.update(b, 0, b.length);
@@ -94,6 +103,21 @@ public final class Seal {
     return Proto.b64u(Proto.concat(enc, aead(true, ss, purpose, plaintext)));
   }
 
+  /**
+   * Opens a value sealed to an audit key with whichever of [seeds] (oldest first) it was sealed to, the newest tried
+   * first: the audit key changes with every device removed and every new recovery code. Throws when none opens it.
+   */
+  public static byte[] openAny (java.util.List<byte[]> seeds, String purpose, String sealedB64u) {
+    for (int i = seeds == null ? -1 : seeds.size() - 1; i >= 0; i--) {
+      try {
+        return open(seeds.get(i), purpose, sealedB64u);
+      } catch (ProtoException e) {
+        // sealed to another one
+      }
+    }
+    throw new ProtoException("no audit key here opens it");
+  }
+
   /** Opens a sealed value with the private seed; a wrong key or any change throws. */
   public static byte[] open (byte[] seed, String purpose, String sealedB64u) {
     byte[] blob = Proto.unb64u(sealedB64u);
@@ -106,16 +130,12 @@ public final class Seal {
   }
 
   private static byte[] aead (boolean encrypt, byte[] sharedSecret, String purpose, byte[] in) {
-    return aead(encrypt, SUITE, sharedSecret, Proto.ascii("suslik-seal-" + purpose + "-v1"), in);
-  }
-
-  private static byte[] aead (boolean encrypt, byte[] suite, byte[] sharedSecret, byte[] info, byte[] in) {
-    byte[] pskIdHash = labeledExtract(suite, new byte[0], "psk_id_hash", new byte[0]);
-    byte[] infoHash = labeledExtract(suite, new byte[0], "info_hash", info);
+    byte[] pskIdHash = labeledExtract(new byte[0], "psk_id_hash", new byte[0]);
+    byte[] infoHash = labeledExtract(new byte[0], "info_hash", Proto.ascii("suslik-seal-" + purpose + "-v1"));
     byte[] ctx = Proto.concat(new byte[] {0}, pskIdHash, infoHash);
-    byte[] secret = labeledExtract(suite, sharedSecret, "secret", new byte[0]);
-    byte[] key = labeledExpand(suite, secret, "key", ctx, 32);
-    byte[] nonce = labeledExpand(suite, secret, "base_nonce", ctx, 12);
+    byte[] secret = labeledExtract(sharedSecret, "secret", new byte[0]);
+    byte[] key = labeledExpand(secret, "key", ctx, 32);
+    byte[] nonce = labeledExpand(secret, "base_nonce", ctx, 12);
     try {
       Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
       c.init(encrypt ? Cipher.ENCRYPT_MODE : Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, nonce));
@@ -131,74 +151,16 @@ public final class Seal {
     return b;
   }
 
-  /** RFC 9180 LabeledExtract with HKDF-SHA256, under [suite] (the HPKE or the KEM suite id). */
-  static byte[] labeledExtract (byte[] suite, byte[] salt, String label, byte[] ikm) {
+  /** RFC 9180 LabeledExtract with HKDF-SHA256. */
+  static byte[] labeledExtract (byte[] salt, String label, byte[] ikm) {
     byte[] s = salt.length == 0 ? new byte[32] : salt;
-    return Proto.hmacSha256(s, Proto.concat(Proto.ascii("HPKE-v1"), suite, Proto.ascii(label), ikm));
+    return Proto.hmacSha256(s, Proto.concat(Proto.ascii("HPKE-v1"), SUITE, Proto.ascii(label), ikm));
   }
 
   /** RFC 9180 LabeledExpand with HKDF-SHA256. */
-  static byte[] labeledExpand (byte[] suite, byte[] prk, String label, byte[] info, int len) {
-    byte[] labeled = Proto.concat(i2osp(len, 2), Proto.ascii("HPKE-v1"), suite, Proto.ascii(label), info);
+  static byte[] labeledExpand (byte[] prk, String label, byte[] info, int len) {
+    byte[] labeled = Proto.concat(i2osp(len, 2), Proto.ascii("HPKE-v1"), SUITE, Proto.ascii(label), info);
     return hkdfExpand(prk, labeled, len);
-  }
-
-  // ------------------------------------------------------------------------------------------ DHKEM(P-256): the audit wrap
-
-  public static final int P256_KEM = 0x0010;
-  private static final byte[] P256_SUITE = Proto.concat(Proto.ascii("HPKE"), i2osp(P256_KEM, 2), i2osp(KDF_ID, 2), i2osp(AEAD_ID, 2));
-  private static final byte[] P256_KEM_SUITE = Proto.concat(Proto.ascii("KEM"), i2osp(P256_KEM, 2));
-  public static final String AUDIT_WRAP_INFO = "suslik-audit-wrap-v1";
-
-  /** ECDH with the recipient's private key (the keystore's PURPOSE_AGREE_KEY key on Android): the x-coordinate. */
-  public interface Agreement {
-    byte[] dh (java.security.PublicKey ephemeral);
-  }
-
-  static byte[] p256Shared (byte[] dh, byte[] enc, byte[] pkR) {
-    byte[] prk = labeledExtract(P256_KEM_SUITE, new byte[0], "eae_prk", dh);
-    return labeledExpand(P256_KEM_SUITE, prk, "shared_secret", Proto.concat(enc, pkR), 32);
-  }
-
-  /** HPKE base mode with DHKEM(P-256), HKDF-SHA256, AES-256-GCM to [pubB64u]; out = enc (65) ‖ ct, base64url. */
-  public static String sealP256 (String pubB64u, String info, byte[] plaintext) {
-    try {
-      java.security.KeyPairGenerator g = java.security.KeyPairGenerator.getInstance("EC");
-      g.initialize(new java.security.spec.ECGenParameterSpec("secp256r1"), RANDOM);
-      java.security.KeyPair eph = g.generateKeyPair();
-      javax.crypto.KeyAgreement ka = javax.crypto.KeyAgreement.getInstance("ECDH");
-      ka.init(eph.getPrivate());
-      ka.doPhase(Proto.loadPub(pubB64u), true);
-      byte[] enc = Proto.unb64u(Proto.pubOf(eph.getPublic()));
-      byte[] ss = p256Shared(ka.generateSecret(), enc, Proto.unb64u(pubB64u));
-      return Proto.b64u(Proto.concat(enc, aead(true, P256_SUITE, ss, Proto.ascii(info), plaintext)));
-    } catch (GeneralSecurityException e) {
-      throw new ProtoException("cannot seal: " + e.getClass().getSimpleName());
-    }
-  }
-
-  /** Opens [sealedB64u] for the recipient whose public key is [pubB64u], doing ECDH through [agree]. */
-  public static byte[] openP256 (Agreement agree, String pubB64u, String info, String sealedB64u) {
-    byte[] blob = Proto.unb64u(sealedB64u);
-    if (blob.length < 65 + 16) throw new ProtoException("too short to be sealed");
-    byte[] enc = Arrays.copyOfRange(blob, 0, 65);
-    byte[] dh = agree.dh(Proto.loadPub(Proto.b64u(enc)));
-    if (dh == null || dh.length != 32) throw new ProtoException("no agreement");
-    return aead(false, P256_SUITE, p256Shared(dh, enc, Proto.unb64u(pubB64u)), Proto.ascii(info), Arrays.copyOfRange(blob, 65, blob.length));
-  }
-
-  /** A software key's agreement (tests and the demo). */
-  public static Agreement agreement (java.security.PrivateKey priv) {
-    return eph -> {
-      try {
-        javax.crypto.KeyAgreement ka = javax.crypto.KeyAgreement.getInstance("ECDH");
-        ka.init(priv);
-        ka.doPhase(eph, true);
-        return ka.generateSecret();
-      } catch (GeneralSecurityException e) {
-        return null;
-      }
-    };
   }
 
   static byte[] hkdfExpand (byte[] prk, byte[] info, int len) {
