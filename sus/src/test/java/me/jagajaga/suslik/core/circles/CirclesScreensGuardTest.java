@@ -1002,6 +1002,14 @@ public class CirclesScreensGuardTest {
     for (String lang : new String[] {"en", "ru"}) assertFalse(lang, CircleWords.of(lang).said("digest.removed_title") == null);
   }
 
+  /** The sheet read before the fingerprint: Cancel in his language, and a long action never under Cancel. */
+  // feature: asks.decide
+  @Test public void theSignSheetsButtonsReadInHisLanguageApart () throws IOException {
+    assertTrue(code(read(DIR.resolve("SusSignSheet.kt"))).contains("SusCirclesStore.words.said(\"cancel\")?.let { b.setCancelStr(it) }"));
+    String tgx = code(read(DIR.resolve("../../../../org/thunderdog/challegram/navigation/ViewController.java"))).replaceAll("\\s+", " ");
+    assertTrue(tgx.contains("int room = getMeasuredWidth() - getPaddingLeft() - getPaddingRight() - cancel.getMeasuredWidth(); if (room > 0 && done.getMeasuredWidth() > room) { done.measure(MeasureSpec.makeMeasureSpec(room, MeasureSpec.EXACTLY),"));
+  }
+
   /** The parts an answer leaves out: a row for each kind of question, its lines as core words them, each with its day. */
   // feature: asks.list
   @Test public void leftOutPartsAreOneRowForEachKind () throws IOException {
