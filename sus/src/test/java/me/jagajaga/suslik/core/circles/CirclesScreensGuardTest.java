@@ -107,6 +107,23 @@ public class CirclesScreensGuardTest {
     }
   }
 
+  /** The asker host a gateway names is learned in one place (AskerHosts, AskerHostsTest): the first one stays first. */
+  @Test public void theFirstAskerHostLearnedStaysFirst () throws IOException {
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    assertTrue("learned only through AskerHosts", store.contains("val now = AskerHosts.learn(known, host)"));
+    assertTrue("read only through it", store.contains("AskerHosts.known(prefs(c).getString(\"host\", null), prefs(c).getString(\"hosts\", null))"));
+    assertTrue("the first is the one assertions and links use", store.contains("fun host(c: Context): String? = hosts(c).firstOrNull()"));
+    assertTrue("every one gets each narrowing", store.contains("override fun hosts(): List<String> = hosts(app)"));
+    assertTrue("only desk-gate's own answer confirms (OutboxTest.onlyDeskGatesOwnAnswerConfirms)", store.contains("if (Outbox.took(code, text)) reply.done(\"{}\", null) else if (code in 200..299) reply.done(null, null)"));
+    assertTrue("the demo's host is never kept", store.contains("fun keepHost(c: Context, host: String?) {\n    if (SusDemo.isActive) return"));
+    int writes = 0;
+    for (Path p : screens()) {
+      String c = code(read(p));
+      for (int i = c.indexOf("putString(\"host\","); i >= 0; i = c.indexOf("putString(\"host\",", i + 1)) writes++;
+    }
+    assertEquals("kept in one place", 1, writes);
+  }
+
   @Test public void everyCardIsVerifiedBeforeItIsShown () throws IOException {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
     assertTrue("cards come only from AskCard.verify", asks.contains("AskCard.verify("));

@@ -54,8 +54,11 @@ public final class Outbox {
 
     void server (Circles.Write w, Reply reply);
 
-    /** The asker host, or null while this device does not know it. */
-    String host ();
+    /**
+     * The asker hosts in the order this device learned them ({@link AskerHosts}), empty while it knows none. Each gets
+     * every narrowing; only the first says the page has it.
+     */
+    List<String> hosts ();
 
     void page (String host, String body, Reply reply);
   }
@@ -92,6 +95,8 @@ public final class Outbox {
     Way server = Way.WAITING, page = Way.WAITING;
     /** The page still has to get [body] (it may have an earlier signature of the same change already). */
     boolean pageDue = true;
+    /** The hosts after the first that answered [body]: it goes to every other one, which may not say the page has it. */
+    final Set<String> others = new java.util.TreeSet<>();
     long doneAt;
 
     Narrowing (String id, String shown, String about, String body) {
@@ -130,7 +135,7 @@ public final class Outbox {
 
     JSONObject json () throws JSONException {
       return new JSONObject().put("id", id).put("shown", shown).put("about", about).put("body", body).put("server", server.name()).put("page", page.name())
-        .put("pageDue", pageDue).put("doneAt", doneAt);
+        .put("pageDue", pageDue).put("others", new JSONArray(others)).put("doneAt", doneAt);
     }
 
     static Narrowing of (JSONObject o) throws JSONException {
@@ -138,6 +143,8 @@ public final class Outbox {
       n.server = Way.valueOf(o.getString("server"));
       n.page = Way.valueOf(o.getString("page"));
       n.pageDue = o.getBoolean("pageDue");
+      JSONArray others = o.optJSONArray("others");
+      for (int i = 0; others != null && i < others.length(); i++) n.others.add(others.getString(i));
       n.doneAt = o.optLong("doneAt");
       return n;
     }
@@ -456,6 +463,7 @@ public final class Outbox {
   private static void again (Narrowing n, String body) {
     n.body = body;
     n.pageDue = true;
+    n.others.clear();
     if (n.page == Way.REFUSED) n.page = Way.WAITING;
   }
 
@@ -637,24 +645,28 @@ public final class Outbox {
 
   private void page () {
     prune();
-    String host = net.host();
-    if (host == null) return;
-    for (Narrowing n : new ArrayList<>(narrowings)) {
-      if (!n.pageDue || !posting.add(n.id)) continue;
+    List<String> hosts = net.hosts();
+    for (Narrowing n : new ArrayList<>(narrowings)) for (String host : hosts) {
+      // only the first host this device learned says the page has it: a later one may be a hijacked gateway's own
+      boolean first = host.equals(hosts.get(0));
+      if (!(first ? n.pageDue : !n.others.contains(host)) || !posting.add(n.id + " " + host)) continue;
       String body = n.body;
       net.page(host, body, (json, e) -> {
-        posting.remove(n.id);
+        posting.remove(n.id + " " + host);
         if (json == null && !Circles.refuses(e)) {
           pageRetry.later(this::page);
           return;
         }
-        if (n.body.equals(body)) n.pageDue = false;   // else it was signed again meanwhile: the new one still goes
-        if (json != null) {
+        if (n.body.equals(body)) {   // else it was signed again meanwhile: the new one still goes
+          if (first) n.pageDue = false;
+          else n.others.add(host);
+        }
+        if (first && json != null) {
           n.page = Way.CONFIRMED;
           String stop = Circles.Write.stopLeaf(body);
           if (stop != null) pageStops.add(stop);
         }
-        else if (n.page != Way.CONFIRMED) n.page = Way.REFUSED;
+        else if (first && n.page != Way.CONFIRMED) n.page = Way.REFUSED;
         moved(n);
         page();
       });
@@ -669,13 +681,33 @@ public final class Outbox {
 
   private void prune () {
     long now = clock.now();
-    boolean host = net.host() != null;
-    narrowings.removeIf(n -> n.server != Way.WAITING && now - n.doneAt > (n.server == Way.REFUSED ? REFUSED_MS : n.pageDue && host ? PAGE_MS : SHOWN_MS));
+    List<String> hosts = net.hosts();
+    narrowings.removeIf(n -> n.server != Way.WAITING && now - n.doneAt > (n.server == Way.REFUSED ? REFUSED_MS : due(n, hosts) ? PAGE_MS : SHOWN_MS));
+  }
+
+  /** Some host still has to get [n]. */
+  private static boolean due (Narrowing n, List<String> hosts) {
+    for (int i = 0; i < hosts.size(); i++) if (i == 0 ? n.pageDue : !n.others.contains(hosts.get(i))) return true;
+    return false;
+  }
+
+  /**
+   * Whether desk-gate took a narrowing: 202 with {@code {"applied": n}}, n above zero. Any other answer in 2xx confirms
+   * nothing (a parked domain or a sign-in page answers 200 too): it is tried again. As on the Mac.
+   */
+  public static boolean took (int status, String body) {
+    if (status != 202 || body == null) return false;
+    try {
+      Object n = new JSONObject(body).opt("applied");
+      return (n instanceof Integer || n instanceof Long) && ((Number) n).longValue() > 0;
+    } catch (JSONException e) {
+      return false;
+    }
   }
 
   /** The asker host is not known: such a narrowing goes only to the server, and the screen says so. */
   public boolean noHost () {
-    return net.host() == null;
+    return net.hosts().isEmpty();
   }
 
   /** One way's own tries, further apart each time up to five minutes. */

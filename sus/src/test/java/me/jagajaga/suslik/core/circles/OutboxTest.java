@@ -36,7 +36,8 @@ public class OutboxTest {
   static final class Phone implements Outbox.Disk, Outbox.Net, Outbox.Clock, Outbox.Listener {
     String file;
     long now = 1_000_000;
-    String host = "ask.example";
+    /** The asker hosts it learned, first first. */
+    List<String> hosts = Collections.singletonList("ask.example");
     /** The sign-in the server knows him by; null signed out. */
     String login = "first";
     final List<String> log = new ArrayList<>();
@@ -63,14 +64,14 @@ public class OutboxTest {
       server.add(new Object[] {w, reply});
     }
 
-    @Override public String host () {
-      return host;
+    @Override public List<String> hosts () {
+      return hosts;
     }
 
     @Override public void page (String to, String body, Outbox.Reply reply) {
       assertTrue("on disk before it is sent", file != null && file.contains(JSONObject.quote(body)));
       log.add("page " + to);
-      page.add(new Object[] {body, reply});
+      page.add(new Object[] {body, reply, to});
     }
 
     @Override public long now () {
@@ -116,6 +117,22 @@ public class OutboxTest {
 
     void pageSays (String json, GatewayError e) {
       ((Outbox.Reply) page.remove(0)[1]).done(json, e);
+    }
+
+    /** The first post to [to] that waits for its answer gets it. */
+    void pageSays (String to, String json, GatewayError e) {
+      for (Object[] p : page) if (p[2].equals(to)) {
+        page.remove(p);
+        ((Outbox.Reply) p[1]).done(json, e);
+        return;
+      }
+      throw new AssertionError("nothing waits at " + to);
+    }
+
+    List<Object> pagedTo () {
+      List<Object> out = new ArrayList<>();
+      for (Object[] p : page) out.add(p[2]);
+      return out;
     }
 
     Outbox open () {
@@ -437,15 +454,123 @@ public class OutboxTest {
   }
 
   @Test public void withoutAHostItSaysSoAndGoesOnceItIsKnown () {
-    phone.host = null;
+    phone.hosts = Collections.emptyList();
     Outbox o = phone.open();
     assertTrue(o.noHost());
     o.add(write("stop.all", "stop"));
     assertEquals(Collections.singletonList("server stop"), phone.log);
     assertEquals(Outbox.Way.WAITING, o.narrowings().get(0).page());
-    phone.host = "ask.example";
+    phone.hosts = Collections.singletonList("ask.example");
     o.wake();
     assertEquals(1, phone.page.size());
+  }
+
+  /**
+   * The gateway's answers are signed by nothing: a host it names later goes after the first one learned, never in its
+   * place. Every narrowing goes to each of them; only the first one says the page has it (a hijacked gateway's own host
+   * would say so of a stop that never reached the page): the server's refusal is not said over it, and no answer is held
+   * back for a stop only that host has.
+   */
+  @Test public void onlyTheFirstHostSaysThePageHasIt () {
+    phone.hosts = Arrays.asList("ask.example", "later.example");
+    Outbox o = phone.open();
+    o.add(stop(7));
+    assertEquals("each host at once", Arrays.asList("ask.example", "later.example"), phone.pagedTo());
+    Outbox.Narrowing n = o.narrowings().get(0);
+    phone.pageSays("later.example", "{}", null);
+    assertEquals("a later host cannot say it", Outbox.Way.WAITING, n.page());
+    assertTrue(n.notSentYet());
+    assertTrue("nor that a stop holds there", o.pageStops().isEmpty());
+    phone.pass(Outbox.LAST_RETRY_MS * 2);
+    assertEquals("a host that took it gets it once", Collections.singletonList("ask.example"), phone.pagedTo());
+    phone.serverSays(null, GatewayError.of(422, "{\"error\": \"x\", \"code\": \"refused\"}"));
+    assertFalse("not said refused while the first one may take it", n.serverRefused());
+    assertTrue(n.notSentYet());
+    phone.pageSays("ask.example", null, status(403));
+    assertEquals("the first one refused", Outbox.Way.REFUSED, n.page());
+    assertTrue(n.serverRefused());
+    assertTrue(o.pageStops().isEmpty());
+
+    phone = new Phone();
+    phone.hosts = Arrays.asList("ask.example", "later.example");
+    o = phone.open();
+    o.add(stop(7));
+    n = o.narrowings().get(0);
+    phone.pageSays("later.example", null, status(403));
+    assertEquals("nor can it refuse it", Outbox.Way.WAITING, n.page());
+    assertTrue(o.pageStops().isEmpty());
+    phone.pageSays("ask.example", "{}", null);
+    assertEquals(Outbox.Way.CONFIRMED, n.page());
+    assertEquals("the first one's stop holds there", Collections.singleton(n.stop()), o.pageStops());
+    phone.pass(Outbox.LAST_RETRY_MS * 2);
+    assertTrue("a refusal is an answer: not asked again", phone.page.isEmpty());
+  }
+
+  /** The page has an earlier signature of the change: refusing the new one does not take that back. */
+  @Test public void aPageThatHasTheChangeKeepsIt () {
+    Outbox o = phone.open();
+    Outbox.Narrowing n = o.direct(null, body("approver.revoke", null), "Pixel: Remove device", "k1");
+    phone.pageSays("{}", null);
+    o.direct(n, body("approver.revoke", "again"), "Pixel: Remove device", "k1");
+    phone.pageSays(null, status(409));
+    assertEquals(Outbox.Way.CONFIRMED, n.page());
+  }
+
+  /** Only desk-gate's own answer says the page took it: a parked domain or a sign-in page answers 200 too. */
+  @Test public void onlyDeskGatesOwnAnswerConfirms () {
+    assertTrue(Outbox.took(202, "{\"applied\": 1}"));
+    assertTrue(Outbox.took(202, "{\"applied\": 3000000000}"));
+    for (Object[] a : new Object[][] {{200, "{\"applied\": 1}"}, {201, "{\"applied\": 1}"}, {204, null}, {202, "{\"applied\": 0}"},
+      {202, "{}"}, {202, "{\"applied\": \"1\"}"}, {202, "{\"applied\": true}"}, {202, "{\"applied\": -1}"}, {202, "{\"applied\": 1.5}"}, {202, "<html>"}, {202, ""}, {202, null}})
+      assertFalse(java.util.Arrays.toString(a), Outbox.took((Integer) a[0], (String) a[1]));
+  }
+
+  /** A later host that does not answer is tried again on its own, and a host learned after the narrowing gets it too. */
+  @Test public void everyKnownHostGetsItUntilItAnswers () {
+    phone.hosts = Arrays.asList("ask.example", "later.example");
+    Outbox o = phone.open();
+    o.add(write("asker.revoke", "dana"));
+    phone.pageSays("ask.example", "{}", null);
+    phone.serverSays("{}", null);
+    phone.pageSays("later.example", null, status(503));
+    phone.pass(Outbox.LAST_RETRY_MS);
+    assertEquals("only the one that has not got it", Collections.singletonList("later.example"), phone.pagedTo());
+    phone.pass(Outbox.SHOWN_MS + 1);
+    assertEquals("kept while a host still has to get it", 1, o.narrowings().size());
+    // the app is closed: the next one knows which host has it
+    phone.page.clear();
+    phone.timers.clear();
+    phone.hosts = Arrays.asList("ask.example", "later.example", "third.example");
+    o = phone.open();
+    o.wake();
+    assertEquals(Arrays.asList("later.example", "third.example"), phone.pagedTo());
+    phone.pageSays("later.example", "{}", null);
+    phone.pageSays("third.example", "{}", null);
+    phone.pass(Outbox.LAST_RETRY_MS * 2);
+    assertTrue(phone.page.isEmpty());
+    assertEquals(Outbox.Way.CONFIRMED, o.narrowings().get(0).page());
+    phone.pass(Outbox.SHOWN_MS + 1);
+    o.wake();
+    assertTrue("over once every host has it", o.narrowings().isEmpty());
+  }
+
+  /** Signed again: the new envelope goes to every host, those that took the first one too. */
+  @Test public void aNarrowingSignedAgainGoesToEveryHost () {
+    phone.hosts = Arrays.asList("ask.example", "later.example");
+    Outbox o = phone.open();
+    Outbox.Narrowing n = o.direct(null, body("approver.revoke", null), "Pixel: Remove device", "k1");
+    phone.pageSays("later.example", "{}", null);
+    phone.pageSays("ask.example", null, status(403));
+    String again = body("approver.revoke", "again");
+    o.direct(n, again, "Pixel: Remove device", "k1");
+    assertEquals(Arrays.asList("ask.example", "later.example"), phone.pagedTo());
+    assertEquals(again, phone.page.get(1)[0]);
+    phone.pageSays("later.example", "{}", null);
+    // the app is closed: the next one knows which host has the new one
+    phone.page.clear();
+    phone.timers.clear();
+    phone.open().wake();
+    assertEquals(Collections.singletonList("ask.example"), phone.pagedTo());
   }
 
   @Test public void onlyWhatNarrowsGoesToThePage () {
@@ -501,7 +626,7 @@ public class OutboxTest {
   @Test public void onlyARefusalEndsAWrite () {
     for (int code : new int[] {0, 301, 408, 429, 500, 502, 503, 504, 520, 524, 530}) for (boolean stop : new boolean[] {true, false}) {
       phone = new Phone();
-      phone.host = null;                    // no asker host known: the server is the only way
+      phone.hosts = Collections.emptyList(); // no asker host known: the server is the only way
       Outbox o = phone.open();
       Circles.Write w = stop ? write("stop.all", "w") : decision("w", phone.now);
       o.add(w);
@@ -540,7 +665,7 @@ public class OutboxTest {
   @Test public void anEndedSignInKeepsWhatWaits () {
     for (boolean stop : new boolean[] {true, false}) for (boolean closed : new boolean[] {true, false}) {
       phone = new Phone();
-      phone.host = null;
+      phone.hosts = Collections.emptyList();
       Outbox o = phone.open();
       Circles.Write w = stop ? write("stop.all", "w") : decision("w", phone.now);
       o.add(w);

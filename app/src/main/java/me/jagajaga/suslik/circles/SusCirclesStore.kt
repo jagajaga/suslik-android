@@ -9,6 +9,7 @@ import me.jagajaga.suslik.cache.SusCache
 import me.jagajaga.suslik.core.GatewayError
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.core.circles.AskCard
+import me.jagajaga.suslik.core.circles.AskerHosts
 import me.jagajaga.suslik.core.circles.AuditKeys
 import me.jagajaga.suslik.core.circles.Chains
 import me.jagajaga.suslik.core.circles.CircleLog
@@ -98,11 +99,22 @@ object SusCirclesStore {
     SusCache.forget(LOG_KEY)
   }
 
-  /** The asker host from the last state or askers answer (origin and RP ID of every assertion). */
-  fun host(c: Context): String? = if (SusDemo.isActive) me.jagajaga.suslik.core.circles.DemoCircles.HOST else prefs(c).getString("host", null)
+  /**
+   * The asker hosts the state and askers answers named, first learned first ([AskerHosts]): every narrowing goes to each,
+   * and only the first says the page has it.
+   */
+  fun hosts(c: Context): List<String> = if (SusDemo.isActive) listOf(me.jagajaga.suslik.core.circles.DemoCircles.HOST)
+    else AskerHosts.known(prefs(c).getString("host", null), prefs(c).getString("hosts", null))
 
+  /** The first asker host learned (origin and RP ID of every assertion, the host of every invitation link). */
+  fun host(c: Context): String? = hosts(c).firstOrNull()
+
+  /** A host the gateway names: added after those learned before it, never in the first one's place. */
   fun keepHost(c: Context, host: String?) {
-    if (!host.isNullOrEmpty()) prefs(c).edit().putString("host", host).apply()
+    if (SusDemo.isActive) return
+    val known = hosts(c)
+    val now = AskerHosts.learn(known, host)
+    if (now !== known) prefs(c).edit().putString("host", now.first()).putString("hosts", now.drop(1).joinToString("\n")).apply()
   }
 
   /** Whether this server has circles (the last state answer was not a 404): the Asks row and Settings ▸ Circles show. */
@@ -511,7 +523,7 @@ object SusCirclesStore {
 
       override fun server(w: Circles.Write, reply: Outbox.Reply) = call(w.method, w.path, w.body, w.idem) { json, e -> reply.done(json, e) }
 
-      override fun host(): String? = host(app)
+      override fun hosts(): List<String> = hosts(app)
 
       override fun page(host: String, body: String, reply: Outbox.Reply) = postPage(host, body, reply)
     }, object : Outbox.Clock {
@@ -644,8 +656,9 @@ object SusCirclesStore {
       override fun onFailure(call: okhttp3.Call, e: java.io.IOException) = UI.post { reply.done(null, null) }
 
       override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
-        val code = response.use { it.code }
-        UI.post { if (code in 200..299) reply.done("{}", null) else reply.done(null, GatewayError(code, "", "")) }
+        val (code, text) = response.use { it.code to runCatching { it.peekBody(4096).string() }.getOrNull() }
+        // only desk-gate's own answer confirms; another 2xx is no answer, and is tried again
+        UI.post { if (Outbox.took(code, text)) reply.done("{}", null) else if (code in 200..299) reply.done(null, null) else reply.done(null, GatewayError(code, "", "")) }
       }
     })
   }
