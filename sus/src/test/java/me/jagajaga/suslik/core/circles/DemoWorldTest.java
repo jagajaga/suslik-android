@@ -159,6 +159,40 @@ public class DemoWorldTest {
     for (AskCard left : t.cards()) assertNotEquals("decided", c.ask(), left.ask());
   }
 
+  /**
+   * The day signer found no day to answer Tomas' four (night, across two days, another day, away): each part says why
+   * in the server's words, in English and Russian. The card has no body, so no Send and no empty draft: only the polite no.
+   */
+  @Test public void theDaySignersReasonsLeaveOnlyThePoliteNo () throws Exception {
+    assertTrue(DemoCircles.setState("reasons"));
+    AsksFlowTest t = new AsksFlowTest();
+    t.log = log();
+    AskCard c = t.cards().get(0);
+    assertEquals(DemoCircles.REASONS, c.ask());
+    assertTrue(c.failure + " " + c.failureDetail, c.ok() && c.open());
+    long now = System.currentTimeMillis();
+    assertFalse("no draft to edit or send", c.hasBody() || c.ready || c.sendableInOneTap(now) || c.goesTogether(now) || c.holdToRelease());
+    assertNull("no part to send alone", c.partial());
+    assertNotNull(c.refusal());
+    String[][] said = {
+      {"night", "This is at night for you", "У вас в это время ночь"},
+      {"two_days", "This touches two of your days", "Это приходится на два ваших дня"},
+      {"other_day", "For you this is on another day", "У вас это другой день"},
+      {"away", "You're away that day", "В этот день вы в отъезде"}};
+    assertEquals(said.length, c.parts().size());
+    for (int i = 0; i < said.length; i++) {
+      Map<String, Object> p = c.parts().get(i);
+      assertEquals("no_draft", p.get("status"));
+      assertEquals(said[i][0], p.get("reason"));
+      assertEquals(said[i][1], CircleWords.of("en").reason((String) p.get("reason"), "Tomas"));
+      assertEquals(said[i][2], CircleWords.of("ru").reason((String) p.get("reason"), "Tomas"));
+    }
+    Signing.Approved no = TestLog.signing(t.log).decision(c, c.refusal());
+    assertEquals(Circles.DECIDE1, no.op);
+    assertEquals("refusal", no.leaves.get(1).get("kind"));
+    assertTrue(send(t.log, Circles.DECISIONS, no.op, no.leaves) instanceof String);
+  }
+
   @Test public void aPhoneThatWasRemovedIsNoApprover () throws Exception {
     assertTrue(DemoCircles.setState("removed"));
     CircleLog log = new CircleLog(DemoCircles.fingerprint());

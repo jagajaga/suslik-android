@@ -316,6 +316,15 @@ public final class DemoCircles {
           throw new IllegalStateException(e);
         }
         return true;
+      case "reasons":
+        enabled = true;
+        reset("ready");
+        try {
+          seedReasons();
+        } catch (JSONException e) {
+          throw new IllegalStateException(e);
+        }
+        return true;
       case "stopped":
         enabled = true;
         reset("ready");
@@ -905,6 +914,26 @@ public final class DemoCircles {
     Map<String, JSONObject> rest = new LinkedHashMap<>(cards);
     cards.clear();
     cards.put(PARTS, rest.remove(PARTS));
+    cards.putAll(rest);
+  }
+
+  static final String REASONS = "ak_TOMASDAYS00000006";
+
+  /**
+   * Tomas asks about four days from a zone far from Alex's (invented), and the day signer finds no day to answer: at
+   * night for Alex, across two of his days, on another of his days, and while he is away. Each part says why in the
+   * server's words, the card has no body, and only the polite no is left.
+   */
+  private static void seedReasons () throws JSONException {
+    int d = 15;
+    addCard(REASONS, AS_TOMAS, TOMAS, WORK, "Could we have a call at 09:00 my time on " + dayWords(d) + ", " + dayWords(d + 1) + ", " + dayWords(d + 2) + " or " + dayWords(d + 9) + "?",
+      "en", "Pacific/Auckland",
+      l(part(0, "availability", day(d), day(d), "segments", "no_draft", "night"), part(1, "availability", day(d + 1), day(d + 2), "segments", "no_draft", "two_days"),
+        part(2, "availability", day(d + 2), day(d + 2), "segments", "no_draft", "other_day"), part(3, "availability", day(d + 9), day(d + 9), "segments", "no_draft", "away")),
+      null, null, true, false, null, System.currentTimeMillis() - 10 * 60000L, false);
+    Map<String, JSONObject> rest = new LinkedHashMap<>(cards);
+    cards.clear();
+    cards.put(REASONS, rest.remove(REASONS));
     cards.putAll(rest);
   }
 
