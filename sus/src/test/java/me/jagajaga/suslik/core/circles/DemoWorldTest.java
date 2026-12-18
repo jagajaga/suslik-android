@@ -152,9 +152,18 @@ public class DemoWorldTest {
     assertFalse(c.sendableInOneTap(System.currentTimeMillis()));
     assertFalse("desk-core gives a card with an undrafted part no body", c.hasBody());
     AskCard.Send s = c.partial();
-    assertEquals(1, c.leftOut(s).size());
+    assertEquals(2, c.leftOut(s).size());
     Signing.Approved a = TestLog.signing(t.log).decision(c, s);
     assertTrue(a.text(), a.text().contains(c.partial().text) && a.text().contains("Left out"));
+    // each left-out line says which day it is about, when it is about a day
+    Map<String, Object> away = c.leftOut(s).get(0), range = Dcbor.map(away.get("range"), "range");
+    assertEquals("away", away.get("reason"));
+    CircleWords en = CircleWords.of("en");
+    String day = en.days((String) range.get("from"), (String) range.get("to"));
+    assertNotNull(day);
+    List<String> lines = new java.util.ArrayList<>();
+    for (Signing.Line l : a.lines) lines.add(l.title + " | " + l.detail);
+    assertTrue(lines.toString(), lines.contains(day + ": When I'm free | Left out") && lines.contains("A recommendation | Left out"));
     assertTrue(send(t.log, Circles.DECISIONS, a.op, a.leaves) instanceof String);
     for (AskCard left : t.cards()) assertNotEquals("decided", c.ask(), left.ask());
   }

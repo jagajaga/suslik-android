@@ -803,7 +803,7 @@ public final class Signing {
     String[] warned = "template".equals(send.kind) ? card.warnedDays(now) : null;
     if (warned != null) out.add(new Line(warning(cw, card, person(card.person(), true), warned), null));
     for (Map<String, Object> p : card.leftOut(send)) {
-      out.add(new Line(cw.intent(AskCard.str(p, "intent")), word("leftOut")));
+      out.add(new Line(cw.onDays(p.get("range"), cw.intent(AskCard.str(p, "intent"))), word("leftOut")));
     }
     if (send.substituteLeaf != null) throw new Refused(NO_LINE, "a question he sorted himself");
     if (send.widenLeaf != null) {

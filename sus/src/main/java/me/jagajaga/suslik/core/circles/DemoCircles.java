@@ -927,13 +927,15 @@ public final class DemoCircles {
   static final String PARTS = "ak_DANAPARTS00000005";
 
   /**
-   * Dana asks two things at once (invented): her free evening has a draft, the bakery matches nothing he marked to share.
+   * Dana asks three things at once (invented): her free evening has a draft, he is away on the next one, and the bakery
+   * matches nothing he marked to share.
    * Such a card has no body of its own; the item's `partial` is the drafted part alone, as core_routes.py renders it.
    */
   private static void seedParts () throws JSONException {
     int d = 9;
-    addCard(PARTS, AS_DANA, DANA, CLOSE, "Are you free on " + dayWords(d) + "? And do you know a good bakery near the harbour?", "en", "Europe/Lisbon",
-      l(part(0, "availability", day(d), day(d), "segments", "draft", null), part(1, "recommendation", null, null, "quotable", "no_draft", "no_match")),
+    addCard(PARTS, AS_DANA, DANA, CLOSE, "Are you free on " + dayWords(d) + " or " + dayWords(d + 1) + "? And do you know a good bakery near the harbour?", "en", "Europe/Lisbon",
+      l(part(0, "availability", day(d), day(d), "segments", "draft", null), part(1, "availability", day(d + 1), day(d + 1), "segments", "no_draft", "away"),
+        part(2, "recommendation", null, null, "quotable", "no_draft", "no_match")),
       null, null, true, false, null, System.currentTimeMillis() - 20 * 60000L, false);
     cards.get(PARTS).put("partial", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("n", 0)))
       .put("text", tIn("en", "avail.free", "owner", OWNER, "dates", dayWords(d))).put("preview", t("avail.free", "owner", OWNER, "dates", ownDay(d))));

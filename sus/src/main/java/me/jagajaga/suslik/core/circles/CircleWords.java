@@ -128,6 +128,16 @@ public final class CircleWords {
   }
 
   /**
+   * [text] about a part's days ([range], {from, to}, as asked): "Sat 2 Jan: This is at night for you". [text] alone when
+   * the part has no days.
+   */
+  public String onDays (Object range, String text) {
+    String days = range instanceof Map ? days(AskCard.str(Dcbor.map(range, "range"), "from"), AskCard.str(Dcbor.map(range, "range"), "to")) : null;
+    String w = days == null ? null : said("reason.onDays", "days", days, "reason", text);
+    return w != null ? w : text;
+  }
+
+  /**
    * The parts an answer leaves out, one row for each kind of question in the order asked: the kind ("When I'm free"),
    * then a line for each part, the days it was asked about and why ("Sat 2 Jan: This is at night for you"; the reason
    * alone for a part with no days). A hold is the whole card's ([hold]): its status line says it once, so its parts have
@@ -139,11 +149,7 @@ public final class CircleWords {
       java.util.List<String> lines = rows.computeIfAbsent(intent(AskCard.str(p, "intent")), k -> new java.util.ArrayList<>());
       Object code = p.get("reason");
       if (hold && "hold".equals(code)) continue;
-      String why = reason(code instanceof String ? (String) code : "other", person);
-      Object r = p.get("range");
-      String days = r instanceof Map ? days(AskCard.str(Dcbor.map(r, "range"), "from"), AskCard.str(Dcbor.map(r, "range"), "to")) : null;
-      String line = days == null ? null : said("reason.onDays", "days", days, "reason", why);
-      lines.add(line != null ? line : why);
+      lines.add(onDays(p.get("range"), reason(code instanceof String ? (String) code : "other", person)));
     }
     java.util.List<String[]> out = new java.util.ArrayList<>();
     for (Map.Entry<String, java.util.List<String>> e : rows.entrySet()) out.add(new String[] {e.getKey(), e.getValue().isEmpty() ? null : String.join("\n", e.getValue())});
