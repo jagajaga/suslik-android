@@ -156,6 +156,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # without it the open issues are read under the machine's shared request limit
         run: scripts/check-features.sh
+      - name: The shared test cases are the server's (sync-circles-vectors.sh --check)
+        # The vendored frontdesk/vectors against jagajaga/suslik's branch of this channel (scripts/features_ref.py, as
+        # above): a case changed there fails here until scripts/sync-circles-vectors.sh copies it. A `from` line in
+        # their SOURCE names the one file that has not reached that branch yet.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: SUSLIK_VECTORS_REF=$(python3 scripts/features_ref.py) scripts/sync-circles-vectors.sh --check
 
   unit:
     name: Engine unit tests
