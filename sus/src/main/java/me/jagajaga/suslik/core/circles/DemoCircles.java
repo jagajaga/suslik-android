@@ -945,6 +945,8 @@ public final class DemoCircles {
   }
 
   static final String REASONS = "ak_TOMASDAYS00000006";
+  /** Memory's Money contour (DemoContours), not in his circles' list. */
+  static final String MONEY = "ct_mn7rw3pd";
 
   /**
    * Tomas asks about four days from a zone far from Alex's (invented), and the day signer finds no day to answer: at
@@ -1663,6 +1665,9 @@ public final class DemoCircles {
       contours.put(new JSONObject().put("id", c[0]).put("never_out", "never_out".equals(c[3])).put("quotable_ok", "quotable_ok".equals(c[3]))
         .put("name_sha", named == null ? JSONObject.NULL : named.body().get("name_sha")).put("unsigned_name", c[1]));
     }
+    // Memory's contour that is not in his list yet, under the name Memory has for it: in his language, as his would be
+    contours.put(new JSONObject().put("id", MONEY).put("never_out", true).put("quotable_ok", false).put("name_sha", JSONObject.NULL)
+      .put("unsigned_name", own("Money", "Деньги")));
     o.put("contours", contours);
     o.put("versions", new JSONObject());
     return o;

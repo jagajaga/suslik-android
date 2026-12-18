@@ -203,6 +203,23 @@ public class DemoWorldTest {
     assertEquals("the line names it", "Tablet", log.approverName(Proto.keyId(DemoCircles.pub("tablet"))));
   }
 
+  /** A Russian owner's Memory names his contours in Russian: the one not in his list yet too, not the English demo's "Money". */
+  @Test public void memorysContourOutsideTheListIsNamedInHisLanguage () throws Exception {
+    java.util.Locale was = java.util.Locale.getDefault();
+    try {
+      for (String[] l : new String[][] {{"en", "Money"}, {"ru", "Деньги"}}) {
+        java.util.Locale.setDefault(new java.util.Locale(l[0]));
+        start("1");
+        org.json.JSONArray cs = DemoCircles.trustCircles().getJSONArray("contours");
+        String name = null;
+        for (int i = 0; i < cs.length(); i++) if (DemoCircles.MONEY.equals(cs.getJSONObject(i).getString("id"))) name = cs.getJSONObject(i).getString("unsigned_name");
+        assertEquals(l[0], l[1], name);
+      }
+    } finally {
+      java.util.Locale.setDefault(was);
+    }
+  }
+
   @Test public void aPhoneThatWasRemovedIsNoApprover () throws Exception {
     assertTrue(DemoCircles.setState("removed"));
     CircleLog log = new CircleLog(DemoCircles.fingerprint());
