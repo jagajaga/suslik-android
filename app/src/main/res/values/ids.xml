@@ -1631,6 +1631,7 @@
   <item type="id" name="edit_suslikLimitMonth" />
   <item type="id" name="controller_suslikPasskeys" />
   <item type="id" name="controller_suslikDevices" />
+  <item type="id" name="controller_suslikTimeZone" />
   <item type="id" name="controller_suslikNotificationsPage" />
   <item type="id" name="controller_suslikStoragePage" />
   <item type="id" name="controller_suslikUpdates" />
@@ -1651,6 +1652,10 @@
   <item type="id" name="btn_suslikPasskeyEntry" />
   <item type="id" name="btn_suslikPasskeyAdd" />
   <item type="id" name="btn_suslikDeviceEntry" />
+  <item type="id" name="btn_suslikTimeZone" />
+  <item type="id" name="btn_suslikTimeZoneAuto" />
+  <item type="id" name="btn_suslikTimeZoneEntry" />
+  <item type="id" name="btn_suslikTimeZonePick" />
   <item type="id" name="btn_suslikNotifySettings" />
   <item type="id" name="btn_suslikNotifyOn" />
   <item type="id" name="btn_suslikNotifyText" />

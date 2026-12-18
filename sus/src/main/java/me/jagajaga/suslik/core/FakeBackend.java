@@ -1289,6 +1289,25 @@ public final class FakeBackend implements SusBackend {
       timer.schedule(() -> callback.onResult(opened, null), latencyMs + inboxOpenDelayMs, TimeUnit.MILLISECONDS);
       return;
     }
+    if (TimeZoneSetting.PATH.equals(path) && ("GET".equals(method) || "PUT".equals(method))) {
+      String answer;
+      int bad = 0;
+      synchronized (this) {
+        if ("PUT".equals(method)) {
+          String zone = null;
+          try {
+            org.json.JSONObject j = new org.json.JSONObject(json == null || json.isEmpty() ? "{}" : json);
+            zone = j.isNull("override") ? null : j.optString("override", null);
+          } catch (org.json.JSONException ignored) { }
+          if (zone != null && TimeZoneSetting.headerValue(zone) == null) bad = 400;
+          else demoZoneOverride = zone;
+        }
+        answer = demoTimeZone();
+      }
+      if (bad != 0) later(() -> callback.onResult(null, new SusException(400, "Unknown time zone")));
+      else later(() -> callback.onResult(answer, null));
+      return;
+    }
     String body = "/api/v1/me".equals(path) ? "{\"account\":\"adrian\",\"owner\":{\"name\":\"Demo\"},\"user\":{\"id\":1,\"role\":\"owner\"},\"device\":{\"id\":1,\"name\":\"This phone\",\"method\":\"demo\"}}"
       : "/api/v1/devices".equals(path) ? "{\"devices\":[{\"id\":1,\"name\":\"Pixel 9\",\"method\":\"demo\",\"current\":true,\"created_at\":1793400000,\"last_seen_at\":1793500000},{\"id\":2,\"name\":\"Pixel 8\",\"method\":\"demo\",\"current\":false,\"created_at\":1793300000,\"last_seen_at\":1793400000}]}"
       : "/api/v1/tts/voices".equals(path) ? ReadAloud.DEMO_VOICES
@@ -1309,6 +1328,28 @@ public final class FakeBackend implements SusBackend {
         m.favourite = true;
         favouriteAt.put(chatId + ":" + id, at);
       }
+    }
+  }
+
+  /** The demo's time zone override (Settings ▸ Time zone), null: automatic. */
+  private String demoZoneOverride;
+
+  /** GET /api/v1/settings/time-zone of the demo: automatically this phone's own zone, reported by this phone. */
+  private String demoTimeZone () {
+    String phone = TimeZoneSetting.deviceHeaderValue();
+    if (phone == null) phone = "Pacific/Auckland";
+    try {
+      org.json.JSONObject auto = new org.json.JSONObject().put("zone", phone).put("source", "device")
+        .put("device", new org.json.JSONObject().put("id", 1).put("name", "Pixel 9"));
+      org.json.JSONObject j = new org.json.JSONObject().put("zone", demoZoneOverride != null ? demoZoneOverride : phone)
+        .put("source", demoZoneOverride != null ? "manual" : "device")
+        .put("device", demoZoneOverride != null ? org.json.JSONObject.NULL : auto.get("device"))
+        .put("since", org.json.JSONObject.NULL)
+        .put("override", demoZoneOverride != null ? demoZoneOverride : org.json.JSONObject.NULL)
+        .put("automatic", auto);
+      return j.toString();
+    } catch (org.json.JSONException e) {
+      throw new IllegalStateException(e);
     }
   }
 
