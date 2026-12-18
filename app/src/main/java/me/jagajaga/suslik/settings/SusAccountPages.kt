@@ -96,7 +96,7 @@ class SusDevicesController(context: Context, tdlib: Tdlib) : SusList(context, td
     if (v.id != R.id.btn_suslikDeviceEntry) return
     val id = (v.tag as? ListItem)?.longId ?: return
     if (id <= 0) return
-    confirm(str(SusStrings.SIGN_OUT_DEVICE), str(SusStrings.SIGN_OUT), R.drawable.baseline_logout_24) {
+    confirm(str(SusStrings.SIGN_OUT_DEVICE), str(SusStrings.SIGN_OUT_OTHER), R.drawable.baseline_logout_24) {
       api("DELETE", "/api/v1/devices/$id") { load() }
     }
   }

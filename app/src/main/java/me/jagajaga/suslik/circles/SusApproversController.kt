@@ -25,7 +25,6 @@ import me.jagajaga.suslik.settings.addHeader
 import me.jagajaga.suslik.ui.SusChipsView
 import org.json.JSONObject
 import org.thunderdog.challegram.R
-import org.thunderdog.challegram.core.Lang
 import org.thunderdog.challegram.navigation.ViewController
 import org.thunderdog.challegram.telegram.Tdlib
 import org.thunderdog.challegram.tool.UI
@@ -199,7 +198,7 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     SusCirclesStore.send(tdlib, "GET", "/api/v1/devices", null, null) { json, _ ->
       if (isDestroyed || !SignIns.others(json)) return@send
       showOptions(said("device.signOutRemoved") ?: return@send, intArrayOf(R.id.btn_suslikDevices, R.id.btn_cancel),
-        arrayOf(said("device.signOutChoose") ?: return@send, Lang.getString(R.string.Cancel)), intArrayOf(ViewController.OptionColor.NORMAL, ViewController.OptionColor.NORMAL),
+        arrayOf(said("device.signOutChoose") ?: return@send, said("cancel") ?: return@send), intArrayOf(ViewController.OptionColor.NORMAL, ViewController.OptionColor.NORMAL),
         intArrayOf(R.drawable.baseline_devices_other_24, R.drawable.baseline_cancel_24)) { _, id ->
         if (id == R.id.btn_suslikDevices) navigateTo(SusDevicesController(context(), tdlib))
         true

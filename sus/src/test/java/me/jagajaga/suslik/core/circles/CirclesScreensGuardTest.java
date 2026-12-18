@@ -466,11 +466,19 @@ public class CirclesScreensGuardTest {
       && offer.contains("confirm(said(\"device.signOutHere\") ?: return, said(\"asker.sign_out\") ?: return, R.drawable.baseline_logout_24) { if (!SusDemo.isActive) tdlib.signOut() }\n      return\n"));
     assertTrue("nothing to ask when no other device is signed in", offer.contains("if (isDestroyed || !SignIns.others(json)) return@send"));
     assertTrue(offer.contains("showOptions(said(\"device.signOutRemoved\")") && offer.contains("if (id == R.id.btn_suslikDevices) navigateTo(SusDevicesController(context(), tdlib))"));
-    for (String lang : new String[] {"en", "ru"}) for (String key : new String[] {"device.signOutHere", "device.signOutRemoved", "device.signOutChoose", "device.signOutHide", "asker.sign_out"})
+    assertTrue("Cancel in his language too", offer.contains("said(\"cancel\") ?: return@send"));
+    for (String lang : new String[] {"en", "ru"}) for (String key : new String[] {"device.signOutHere", "device.signOutRemoved", "device.signOutChoose", "device.signOutHide", "asker.sign_out", "cancel"})
       assertFalse(lang + " " + key, CircleWords.of(lang).said(key) == null);
     String rows = code(read(DIR.resolve("../settings/SusAccountPages.kt")));
     assertTrue("every row says all that is known of its device", rows.contains("SignIns.name(d, str(SusStrings.UNNAMED_DEVICE))")
       && rows.contains("SignIns.line(d, str(SusStrings.THIS_DEVICE), str(SusStrings.ADDED), str(SusStrings.LAST_SEEN), When.nowSeconds(), When.local())"));
+    assertTrue("its question and Cancel", rows.contains("confirm(str(SusStrings.SIGN_OUT_DEVICE), str(SusStrings.SIGN_OUT_OTHER), R.drawable.baseline_logout_24)")
+      && code(read(DIR.resolve("../settings/SusList.kt"))).contains("arrayOf(action, str(SusStrings.CANCEL))"));
+    // and on a Russian phone all of it reads in Russian
+    String strings = read(DIR.resolve("../ui/SusStrings.java"));
+    assertTrue(strings.contains("if (\"ru\".equals(java.util.Locale.getDefault().getLanguage())) {\n      String ru = RU.get(id);\n      if (ru != null) return ru;\n    }\n    return STRINGS[id];"));
+    for (String id : new String[] {"DEVICES_SHORT", "THIS_DEVICE", "ADDED", "LAST_SEEN", "UNNAMED_DEVICE", "SIGN_OUT_DEVICE", "SIGN_OUT_OTHER", "CANCEL"})
+      assertTrue(id, Pattern.compile("\n    RU\\.put\\(" + id + ", \"[А-Яа-яЁё][^\"]*\"\\);").matcher(strings).find());
   }
 
   // the device his recovery code removed is the lost one: asked about once the removal is in force, until he answers

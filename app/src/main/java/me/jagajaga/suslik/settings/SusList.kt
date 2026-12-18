@@ -18,7 +18,6 @@ import org.drinkless.tdlib.TdApi
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.base.SettingView
-import org.thunderdog.challegram.core.Lang
 import org.thunderdog.challegram.navigation.ViewController
 import org.thunderdog.challegram.telegram.Tdlib
 import org.thunderdog.challegram.tool.UI
@@ -263,7 +262,7 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
 
   /** A red confirmation ("Sign out" / "Delete" + Cancel). */
   protected fun confirm(question: String, action: String, icon: Int, then: () -> Unit) {
-    showOptions(question, intArrayOf(R.id.btn_delete, R.id.btn_cancel), arrayOf(action, Lang.getString(R.string.Cancel)),
+    showOptions(question, intArrayOf(R.id.btn_delete, R.id.btn_cancel), arrayOf(action, str(SusStrings.CANCEL)),
       intArrayOf(ViewController.OptionColor.RED, ViewController.OptionColor.NORMAL), intArrayOf(icon, R.drawable.baseline_cancel_24)) { _, id ->
       if (id == R.id.btn_delete) then()
       true
