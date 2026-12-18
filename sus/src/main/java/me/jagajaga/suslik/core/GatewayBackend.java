@@ -45,6 +45,7 @@ public final class GatewayBackend implements SusBackend {
     .readTimeout(60, TimeUnit.SECONDS)
     .pingInterval(20, TimeUnit.SECONDS)
     .addNetworkInterceptor(new RedirectBodies()) // the clients made from this one have it too
+    .addInterceptor(new TimeZoneSetting.Header()) // the phone's zone on every /api/v1/ request, read each time
     .build();
   static final OkHttpClient READS = SHARED.newBuilder().callTimeout(Freshness.READ_TIMEOUT_S, TimeUnit.SECONDS).build();
   static final OkHttpClient WRITES = SHARED.newBuilder().callTimeout(WRITE_TIMEOUT_S, TimeUnit.SECONDS).build();

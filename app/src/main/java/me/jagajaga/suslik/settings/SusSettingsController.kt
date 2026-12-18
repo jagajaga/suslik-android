@@ -62,6 +62,10 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
   /** Settings ▸ Connections: the server has the connector (owner only; a 501 or 403 hides the row). */
   private var connections = false
   private var hasBackups = false
+  /** The owner's time zone on the server; null: no row (an older server, or the server keeps none for him). */
+  private var timeZone: me.jagajaga.suslik.core.TimeZoneSetting? = SusTimeZone.last
+  /** This phone's device id on the server (GET /api/v1/me), 0 until known. */
+  private var thisDevice = 0L
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_CHAT_BETTER, R.id.btn_suslikProfile))
@@ -70,6 +74,10 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     add(row(R.id.btn_suslikPasskeys, R.drawable.baseline_vpn_key_24, str(SusStrings.PASSKEYS)))
     add(ListItem(ListItem.TYPE_SEPARATOR))
     add(row(R.id.btn_suslikDevices, R.drawable.baseline_devices_other_24, str(SusStrings.DEVICES_SHORT)))
+    if (timeZone != null) {
+      add(ListItem(ListItem.TYPE_SEPARATOR))
+      add(row(R.id.btn_suslikTimeZone, R.drawable.baseline_public_24, SusTimeZone.TITLE))
+    }
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     add(row(R.id.btn_suslikNotifications, R.drawable.baseline_notifications_24, str(SusStrings.NOTIFICATIONS)))
@@ -126,6 +134,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
   private fun iconTile(id: Int): Int = when (id) {
     R.id.btn_suslikPasskeys -> 0xFFF5A33A.toInt()
     R.id.btn_suslikDevices -> 0xFF4CAF50.toInt()
+    R.id.btn_suslikTimeZone -> 0xFF3390EC.toInt()
     R.id.btn_suslikNotifications -> 0xFFE5484D.toInt()
     R.id.btn_suslikThemes, R.id.btn_suslikUpdates -> 0xFF3390EC.toInt()
     R.id.btn_suslikInterfaceOptions -> 0xFF8E99A4.toInt()
@@ -150,6 +159,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         else -> String.format(Locale.ROOT, str(SusStrings.COUNT_PASSKEYS), passkeys)
       })
       R.id.btn_suslikReadAloud -> view.setData(SusReadAloudController.summary(ctx))
+      R.id.btn_suslikTimeZone -> view.setData(timeZone?.rowValue(thisDevice).orEmpty())
       R.id.btn_suslikDevices -> view.setData(if (devices < 0) str(SusStrings.LOADING) else String.format(Locale.ROOT, str(SusStrings.COUNT_DEVICES), devices))
       R.id.btn_suslikNotifications -> view.setData(str(when {
         SusNotifier.problem(ctx) == NotifyHealth.Problem.BLOCKED -> SusStrings.NOTIFY_BLOCKED
@@ -202,6 +212,8 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       account = j.optString("account").ifEmpty { j.optJSONObject("owner")?.optString("name").orEmpty() }
       val wasOwner = owner
       owner = j.optJSONObject("user")?.optLong("id") == 1L
+      thisDevice = j.optJSONObject("device")?.optLong("id") ?: 0L
+      refresh(R.id.btn_suslikTimeZone)
       if (owner != wasOwner) { rebuild(); if (owner) reload() } else adapter.notifyItemChanged(0)
     }
     reload()
@@ -223,6 +235,12 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     api("GET", "/api/v1/passkeys") { j -> passkeys = j.optJSONArray("passkeys")?.length() ?: 0; refresh(R.id.btn_suslikPasskeys) }
     SusTelegramMirror.load(context(), tdlib, null) // so Interface → Chats knows whether to offer the Telegram copy
     api("GET", "/api/v1/devices") { j -> devices = j.optJSONArray("devices")?.length() ?: 0; refresh(R.id.btn_suslikDevices) }
+    SusTimeZone.load { s ->
+      if (isDestroyed) return@load
+      val had = timeZone != null
+      timeZone = s
+      if (had != (s != null)) rebuild() else refresh(R.id.btn_suslikTimeZone)
+    }
     if (owner) me.jagajaga.suslik.secure.SusSecrets.loadSelfadmin(null) { j ->
       if (isDestroyed || j == null) return@loadSelfadmin
       secureWaiting = j.optJSONArray("pending")?.length() ?: 0
@@ -257,6 +275,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     when (v.id) {
       R.id.btn_suslikPasskeys -> navigateTo(SusPasskeysController(context(), tdlib))
       R.id.btn_suslikDevices -> navigateTo(SusDevicesController(context(), tdlib))
+      R.id.btn_suslikTimeZone -> navigateTo(SusTimeZoneController(context(), tdlib, thisDevice))
       R.id.btn_suslikNotifications -> if (!fixNotifications()) navigateTo(SusNotificationsController(context(), tdlib))
       R.id.btn_suslikThemes -> navigateTo(SettingsThemeController(context(), tdlib))
       R.id.btn_suslikInterfaceOptions -> navigateTo(SettingsThemeController(context(), tdlib).apply {
