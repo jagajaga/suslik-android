@@ -146,6 +146,7 @@ public class TimeZoneSettingTest {
     assertTrue(zones.contains("America/Denver"));
     for (String z : zones) assertTrue(z, TimeZoneSetting.headerValue(z) != null);
     assertFalse(zones.contains("UTC"));
+    assertFalse(zones.contains("US/Mountain"));
     List<String> some = Arrays.asList("America/Denver", "America/Los_Angeles", "Pacific/Auckland");
     assertEquals(Arrays.asList("America/Los_Angeles"), TimeZoneSetting.search(some, "los ang"));
     assertEquals(Arrays.asList("Pacific/Auckland"), TimeZoneSetting.search(some, "AUCK"));

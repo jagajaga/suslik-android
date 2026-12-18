@@ -66,7 +66,10 @@ class SusTimeZoneController(context: Context, tdlib: Tdlib, private val thisDevi
   override fun getMenuId(): Int = R.id.menu_search
   override fun getSearchHint(): Int = R.string.Search
 
-  private val zones: List<String> = TimeZoneSetting.zones()
+  /** One row per zone: where the phone knows the IANA names (Android 14), an old alias ("Africa/Asmera") is left out. */
+  private val zones: List<String> = TimeZoneSetting.zones().filter {
+    android.os.Build.VERSION.SDK_INT < 34 || android.icu.util.TimeZone.getIanaID(it) == it
+  }
   private var setting: TimeZoneSetting? = SusTimeZone.last
   private var query = ""
   private var saving = false
@@ -75,21 +78,25 @@ class SusTimeZoneController(context: Context, tdlib: Tdlib, private val thisDevi
     val s = setting
     val group = R.id.btn_suslikTimeZonePick
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    val chosen = s?.override
     if (query.isEmpty()) {
-      addCard(listOf(ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_suslikTimeZoneAuto, 0,
-        s?.automaticOption(thisDevice) ?: "Automatic", group, s != null && s.override == null)))
+      // his choice sits under Automatic, where he sees it without scrolling the list for it
+      addCard(listOfNotNull(ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_suslikTimeZoneAuto, 0,
+        s?.automaticOption(thisDevice) ?: "Automatic", group, s != null && chosen == null),
+        chosen?.let { zoneRow(it, true) }))
       addNote("Your assistant uses this time zone for the times it tells you. Automatic takes it from your devices and your calendar.")
     }
-    val shown = TimeZoneSetting.search(zones, query)
+    val shown = TimeZoneSetting.search(zones, query).filter { query.isNotEmpty() || it != chosen }
     if (shown.isEmpty()) {
       addNote("No time zone has that name.")
       return@buildList
     }
-    addCard(shown.map { z ->
-      ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_suslikTimeZoneEntry, 0, TimeZoneSetting.label(z), group, z == s?.override).setData(z)
-    })
+    addCard(shown.map { z -> zoneRow(z, z == chosen) })
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
   }
+
+  private fun zoneRow(zone: String, checked: Boolean) =
+    ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_suslikTimeZoneEntry, 0, TimeZoneSetting.label(zone), R.id.btn_suslikTimeZonePick, checked).setData(zone)
 
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
     // the automatic option says its zone and where it came from: it wraps rather than cuts that short

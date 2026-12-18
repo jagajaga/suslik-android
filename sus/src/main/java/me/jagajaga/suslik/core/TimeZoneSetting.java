@@ -157,10 +157,17 @@ public final class TimeZoneSetting {
     }
   }
 
-  /** The zones he can choose: every region id the phone knows, in order. */
+  /** Old country-named aliases ("US/Pacific", "Canada/Eastern"): the same zones are listed under their region. */
+  private static final List<String> OLD_AREAS = Arrays.asList("US/", "Canada/", "Brazil/", "Chile/", "Mexico/");
+
+  /** The zones he can choose: every region id the phone knows but the old country-named aliases, in order. */
   public static List<String> zones () {
     List<String> out = new ArrayList<>();
-    for (String id : TimeZone.getAvailableIDs()) if (headerValue(id) != null) out.add(id);
+    for (String id : TimeZone.getAvailableIDs()) {
+      boolean old = false;
+      for (String a : OLD_AREAS) old |= id.startsWith(a);
+      if (!old && headerValue(id) != null) out.add(id);
+    }
     java.util.Collections.sort(out);
     return out;
   }
