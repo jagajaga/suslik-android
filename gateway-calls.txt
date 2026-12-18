@@ -66,7 +66,7 @@ GET /api/v1/connect/proposals/:id                              # core/Connect.ja
 POST /api/v1/connect/telegram/password                         # app/connect/SusConnections.kt:1264
 POST /api/v1/connect/whatsapp/phone                            # core/Connect.java:241, app/connect/SusWhatsappPhone.kt:233
 POST /api/v1/connect/whatsapp/token                            # app/connect/SusConnections.kt:1242, app/connect/SusWhatsappPhone.kt:276
-GET /api/v1/devices                                            # app/settings/SusSettingsController.kt:225, app/settings/SusAccountPages.kt:92
+GET /api/v1/devices                                            # app/settings/SusSettingsController.kt:238, app/settings/SusAccountPages.kt:92
 DELETE /api/v1/devices/:id                                     # app/settings/SusAccountPages.kt:99
 POST /api/v1/devices/diagnostics                               # app/notify/SusDiagnostics.java:88
 POST /api/v1/discussions                                       # app/meetings/SusMeetings.kt:151, app/people/SusPersonController.kt:678
@@ -107,7 +107,7 @@ POST /api/v1/inbox/:id/open                                    # app/inbox/SusIn
 POST /api/v1/inbox/:id/read                                    # app/inbox/SusInboxController.kt:274, app/inbox/SusInboxController.kt:295
 POST /api/v1/inbox/:id/reply                                   # app/notify/SusNotificationActions.kt:194
 GET /api/v1/live                                               # app/live/SusLiveSocket.kt:23 (websocket)
-GET /api/v1/me                                                 # core/SusEngine.java:1431, app/settings/SusSettingsController.kt:201, app/ui/SusDrawer.kt:183
+GET /api/v1/me                                                 # core/SusEngine.java:1431, app/settings/SusSettingsController.kt:212, app/ui/SusDrawer.kt:183
 GET /api/v1/meetings/v1/people                                 # ms/ServerApi.kt:373 (searchPeople), app/people/PeopleData.kt:82, app/people/PeopleData.kt:102
 GET /api/v1/meetings/v1/people/:pid                            # ms/ServerApi.kt:379 (personCard), app/people/PeopleData.kt:123, app/people/PeopleData.kt:126
 POST /api/v1/meetings/v1/people/:pid/alias                     # ms/ServerApi.kt:415 (aliasPerson), app/people/SusPersonEdit.kt:68, app/people/SusPersonEdit.kt:71
@@ -165,7 +165,7 @@ PUT /api/v1/organiser/level                                    # core/SusOrganis
 POST /api/v1/organiser/tidy                                    # core/SusOrganiser.java:34, app/ui/SusChatOrganiser.kt:132
 POST /api/v1/organiser/undo                                    # core/SusOrganiser.java:32, app/ui/SusChatOrganiser.kt:175 -> core/SusEngine.java:2053, app/ui/SusChatOrganiser.kt:193
 POST /api/v1/pair                                              # core/GatewayBackend.java:277
-GET /api/v1/passkeys                                           # app/settings/SusSettingsController.kt:223, app/settings/SusAccountPages.kt:51
+GET /api/v1/passkeys                                           # app/settings/SusSettingsController.kt:236, app/settings/SusAccountPages.kt:51
 DELETE /api/v1/passkeys/:id                                    # app/settings/SusAccountPages.kt:59
 POST /api/v1/passkeys/register/options                         # core/SusEngine.java:1612
 POST /api/v1/passkeys/register/verify                          # core/SusEngine.java:1612
@@ -185,6 +185,8 @@ GET /api/v1/secrets/selfadmin                                  # app/secure/SusS
 GET /api/v1/secrets/selfadmin/:id/:x                           # app/secure/SusSelfAdmin.kt:250 (diff), app/secure/SusSelfAdmin.kt:257 + :276 (shot); (srv) diffUrl/shotUrl preferred when given
 GET /api/v1/settings                                           # app/settings/SusTelegramMirror.kt:37, :49
 PATCH /api/v1/settings                                         # app/settings/SusTelegramMirror.kt:37, :53
+GET /api/v1/settings/time-zone                                 # core/TimeZoneSetting.java:28, app/settings/SusTimeZone.kt:36
+PUT /api/v1/settings/time-zone                                 # core/TimeZoneSetting.java:28, app/settings/SusTimeZone.kt:48
 GET /api/v1/skills/:name                                       # app/skills/SusSkills.kt:35
 GET /api/v1/tidy                                               # core/Tidy.java:27, app/ui/SusTidy.kt:141, app/ui/SusTidy.kt:177
 POST /api/v1/tidy/combine-all                                  # core/Tidy.java:521, app/ui/SusTidy.kt:360
@@ -198,7 +200,7 @@ POST /api/v1/tidy/jobs/:id/retry                               # core/Tidy.java:
 POST /api/v1/tts                                               # app/ui/SusReadAloud.kt:252 (via gatewayPlayer, POST at :111)
 POST /api/v1/tts/preview                                       # app/ui/SusReadAloud.kt:79 (via gatewayPlayer, POST at :111)
 GET /api/v1/tts/voices                                         # app/settings/SusReadAloudController.kt:79
-GET /api/v1/updates                                            # core/Updates.java:24, app/settings/SusSettingsController.kt:218, app/settings/SusAppPages.kt:224, app/settings/SusLocalChanges.kt:69
+GET /api/v1/updates                                            # core/Updates.java:24, app/settings/SusSettingsController.kt:231, app/settings/SusAppPages.kt:224, app/settings/SusLocalChanges.kt:69
 PUT /api/v1/updates/channel                                    # core/Updates.java:26, app/settings/SusAppPages.kt:340
 POST /api/v1/updates/local/:id                                 # core/LocalChanges.java:23, app/settings/SusLocalChanges.kt:166
 POST /api/v1/uploads                                           # core/GatewayBackend.java:560

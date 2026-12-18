@@ -60,6 +60,7 @@ object SusTimeZone {
  * Settings ▸ Time zone: "Automatic (zone, where it came from)" and every zone the phone knows, searchable. Choosing
  * one sets it on the server for him; Automatic goes back to the zone the server works out itself.
  */
+// feature: settings.time_zone
 class SusTimeZoneController(context: Context, tdlib: Tdlib, private val thisDevice: Long) : SusList(context, tdlib), Menu {
   override fun getId(): Int = R.id.controller_suslikTimeZone
   override fun getName(): CharSequence = SusTimeZone.TITLE

@@ -28,6 +28,7 @@ import okhttp3.Response;
  * The phone tells the server its time zone on every request (X-Suslik-Time-Zone, a region id read fresh each time,
  * nothing for an offset id), and Settings ▸ Time zone says where the server's zone came from in plain words.
  */
+// feature: settings.time_zone
 public class TimeZoneSettingTest {
   @Test public void theHeaderIsARegionIdOrNothing () {
     assertEquals("Pacific/Auckland", TimeZoneSetting.headerValue("Pacific/Auckland"));
