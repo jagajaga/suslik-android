@@ -306,6 +306,13 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     return true
   }
 
+  /** The demo captures (demo-circles-open-heldMore-in-hold): More of the first card held with its person. */
+  fun demoMoreHeld(): Boolean {
+    if (!ready) return false
+    more(cards.firstOrNull { it.holdToRelease() } ?: return false)
+    return true
+  }
+
   /** asker.suspend {on: false}: desk-core drafts the person's open asks again (PROTOCOL.md 8.4). */
   private fun liftSuspension(c: AskCard) {
     val log = SusCirclesStore.log(context()) ?: return

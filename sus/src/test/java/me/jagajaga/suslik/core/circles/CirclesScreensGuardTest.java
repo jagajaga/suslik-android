@@ -461,9 +461,9 @@ public class CirclesScreensGuardTest {
     assertTrue("which device, before its key is gone", here >= 0 && here < remove.indexOf("approverChange("));
     assertTrue("once the removal is done", remove.contains("ap.key, done = { load(); offerSignOut(here) }, seen = seen) {"));
     String offer = ap.substring(ap.indexOf("private fun offerSignOut("), ap.indexOf("private fun keepDevice("));
-    int own = offer.indexOf("if (here) {"), out = offer.indexOf("{ tdlib.signOut() }"), list = offer.indexOf("SusCirclesStore.send(tdlib, \"GET\", \"/api/v1/devices\"");
+    int own = offer.indexOf("if (here) {"), out = offer.indexOf("{ if (!SusDemo.isActive) tdlib.signOut() }"), list = offer.indexOf("SusCirclesStore.send(tdlib, \"GET\", \"/api/v1/devices\"");
     assertTrue("this phone signs out here, after he says so", own >= 0 && own < out && out < list
-      && offer.contains("if (!SusDemo.isActive) confirm(said(\"device.signOutHere\") ?: return, said(\"asker.sign_out\") ?: return, R.drawable.baseline_logout_24) { tdlib.signOut() }\n      return\n"));
+      && offer.contains("confirm(said(\"device.signOutHere\") ?: return, said(\"asker.sign_out\") ?: return, R.drawable.baseline_logout_24) { if (!SusDemo.isActive) tdlib.signOut() }\n      return\n"));
     assertTrue("nothing to ask when no other device is signed in", offer.contains("if (isDestroyed || !SignIns.others(json)) return@send"));
     assertTrue(offer.contains("showOptions(said(\"device.signOutRemoved\")") && offer.contains("if (id == R.id.btn_suslikDevices) navigateTo(SusDevicesController(context(), tdlib))"));
     for (String lang : new String[] {"en", "ru"}) for (String key : new String[] {"device.signOutHere", "device.signOutRemoved", "device.signOutChoose", "device.signOutHide", "asker.sign_out"})

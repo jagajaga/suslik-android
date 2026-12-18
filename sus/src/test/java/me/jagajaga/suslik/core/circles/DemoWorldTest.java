@@ -193,6 +193,15 @@ public class DemoWorldTest {
     assertTrue(send(t.log, Circles.DECISIONS, no.op, no.leaves) instanceof String);
   }
 
+  /** The demo's lost tablet: removed at once with the recovery code, so this phone, still an approver, is asked about it. */
+  @Test public void theLostTabletIsTheOneTheCodeRemoved () throws Exception {
+    assertTrue(DemoCircles.setState("lost"));
+    CircleLog log = log();
+    long now = System.currentTimeMillis();
+    assertEquals(Collections.singletonList(Proto.keyId(DemoCircles.pub("tablet"))), Chains.removedByRecovery(log.state(), now));
+    assertEquals(CircleLog.DeviceState.APPROVER, log.deviceState(Proto.keyId(DemoCircles.devicePub()), now));
+  }
+
   @Test public void aPhoneThatWasRemovedIsNoApprover () throws Exception {
     assertTrue(DemoCircles.setState("removed"));
     CircleLog log = new CircleLog(DemoCircles.fingerprint());

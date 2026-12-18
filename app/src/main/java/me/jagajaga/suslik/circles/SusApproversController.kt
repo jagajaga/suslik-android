@@ -192,8 +192,8 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
    */
   private fun offerSignOut(here: Boolean) {
     if (here) {
-      // the demo has no account to sign out of
-      if (!SusDemo.isActive) confirm(said("device.signOutHere") ?: return, said("asker.sign_out") ?: return, R.drawable.baseline_logout_24) { tdlib.signOut() }
+      // the demo has no account to sign out of: it asks all the same, for its captures
+      confirm(said("device.signOutHere") ?: return, said("asker.sign_out") ?: return, R.drawable.baseline_logout_24) { if (!SusDemo.isActive) tdlib.signOut() }
       return
     }
     SusCirclesStore.send(tdlib, "GET", "/api/v1/devices", null, null) { json, _ ->
@@ -232,6 +232,9 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     removeDevice(ap)
     return true
   }
+
+  /** The demo captures (demo-circles-open-signOut, -signOutHere): the question a removal ends with, as [removeDevice] asks it. */
+  fun demoSignOut(here: Boolean) = offerSignOut(here)
 
   /** "Add a device": the new device's code, scanned from its QR or typed. */
   private fun addDevice(v: View) {

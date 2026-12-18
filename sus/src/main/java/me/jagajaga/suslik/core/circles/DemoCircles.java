@@ -250,6 +250,15 @@ public final class DemoCircles {
           throw new IllegalStateException(e);
         }
         return true;
+      case "lost":
+        enabled = true;
+        reset("ready");
+        try {
+          seedLost();
+        } catch (Exception e) {
+          throw new IllegalStateException(e);
+        }
+        return true;
       case "no_approval":
         enabled = true;
         reset("ready");
@@ -743,6 +752,21 @@ public final class DemoCircles {
     sign(l3(AuditKeys.add(log(), pub("tablet"), agree, deviceSeeds).leaf), null);
     agreeFiles.put(AuditKeys.agreeSha(agree), agree);
     sign(l3(AuditKeys.revoke(log(), Proto.keyId(devicePub()), java.util.Collections.singletonMap(Proto.keyId(pub("tablet")), agree), deviceSeeds, Proto.random(32), System.currentTimeMillis()).leaf), null);
+  }
+
+  /**
+   * A tablet added a moment ago and removed at once with the recovery code (Chains.removedByRecovery): this phone, which
+   * still approves, is asked to sign it out. The demo's other signed-in device (FakeBackend's Pixel 8) is the one to.
+   */
+  private static void seedLost () throws Exception {
+    String agree = Seal.pub(scalar("tablet-agree"));
+    sign(l3(AuditKeys.add(log(), pub("tablet"), agree, deviceSeeds).leaf), null);
+    agreeFiles.put(AuditKeys.agreeSha(agree), agree);
+    byte[] fresh = Proto.random(32);
+    Map<String, Object> leaf = AuditKeys.revoke(log(), Proto.keyId(pub("tablet")), java.util.Collections.singletonMap(Proto.keyId(devicePub()), Seal.pub(deviceAgreeSeed())), deviceSeeds, fresh, System.currentTimeMillis()).leaf;
+    deviceSeeds.add(fresh);
+    Proto.Prepared p = Circles.prepare(log(), "approver.revoke", Proto.keyId(pub("recovery")), ++ctr, l3(leaf));
+    append(p.signed(Proto.unb64u(Proto.signRaw(key("recovery"), p.message))));
   }
 
   /** Cards held for an asker whose suspension the log no longer has, drafted again as they were. */
