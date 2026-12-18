@@ -152,9 +152,18 @@ public class DemoWorldTest {
     assertFalse(c.sendableInOneTap(System.currentTimeMillis()));
     assertFalse("desk-core gives a card with an undrafted part no body", c.hasBody());
     AskCard.Send s = c.partial();
-    assertEquals(1, c.leftOut(s).size());
+    assertEquals(2, c.leftOut(s).size());
     Signing.Approved a = TestLog.signing(t.log).decision(c, s);
     assertTrue(a.text(), a.text().contains(c.partial().text) && a.text().contains("Left out"));
+    // each left-out line says which day it is about, when it is about a day
+    Map<String, Object> away = c.leftOut(s).get(0), range = Dcbor.map(away.get("range"), "range");
+    assertEquals("away", away.get("reason"));
+    CircleWords en = CircleWords.of("en");
+    String day = en.days((String) range.get("from"), (String) range.get("to"));
+    assertNotNull(day);
+    List<String> lines = new java.util.ArrayList<>();
+    for (Signing.Line l : a.lines) lines.add(l.title + " | " + l.detail);
+    assertTrue(lines.toString(), lines.contains(day + ": When I'm free | Left out") && lines.contains("A recommendation | Left out"));
     assertTrue(send(t.log, Circles.DECISIONS, a.op, a.leaves) instanceof String);
     for (AskCard left : t.cards()) assertNotEquals("decided", c.ask(), left.ask());
   }
@@ -191,6 +200,30 @@ public class DemoWorldTest {
     assertEquals(Circles.DECIDE1, no.op);
     assertEquals("refusal", no.leaves.get(1).get("kind"));
     assertTrue(send(t.log, Circles.DECISIONS, no.op, no.leaves) instanceof String);
+  }
+
+  /** Tomas's card: one "When I'm free" row for his four days, each line the day as asked and why. None is without its day. */
+  @Test public void eachReasonSaysWhichDayItIsAbout () throws Exception {
+    assertTrue(DemoCircles.setState("reasons"));
+    AsksFlowTest t = new AsksFlowTest();
+    t.log = log();
+    AskCard c = t.cards().get(0);
+    assertEquals(DemoCircles.REASONS, c.ask());
+    for (String lang : new String[] {"en", "ru"}) {
+      CircleWords w = CircleWords.of(lang);
+      java.util.List<String[]> rows = w.leftOut(c.parts(), false, "Tomas");
+      assertEquals(lang, 1, rows.size());
+      assertEquals(w.intent("availability"), rows.get(0)[0]);
+      String[] lines = rows.get(0)[1].split("\n");
+      assertEquals(lang, 4, lines.length);
+      for (int i = 0; i < lines.length; i++) {
+        Map<String, Object> p = c.parts().get(i), range = Dcbor.map(p.get("range"), "range");
+        assertEquals("the one day asked", range.get("from"), range.get("to"));
+        String day = w.days((String) range.get("from"), (String) range.get("to"));
+        assertNotNull(lines[i], day);
+        assertEquals(day + ": " + w.reason((String) p.get("reason"), "Tomas"), lines[i]);
+      }
+    }
   }
 
   /** The demo's lost tablet: removed at once with the recovery code, so this phone, still an approver, is asked about it. */

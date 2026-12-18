@@ -216,6 +216,15 @@ object SusDemoLinks {
           }
           org.thunderdog.challegram.tool.UI.post({ open() }, 1000)
         }
+        // "Send the parts I can answer" tapped on the first card that has it: the sheet with what it sends and leaves out
+        "partsSheet" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib).also { c ->
+          var tries = 0
+          fun open() {
+            if (c.isDestroyed || gen != circlesGen) return
+            if (!c.demoSendParts() && ++tries < 20) org.thunderdog.challegram.tool.UI.post({ open() }, 300)
+          }
+          org.thunderdog.challegram.tool.UI.post({ open() }, 1000)
+        }
         "enrol" -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
         "settings" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
         // the set-up's last step: his name and home time zone, neither signed yet; and the zones' list

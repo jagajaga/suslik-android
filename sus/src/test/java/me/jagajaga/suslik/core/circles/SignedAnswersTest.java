@@ -156,7 +156,7 @@ public class SignedAnswersTest {
     SignedAnswers.Answer a = SignedAnswers.read(kept.json()).of(card(DemoCircles.PARTS, "queued"), NONE, now);
     assertEquals(s.text, a.text);
     assertTrue(a.drafted);
-    assertEquals(new LinkedHashSet<>(Arrays.asList((Long) c.leftOut(s).get(0).get("n"))), a.leftOut);
+    assertEquals(new LinkedHashSet<>(Arrays.asList((Long) c.leftOut(s).get(0).get("n"), (Long) c.leftOut(s).get(1).get("n"))), a.leftOut);
   }
 
   @Test public void whatAnotherDeviceSignedIsUnknownHere () throws Exception {

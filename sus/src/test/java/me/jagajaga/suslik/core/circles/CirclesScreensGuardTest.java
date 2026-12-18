@@ -1002,12 +1002,28 @@ public class CirclesScreensGuardTest {
     for (String lang : new String[] {"en", "ru"}) assertFalse(lang, CircleWords.of(lang).said("digest.removed_title") == null);
   }
 
+  /** The sheet read before the fingerprint: Cancel in his language, and a long action never under Cancel. */
+  // feature: asks.decide
+  @Test public void theSignSheetsButtonsReadInHisLanguageApart () throws IOException {
+    assertTrue(code(read(DIR.resolve("SusSignSheet.kt"))).contains("(SusCirclesStore.word(c.context(), \"cancel\") ?: SusCirclesStore.words.said(\"cancel\"))?.let { b.setCancelStr(it) }"));
+    String tgx = code(read(DIR.resolve("../../../../org/thunderdog/challegram/navigation/ViewController.java"))).replaceAll("\\s+", " ");
+    assertTrue(tgx.contains("int room = getMeasuredWidth() - getPaddingLeft() - getPaddingRight() - cancel.getMeasuredWidth(); if (room > 0 && done.getMeasuredWidth() > room) { done.measure(MeasureSpec.makeMeasureSpec(room, MeasureSpec.EXACTLY),"));
+  }
+
+  /** The parts an answer leaves out: a row for each kind of question, its lines as core words them, each with its day. */
+  // feature: asks.list
+  @Test public void leftOutPartsAreOneRowForEachKind () throws IOException {
+    String base = code(read(DIR.resolve("SusCirclesBase.kt"))).replaceAll("\\s+", " ");
+    assertTrue(base.contains(".map { (title, lines) -> row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24, title.orEmpty(), lines, SusMemoryRows.GREY) }"));
+    for (Path p : screens()) assertFalse(p.getFileName() + " draws a row of its own for a part", code(read(p)).contains("cw.reason(p["));
+  }
+
   /** A person on hold: the card says so and why in one line, and More releases it by the existing record, whichever way the card says it. */
   // feature: asks.release_hold
   @Test public void aHeldPersonsCardSaysWhyAndOffersTheRelease () throws IOException {
     String asks = code(read(DIR.resolve("SusAsksController.kt"))).replaceAll("\\s+", " ");
     String base = code(read(DIR.resolve("SusCirclesBase.kt"))).replaceAll("\\s+", " ");
-    assertTrue("the hold is said once, on top", base.contains("if (c.readyCode == \"hold\" && p[\"reason\"] == \"hold\") null else cw.reason(p[\"reason\"]"));
+    assertTrue("the hold is said once, on top", base.contains("cw.leftOut(c.parts().filter { if (signed == null) it[\"status\"] != \"draft\" else signed.leftOut.contains(it[\"n\"] as? Long) }, c.readyCode == \"hold\", personName(c.person()))"));
     String more = asks.substring(asks.indexOf("private fun more("), asks.indexOf("fun demoScrollToHeld("));
     int release = more.indexOf("if (held) w(\"releaseHold\")?.let { add(it to { releaseHold(c) }) }"), later = more.indexOf("w(\"later\")"), no = more.indexOf("if (held) no?.let { add(it) }");
     assertTrue("core says when", more.contains("val held = c.holdToRelease()"));

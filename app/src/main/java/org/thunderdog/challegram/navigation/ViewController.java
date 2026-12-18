@@ -2239,6 +2239,19 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
           super.onTouchEvent(event);
           return true;
         }
+
+        // Suslik: a long action ("Send the parts I can answer" in Russian) never runs under Cancel: it takes the room
+        // Cancel leaves and wraps there.
+        @Override
+        protected void onMeasure (int widthMeasureSpec, int heightMeasureSpec) {
+          super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+          View cancel = findViewById(R.id.btn_cancel), done = findViewById(R.id.btn_save);
+          if (cancel == null || done == null) return;
+          int room = getMeasuredWidth() - getPaddingLeft() - getPaddingRight() - cancel.getMeasuredWidth();
+          if (room > 0 && done.getMeasuredWidth() > room) {
+            done.measure(MeasureSpec.makeMeasureSpec(room, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(done.getMeasuredHeight(), MeasureSpec.EXACTLY));
+          }
+        }
       };
       ViewSupport.setThemedBackground(footerView, ColorId.filling, this);
       footerView.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(56f) + extraBottomInsetWithoutIme, Gravity.BOTTOM));

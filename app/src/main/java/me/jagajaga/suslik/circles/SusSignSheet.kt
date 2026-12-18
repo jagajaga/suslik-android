@@ -31,6 +31,8 @@ internal object SusSignSheet {
       .setSettingProcessor { item, view, _ -> SusMemoryRows.bind(item, view) }
       .setIntDelegate { _, _ -> ok = true }
       .setDismissListener { if (ok) go() else cancelled() }
+    // Cancel in his language too: Telegram X's own word is English only
+    (SusCirclesStore.word(c.context(), "cancel") ?: SusCirclesStore.words.said("cancel"))?.let { b.setCancelStr(it) }
     if (c.showSettings(b) == null) cancelled()
   }
 }

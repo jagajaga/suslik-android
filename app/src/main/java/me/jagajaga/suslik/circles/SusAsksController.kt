@@ -323,6 +323,13 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     return true
   }
 
+  /** The demo captures (demo-circles-open-partsSheet-in-parts): "Send the parts I can answer" of the first card that has it. */
+  fun demoSendParts(): Boolean {
+    if (!ready) return false
+    sendParts(cards.firstOrNull { it.partial() != null } ?: return false)
+    return true
+  }
+
   /** asker.suspend {on: false}: desk-core drafts the person's open asks again (PROTOCOL.md 8.4). */
   private fun liftSuspension(c: AskCard) {
     val log = SusCirclesStore.log(context()) ?: return

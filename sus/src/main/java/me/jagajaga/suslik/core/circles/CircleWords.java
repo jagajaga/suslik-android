@@ -128,6 +128,35 @@ public final class CircleWords {
   }
 
   /**
+   * [text] about a part's days ([range], {from, to}, as asked): "Sat 2 Jan: This is at night for you". [text] alone when
+   * the part has no days.
+   */
+  public String onDays (Object range, String text) {
+    String days = range instanceof Map ? days(AskCard.str(Dcbor.map(range, "range"), "from"), AskCard.str(Dcbor.map(range, "range"), "to")) : null;
+    String w = days == null ? null : said("reason.onDays", "days", days, "reason", text);
+    return w != null ? w : text;
+  }
+
+  /**
+   * The parts an answer leaves out, one row for each kind of question in the order asked: the kind ("When I'm free"),
+   * then a line for each part, the days it was asked about and why ("Sat 2 Jan: This is at night for you"; the reason
+   * alone for a part with no days). A hold is the whole card's ([hold]): its status line says it once, so its parts have
+   * no line. Each row is {title, its lines or null}.
+   */
+  public java.util.List<String[]> leftOut (java.util.List<Map<String, Object>> parts, boolean hold, String person) {
+    Map<String, java.util.List<String>> rows = new LinkedHashMap<>();
+    for (Map<String, Object> p : parts) {
+      java.util.List<String> lines = rows.computeIfAbsent(intent(AskCard.str(p, "intent")), k -> new java.util.ArrayList<>());
+      Object code = p.get("reason");
+      if (hold && "hold".equals(code)) continue;
+      lines.add(onDays(p.get("range"), reason(code instanceof String ? (String) code : "other", person)));
+    }
+    java.util.List<String[]> out = new java.util.ArrayList<>();
+    for (Map.Entry<String, java.util.List<String>> e : rows.entrySet()) out.add(new String[] {e.getKey(), e.getValue().isEmpty() ? null : String.join("\n", e.getValue())});
+    return out;
+  }
+
+  /**
    * [c]'s ready line. A hold with no part is its person's: the question came under it and nobody read it. On a question that
    * was read it can be "Stop all release" too, so nothing more is said there.
    */
