@@ -66,9 +66,9 @@ class SusTimeZoneController(context: Context, tdlib: Tdlib, private val thisDevi
   override fun getMenuId(): Int = R.id.menu_search
   override fun getSearchHint(): Int = R.string.Search
 
-  /** One row per zone: where the phone knows the IANA names (Android 14), an old alias ("Africa/Asmera") is left out. */
+  /** One row per zone: where the phone knows the IANA names (Android 15), an old alias ("Africa/Asmera") is left out. */
   private val zones: List<String> = TimeZoneSetting.zones().filter {
-    android.os.Build.VERSION.SDK_INT < 34 || android.icu.util.TimeZone.getIanaID(it) == it
+    android.os.Build.VERSION.SDK_INT < 35 || runCatching { android.icu.util.TimeZone.getIanaID(it) == it }.getOrDefault(true)
   }
   private var setting: TimeZoneSetting? = SusTimeZone.last
   private var query = ""
