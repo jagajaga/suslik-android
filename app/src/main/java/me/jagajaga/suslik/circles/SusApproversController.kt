@@ -16,11 +16,16 @@ import me.jagajaga.suslik.core.circles.Dcbor
 import me.jagajaga.suslik.core.circles.Enrolment
 import me.jagajaga.suslik.core.circles.Proto
 import me.jagajaga.suslik.core.circles.Recovery
+import me.jagajaga.suslik.core.circles.SignIns
 import me.jagajaga.suslik.core.circles.Signing
 import me.jagajaga.suslik.memory.SusMemoryRows
+import me.jagajaga.suslik.settings.SusDemo
+import me.jagajaga.suslik.settings.SusDevicesController
 import me.jagajaga.suslik.settings.addHeader
+import me.jagajaga.suslik.ui.SusChipsView
 import org.json.JSONObject
 import org.thunderdog.challegram.R
+import org.thunderdog.challegram.navigation.ViewController
 import org.thunderdog.challegram.telegram.Tdlib
 import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.ui.ListItem
@@ -70,20 +75,23 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     if (log?.verified() == true) {
       val listed = log.state().approvers.values.filter { !it.revoked() }
       shown = listed.mapTo(HashSet()) { it.key }
-      val rows = listed.map { ap ->
+      val rows = listed.flatMap { ap ->
         // its signed name; the recovery key in the server's words; an unnamed device by its key id
         val name = if (ap.kind == "recovery") log.approverName(ap.key) ?: w("recoveryCode") ?: ap.key.take(8) else deviceName(log, ap.key)
         // provisional (added with the recovery code, 72 h) or suspended (a recovery is removing it), as the answer says
         val st = Circles.approverState(a, ap.key)
         val line = stateLine(st)
-        row(R.id.btn_suslikApproversKey, if (ap.kind == "recovery") R.drawable.baseline_vpn_key_24 else R.drawable.baseline_fingerprint_24,
+        val keep = if (me != null && mayApprove()) Chains.stoppableRemoval(log.state(), ap.key, me, System.currentTimeMillis()) else null
+        listOfNotNull(row(R.id.btn_suslikApproversKey, if (ap.kind == "recovery") R.drawable.baseline_vpn_key_24 else R.drawable.baseline_fingerprint_24,
           name, listOfNotNull(line, listOfNotNull(ap.key.take(8), if (ap.key == me) "✓" else null).joinToString(" ")).joinToString("\n"),
           when {
             st?.state == "suspended" -> SusMemoryRows.RED
             st?.state == "provisional" -> SusMemoryRows.AMBER
             ap.key == me -> SusMemoryRows.GREEN
             else -> SusMemoryRows.BLUE
-          }, ap)
+          }, ap), keep?.let { seq ->
+            said("keepDevice")?.let { chipsRow(R.id.btn_suslikApproversKeep, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_check_24, it) to { keepDevice(it, seq) }))) }
+          })
       }
       w("approvers")?.let { addHeader(it) }
       addCard(rows)
@@ -171,10 +179,42 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
   /** Remove device: signed now and sent at once, never queued (an approver change); offline it is refused. */
   private fun removeDevice(ap: Chains.Approver, seen: Set<String> = shown) {
     val seed = newAuditSeed()
-    approverChange(w("removeDevice") ?: "", "approver.revoke", mapOf("key" to ap.key), "DELETE", Circles.APPROVERS + "/" + ap.key, ap.key, seen = seen) { l, agree, now ->
+    val here = ap.key == SusApproverKey.keyId()
+    approverChange(w("removeDevice") ?: "", "approver.revoke", mapOf("key" to ap.key), "DELETE", Circles.APPROVERS + "/" + ap.key, ap.key, done = { load(); offerSignOut(here) }, seen = seen) { l, agree, now ->
       AuditKeys.revoke(l, ap.key, agree, SusCirclesStore.auditSeeds(context()), seed, now)
     }
   }
+
+  /**
+   * A removed device approves nothing any more and is still signed in, so he is asked about that at once. Nothing says
+   * which sign-in is that device's: he picks it in Settings ▸ Devices. This phone ([here]) signs out on the spot.
+   */
+  private fun offerSignOut(here: Boolean) {
+    if (here) {
+      // the demo has no account to sign out of: it asks all the same, for its captures
+      confirm(said("device.signOutHere") ?: return, said("asker.sign_out") ?: return, R.drawable.baseline_logout_24) { if (!SusDemo.isActive) tdlib.signOut() }
+      return
+    }
+    SusCirclesStore.send(tdlib, "GET", "/api/v1/devices", null, null) { json, _ ->
+      if (isDestroyed || !SignIns.others(json)) return@send
+      showOptions(said("device.signOutRemoved") ?: return@send, intArrayOf(R.id.btn_suslikDevices, R.id.btn_cancel),
+        arrayOf(said("device.signOutChoose") ?: return@send, said("cancel") ?: return@send), intArrayOf(ViewController.OptionColor.NORMAL, ViewController.OptionColor.NORMAL),
+        intArrayOf(R.drawable.baseline_devices_other_24, R.drawable.baseline_cancel_24)) { _, id ->
+        if (id == R.id.btn_suslikDevices) navigateTo(SusDevicesController(context(), tdlib))
+        true
+      }
+    }
+  }
+
+  /**
+   * Stops a removal the recovery code began: the device signs again and gets the audit keys it missed. No new one is
+   * set. Signed now and sent at once, as [removeDevice].
+   */
+  // feature: approvers.recovery
+  private fun keepDevice(title: String, seq: Long) =
+    approverChange(title, "recovery.cancel", mapOf("seq" to seq), "POST", Circles.RECOVERY + "/cancel", "recovery") { l, agree, now ->
+      AuditKeys.cancel(l, seq, agree, SusCirclesStore.auditSeeds(context()), ByteArray(0), now)
+    }
 
   /** The demo's captures: the page has its answer and the replayed log (what the phone keeps for an offline open). */
   fun demoLoaded(): Boolean = answer != null && SusCirclesStore.log(context())?.verified() == true
@@ -187,15 +227,18 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     val l = SusCirclesStore.log(context()) ?: return false
     if (answer == null) return false
     val ap = l.state().approvers.values.firstOrNull { it.kind == "hardware" } ?: return false
-    me.jagajaga.suslik.settings.SusDemo.setNet(context(), "offline")
+    SusDemo.setNet(context(), "offline")
     removeDevice(ap)
     return true
   }
 
+  /** The demo captures (demo-circles-open-signOut, -signOutHere): the question a removal ends with, as [removeDevice] asks it. */
+  fun demoSignOut(here: Boolean) = offerSignOut(here)
+
   /** "Add a device": the new device's code, scanned from its QR or typed. */
   private fun addDevice(v: View) {
     val options = listOfNotNull(w("scan")?.let { it to { SusQr.scan(this, v) { text -> addCode(text) } } },
-      w("typeCode")?.let { it to { askCode(it) { typed -> runCatching { Enrolment.parseDeviceCode(typed) }.isSuccess.also { ok -> if (ok) addCode(typed) } } } })
+      cw.get("device.typeCode")?.let { it to { askCode(it) { typed -> runCatching { Enrolment.parseDeviceCode(typed) }.isSuccess.also { ok -> if (ok) addCode(typed) } } } })
     if (options.size == 1) options[0].second() else if (options.isNotEmpty()) choose(options.map { it.first }) { i -> options[i].second() }
   }
 

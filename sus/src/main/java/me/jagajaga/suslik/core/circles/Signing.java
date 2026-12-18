@@ -154,6 +154,14 @@ public final class Signing {
     return w;
   }
 
+  /** The answer's word, else the app's own for it ({@link CircleWords#said}). */
+  private String said (String key) {
+    String w = words == null ? null : Circles.filled(words.get(key));
+    if (w == null) w = cw.said(key);
+    if (w == null) throw new Refused(NO_WORDS, key);
+    return w;
+  }
+
   private String unverified (String hint) {
     String mark = cw.get("card.unverified_name");
     String h = AskText.line(hint);
@@ -537,7 +545,13 @@ public final class Signing {
         exact(b, "key", "audit_pub", "wraps_sha256");
         return one(device((String) b.get("key")), word("removeDevice"));
       case "recovery.cancel":
-        // a rotation's: a recovery that is removing a device has no button here
+        // a removal's sets no audit key; a rotation's does
+        if (!b.containsKey("audit_pub")) {
+          exact(b, "seq", "wraps_sha256");
+          for (Chains.Revocation r : log.state().pendingRevocations)
+            if (Long.valueOf(r.seq).equals(b.get("seq")) && r.cancelled == null) return one(device(r.target), said("keepDevice"));
+          throw new Refused(WRONG_CHANGE, "no removal waits there");
+        }
         exact(b, "seq", "audit_pub", "wraps_sha256");
         return one(word("newRecoveryCode"), word("cancelRotation"));
       case "policy.widen":
@@ -713,10 +727,12 @@ public final class Signing {
     }
   }
 
-  /** A calendar change's row: its title (or, removed, what became of it), then its day and time. */
-  public static Line entryLine (Digest.Entry e) {
-    String when = e.date + ", " + e.time;
-    return e.title.isEmpty() ? new Line(e.label, when) : new Line(e.title, e.label + " \u00b7 " + when);
+  /**
+   * A calendar change's row: its title, then what became of it, its day and time. A removed one comes without its title:
+   * [event] ("Event") stands for it, so it reads like the rows next to it.
+   */
+  public static Line entryLine (Digest.Entry e, String event) {
+    return new Line(e.title.isEmpty() ? event : e.title, e.label + " \u00b7 " + e.date + ", " + e.time);
   }
 
   /** One tap on a digest question's answer: the change the checked question holds, and the lines it showed. */
@@ -725,7 +741,7 @@ public final class Signing {
     String label = answerLabel(a, words);
     if (label == null) throw new Refused(NO_WORDS, a.op);
     List<Line> lines = one(q.name.isEmpty() ? q.text : q.name, label);
-    for (Digest.Entry e : q.entries) lines.add(entryLine(e));
+    for (Digest.Entry e : q.entries) lines.add(entryLine(e, said("digest.removed_title")));
     return new Approved(a.op, Collections.singletonList(Proto.changeLeaf(a.chain, a.op, a.obj, log.version(a.chain, a.obj), a.body)), null, lines);
   }
 
@@ -772,9 +788,8 @@ public final class Signing {
 
   /** The warning a draft goes under: the days the day signer's statement names. */
   public static String warning (CircleWords cw, AskCard card, String who, String[] days) {
-    String from = me.jagajaga.suslik.core.When.day(days[0]), to = me.jagajaga.suslik.core.When.day(days[1]);
-    String line = cw.risk("blocking_run", who, from, to, 1);
-    if (line == null || from == null || to == null) throw new Refused(NO_LINE, "no word for its warning");
+    String line = cw.risk("blocking_run", who, days[0], days[1], 1);
+    if (line == null || cw.days(days[0], days[1]) == null) throw new Refused(NO_LINE, "no word for its warning");
     return line;
   }
 

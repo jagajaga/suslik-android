@@ -23,6 +23,7 @@ import java.util.Map;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -241,6 +242,12 @@ public class CardRulesTest {
       assertEquals("over budget keeps its own words", CircleWords.of(lang).get("ready.over_budget"), CircleWords.of(lang).ready(verify(item(held[1][0]), null), "Tomas"));
     // released, each is read and drafted; the other person's stays held
     AskCard dana = verify(item(held[0][0]), null);
+    assertEquals("only the one who is on hold", Collections.singletonList(dana.person()), heldPeople());
+    JSONArray more = DemoCircles.asksAnswer(false).getJSONArray("collapsed");
+    assertEquals(1, more.length());
+    assertEquals(dana.person(), more.getJSONObject(0).getString("person"));
+    assertEquals("{person} sent 2 more", more.getJSONObject(0).getString("line"));
+    assertEquals("late", DemoCircles.stateAnswer().getJSONArray("jobs").getJSONObject(0).getString("state"));
     Save s = Save.releaseHold(log, dana.ask(), dana.person());
     AsksFlowTest t = new AsksFlowTest();
     t.log = log;
@@ -250,7 +257,43 @@ public class CardRulesTest {
     AskCard free = verify(item(held[0][0]), null);
     assertTrue(free.hasBody() && !free.holdToRelease());
     assertNotEquals("hold", free.readyCode);
+    assertEquals(Collections.emptyList(), heldPeople());
+    assertEquals(0, DemoCircles.asksAnswer(false).getJSONArray("collapsed").length());
     assertTrue(verify(item(held[1][0]), null).holdToRelease());
+  }
+
+  private static List<String> heldPeople () throws Exception {
+    List<String> out = new ArrayList<>();
+    JSONArray people = DemoCircles.askersAnswer().getJSONArray("people");
+    for (int i = 0; i < people.length(); i++) if (people.getJSONObject(i).getBoolean("held")) out.add(people.getJSONObject(i).getString("id"));
+    return out;
+  }
+
+  /** A reason this version does not know: the question is there without a draft, and he can still say a polite no. */
+  @Test public void aReasonFromALaterServerLeavesThePoliteNo () throws Exception {
+    JSONObject it = item("ak_DANAAVAIL00000001");
+    Map<String, Object> card = obj(it);
+    List<Object> parts = new ArrayList<>();
+    for (Object o : (List<?>) card.get("parts")) {
+      Map<String, Object> p = new LinkedHashMap<>(Dcbor.map(o, "part"));
+      p.put("status", "no_draft");
+      p.put("reason", "made_up_later");
+      parts.add(p);
+    }
+    card.put("parts", parts);
+    card.put("body", null);
+    card.put("flag", null);
+    card.put("ready_reason", "made_up_later_too");
+    AskCard c = verify(resigned(it, card), null);
+    assertTrue(c.failure + " " + c.failureDetail, c.ok() && c.open());
+    assertEquals("no_draft", c.readyCode);
+    long now = System.currentTimeMillis();
+    assertFalse("nothing to send, alone or with others, and no hold", c.ready || c.sendableInOneTap(now) || c.goesTogether(now) || c.holdToRelease());
+    assertNotNull(c.refusal());
+    Signing.Approved no = TestLog.signing(log).decision(c, c.refusal());
+    assertEquals(Circles.DECIDE1, no.op);
+    assertTrue("what he reads is the no", no.text().contains(c.refusal().preview));
+    assertEquals("refusal", no.leaves.get(1).get("kind"));
   }
 
   /** A hold that came after the question was read: its parts say it, as before, and the card's own reason alone is enough to hold it. */
@@ -534,6 +577,42 @@ public class CardRulesTest {
     assertTrue(c.failure + " " + c.failureDetail, c.ok());
     assertFalse(c.ready);
     assertEquals("quote", c.readyCode);
+  }
+
+  /** A field desk-llm-proxy adds to its parse later (the time the question was asked) is taken as signed, and only as signed. */
+  @Test public void aParseWithTheTimeItWasAskedVerifiesOnlyAsSigned () throws Exception {
+    for (String ask : new String[] {"ak_DANAAVAIL00000001", "ak_TOMASWHERE000002"}) {
+      JSONObject it = item(ask);
+      AskCard before = verify(it, null);
+      assertTrue(before.ok() && before.parseVerified);
+      Map<String, Object> card = obj(it);
+      Map<String, Object> po = sub(sub(card, "parse"), "obj");
+      assertFalse("the app does not know the field yet", po.containsKey("asked_at"));
+      po.put("asked_at", 1797519420000L);
+      Map<String, Object> signed = DemoCircles.signedObj("desk-llm-proxy", "parse", po);
+      card.put("parse", signed);
+      AskCard c = verify(resigned(it, card), null);
+      assertTrue(c.failure + " " + c.failureDetail, c.ok());
+      assertTrue(c.parseVerified);
+      assertEquals("nothing else about the card changes", before.readyCode, c.readyCode);
+      assertEquals(before.ready, c.ready);
+      assertEquals(before.sendableInOneTap(System.currentTimeMillis()), c.sendableInOneTap(System.currentTimeMillis()));
+      // changed, taken out or put in after desk-llm-proxy signed: refused, though desk-core signed the card around it
+      Map<String, Object> changed = new LinkedHashMap<>(po), without = new LinkedHashMap<>(po);
+      changed.put("asked_at", 1797519420001L);
+      without.remove("asked_at");
+      for (Map<String, Object> wrong : List.of(changed, without)) {
+        Map<String, Object> parse = new LinkedHashMap<>(signed);
+        parse.put("obj", wrong);
+        card.put("parse", parse);
+        AskCard bad = verify(resigned(it, card), null);
+        assertFalse(bad.ok());
+        assertEquals(AskCard.Failure.PARSE, bad.failure);
+      }
+      Map<String, Object> old = obj(it);
+      sub(sub(old, "parse"), "obj").put("asked_at", 1797519420000L);
+      assertEquals("put into a parse signed without it", AskCard.Failure.PARSE, verify(resigned(it, old), null).failure);
+    }
   }
 
   @Test public void theSenderLeafNamesItsPageLeaf () throws Exception {

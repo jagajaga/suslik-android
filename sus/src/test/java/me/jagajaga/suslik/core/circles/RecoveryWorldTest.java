@@ -188,6 +188,76 @@ public class RecoveryWorldTest {
     assertFalse("its code is worth nothing", Enrolment.taken(r, log.state()));
   }
 
+  /** Someone with the recovery code removes a device: a device that was there long enough stops it, and reads whom it keeps. */
+  @Test public void aRemovalWithTheRecoveryCodeIsStopped () throws Exception {
+    byte[] phone = DemoCircles.scalar("phone"), tablet = Enrolment.newScalar(), late = Enrolment.newScalar();
+    String me = Proto.keyId(DemoCircles.devicePub()), kept = Proto.keyId(Proto.pubOfScalar(tablet)), lateKey = Proto.keyId(Proto.pubOfScalar(late)), tabletAgree = Seal.pub(Proto.random(32));
+    List<byte[]> held = Collections.singletonList(first.auditSeed);
+    sign(phone, AuditKeys.add(log, Proto.pubOfScalar(tablet), tabletAgree, held).leaf, t0 + HOUR);
+    sign(phone, AuditKeys.add(log, Proto.pubOfScalar(late), Seal.pub(Proto.random(32)), held).leaf, at - HOUR);
+    assertNull("nothing to stop", Chains.stoppableRemoval(log.state(), kept, me, at));
+    byte[] fresh = Proto.random(32);
+    sign(first.recoveryApprover, AuditKeys.revoke(log, kept, agree(), held, fresh, at).leaf, at);
+    Chains.State st = log.state();
+    long due = st.pendingRevocations.get(0).effectiveMs;
+    Long seq = Chains.stoppableRemoval(st, kept, me, at + HOUR);
+    assertEquals(Long.valueOf(st.pendingRevocations.get(0).seq), seq);
+    assertNull("another device is not being removed", Chains.stoppableRemoval(st, lateKey, me, at + HOUR));
+    assertNull("not by the one it removes", Chains.stoppableRemoval(st, kept, kept, at + HOUR));
+    assertNull("nor by one added just before", Chains.stoppableRemoval(st, kept, lateKey, at + HOUR));
+    assertNull("nor by a device with no key", Chains.stoppableRemoval(st, kept, null, at + HOUR));
+    assertNull("once it is due it is done", Chains.stoppableRemoval(st, kept, me, due));
+    assertEquals("until then it can be stopped", seq, Chains.stoppableRemoval(st, kept, me, due - 1));
+    assertEquals("and is not gone", none(), Chains.removedByRecovery(st, due - 1));
+    assertEquals("then it is the lost one", Collections.singletonList(kept), Chains.removedByRecovery(st, due));
+
+    List<byte[]> all = Arrays.asList(first.auditSeed, fresh);
+    AuditKeys.Change keep = AuditKeys.cancel(log, seq, Collections.singletonMap(kept, tabletAgree), all, new byte[0], at + HOUR);
+    Signing signing = new Signing(log, CircleWords.of("en"), k -> null);
+    List<Signing.Line> lines = signing.change("recovery.cancel", Collections.singletonList(keep.leaf), keep.beside, null).lines;
+    assertEquals(1, lines.size());
+    assertEquals("whom it keeps", kept.substring(0, 8), lines.get(0).title);
+    assertEquals("Keep this device", lines.get(0).detail);
+    AuditKeys.Change none = AuditKeys.cancel(log, 99, agree(), all, new byte[0], at + HOUR);
+    try {
+      signing.change("recovery.cancel", Collections.singletonList(none.leaf), none.beside, null);
+      fail("a record that began no removal");
+    } catch (Signing.Refused e) { assertEquals(Signing.WRONG_CHANGE, e.code); }
+    sign(phone, keep.leaf, at + HOUR);
+    assertNull("stopped", Chains.stoppableRemoval(log.state(), kept, me, at + HOUR));
+    assertTrue("it signs again", log.state().validKeys().containsKey(kept));
+    assertEquals("nor lost, ever", none(), Chains.removedByRecovery(log.state(), due + HOUR));
+    try {
+      signing.change("recovery.cancel", Collections.singletonList(keep.leaf), keep.beside, null);
+      fail("a removal that waits no more was signed");
+    } catch (Signing.Refused e) { assertEquals(Signing.WRONG_CHANGE, e.code); }
+  }
+
+  private static List<String> none () {
+    return Collections.emptyList();
+  }
+
+  /** Which removals are the recovery code's: at once for a device just added, and never one that a device signed. */
+  @Test public void aLostDeviceIsTheOneTheCodeRemoved () throws Exception {
+    byte[] phone = DemoCircles.scalar("phone"), old = DemoCircles.scalar("tablet"), young = DemoCircles.scalar("late"), mine = Enrolment.newScalar(), later = Enrolment.newScalar();
+    String oldKey = Proto.keyId(Proto.pubOfScalar(old)), youngKey = Proto.keyId(Proto.pubOfScalar(young)), mineKey = Proto.keyId(Proto.pubOfScalar(mine));
+    List<byte[]> held = Collections.singletonList(first.auditSeed);
+    for (byte[] d : new byte[][] {old, later}) sign(phone, AuditKeys.add(log, Proto.pubOfScalar(d), Seal.pub(Proto.random(32)), held).leaf, t0 + HOUR);
+    for (byte[] d : new byte[][] {young, mine}) sign(phone, AuditKeys.add(log, Proto.pubOfScalar(d), Seal.pub(Proto.random(32)), held).leaf, at - HOUR);
+    assertEquals(none(), Chains.removedByRecovery(log.state(), at));
+    sign(phone, AuditKeys.revoke(log, mineKey, agree(), held, Proto.random(32), at).leaf, at);
+    assertEquals("removed on a device: asked about there", none(), Chains.removedByRecovery(log.state(), at));
+    sign(first.recoveryApprover, AuditKeys.revoke(log, youngKey, agree(), held, Proto.random(32), at + 1000).leaf, at + 1000);
+    assertEquals("at once", Collections.singletonList(youngKey), Chains.removedByRecovery(log.state(), at + 1000));
+    sign(first.recoveryApprover, AuditKeys.revoke(log, oldKey, agree(), held, Proto.random(32), at + 2000).leaf, at + 2000);
+    long due = log.state().pendingRevocations.get(0).effectiveMs;
+    sign(first.recoveryApprover, AuditKeys.revoke(log, Proto.keyId(Proto.pubOfScalar(later)), agree(), held, Proto.random(32), at + 3000).leaf, at + 3000);
+    assertEquals("the others wait", Collections.singletonList(youngKey), Chains.removedByRecovery(log.state(), due - 1));
+    assertEquals("each its own time", Arrays.asList(youngKey, oldKey), Chains.removedByRecovery(log.state(), due));
+    sign(phone, AuditKeys.revoke(log, oldKey, agree(), held, Proto.random(32), at + HOUR).leaf, at + HOUR);
+    assertEquals("a device was faster", Collections.singletonList(youngKey), Chains.removedByRecovery(log.state(), due));
+  }
+
   /** The wraps of [c] for the recovery key [pub], as the recovery answer's `audit_wraps` has them. */
   private static JSONArray wrapsFor (AuditKeys.Change c, String pub) {
     Object w = Dcbor.map(Dcbor.map(c.beside.get("wraps"), "wraps").get("recovery"), "recovery").get(Proto.hx(Proto.unb64u(pub)));

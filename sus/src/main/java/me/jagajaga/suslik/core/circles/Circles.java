@@ -171,6 +171,11 @@ public final class Circles {
     return e.message.trim();
   }
 
+  /** desk-core's refusal of a key that approves nothing (any more), 403 or, of an approver change, 422: said in this phone's own words, its text is for a log. */
+  public static boolean notApprover (me.jagajaga.suslik.core.GatewayError e) {
+    return e != null && "not_approver".equals(e.code);
+  }
+
   /** The change leaves a signed body carries ({env, leaves: [{leaf, index, path}], sig, …}), to sign them again. */
   public static List<Map<String, Object>> leavesOf (String body) {
     Map<String, Object> b = Dcbor.map(Dcbor.fromJson(body), "a signed body");

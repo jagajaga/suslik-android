@@ -70,6 +70,8 @@ class SusOwnerHomeController(context: Context, tdlib: Tdlib, private val ask: As
     if (answer == null) return@buildList
     val what = asked ?: (if (ask == Ask.BOTH) missing(context()) else ask).also { asked = it } ?: return@buildList
     if (what != Ask.ZONE) {
+      // the field stays the same row, its label follows the words: the phone's copy may be in the language he had before
+      name.setString(w("displayName").orEmpty())
       addCard(listOf(name))
       text(w("displayName.unset"))
     }

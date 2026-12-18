@@ -78,7 +78,7 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
         // what he sees may be a run that is over: the code he scans is checked against the state as it is then
         if (if (g.optString("path") == "app") state == "waiting" else state != "done") {
           w("scan")?.let { rows += button(R.id.btn_suslikEnrolScan, R.drawable.xt3000_baseline_qrcode_scan_24, it, SusMemoryRows.GREEN) }
-          w("typeCode")?.let { rows += button(R.id.btn_suslikEnrolType, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.BLUE) }
+          cw.get("genesis.typeCode")?.let { rows += button(R.id.btn_suslikEnrolType, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.BLUE) }
         }
         if (state == "done" || !setUp.hasCode() && SusCirclesStore.pinned(context()) == null) {
           w("addDevice")?.let { rows += button(R.id.btn_suslikEnrolNewDevice, R.drawable.baseline_fingerprint_24, it, SusMemoryRows.PURPLE) }
@@ -120,7 +120,7 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
   override fun onClick(v: View) {
     when (v.id) {
       R.id.btn_suslikEnrolScan -> SusQr.scan(this, v) { text -> took(text) }
-      R.id.btn_suslikEnrolType -> askCode(w("typeCode") ?: return) { typed -> runCatching { Enrolment.parse(typed) }.isSuccess.also { ok -> if (ok) took(typed) } }
+      R.id.btn_suslikEnrolType -> askCode(cw.get("genesis.typeCode") ?: return) { typed -> runCatching { Enrolment.parse(typed) }.isSuccess.also { ok -> if (ok) took(typed) } }
       R.id.btn_suslikEnrolTofuContinue -> fresh { setUp.trust() }
       R.id.btn_suslikEnrolTofuTerminal -> { setUp.decline(); rebuild() }
       R.id.btn_suslikEnrolPaper -> askCode(cw.get("genesis.typeWritten") ?: return) { typed -> runCatching { Proto.untypedCode(typed) }.isSuccess.also { ok -> if (ok) fromPaper(typed) } }

@@ -108,8 +108,8 @@ POST /api/v1/contours/preview                                  # core/Contours.j
 GET /api/v1/contours/proposals                                 # core/Contours.java (PROPOSALS), app/memory/SusContourProposalController.kt
 POST /api/v1/contours/proposals                                # core/Contours.java (propose), app/memory/SusContoursController.kt
 POST /api/v1/contours/split                                    # core/Contours.java (split), app/memory/SusContourFormController.kt
-GET /api/v1/devices                                            # app/settings/SusSettingsController.kt:225, app/settings/SusAccountPages.kt:92
-DELETE /api/v1/devices/:id                                     # app/settings/SusAccountPages.kt:99
+GET /api/v1/devices                                            # app/settings/SusSettingsController.kt:232, app/settings/SusAccountPages.kt:94, app/circles/SusApproversController.kt, app/circles/SusCirclesController.kt
+DELETE /api/v1/devices/:id                                     # app/settings/SusAccountPages.kt:101
 POST /api/v1/devices/diagnostics                               # app/notify/SusDiagnostics.java:88
 POST /api/v1/discussions                                       # app/meetings/SusMeetings.kt:151, app/people/SusPersonController.kt:678
 DELETE /api/v1/drafts/:chatId                                  # core/SusEngine.java:3211, core/SusEngine.java:3241

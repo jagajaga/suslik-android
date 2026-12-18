@@ -718,6 +718,26 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
   # "pair" ran at sign-in (the setup links, above), not as a page.
   case "$PAGES" in *" pair "*) PAGES=$(echo " $PAGES " | sed 's/ pair / /g') ;; esac
   lang=en   # the app is English only
+  # page-ru (a Russian owner's demo): the phone itself in Russian, so its clock and every system word follow, not only
+  # the app's. The system language is read when the framework starts: set it, restart the framework and wait for it.
+  PHONE_LANG=en
+  phone_lang() {
+    [ "$1" = "$PHONE_LANG" ] && return 0
+    local tag=en-US; [ "$1" = ru ] && tag=ru-RU
+    adb shell su 0 setprop persist.sys.locale "$tag"
+    adb shell su 0 setprop sys.boot_completed 0
+    adb shell su 0 setprop ctl.restart zygote
+    local ok=""
+    for _ in $(seq 1 90); do
+      sleep 2
+      [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && { ok=1; break; }
+    done
+    [ -n "$ok" ] || fail "the phone did not come back after switching its language to $tag"
+    sleep 10; adb shell input keyevent 224; adb shell wm dismiss-keyguard 2>/dev/null; sleep 2
+    PHONE_LANG=$1
+    echo "phone language: $(adb shell getprop persist.sys.locale | tr -d '\r')"
+    calm; front; sleep 3
+  }
   # CAPTURE_SIZES: "WxH density" pairs, comma-separated (emulator.yml's sizes; e.g. a tablet's "1600x2560 320").
   IFS=, read -r -a SIZES <<< "${CAPTURE_SIZES:-1080x2400 420,720x1600 320}"
   [ -n "${PAGES// /}" ] && for size in "${SIZES[@]}"; do
@@ -733,6 +753,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
         case "$page" in picker|speaker-match|*tab=naming|*tab=people) front_link settings/demo-naming-reset; sleep 1 ;; esac
         # page#end: the page scrolled to its end (a long sheet's last cards), captured as <name>-end.
         end=""; case "$page" in *'#end') page=${page%'#end'}; end=1 ;; esac
+        case "$page" in *-ru) phone_lang ru ;; *) phone_lang en ;; esac
         case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|connectors|extensions|live|selection|chipwrap|attach-plus|draft-versions|backup-destination) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_TEST_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *demo-organiser-note|*demo-organiser-failed) front_link "$page"; sleep 4 ;; *demo-organiser-tidy*) front_link "$page"; sleep 2 ;; *) front_link "$page" ;; esac
         sleep 3
         name=${page##*/}; name=${name//\?tab=/-}; name=${name%%.md}; name=${name//%20/-}
@@ -4366,6 +4387,7 @@ PY
       done
     done
   done
+  phone_lang en
   adb shell wm size reset; adb shell wm density reset; sleep 2
   if [ -n "$RESUME" ]; then . "$HERE/resume.sh"; fi
   if [ -n "$LINKS" ]; then . "$HERE/links.sh"; fi

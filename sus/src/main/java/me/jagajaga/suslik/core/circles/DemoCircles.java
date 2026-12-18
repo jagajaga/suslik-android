@@ -250,6 +250,15 @@ public final class DemoCircles {
           throw new IllegalStateException(e);
         }
         return true;
+      case "lost":
+        enabled = true;
+        reset("ready");
+        try {
+          seedLost();
+        } catch (Exception e) {
+          throw new IllegalStateException(e);
+        }
+        return true;
       case "no_approval":
         enabled = true;
         reset("ready");
@@ -312,6 +321,15 @@ public final class DemoCircles {
         reset("ready");
         try {
           seedParts();
+        } catch (JSONException e) {
+          throw new IllegalStateException(e);
+        }
+        return true;
+      case "reasons":
+        enabled = true;
+        reset("ready");
+        try {
+          seedReasons();
         } catch (JSONException e) {
           throw new IllegalStateException(e);
         }
@@ -736,6 +754,24 @@ public final class DemoCircles {
     sign(l3(AuditKeys.revoke(log(), Proto.keyId(devicePub()), java.util.Collections.singletonMap(Proto.keyId(pub("tablet")), agree), deviceSeeds, Proto.random(32), System.currentTimeMillis()).leaf), null);
   }
 
+  /**
+   * A tablet added a moment ago and removed at once with the recovery code (Chains.removedByRecovery): this phone, which
+   * still approves, is asked to sign it out. The demo's other signed-in device (FakeBackend's Pixel 8) is the one to.
+   */
+  private static void seedLost () throws Exception {
+    String agree = Seal.pub(scalar("tablet-agree"));
+    sign(l3(AuditKeys.add(log(), pub("tablet"), agree, deviceSeeds).leaf), null);
+    agreeFiles.put(AuditKeys.agreeSha(agree), agree);
+    String tablet = Proto.keyId(pub("tablet"));
+    Map<String, String> rows = new LinkedHashMap<>();
+    sign(l3(Circles.change(log(), "changes", "approver.name", "approver:" + tablet, m("key", tablet, "name_sha", row(rows, own("Tablet", "Планшет"))))), rows);
+    byte[] fresh = Proto.random(32);
+    Map<String, Object> leaf = AuditKeys.revoke(log(), tablet, java.util.Collections.singletonMap(Proto.keyId(devicePub()), Seal.pub(deviceAgreeSeed())), deviceSeeds, fresh, System.currentTimeMillis()).leaf;
+    deviceSeeds.add(fresh);
+    Proto.Prepared p = Circles.prepare(log(), "approver.revoke", Proto.keyId(pub("recovery")), ++ctr, l3(leaf));
+    append(p.signed(Proto.unb64u(Proto.signRaw(key("recovery"), p.message))));
+  }
+
   /** Cards held for an asker whose suspension the log no longer has, drafted again as they were. */
   private static void liftedSuspensions () throws JSONException {
     if (heldBySuspension.isEmpty()) return;
@@ -905,6 +941,28 @@ public final class DemoCircles {
     Map<String, JSONObject> rest = new LinkedHashMap<>(cards);
     cards.clear();
     cards.put(PARTS, rest.remove(PARTS));
+    cards.putAll(rest);
+  }
+
+  static final String REASONS = "ak_TOMASDAYS00000006";
+  /** Memory's Money contour (DemoContours), not in his circles' list. */
+  static final String MONEY = "ct_mn7rw3pd";
+
+  /**
+   * Tomas asks about four days from a zone far from Alex's (invented), and the day signer finds no day to answer: at
+   * night for Alex, across two of his days, on another of his days, and while he is away. Each part says why in the
+   * server's words, the card has no body, and only the polite no is left.
+   */
+  private static void seedReasons () throws JSONException {
+    int d = 15;
+    addCard(REASONS, AS_TOMAS, TOMAS, WORK, "Could we have a call at 09:00 my time on " + dayWords(d) + ", " + dayWords(d + 1) + ", " + dayWords(d + 2) + " or " + dayWords(d + 9) + "?",
+      "en", "Pacific/Auckland",
+      l(part(0, "availability", day(d), day(d), "segments", "no_draft", "night"), part(1, "availability", day(d + 1), day(d + 2), "segments", "no_draft", "two_days"),
+        part(2, "availability", day(d + 2), day(d + 2), "segments", "no_draft", "other_day"), part(3, "availability", day(d + 9), day(d + 9), "segments", "no_draft", "away")),
+      null, null, true, false, null, System.currentTimeMillis() - 10 * 60000L, false);
+    Map<String, JSONObject> rest = new LinkedHashMap<>(cards);
+    cards.clear();
+    cards.put(REASONS, rest.remove(REASONS));
     cards.putAll(rest);
   }
 
@@ -1278,7 +1336,38 @@ public final class DemoCircles {
     o.put("fingerprint", genesis == null ? JSONObject.NULL : fingerprint());
     o.put("short_fingerprint", genesis == null ? JSONObject.NULL : Proto.shortFingerprint(fingerprint()));
     o.put("asker_host", HOST).put("can_invite", true).put("invite_refused", JSONObject.NULL).put("approver", JSONObject.NULL);
-    return o.put("readers", readers());
+    return o.put("readers", readers()).put("jobs", jobs());
+  }
+
+  /** The scheduled jobs (frontdesk/core_readers.py jobs); in the state "hold" the calendar's has not finished for too long. */
+  private static JSONArray jobs () throws JSONException {
+    String job = onHold.isEmpty() ? "ok" : "late";
+    return new JSONArray().put(new JSONObject().put("job", "calendar-horizon").put("state", job).put("name", words().getString("job.calendar-horizon"))
+      .put("line", "ok".equals(job) ? JSONObject.NULL : words().getString("job.state.late")));
+  }
+
+  /** The questions of [person] that came under their hold ({@link #seedHold}) and were not released; a hold is the person's, so none means no hold. */
+  private static JSONArray heldAsks (String person) throws JSONException {
+    JSONArray out = new JSONArray();
+    for (String ask : onHold.keySet()) {
+      if (!cards.containsKey(ask)) continue;
+      JSONObject card = cards.get(ask).getJSONObject("card").getJSONObject("obj");
+      if (person.equals(card.getString("person")) && "hold".equals(card.optString("ready_reason"))) out.put(ask);
+    }
+    return out;
+  }
+
+  /** Of one person's held questions only the first is a card; the others are one line without their text (frontdesk/core_routes.py asks). */
+  private static JSONArray collapsed () throws JSONException {
+    JSONArray out = new JSONArray();
+    for (String person : log().people()) {
+      JSONArray asks = heldAsks(person);
+      if (asks.length() == 0) continue;
+      asks.put("ak_HELDMORE0000001").put("ak_HELDMORE0000002");
+      out.put(new JSONObject().put("person", person).put("count", asks.length()).put("asks", asks).put("held", true)
+        .put("line", Plural.word(words(), "collapsed.line", asks.length() - 1)));
+    }
+    return out;
   }
 
   /** The state "behind": the asker page stands one change back, and the calendar signer waits for a signature. */
@@ -1372,7 +1461,7 @@ public final class DemoCircles {
       boolean decided = item.opt("decided") instanceof JSONObject;
       if (decided == closed) a.put(item);
     }
-    o.put("cards", a).put("collapsed", new JSONArray()).put("cursor", JSONObject.NULL).put("updated", System.currentTimeMillis() / 1000);
+    o.put("cards", a).put("collapsed", closed ? new JSONArray() : collapsed()).put("cursor", JSONObject.NULL).put("updated", System.currentTimeMillis() / 1000);
     o.put("banner", JSONObject.NULL);
     return o;
   }
@@ -1576,6 +1665,9 @@ public final class DemoCircles {
       contours.put(new JSONObject().put("id", c[0]).put("never_out", "never_out".equals(c[3])).put("quotable_ok", "quotable_ok".equals(c[3]))
         .put("name_sha", named == null ? JSONObject.NULL : named.body().get("name_sha")).put("unsigned_name", c[1]));
     }
+    // Memory's contour that is not in his list yet, under the name Memory has for it: in his language, as his would be
+    contours.put(new JSONObject().put("id", MONEY).put("never_out", true).put("quotable_ok", false).put("name_sha", JSONObject.NULL)
+      .put("unsigned_name", own("Money", "Деньги")));
     o.put("contours", contours);
     o.put("versions", new JSONObject());
     return o;
@@ -1609,7 +1701,7 @@ public final class DemoCircles {
       }
       people.put(new JSONObject().put("id", pe).put("circle", log.circleOf(pe) == null ? JSONObject.NULL : log.circleOf(pe)).put("registry_id", JSONObject.NULL)
         .put("names", new JSONObject().put("person", "")).put("widenings", new JSONArray()).put("invites", invites).put("devices", devices)
-        .put("budgets", JSONObject.NULL).put("held", false).put("summary", new JSONObject().put("released_days", 3).put("released_trips", 0).put("line", words().optString("line.summary").replace("{days}", "3").replace("{trips}", "0"))));
+        .put("budgets", JSONObject.NULL).put("held", heldAsks(pe).length() > 0).put("summary", new JSONObject().put("released_days", 3).put("released_trips", 0).put("line", words().optString("line.summary").replace("{days}", "3").replace("{trips}", "0"))));
     }
     return o.put("people", people);
   }

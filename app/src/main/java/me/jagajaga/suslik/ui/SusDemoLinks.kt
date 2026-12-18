@@ -186,6 +186,36 @@ object SusDemoLinks {
           // late enough that the capture (3 s after the link, then its dump) lands inside the toast's 3.5 s
           org.thunderdog.challegram.tool.UI.post({ tap() }, 3500)
         }
+        // the questions a removal ends with: another device still signed in (the demo's Pixel 8), or this phone
+        "signOut", "signOutHere" -> me.jagajaga.suslik.circles.SusApproversController(activity, tdlib).also { c ->
+          var tries = 0
+          fun ask() {
+            if (c.isDestroyed || gen != circlesGen) return
+            if (c.demoLoaded()) c.demoSignOut(screen == "signOutHere")
+            else if (++tries < 20) org.thunderdog.challegram.tool.UI.post({ ask() }, 300) else android.util.Log.i("Suslik", "sign out: false")
+          }
+          org.thunderdog.challegram.tool.UI.post({ ask() }, 1000)
+        }
+        // Settings ▸ Devices: every signed-in device with when it was added and last seen
+        "devices" -> me.jagajaga.suslik.settings.SusDevicesController(activity, tdlib)
+        // Asks scrolled to its first card (the "reasons" state's: Tomas' four days the day signer found none for)
+        "firstCard" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib).also { c ->
+          var tries = 0
+          fun scroll() {
+            if (c.isDestroyed || gen != circlesGen) return
+            if (!c.demoScrollToFirstCard() && ++tries < 20) org.thunderdog.challegram.tool.UI.post({ scroll() }, 300)
+          }
+          org.thunderdog.challegram.tool.UI.post({ scroll() }, 1000)
+        }
+        // a card held with its person, its More open: Release hold first
+        "heldMore" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib).also { c ->
+          var tries = 0
+          fun open() {
+            if (c.isDestroyed || gen != circlesGen) return
+            if (!c.demoMoreHeld() && ++tries < 20) org.thunderdog.challegram.tool.UI.post({ open() }, 300)
+          }
+          org.thunderdog.challegram.tool.UI.post({ open() }, 1000)
+        }
         "enrol" -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
         "settings" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
         // the set-up's last step: his name and home time zone, neither signed yet; and the zones' list

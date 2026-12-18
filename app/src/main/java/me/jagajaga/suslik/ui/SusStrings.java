@@ -60,7 +60,10 @@ public final class SusStrings {
     REPLY_NOT_SENT = 208, REPLY_OTHER_SIGN_IN = 209, REPLY_KEPT_IN_DRAFT = 210, REPLY_FAILED = 211,
     TRY_DEMO = 212, LEAVE_DEMO = 213,
     MEET_SWITCHED_TITLE = 214, MEET_SWITCHED_TEXT = 215, UP_DONT_SEND = 216, UP_DONT_SEND_TEXT = 217,
-    OPEN_READY_CHAT = 218, OPEN_READY_PAGE = 219, OPEN_READY_LINK = 220, OPEN = 221, OPEN_LINK = 222;
+    OPEN_READY_CHAT = 218, OPEN_READY_PAGE = 219, OPEN_READY_LINK = 220, OPEN = 221, OPEN_LINK = 222,
+    UNNAMED_DEVICE = 223,
+    CANCEL = 224,
+    SIGN_OUT_OTHER = 225;
 
   private static final String[] STRINGS = {
     "Sign in",
@@ -289,9 +292,33 @@ public final class SusStrings {
     "Your link is ready",
     "Open",
     "Open link",
+    "Unnamed device",
+    "Cancel",
+    "Sign out",
   };
 
+  /**
+   * The words a Russian phone reads on the pages circles sends him to (Settings > Devices, its sign-out question): the
+   * rest of these strings are English only for now.
+   */
+  private static final java.util.Map<Integer, String> RU = new java.util.HashMap<>();
+
+  static {
+    RU.put(DEVICES_SHORT, "Устройства");
+    RU.put(THIS_DEVICE, "Это устройство");
+    RU.put(ADDED, "добавлено ");
+    RU.put(LAST_SEEN, "последняя активность ");
+    RU.put(UNNAMED_DEVICE, "Устройство без названия");
+    RU.put(SIGN_OUT_DEVICE, "Отключить это устройство?");
+    RU.put(SIGN_OUT_OTHER, "Отключить");
+    RU.put(CANCEL, "Отмена");
+  }
+
   public static String get (int id) {
+    if ("ru".equals(java.util.Locale.getDefault().getLanguage())) {
+      String ru = RU.get(id);
+      if (ru != null) return ru;
+    }
     return STRINGS[id];
   }
 }

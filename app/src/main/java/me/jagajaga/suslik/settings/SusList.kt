@@ -18,7 +18,6 @@ import org.drinkless.tdlib.TdApi
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.base.SettingView
-import org.thunderdog.challegram.core.Lang
 import org.thunderdog.challegram.navigation.ViewController
 import org.thunderdog.challegram.telegram.Tdlib
 import org.thunderdog.challegram.tool.UI
@@ -117,7 +116,7 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
    * and the page's own loads report to it). Made before the first load, which can run before the frame exists.
    */
   // feature: cache.offline
-  protected val sync: me.jagajaga.suslik.cache.SusSync by lazy { me.jagajaga.suslik.cache.SusSync(this, syncName) }
+  protected val sync: me.jagajaga.suslik.cache.SusSync by lazy { me.jagajaga.suslik.cache.SusSync(this, syncName, ::wanted) }
 
   /** The page's name in the log ("sync inbox: …", "content inbox: …"). */
   protected open val syncName: String get() = javaClass.simpleName.removePrefix("Sus").removeSuffix("Controller").lowercase()
@@ -128,6 +127,9 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
    * rows with a few values from the server) the capsule says it.
    */
   protected open val pageLoads: Boolean get() = false
+
+  /** Whether the page still shows what [path] answers: a refusal of one it does not show is no failed refresh. */
+  protected open fun wanted(path: String): Boolean = true
 
   override fun onCreateView(context: Context): View = super.onCreateView(context).also { v ->
     (v as? android.widget.FrameLayout)?.let { root ->
@@ -207,7 +209,8 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
       me.jagajaga.suslik.cache.SusGet.get(this, sync, path, cache, { text, _ ->
         runCatching { onJson(JSONObject(text)) }.onFailure { android.util.Log.w("Suslik", "$syncName: $path", it) }
       }) { problem ->
-        if (pageLoads) sync.problem(problem.text) { api(method, path, body, cache, onJson) }
+        if (!wanted(path)) sync.dropUnwanted()
+        else if (pageLoads) sync.problem(problem.text) { api(method, path, body, cache, onJson) }
         else sync.failed(path, problem.failure, 0L) { api(method, path, body, cache, onJson) }
       }
       return
@@ -259,7 +262,7 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
 
   /** A red confirmation ("Sign out" / "Delete" + Cancel). */
   protected fun confirm(question: String, action: String, icon: Int, then: () -> Unit) {
-    showOptions(question, intArrayOf(R.id.btn_delete, R.id.btn_cancel), arrayOf(action, Lang.getString(R.string.Cancel)),
+    showOptions(question, intArrayOf(R.id.btn_delete, R.id.btn_cancel), arrayOf(action, str(SusStrings.CANCEL)),
       intArrayOf(ViewController.OptionColor.RED, ViewController.OptionColor.NORMAL), intArrayOf(icon, R.drawable.baseline_cancel_24)) { _, id ->
       if (id == R.id.btn_delete) then()
       true

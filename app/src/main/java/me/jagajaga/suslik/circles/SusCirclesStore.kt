@@ -468,7 +468,7 @@ object SusCirclesStore {
     }
     override fun refused(w: Circles.Write, e: GatewayError) {
       starter?.let { askAgain(it, w) }
-      UI.showToast(Circles.refusalWords(e) ?: me.jagajaga.suslik.core.PlainReason.of(e.status, e.message), android.widget.Toast.LENGTH_LONG)
+      UI.showToast(starter?.let { notApproverLine(it, e) } ?: Circles.refusalWords(e) ?: me.jagajaga.suslik.core.PlainReason.of(e.status, e.message), android.widget.Toast.LENGTH_LONG)
     }
     override fun resign(w: Circles.Write) = false
     override fun moved() {}
@@ -729,6 +729,8 @@ object SusCirclesStore {
     val l = log(ctx)
     val key = SusApproverKey.keyId()
     if (l == null || !l.verified() || key == null) return refused(null)
+    // a removed device signs nothing: said before the fingerprint, and nothing is kept to be sent later
+    if (removed(ctx)) return refused(null)
     // the senders refuse every answer while a stop holds, and one kept for later would come as a surprise
     if ((a.op == Circles.DECIDE || a.op == Circles.DECIDE1) && stopHolds(ctx)) {
       words.get("stop.detail")?.let { UI.showToast(it, android.widget.Toast.LENGTH_LONG) }
@@ -826,6 +828,7 @@ object SusCirclesStore {
       val key = SusApproverKey.keyId()
       if (!ok || l == null || !l.verified() || key == null || c.isDestroyed) return@refresh box.putOff(w)
       if (w.stale && w.alreadyIn(l)) return@refresh box.done(w)
+      if (removed(ctx)) return@refresh box.drop(w, GatewayError(403, "", "not_approver"))
       val a = try { Signing.again(w, l) } catch (e: RuntimeException) {
         android.util.Log.w("Suslik", "circles: $w not signed again: ${e.message}")
         return@refresh box.drop(w, GatewayError(409, "", if (w.stale) "stale" else "heads"))
@@ -887,7 +890,7 @@ object SusCirclesStore {
       return sayRefused(ctx, e)
     }
     signed(c, tdlib, page.words.get(me.jagajaga.suslik.core.Contours.W_SAVE) ?: page.title, page.title, a,
-      s.method, s.path, s.about, Read.FITS, false, { e -> e?.let { UI.showToast(me.jagajaga.suslik.core.PlainReason.of(it.status, it.message), android.widget.Toast.LENGTH_LONG) } }, {}) { }
+      s.method, s.path, s.about, Read.FITS, false, { e -> e?.let { UI.showToast(notApproverLine(ctx, it) ?: me.jagajaga.suslik.core.PlainReason.of(it.status, it.message), android.widget.Toast.LENGTH_LONG) } }, {}) { }
   }
 
   /** [signing] for the contours' list: their names and flags are the Contours page's words, the rest [answer]'s. */
@@ -910,6 +913,30 @@ object SusCirclesStore {
    * chain takes a key only once. Never because the server says so.
    */
   fun joiningKey(c: Context): String? = SusApproverKey.ensure(deviceState(c) == CircleLog.DeviceState.REVOKED)
+
+  /** This device was removed, by its own verified log: it approves nothing any more. */
+  fun removed(c: Context): Boolean = deviceState(c) == CircleLog.DeviceState.REVOKED
+
+  /** The devices his recovery code removed that he was not asked about yet: each may still be signed in to Suslik. */
+  fun lostDevices(c: Context): List<String> {
+    val asked = prefs(c).getString("sign_out_asked", null).orEmpty().split(' ')
+    return log(c)?.state()?.let { Chains.removedByRecovery(it, System.currentTimeMillis()) }.orEmpty().filter { it !in asked }
+  }
+
+  /** He chose a device to sign out, or hid the question: it does not come again for [keys]. */
+  fun signOutAsked(c: Context, keys: List<String>) {
+    val asked = prefs(c).getString("sign_out_asked", null).orEmpty().split(' ')
+    prefs(c).edit().putString("sign_out_asked", (asked + keys).filter { it.isNotEmpty() }.distinct().joinToString(" ")).apply()
+  }
+
+  /**
+   * Why the server takes nothing from this device, in his language: the banner its own log gives, or, when the log does
+   * not know yet, that it was removed. Null for any other refusal.
+   */
+  fun notApproverLine(c: Context, e: GatewayError): String? = if (!Circles.notApprover(e)) null else when (deviceState(c)) {
+    CircleLog.DeviceState.NO_GENESIS, CircleLog.DeviceState.NOT_APPROVER -> banner(c)
+    else -> words.get("banner.revoked")
+  }
 
   /** The banner for that state (app-local words), or null when this device approves. */
   fun banner(c: Context, answerWords: JSONObject? = null): String? = if (suspended(c)) suspendedLine(c, answerWords) else when (deviceState(c)) {

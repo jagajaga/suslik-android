@@ -154,7 +154,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     // a calendar's own name as the question has it, when its text does not already say it
     val lines = listOf(q.name, if (q.entries.isEmpty()) q.detail else "").filter { it.isNotEmpty() && it !in q.text }.joinToString("\n")
     rows += row(R.id.btn_suslikAsksQuestion, R.drawable.baseline_help_outline_24, q.text, lines.ifEmpty { null }, SusMemoryRows.AMBER)
-    for (e in q.entries) Signing.entryLine(e).let { rows += row(R.id.btn_suslikAsksQuestion, R.drawable.baseline_access_time_24, it.title, it.detail, SusMemoryRows.GREY) }
+    val event = said("digest.removed_title") ?: return rows
+    for (e in q.entries) Signing.entryLine(e, event).let { rows += row(R.id.btn_suslikAsksQuestion, R.drawable.baseline_access_time_24, it.title, it.detail, SusMemoryRows.GREY) }
     if (mayApprove()) rows += chipsRow(R.id.btn_suslikAsksQuestionChips, Chips(q.answers.mapNotNull { a ->
       Signing.answerLabel(a) { key -> w(key) }?.let { SusChipsView.Chip(0, it) to { answerQuestion(q, a, it) } }
     }))
@@ -199,7 +200,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     if (!c.ok()) {
       val why = if (c.failure == AskCard.Failure.UPDATE) cw.get("card.update") else cw.get("card.failed")
       rows += row(R.id.btn_suslikAsksCard, R.drawable.baseline_error_24, why.orEmpty(), null, SusMemoryRows.RED, c, negative = true)
-      w("deny")?.let { deny -> rows += chipsRow(R.id.btn_suslikAsksChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_close_24, deny) to { dismiss(listOf(c)) }))) }
+      if (mayApprove()) w("deny")?.let { deny -> rows += chipsRow(R.id.btn_suslikAsksChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_close_24, deny) to { dismiss(listOf(c)) }))) }
       return rows
     }
     val circle = circleName(SusCirclesStore.log(context())?.circleOf(c.person()))
@@ -226,7 +227,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     val drafted = if (answered) mine?.drafted == true else true
     if (!answered) rows += answerRows(c, person, c)
     else if (mine != null) rows += answerRows(mine, person, c)
-    else cw.get("answer.elsewhere")?.let { rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_info_24, it, null, SusMemoryRows.GREY, c) }
+    else cw.get("answer.notHere", "device", cw.get(if (UI.isTablet()) "answer.onTablet" else "answer.onPhone"))?.let { rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_info_24, it, null, SusMemoryRows.GREY, c) }
     if (drafted) rows += leftOutRows(c, mine)
     if (c.open() && !queued && SusCirclesStore.ownTexts(context()).has(c.ask(), now())) said("own.notSent")?.let { rows += row(R.id.btn_suslikAsksOwn, R.drawable.baseline_edit_24, it, null, SusMemoryRows.AMBER) }
     // a card held as a whole (suspended, no_approval) says why once, the way a hold is said, unless a part already
@@ -239,7 +240,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     if (drafted) warningRow(c, person)?.let { rows += it }
     val risks = c.risks().filter { drafted && it["code"] != "blocking_run" }.mapNotNull { r ->
       @Suppress("UNCHECKED_CAST")
-      val dates = (r["dates"] as? List<Any>)?.map { When.day(it.toString()) ?: it.toString() }.orEmpty()
+      val dates = (r["dates"] as? List<Any>)?.map { it.toString() }.orEmpty()
       cw.risk(r["code"] as? String ?: "", person, dates.firstOrNull().orEmpty(), dates.lastOrNull().orEmpty(), dates.size)
     }
     if (risks.isNotEmpty()) rows += row(R.id.btn_suslikAsksRisk, R.drawable.baseline_warning_24, risks.first(), risks.drop(1).joinToString("\n").ifEmpty { null }, SusMemoryRows.RED)
@@ -258,7 +259,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     if (decided != null && Circles.undoable(decided)) Readers.holding(SusCirclesStore.readers)?.let { Readers.line(it, cw) }?.let {
       rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_warning_24, it, null, SusMemoryRows.RED)
     }
-    if (decided != null && Circles.undoable(decided)) w("undo")?.let { u -> rows += chipsRow(R.id.btn_suslikAsksChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_undo_24, u) to { undo(c) }))) }
+    if (mayApprove() && decided != null && Circles.undoable(decided)) w("undo")?.let { u -> rows += chipsRow(R.id.btn_suslikAsksChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_undo_24, u) to { undo(c) }))) }
     return rows
   }
 
@@ -277,13 +278,17 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
 
   private fun more(c: AskCard) {
     val on = !SusCirclesStore.stopHolds(context())
+    val held = c.holdToRelease()
+    val no = if (on && c.refusal() != null) w("politeNo")?.let { it to { politeNo(c) } } else null
     val options = buildList<Pair<String, () -> Unit>> {
-      if (on && c.refusal() != null) w("politeNo")?.let { add(it to { politeNo(c) }) }
+      // on a held card the release is what he most often wants, and a no the least
+      if (held) w("releaseHold")?.let { add(it to { releaseHold(c) }) }
+      if (!held) no?.let { add(it) }
       if (on && c.hasBody() && c.body()["kind"] == "template" && c.daysChecked(now())) w("addSentence")?.let { add(it to { navigateTo(SusAskEditController(context(), tdlib, c, answer, addSentence = true)) }) }
       w("later")?.let { add(it to { UI.showToast(it, Toast.LENGTH_SHORT) }) }
       val mixed = c.parts().any { it["status"] == "draft" } && c.parts().any { it["status"] != "draft" }
       if (on && mixed && c.partial() != null && c.daysChecked(now())) w("sendPartsICan")?.let { add(it to { sendParts(c) }) }
-      if (c.holdToRelease()) w("releaseHold")?.let { add(it to { releaseHold(c) }) }
+      if (held) no?.let { add(it) }
       // lifting the suspension the card says answers wait for
       if (c.readyCode == "suspended") w("liftSuspension")?.let { add(it to { liftSuspension(c) }) }
     }
@@ -299,6 +304,22 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     }
     if (i < 0) return false
     (getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.scrollToPositionWithOffset(i, org.thunderdog.challegram.tool.Screen.dp(12f))
+    return true
+  }
+
+  /** The demo captures (demo-circles-open-firstCard-in-reasons): the first card at the top of the list, under the digest. */
+  fun demoScrollToFirstCard(): Boolean {
+    if (!ready) return false
+    val i = adapter.items.indexOfFirst { item -> ((item.data as? SusMemoryRows.Info)?.payload ?: (item.data as? Tile)?.payload) is AskCard }
+    if (i < 0) return false
+    (getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.scrollToPositionWithOffset(i, org.thunderdog.challegram.tool.Screen.dp(12f))
+    return true
+  }
+
+  /** The demo captures (demo-circles-open-heldMore-in-hold): More of the first card held with its person. */
+  fun demoMoreHeld(): Boolean {
+    if (!ready) return false
+    more(cards.firstOrNull { it.holdToRelease() } ?: return false)
     return true
   }
 
@@ -334,6 +355,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
 
   /** Deny is unsigned: it sends nothing and only dismisses; offline it waits in the queue like any narrowing. */
   private fun dismiss(cs: List<AskCard>) {
+    // it has no signature to refuse it by: a confirmation that stood open while the device was removed ends here
+    if (!mayApprove()) return refusedWrite(null)
     val body = JSONObject().put("asks", org.json.JSONArray(cs.map { it.ask() })).toString()
     val w = Circles.Write("POST", Circles.DISMISS, body, cs.joinToString(",") { it.ask() }, "")
     SusCirclesStore.outbox(context())?.add(w) ?: return
@@ -376,7 +399,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     when (v.id) {
       R.id.btn_suslikAsksSendReady -> navigateTo(SusAsksBatchController(context(), tdlib, together(), answer))
       R.id.btn_suslikAsksUnset -> SusOwnerHomeController.missing(context())?.let { navigateTo(SusOwnerHomeController(context(), tdlib, it)) }
-      R.id.btn_suslikAsksCollapsed -> {}
+      // the server sends no card for them; their history has each question as it came
+      R.id.btn_suslikAsksCollapsed -> ((payload(v.tag as? ListItem) as? JSONObject)?.opt("person") as? String)?.let { navigateTo(SusAskerHistoryController(context(), tdlib, it)) }
     }
   }
 

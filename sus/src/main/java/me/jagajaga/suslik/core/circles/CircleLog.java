@@ -541,10 +541,15 @@ public final class CircleLog {
   public static final long PROVISIONAL_MS = 72L * 3600 * 1000;
 
   public DeviceState deviceState (String keyId, long nowMs) {
+    return deviceState(state, keyId, nowMs);
+  }
+
+  static DeviceState deviceState (Chains.State state, String keyId, long nowMs) {
     if (state == null) return DeviceState.NO_GENESIS;
     Chains.Approver a = keyId == null ? null : state.approvers.get(keyId);
     if (a == null) return DeviceState.NOT_APPROVER;
-    if (a.revoked()) return DeviceState.REVOKED;
+    // by its own record, or by a recovery's that has fallen due: no later record need say so
+    if (Chains.removed(state, keyId, nowMs)) return DeviceState.REVOKED;
     // added through recovery (or by a device that was): provisional until the chain says, 72 hours from its add
     if (state.provisional(keyId, nowMs)) return DeviceState.PROVISIONAL;
     for (Chains.Rotation r : state.pendingRotations) if (r.cancelled == null && !r.settled && r.effectiveMs > nowMs) return DeviceState.ROTATION_PENDING;
