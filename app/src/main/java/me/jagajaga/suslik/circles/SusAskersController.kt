@@ -459,8 +459,7 @@ class SusAskPreviewController(context: Context, tdlib: Tdlib, private val previe
       rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_info_24, cw.ready(c.readyCode, personName(c.person())), null, SusMemoryRows.AMBER)
     rows += answerRows(c, personName(c.person()))
     warningRow(c, personName(c.person()))?.let { rows += it }
-    for (p in c.parts()) if (p["status"] != "draft") rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24,
-      cw.intent(p["intent"] as? String ?: "other").orEmpty(), cw.reason(p["reason"] as? String ?: "other", personName(c.person())), SusMemoryRows.GREY)
+    rows += leftOutRows(c)
     addCard(rows)
     if (!noteSaid) w("previewNothingSent")?.let { text(it) }
   }

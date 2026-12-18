@@ -1005,7 +1005,7 @@ public class CirclesScreensGuardTest {
   /** The sheet read before the fingerprint: Cancel in his language, and a long action never under Cancel. */
   // feature: asks.decide
   @Test public void theSignSheetsButtonsReadInHisLanguageApart () throws IOException {
-    assertTrue(code(read(DIR.resolve("SusSignSheet.kt"))).contains("SusCirclesStore.words.said(\"cancel\")?.let { b.setCancelStr(it) }"));
+    assertTrue(code(read(DIR.resolve("SusSignSheet.kt"))).contains("(SusCirclesStore.word(c.context(), \"cancel\") ?: SusCirclesStore.words.said(\"cancel\"))?.let { b.setCancelStr(it) }"));
     String tgx = code(read(DIR.resolve("../../../../org/thunderdog/challegram/navigation/ViewController.java"))).replaceAll("\\s+", " ");
     assertTrue(tgx.contains("int room = getMeasuredWidth() - getPaddingLeft() - getPaddingRight() - cancel.getMeasuredWidth(); if (room > 0 && done.getMeasuredWidth() > room) { done.measure(MeasureSpec.makeMeasureSpec(room, MeasureSpec.EXACTLY),"));
   }
@@ -1015,7 +1015,7 @@ public class CirclesScreensGuardTest {
   @Test public void leftOutPartsAreOneRowForEachKind () throws IOException {
     String base = code(read(DIR.resolve("SusCirclesBase.kt"))).replaceAll("\\s+", " ");
     assertTrue(base.contains(".map { (title, lines) -> row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24, title.orEmpty(), lines, SusMemoryRows.GREY) }"));
-    assertFalse("no row of the app's own for a part", base.contains("cw.reason(p["));
+    for (Path p : screens()) assertFalse(p.getFileName() + " draws a row of its own for a part", code(read(p)).contains("cw.reason(p["));
   }
 
   /** A person on hold: the card says so and why in one line, and More releases it by the existing record, whichever way the card says it. */

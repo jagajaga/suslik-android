@@ -725,7 +725,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
   # (2026-12-18, the English shots at 1080 of two runs).
   # The language the phone has now (a run that died in Russian leaves an emulator it reuses in Russian).
   case "$(adb shell getprop persist.sys.locale | tr -d '\r')" in ru*) PHONE_LANG=ru ;; ""|en*) PHONE_LANG=en ;; *) PHONE_LANG=other ;; esac
-  [ -n "${CAPTURE_PAGES:-}" ] && PHONE_LANG=fresh
+  [ -n "${CAPTURE_PAGES:-}" ] && [ -n "${PAGES// /}" ] && PHONE_LANG=fresh
   phone_lang() {
     [ "$1" = "$PHONE_LANG" ] && return 0
     local tag=en-US; [ "$1" = ru ] && tag=ru-RU
