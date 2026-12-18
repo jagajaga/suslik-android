@@ -193,6 +193,30 @@ public class DemoWorldTest {
     assertTrue(send(t.log, Circles.DECISIONS, no.op, no.leaves) instanceof String);
   }
 
+  /** Tomas's card: one "When I'm free" row for his four days, each line the day as asked and why. None is without its day. */
+  @Test public void eachReasonSaysWhichDayItIsAbout () throws Exception {
+    assertTrue(DemoCircles.setState("reasons"));
+    AsksFlowTest t = new AsksFlowTest();
+    t.log = log();
+    AskCard c = t.cards().get(0);
+    assertEquals(DemoCircles.REASONS, c.ask());
+    for (String lang : new String[] {"en", "ru"}) {
+      CircleWords w = CircleWords.of(lang);
+      java.util.List<String[]> rows = w.leftOut(c.parts(), false, "Tomas");
+      assertEquals(lang, 1, rows.size());
+      assertEquals(w.intent("availability"), rows.get(0)[0]);
+      String[] lines = rows.get(0)[1].split("\n");
+      assertEquals(lang, 4, lines.length);
+      for (int i = 0; i < lines.length; i++) {
+        Map<String, Object> p = c.parts().get(i), range = Dcbor.map(p.get("range"), "range");
+        assertEquals("the one day asked", range.get("from"), range.get("to"));
+        String day = w.days((String) range.get("from"), (String) range.get("to"));
+        assertNotNull(lines[i], day);
+        assertEquals(day + ": " + w.reason((String) p.get("reason"), "Tomas"), lines[i]);
+      }
+    }
+  }
+
   /** The demo's lost tablet: removed at once with the recovery code, so this phone, still an approver, is asked about it. */
   @Test public void theLostTabletIsTheOneTheCodeRemoved () throws Exception {
     assertTrue(DemoCircles.setState("lost"));

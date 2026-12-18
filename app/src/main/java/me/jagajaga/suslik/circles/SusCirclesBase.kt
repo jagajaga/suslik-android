@@ -307,12 +307,14 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     row(R.id.btn_suslikAsksRisk, R.drawable.baseline_warning_24, Signing.warning(cw, c, person, days), null, SusMemoryRows.RED, negative = true)
   }
 
-  /** Every asked part [c]'s own text leaves out, or [signed] when he signed less of it, and why: what Send signs says it too. */
-  protected fun leftOutRows(c: me.jagajaga.suslik.core.circles.AskCard, signed: SignedAnswers.Answer? = null): List<ListItem> = c.parts().filter { if (signed == null) it["status"] != "draft" else signed.leftOut.contains(it["n"] as? Long) }.map { p ->
-    row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24, cw.intent(p["intent"] as? String ?: "other").orEmpty(),
-      // a hold is the whole card's: its status line says it once
-      if (c.readyCode == "hold" && p["reason"] == "hold") null else cw.reason(p["reason"] as? String ?: "other", personName(c.person())), SusMemoryRows.GREY)
-  }
+  /**
+   * Every asked part [c]'s own text leaves out, or [signed] when he signed less of it, and why: one row for each kind of
+   * question, a line for each of its days ([CircleWords.leftOut]). What Send signs says it too.
+   */
+  protected fun leftOutRows(c: me.jagajaga.suslik.core.circles.AskCard, signed: SignedAnswers.Answer? = null): List<ListItem> =
+    cw.leftOut(c.parts().filter { if (signed == null) it["status"] != "draft" else signed.leftOut.contains(it["n"] as? Long) }, c.readyCode == "hold", personName(c.person())).map { (title, lines) ->
+      row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24, title.orEmpty(), lines, SusMemoryRows.GREY)
+    }
 
   /** A switch row. */
   protected class Toggle(val on: Boolean, val tile: Int, val payload: Any? = null)

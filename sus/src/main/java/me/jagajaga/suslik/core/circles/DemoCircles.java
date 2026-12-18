@@ -957,7 +957,7 @@ public final class DemoCircles {
     int d = 15;
     addCard(REASONS, AS_TOMAS, TOMAS, WORK, "Could we have a call at 09:00 my time on " + dayWords(d) + ", " + dayWords(d + 1) + ", " + dayWords(d + 2) + " or " + dayWords(d + 9) + "?",
       "en", "Pacific/Auckland",
-      l(part(0, "availability", day(d), day(d), "segments", "no_draft", "night"), part(1, "availability", day(d + 1), day(d + 2), "segments", "no_draft", "two_days"),
+      l(part(0, "availability", day(d), day(d), "segments", "no_draft", "night"), part(1, "availability", day(d + 1), day(d + 1), "segments", "no_draft", "two_days"),
         part(2, "availability", day(d + 2), day(d + 2), "segments", "no_draft", "other_day"), part(3, "availability", day(d + 9), day(d + 9), "segments", "no_draft", "away")),
       null, null, true, false, null, System.currentTimeMillis() - 10 * 60000L, false);
     Map<String, JSONObject> rest = new LinkedHashMap<>(cards);
