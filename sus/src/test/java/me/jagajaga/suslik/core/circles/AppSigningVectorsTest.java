@@ -179,6 +179,22 @@ public class AppSigningVectorsTest {
     assertTrue("only " + ok + " ok", ok >= 6);
   }
 
+  /** Every row of "Seen all" has one shape: a name ("Event" for a removed one, whose title is not sent), then what became of it, its day and time. */
+  @Test public void aRemovedEventReadsLikeTheOthers () throws Exception {
+    CircleLog log = world();
+    Map<String, Object> c = null;
+    for (Map<String, Object> one : cases("digest", 62)) if ("Seen all: a new event, a changed one and a removed one".equals(one.get("name"))) c = one;
+    assertNotNull(c);
+    Map<String, Object> q = m(c.get("question"));
+    Map<String, Object> item = DemoCircles.m("by", c.get("from"), "obj", DemoCircles.m("id", "dq_1", "kind", q.get("kind"), "seq", 5L));
+    Digest.Question read = Digest.read(item, q);
+    List<String> shown = new ArrayList<>();
+    for (Signing.Line x : TestLog.signing(log).answer(read, read.answers.get(0)).lines) shown.add(x.title + " | " + x.detail);
+    assertEquals(Arrays.asList("Calendar changes since you last looked: 3 | Seen all", "Dentist | new \u00b7 Tue 12 Jan, 10:00",
+      "Lunch with Kim | changed \u00b7 Tue 12 Jan, all day", "Event | removed from the calendar \u00b7 Wed 13 Jan, 14:00"), shown);
+    assertEquals("Событие", CircleWords.of("ru").said("digest.removed_title"));
+  }
+
   // ------------------------------------------------------------------------------------------ recovery
 
   private static String pins (Map<String, Object> pins, Map<String, Object> c, Chains.State st) {

@@ -154,7 +154,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     // a calendar's own name as the question has it, when its text does not already say it
     val lines = listOf(q.name, if (q.entries.isEmpty()) q.detail else "").filter { it.isNotEmpty() && it !in q.text }.joinToString("\n")
     rows += row(R.id.btn_suslikAsksQuestion, R.drawable.baseline_help_outline_24, q.text, lines.ifEmpty { null }, SusMemoryRows.AMBER)
-    for (e in q.entries) Signing.entryLine(e).let { rows += row(R.id.btn_suslikAsksQuestion, R.drawable.baseline_access_time_24, it.title, it.detail, SusMemoryRows.GREY) }
+    val event = said("digest.removed_title") ?: return rows
+    for (e in q.entries) Signing.entryLine(e, event).let { rows += row(R.id.btn_suslikAsksQuestion, R.drawable.baseline_access_time_24, it.title, it.detail, SusMemoryRows.GREY) }
     if (mayApprove()) rows += chipsRow(R.id.btn_suslikAsksQuestionChips, Chips(q.answers.mapNotNull { a ->
       Signing.answerLabel(a) { key -> w(key) }?.let { SusChipsView.Chip(0, it) to { answerQuestion(q, a, it) } }
     }))

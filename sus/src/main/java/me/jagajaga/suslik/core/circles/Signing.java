@@ -727,10 +727,12 @@ public final class Signing {
     }
   }
 
-  /** A calendar change's row: its title (or, removed, what became of it), then its day and time. */
-  public static Line entryLine (Digest.Entry e) {
-    String when = e.date + ", " + e.time;
-    return e.title.isEmpty() ? new Line(e.label, when) : new Line(e.title, e.label + " \u00b7 " + when);
+  /**
+   * A calendar change's row: its title, then what became of it, its day and time. A removed one comes without its title:
+   * [event] ("Event") stands for it, so it reads like the rows next to it.
+   */
+  public static Line entryLine (Digest.Entry e, String event) {
+    return new Line(e.title.isEmpty() ? event : e.title, e.label + " \u00b7 " + e.date + ", " + e.time);
   }
 
   /** One tap on a digest question's answer: the change the checked question holds, and the lines it showed. */
@@ -739,7 +741,7 @@ public final class Signing {
     String label = answerLabel(a, words);
     if (label == null) throw new Refused(NO_WORDS, a.op);
     List<Line> lines = one(q.name.isEmpty() ? q.text : q.name, label);
-    for (Digest.Entry e : q.entries) lines.add(entryLine(e));
+    for (Digest.Entry e : q.entries) lines.add(entryLine(e, said("digest.removed_title")));
     return new Approved(a.op, Collections.singletonList(Proto.changeLeaf(a.chain, a.op, a.obj, log.version(a.chain, a.obj), a.body)), null, lines);
   }
 

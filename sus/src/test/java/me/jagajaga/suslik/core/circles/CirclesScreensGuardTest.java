@@ -985,6 +985,15 @@ public class CirclesScreensGuardTest {
     assertTrue("never left alone", inbox.contains("if (nm.activeNotifications.none { it.notification.group == ASKS_GROUP && it.id != ASKS_SUMMARY && it.id != gone }) nm.cancel(NOTIFICATION_TAG, ASKS_SUMMARY)"));
   }
 
+  /** A calendar change's row on Asks is the one its answer signs: a removed one under "Event", like the rows next to it. */
+  // feature: asks.digest
+  @Test public void aRemovedEventsRowHasANameLikeItsNeighbours () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt"))).replaceAll("\\s+", " ");
+    String rows = asks.substring(asks.indexOf("private fun questionRows("), asks.indexOf("if (mayApprove()) rows += chipsRow(R.id.btn_suslikAsksQuestionChips"));
+    assertTrue(rows.contains("val event = said(\"digest.removed_title\") ?: return rows for (e in q.entries) Signing.entryLine(e, event).let { rows += row("));
+    for (String lang : new String[] {"en", "ru"}) assertFalse(lang, CircleWords.of(lang).said("digest.removed_title") == null);
+  }
+
   /** A person on hold: the card says so and why in one line, and More releases it by the existing record, whichever way the card says it. */
   // feature: asks.release_hold
   @Test public void aHeldPersonsCardSaysWhyAndOffersTheRelease () throws IOException {
