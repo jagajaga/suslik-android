@@ -720,7 +720,10 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
   lang=en   # the app is English only
   # page-ru (a Russian owner's demo): the phone itself in Russian, so its clock and every system word follow, not only
   # the app's. The system language is read when the framework starts: set it, restart the framework and wait for it.
-  PHONE_LANG=en
+  # A capture run (its own page list) also starts with the framework freshly up: the emulator's SystemUI sometimes lays
+  # the status bar out flush with the left edge, the clock's first digit cut in every shot until the next restart
+  # (2026-12-18, the English shots at 1080 of two runs).
+  PHONE_LANG=en; [ -n "${CAPTURE_PAGES:-}" ] && PHONE_LANG=fresh
   phone_lang() {
     [ "$1" = "$PHONE_LANG" ] && return 0
     local tag=en-US; [ "$1" = ru ] && tag=ru-RU
