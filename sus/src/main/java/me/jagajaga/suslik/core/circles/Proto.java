@@ -684,10 +684,13 @@ public final class Proto {
     return sb.toString();
   }
 
-  /** A typed code back to its 16 bytes; spaces and dashes are ignored, case too. */
+  /**
+   * A typed or pasted code back to its 16 bytes; spaces and dashes are ignored, case too. A paste from a password
+   * manager may bring a line break, a tab, a no-break space or a zero-width one with it: those are spaces too.
+   */
   public static byte[] untypedCode (String code) {
     StringBuilder c = new StringBuilder();
-    for (char ch : code.toUpperCase(java.util.Locale.ROOT).toCharArray()) if (ch != ' ' && ch != '-') c.append(ch);
+    for (char ch : code.toUpperCase(java.util.Locale.ROOT).toCharArray()) if (!isCodeSpace(ch)) c.append(ch);
     if (c.length() != 26) throw new ProtoException("a code is 26 base32 characters");
     BigInteger n = BigInteger.ZERO;
     for (int i = 0; i < 26; i++) {
@@ -697,6 +700,12 @@ public final class Proto {
     }
     if (n.testBit(0) || n.testBit(1)) throw new ProtoException("not a code");
     return fixedLen(n.shiftRight(2), 16);
+  }
+
+  /** What a code may have between its letters, typed or pasted: any space or line break, a dash, an invisible format mark. */
+  static boolean isCodeSpace (char ch) {
+    return Character.isWhitespace(ch) || Character.isSpaceChar(ch) || Character.getType(ch) == Character.FORMAT
+      || Character.getType(ch) == Character.DASH_PUNCTUATION;
   }
 
   static byte[] fixedLen (BigInteger n, int len) {

@@ -70,6 +70,7 @@
   <item name="btn_suslikCirclesApprovers" type="id"/>
   <item name="btn_suslikCirclesCalendars" type="id"/>
   <item name="btn_suslikCirclesCircle" type="id"/>
+  <item name="btn_suslikCirclesCopy" type="id"/>
   <item name="btn_suslikCirclesDelivery" type="id"/>
   <item name="btn_suslikCirclesDigest" type="id"/>
   <item name="btn_suslikCirclesEnrol" type="id"/>

@@ -67,7 +67,9 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     text(line(a, "text"))
     newCode?.let { r ->
       w("recoveryShown")?.let { text(it, true) }
-      addCard(listOf(row(R.id.btn_suslikApproversCode, R.drawable.baseline_vpn_key_24, Proto.groupedCode(r.made.material.typedCode()), w("recoveryTypeBack"), SusMemoryRows.AMBER)))
+      val code = Proto.groupedCode(r.made.material.typedCode())
+      addCard(listOfNotNull(row(R.id.btn_suslikApproversCode, R.drawable.baseline_vpn_key_24, code, w("recoveryTypeBack"), SusMemoryRows.AMBER),
+        copyRow(code, secret = true, said = cw.get("recoveryCopied"))))
       for (d in r.left) w("audit_key.left_out", "device" to deviceName(log, d))?.let { text(it, true) }
       return@buildList
     }
@@ -114,6 +116,7 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     val log = SusCirclesStore.log(context())
     when (v.id) {
       R.id.btn_suslikApproversAdd -> addDevice(v)
+      R.id.btn_suslikCirclesCopy -> copy(v)
       R.id.btn_suslikApproversKey -> (payload(v.tag as? ListItem) as? Chains.Approver)?.takeIf { it.kind == "hardware" && mayApprove() }?.let { ap ->
         val l = log ?: return
         val seen = shown

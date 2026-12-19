@@ -347,6 +347,23 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
 
   protected class QrText(val text: String)
 
+  /**
+   * The Copy row, in the card of a code or number shown to write down, compare or pass on: one row and one action for
+   * all of them ([copy]). [text] goes as it is shown; a [secret] (a recovery code, a device's one-time code) is copied
+   * as sensitive and taken off the clipboard a minute later ([SusCodeClip]); [said] is the toast once it is copied.
+   */
+  protected fun copyRow(text: String, secret: Boolean, said: String? = cw.get("copied")): ListItem? =
+    cw.get("copy")?.let { button(R.id.btn_suslikCirclesCopy, R.drawable.baseline_content_copy_24, it, SusMemoryRows.BLUE, Copied(text, secret, said)) }
+
+  protected class Copied(val text: String, val secret: Boolean, val said: String?)
+
+  /** A tap on [copyRow]'s row: every circles screen that shows one sends its click here. */
+  protected fun copy(v: View) {
+    val c = payload(v.tag as? ListItem) as? Copied ?: return
+    if (!SusCodeClip.copy(context(), c.text, c.secret)) return
+    c.said?.let { UI.showToast(it, Toast.LENGTH_SHORT) }
+  }
+
   override fun createRow(type: Int): View = if (type == ListItem.TYPE_CUSTOM - ROW_QR) android.widget.ImageView(context()).also {
     val side = org.thunderdog.challegram.tool.Screen.dp(240f)
     it.layoutParams = androidx.recyclerview.widget.RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, side + org.thunderdog.challegram.tool.Screen.dp(32f))
