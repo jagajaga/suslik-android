@@ -40,7 +40,7 @@ class SusChipsView(context: Context) : View(context) {
    * primary chip of a row is filled, so a card never offers two.
    * [link]: a quiet second thought drawn as a text link, not a pill (design 07b: "Not right?"): its label alone in the
    * accent green, medium, on no filling, with the same 48 dp target and TalkBack button; a row of links alone starts
-   * at the card's text column ([SusTextBlock.TEXT_COLUMN]), under the text it is about.
+   * its text at [linkColumn] (the card's text column, or its inset in a card with no icon column), under the text it is about.
    */
   data class Chip(val icon: Int, val label: String, val dot: Int? = null, val hint: String? = null, val off: Boolean = false, val primary: Boolean = false,
                   val link: Boolean = false) {
@@ -56,6 +56,14 @@ class SusChipsView(context: Context) : View(context) {
       a11y.invalidateRoot()
     }
   var onChip: ((Int) -> Unit)? = null
+
+  /** Where a row of links alone starts its text (dp): the text it is about's column ([SusTextBlock.TEXT_COLUMN] or [SusTextBlock.CARD_INSET]). */
+  var linkColumn: Float = SusTextBlock.TEXT_COLUMN
+    set(value) {
+      field = value
+      requestLayout()
+      invalidate()
+    }
 
   /** Cells per row of a grid (equal widths), or 0: a row that wraps. */
   var columns: Int = 0
@@ -157,7 +165,7 @@ class SusChipsView(context: Context) : View(context) {
     bounds.clear()
     // links alone: their text at the card's text column, the pressed veil reaching LINK_PAD to its left
     val links = chips.isNotEmpty() && chips.all { it.link }
-    val left = if (links) Screen.dp(SusTextBlock.TEXT_COLUMN - LINK_PAD).toFloat() else Screen.dp(16f).toFloat()
+    val left = if (links) Screen.dp(linkColumn - LINK_PAD).toFloat() else Screen.dp(16f).toFloat()
     var x = left
     var top = Screen.dp(4f).toFloat()
     rows = 1

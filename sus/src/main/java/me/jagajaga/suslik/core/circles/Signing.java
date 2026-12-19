@@ -332,6 +332,17 @@ public final class Signing {
       return this;
     }
 
+    /**
+     * The city a found trip's card named ("You're in Varmond"), for "Not right?": the change signs its country, so the
+     * sheet names both, as the card did and as signed.
+     */
+    public Beside foundTrip (String trip, String city) {
+      if (trip != null && city != null && !city.isEmpty()) foundCities.put(trip, city);
+      return this;
+    }
+
+    private final Map<String, String> foundCities = new HashMap<>();
+
     /** An ask's question, for Undo. */
     public Beside ask (String ask, String question) {
       asks.put(ask, question);
@@ -497,7 +508,9 @@ public final class Signing {
           String place = foundPlace(cw, b.get("country") instanceof String ? (String) b.get("country") : null, null);
           String days = b.get("from") instanceof String && b.get("to") instanceof String ? days((String) b.get("from"), (String) b.get("to")) : null;
           if (place == null || days == null) throw new Refused(NO_LINE, "a found trip whose days and country are not here");
-          return one(place + ", " + days, cw.get("trip.notRight.sign"));
+          // the card named its city: so does the sheet, before the country that is signed
+          String city = beside == null ? null : AskText.line(String.valueOf(beside.foundCities.getOrDefault(String.valueOf(b.get("trip")), "")));
+          return one((city == null || city.isEmpty() ? "" : city + ", ") + place + ", " + days, cw.get("trip.notRight.sign"));
         }
         exact(b, "trip", "sha", "contours", "deleted");
         boolean deleted = Boolean.TRUE.equals(b.get("deleted"));

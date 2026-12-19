@@ -192,7 +192,9 @@ public final class DemoCircles {
    * digest question not the one its signer sealed), empty (no asks),
    * stopped (ready, a confirmed trip, then Stop all release), held (ready, Dana's card with a held draft check),
    * suspended (ready, Tomas suspended: his card held with no body, as desk-core redrafts it), no_approval (ready, Dana's
-   * card not ready until a standard answer to her is approved), parts (ready, and Dana's question in two parts, one of
+   * card not ready until a standard answer to her is approved: Close friends answers availability automatically),
+   * automatic (ready, and Close friends answers availability automatically: Dana's dinner question may go at the next
+   * digest time unless he answers first), parts (ready, and Dana's question in two parts, one of
    * them without a draft: "Send the parts I can answer"), unnamed (ready, with neither his name nor his home time zone
    * signed), hold (ready: Dana is on hold and Tomas over budget, and desk-core had neither question read), days (ready: Dana's answer tells days the day signer warns of, and Tomas' days are not checked yet), unread
    * (ready: nobody could read Dana's question yet), nonames (ready, on a server that takes no contour names yet), failing
@@ -259,10 +261,20 @@ public final class DemoCircles {
           throw new IllegalStateException(e);
         }
         return true;
+      case "automatic":
+        enabled = true;
+        reset("ready");
+        try {
+          sign(l3(Circles.autoSwitch(log(), CLOSE, "availability", true)), null);
+        } catch (Exception e) {
+          throw new IllegalStateException(e);
+        }
+        return true;
       case "no_approval":
         enabled = true;
         reset("ready");
         try {
+          sign(l3(Circles.autoSwitch(log(), CLOSE, "availability", true)), null);
           redraft("ak_DANAAVAIL00000001", card -> card.put("ready_reason", "no_approval"));
         } catch (Exception e) {
           throw new IllegalStateException(e);
@@ -1835,7 +1847,7 @@ public final class DemoCircles {
     // a trip Suslik found itself (suslik#247), until he says it is not right: none in the set-up states
     if (candidateTrip != null && !latest.containsKey(FOUND_TRIP)) {
       out.put(new JSONObject().put("id", FOUND_TRIP).put("sha", JSONObject.NULL).put("state", "candidate").put("from", day(20)).put("to", day(24))
-        .put("country", "PT").put("city", "Varmond").put("line", words().optString("line.trip.found")));
+        .put("country", "PT").put("city", "Varmond").put("sources", new JSONArray().put("calendar")).put("line", words().optString("line.trip.found")));
     }
     return out;
   }

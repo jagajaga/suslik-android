@@ -51,7 +51,9 @@ public class QuestionsWordsTest {
   }
 
   @Test public void theFoundTripAndTheIntroAreDesign07s () {
-    assertEquals("You're in Varmond, 21–27 Dec (from your calendar).", plain(en.said("found.trip", "place", "Varmond", "dates", en.span("2026-12-21", "2026-12-27", "2026-12-19"))));
+    assertEquals("You're in Varmond, 21–27 Dec (from your calendar).", plain(en.said("found.trip.from", "place", "Varmond", "dates", en.span("2026-12-21", "2026-12-27", "2026-12-19"), "from", en.said("found.from.calendar"))));
+    assertEquals("You're in Varmond, 21–27 Dec (from your notes).", plain(en.said("found.trip.from", "place", "Varmond", "dates", en.span("2026-12-21", "2026-12-27", "2026-12-19"), "from", en.said("found.from.notes"))));
+    assertEquals("a trip whose row does not say where it was found says nothing of it", "You're in Varmond, 21–27 Dec.", plain(en.said("found.trip", "place", "Varmond", "dates", en.span("2026-12-21", "2026-12-27", "2026-12-19"))));
     assertEquals("Circles that can learn your whereabouts are told “in Varmond”. The others aren’t told where you are.", en.said("found.told", "place", "Varmond"));
     assertEquals("Suslik wrote an answer to each question. Nothing goes out until you tap Send.", en.said("asks.intro"));
     assertEquals("Suslik wrote this from your calendar", en.said("suggestion.from", "from", en.said("suggestion.from.calendar")));

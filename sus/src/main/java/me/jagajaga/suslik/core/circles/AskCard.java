@@ -155,6 +155,60 @@ public final class AskCard {
     return v.get("obj") instanceof Map && "held".equals(map(v.get("obj")).get("class"));
   }
 
+  /** Ready codes that hold a whole card, not a part (PROTOCOL.md 8.4): the card says why in a reason row. */
+  public static final Set<String> HELD_WHOLE = Proto.set("suspended", "no_approval");
+
+  /**
+   * Whether the card shows what Suslik wrote (its ready suggestion) as its answer. A no_approval card whose template can
+   * go in one tap shows the template instead: one standard answer, a template send with no words of his, is what starts
+   * automatic answers for that person (PROTOCOL.md, `approved`), and his own words never count as one.
+   */
+  public boolean showsSuggestion (long nowMs) {
+    if (suggestion == null || !suggestion.isReady()) return false;
+    return !("no_approval".equals(readyCode) && sendableInOneTap(nowMs));
+  }
+
+  /**
+   * What the card's Send signs, or null when it has no Send: the answer the card shows is the answer signed, never
+   * another. A card that shows a ready suggestion ({@link #showsSuggestion}) sends exactly its text as his own words
+   * (kind owner, draft-checked before it is signed: {@link Send#check} is added then), or nothing while it is held, on
+   * hold or its days are not checked; never the template underneath it. Any other card sends the template it shows
+   * ({@link #sendableInOneTap}).
+   */
+  public Send cardSend (long nowMs) {
+    if (showsSuggestion(nowMs)) {
+      if (!ok() || !open() || !daysChecked(nowMs) || HELD_WHOLE.contains(readyCode) || "hold".equals(readyCode)) return null;
+      Send s = new Send();
+      s.kind = "owner";
+      s.ownerText = suggestion.text;
+      return s;
+    }
+    return sendableInOneTap(nowMs) ? new Send() : null;
+  }
+
+  /** What Edit's field starts with: the answer the card shows (what Suslik wrote, else the template's text), never an empty field while there is one. */
+  public String editStart (long nowMs) {
+    if (showsSuggestion(nowMs)) return suggestion.text;
+    return hasBody() ? bodyText() : "";
+  }
+
+  /**
+   * Whether this card may still go out automatically (phase 3) unless he answers first: open with a template body, not
+   * held, on hold or waiting for its first standard answer (no_approval), every part a template intent whose automatic
+   * answers its circle switched on ([log]'s autoOn). It goes with the template's text, whatever the card shows. "May":
+   * the sender checks more (the flag, the precision, a confirmed device), so a card that can not go is never said safe.
+   */
+  public boolean mayGoAutomatically (CircleLog log) {
+    if (log == null || !ok() || !open() || !hasBody() || HELD_WHOLE.contains(readyCode) || "hold".equals(readyCode) || held()) return false;
+    String circle = log.circleOf(person());
+    if (circle == null || parts().isEmpty()) return false;
+    for (Map<String, Object> p : parts()) {
+      String intent = str(p, "intent");
+      if (intent == null || !DAY_INTENTS.contains(intent) || !log.autoOn(circle, intent)) return false;
+    }
+    return true;
+  }
+
   /** The Send chip: an open, verified card whose body answers every part, its days checked, and not held (nor its asker suspended). */
   public boolean sendableInOneTap (long nowMs) {
     if (!ok() || !open() || !hasBody() || held() || "suspended".equals(readyCode) || !daysChecked(nowMs)) return false;

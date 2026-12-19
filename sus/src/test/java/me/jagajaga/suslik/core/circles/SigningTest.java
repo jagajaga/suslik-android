@@ -252,6 +252,10 @@ public class SigningTest {
     assertEquals(DemoCircles.m("trip", tf, "sha", null, "contours", Collections.emptyList(), "deleted", true, "from", "2027-03-04", "to", "2027-03-09", "country", "PT"), leaf.get("body"));
     assertEquals(Collections.singletonList("Portugal, 4 Mar 2027 – 9 Mar 2027: Not right: no one is told about this trip"),
       texts(s.change(leaf)).stream().map(t -> t.replace('\u00a0', ' ')).collect(java.util.stream.Collectors.toList()));
+    // the card named its city: the sheet names it too, before the country that is signed (review of #65)
+    assertEquals(Collections.singletonList("Varmond, Portugal, 4 Mar 2027 – 9 Mar 2027: Not right: no one is told about this trip"),
+      texts(s.change("trip.confirm", Collections.singletonList(leaf), null, new Signing.Beside().foundTrip(tf, "Varmond"))).stream()
+        .map(t -> t.replace('\u00a0', ' ')).collect(java.util.stream.Collectors.toList()));
     for (String[] bad : new String[][] {{"tr_1", "2027-03-04", "2027-03-09", "PT"}, {tf, "2027-03-09", "2027-03-04", "PT"}, {tf, "4 Mar", "2027-03-09", "PT"}, {tf, "2027-03-04", "2027-03-09", "Portugal"}}) {
       try {
         Circles.notRight(log, bad[0], bad[1], bad[2], bad[3]);

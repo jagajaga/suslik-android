@@ -338,12 +338,13 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
    * and private-use characters stripped and its lines capped, so nobody else's text can pose as the app's; a machine
    * translation sits under it, labelled as such. Text, not a row: nothing about it is tappable.
    */
-  protected fun foreign(id: Int, asker: String, text: String, translation: String?, payload: Any? = null): ListItem {
+  protected fun foreign(id: Int, asker: String, text: String, translation: String?, payload: Any? = null, asked: Boolean = false): ListItem {
     val shown = me.jagajaga.suslik.core.circles.AskText.foreign(text)
     // a translation is never shown unlabelled: without the word it stays out
     val lines = translation?.let { t -> w("label.machineTranslation")?.let { it + ": " + me.jagajaga.suslik.core.circles.AskText.foreign(t) } }
-    // whose words they are ("Dana asks", design 07: the first name), and the quote mark beside them: never the app speaking
-    return textBlock(id, said("card.asks", "person" to firstName(asker)), shown, lines, payload = payload, quoted = true)
+    // whose words they are ("Dana asks", design 07: the first name; "Ana asked" on a card he declined, 07b), and the
+    // quote mark beside them: never the app speaking
+    return textBlock(id, said(if (asked) "card.asked" else "card.asks", "person" to firstName(asker)), shown, lines, payload = payload, quoted = true)
   }
 
   // ---------------------------------------------------------------- what the drafter wrote (suslik#245)
@@ -404,13 +405,17 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     return place to days
   }
 
-  /** "Not right?": his word on a found trip's days, so no circle is told of it ([Save.notRight]). */
+  /** Where a found trip was found, only as its row's `sources` say ([Circles.foundTripSource]); null when it does not say. */
+  protected fun foundTripSource(t: JSONObject): String? =
+    Circles.foundTripSource(t.optJSONArray("sources")?.let { a -> (0 until a.length()).map { a.optString(it) } })
+
+  /** "Not right?": his word on a found trip's days, so no circle is told of it ([Save.notRight]); the sheet names the city the card did. */
   protected fun notRight(t: JSONObject) {
     val log = SusCirclesStore.log(context()) ?: return
     val s = try { Save.notRight(log, t.optString("id"), t.optString("from"), t.optString("to"), t.optString("country")) } catch (e: RuntimeException) {
       return SusCirclesStore.sayRefused(context(), e)
     }
-    save(said("found.notRight").orEmpty(), s)
+    save(said("found.notRight").orEmpty(), s, beside = Signing.Beside().foundTrip(t.optString("id"), t.optString("city").takeIf { !t.isNull("city") }))
   }
 
   /**
@@ -421,14 +426,15 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
    */
   protected fun textBlock(id: Int, label: String?, text: String, note: String? = null, labelTone: SusTextBlock.Tone = SusTextBlock.Tone.PLAIN,
                           noteTone: SusTextBlock.Tone = SusTextBlock.Tone.PLAIN, step: SusTextBlock.Step? = null, number: Int = 0, payload: Any? = null,
-                          quoted: Boolean = false): ListItem =
-    ListItem(ROW_TEXT, id).setData(Text(SusTextBlock.Block(label, text, note, labelTone, noteTone, step, number, quoted), payload))
+                          quoted: Boolean = false, wide: Boolean = false): ListItem =
+    ListItem(ROW_TEXT, id).setData(Text(SusTextBlock.Block(label, text, note, labelTone, noteTone, step, number, quoted, wide), payload))
 
   protected class Text(val block: SusTextBlock.Block, val payload: Any?)
 
   // ---------------------------------------------------------------- the chips under a card
 
-  protected class Chips(val chips: List<Pair<SusChipsView.Chip, () -> Unit>>)
+  /** [wide]: the chips of a card with no icon column, whose links start at its inset as its text does ([SusTextBlock.Block.wide]). */
+  protected class Chips(val chips: List<Pair<SusChipsView.Chip, () -> Unit>>, val wide: Boolean = false)
 
   protected fun chipsRow(id: Int, chips: Chips): ListItem = ListItem(ROW_CHIPS, id).setData(chips)
 
@@ -492,6 +498,7 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     val v = view as? SusChipsView ?: return
     val c = item.data as? Chips ?: return
     v.chips = c.chips.map { it.first }
+    v.linkColumn = if (c.wide) SusTextBlock.CARD_INSET else SusTextBlock.TEXT_COLUMN
     v.marked = emptySet()
     v.onChip = { i -> c.chips.getOrNull(i)?.second?.invoke() }
   }
