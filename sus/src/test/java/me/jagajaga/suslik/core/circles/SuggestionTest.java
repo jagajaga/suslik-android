@@ -166,6 +166,32 @@ public class SuggestionTest {
     assertEquals(Arrays.asList("travel", "calendar"), c.suggestion().missing);
   }
 
+  /** A calendar part at a free/busy precision is "your calendar, as free/busy" (design 07); at segments, "your calendar". */
+  @Test public void aFreeBusyCalendarIsSaidAsOne () throws Exception {
+    JSONObject dana = item("ak_DANAAVAIL00000001");
+    for (String precision : new String[] {"free_busy_day", "free_busy_travel_day", "segments"}) {
+      Map<String, Object> card = obj(dana);
+      List<Object> ps = new java.util.ArrayList<>();
+      for (Object p : Dcbor.list(card.get("parts"), "parts")) {
+        Map<String, Object> m = new LinkedHashMap<>(Dcbor.map(p, "part"));
+        m.put("precision", precision);
+        ps.add(m);
+      }
+      card.put("parts", ps);
+      card.put("suggestion", draft(dana, "desk-llm-proxy"));
+      JSONObject item = new JSONObject(dana.toString()).put("card", Dcbor.toJson(DemoCircles.signedObj("desk-core", "card", card))).put("card_sha256", Proto.dhash(card));
+      AskCard c = verify(item);
+      assertTrue(c.failure + " " + c.failureDetail, c.ok());
+      assertEquals(precision, precision.startsWith("free_busy") ? "free_busy" : "calendar", c.suggestionFrom().get(0)[0]);
+    }
+    for (String lang : new String[] {"en", "ru"}) {
+      CircleWords w = CircleWords.of(lang);
+      for (String k : new String[] {"calendar", "free_busy", "travel", "own_parts"}) assertNotNull(lang + " " + k, w.said("suggestion.from." + k));
+    }
+    assertEquals("Suslik wrote this from your calendar, as free/busy",
+      CircleWords.of("en").said("suggestion.from", "from", CircleWords.of("en").said("suggestion.from.free_busy")));
+  }
+
   @Test public void whereItCameFromIsThePartsWhoseRowsItTells () throws Exception {
     DemoCircles.setState("parts");
     log = new CircleLog(DemoCircles.fingerprint());

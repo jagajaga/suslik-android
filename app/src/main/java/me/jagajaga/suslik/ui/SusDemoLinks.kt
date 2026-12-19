@@ -32,6 +32,16 @@ object SusDemoLinks {
   /** Which circles demo page is open: a page's delayed steps run only while it is the newest. */
   private var circlesGen = 0
 
+  /**
+   * The Questions tab as the side menu opens it (design 07: the tab is the cards, never a page of its own): the Circles
+   * hub on Questions as a section; its page, for the captures to scroll.
+   */
+  private fun questionsTab(activity: MainActivity, tdlib: org.thunderdog.challegram.telegram.Tdlib): me.jagajaga.suslik.circles.SusAsksController? {
+    val page = me.jagajaga.suslik.circles.SusCirclesHubController.page(activity, tdlib, me.jagajaga.suslik.circles.SusCirclesHubController.Tab.QUESTIONS)
+    me.jagajaga.suslik.ui.SusDrawer.openSection(activity, page)
+    return (page as? me.jagajaga.suslik.circles.SusCirclesHubController)?.questionsPage()
+  }
+
   private fun demoLocale(ru: Boolean) {
     val phone = phoneLocale ?: java.util.Locale.getDefault().also { phoneLocale = it }
     java.util.Locale.setDefault(if (ru) java.util.Locale("ru", "RU") else phone)
@@ -113,7 +123,7 @@ object SusDemoLinks {
       me.jagajaga.suslik.circles.SusCirclesStore.demoReset(activity)
       val dana = "pe_dana2kir"
       val c: org.thunderdog.challegram.navigation.ViewController<*> = when (val screen = page.removePrefix("demo-circles-open-").substringBefore("-in-")) {
-        "asks" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib)
+        "asks" -> questionsTab(activity, tdlib) ?: return false
         // Circles as the side menu opens it (a top-level section, the menu button): on Questions, or on its Circles tab
         "hub", "hubCircles" -> {
           me.jagajaga.suslik.circles.SusCirclesHubController.open(activity,
@@ -132,7 +142,7 @@ object SusDemoLinks {
           org.thunderdog.challegram.tool.UI.post({ if (!c.isDestroyed && gen == circlesGen) c.members() }, 2500)
         }
         // a change that fails three times: it says so, and what can be done
-        "stuck" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib).also {
+        "stuck" -> (questionsTab(activity, tdlib) ?: return false).also {
           me.jagajaga.suslik.core.circles.DemoCircles.setState("failing")
           val box = me.jagajaga.suslik.circles.SusCirclesStore.outbox(activity)
           box?.add(me.jagajaga.suslik.core.circles.Circles.Write("POST", me.jagajaga.suslik.core.circles.Circles.CHANGES, "{}", "quiet", "Quiet hours: 22:00–07:00"))
@@ -205,7 +215,7 @@ object SusDemoLinks {
         // Settings ▸ Devices: every signed-in device with when it was added and last seen
         "devices" -> me.jagajaga.suslik.settings.SusDevicesController(activity, tdlib)
         // Asks scrolled to its first card (the "reasons" state's: Tomas' four days the day signer found none for)
-        "firstCard" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib).also { c ->
+        "firstCard" -> (questionsTab(activity, tdlib) ?: return false).also { c ->
           var tries = 0
           fun scroll() {
             if (c.isDestroyed || gen != circlesGen) return
@@ -216,7 +226,7 @@ object SusDemoLinks {
         // Dana's dinner question declined just now (suslik#250): quiet, kept a while for "Tell Dana no", at the top
         "declined" -> {
           me.jagajaga.suslik.core.circles.DemoCircles.answer("POST", me.jagajaga.suslik.core.circles.Circles.DISMISS, "{\"asks\":[\"ak_DANAAVAIL00000001\"]}")
-          me.jagajaga.suslik.circles.SusAsksController(activity, tdlib).also { c ->
+          (questionsTab(activity, tdlib) ?: return false).also { c ->
             var tries = 0
             fun scroll() {
               if (c.isDestroyed || gen != circlesGen) return
@@ -226,7 +236,7 @@ object SusDemoLinks {
           }
         }
         // a card held with its person, its More open: Release hold first
-        "heldMore" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib).also { c ->
+        "heldMore" -> (questionsTab(activity, tdlib) ?: return false).also { c ->
           var tries = 0
           fun open() {
             if (c.isDestroyed || gen != circlesGen) return
@@ -235,7 +245,7 @@ object SusDemoLinks {
           org.thunderdog.challegram.tool.UI.post({ open() }, 1000)
         }
         // "Send the parts I can answer" tapped on the first card that has it: the sheet with what it sends and leaves out
-        "partsSheet" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib).also { c ->
+        "partsSheet" -> (questionsTab(activity, tdlib) ?: return false).also { c ->
           var tries = 0
           fun open() {
             if (c.isDestroyed || gen != circlesGen) return
@@ -286,7 +296,8 @@ object SusDemoLinks {
         }
         else -> return false
       }
-      activity.navigation().navigateTo(c)
+      // the Questions tab is opened as the side menu opens it, in the hub (questionsTab): never pushed on its own
+      if (c !is me.jagajaga.suslik.circles.SusAsksController) activity.navigation().navigateTo(c)
       return true
     }
     // demo-circles-show-<state>: that state, then its screen (enrol: setting circles up; stopped: Settings ▸ Circles;
@@ -301,11 +312,11 @@ object SusDemoLinks {
       // the new state's log is read and verified first: a page opened before it would show the old world for the
       // seconds the slow emulator takes (Settings without Stop all release in the stopped capture)
       me.jagajaga.suslik.circles.SusCirclesStore.refresh(activity, tdlib) {
-        activity.navigation().navigateTo(when {
-          state.startsWith("enrol") && !settings -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
-          state == "stopped" || settings -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
-          else -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib)
-        })
+        when {
+          state.startsWith("enrol") && !settings -> activity.navigation().navigateTo(me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib))
+          state == "stopped" || settings -> activity.navigation().navigateTo(me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib))
+          else -> { questionsTab(activity, tdlib) }
+        }
       }
       return true
     }

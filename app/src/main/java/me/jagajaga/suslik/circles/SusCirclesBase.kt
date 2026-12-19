@@ -76,6 +76,12 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     return Circles.filled(me.jagajaga.suslik.core.circles.Plural.word(answer?.optJSONObject("words"), key, n.toLong()), *fill(args))
   }
 
+  /** A person's first name, as a card speaks of them ("Dana asks", "Tell Dana no"): [personName]'s first word. */
+  protected fun firstName(name: String): String = me.jagajaga.suslik.core.circles.CircleWords.firstName(name)
+
+  /** When something came, as a card's head says it: "12 min ago" (design 07). */
+  protected fun ago(ms: Long): String? = cw.ago(ms, System.currentTimeMillis())
+
   /** A name from the verified log, else the app-local "Unverified". */
   protected fun personName(id: String?): String = id?.let { SusCirclesStore.log(context())?.personName(it) } ?: cw.get("card.unverified_name").orEmpty()
 
@@ -336,22 +342,25 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     val shown = me.jagajaga.suslik.core.circles.AskText.foreign(text)
     // a translation is never shown unlabelled: without the word it stays out
     val lines = translation?.let { t -> w("label.machineTranslation")?.let { it + ": " + me.jagajaga.suslik.core.circles.AskText.foreign(t) } }
-    // whose words they are ("Dana asks", design 07), and the quote mark beside them: never the app speaking
-    return textBlock(id, said("card.asks", "person" to asker), shown, lines, payload = payload, quoted = true)
+    // whose words they are ("Dana asks", design 07: the first name), and the quote mark beside them: never the app speaking
+    return textBlock(id, said("card.asks", "person" to firstName(asker)), shown, lines, payload = payload, quoted = true)
   }
 
   // ---------------------------------------------------------------- what the drafter wrote (suslik#245)
 
   /**
-   * Where a suggestion's facts come from, in desk-core's words: "Suggested by Suslik from: Calendar Thu 24 Dec", each
-   * data part with its days ([AskCard.suggestionFrom]), or "Suggested by Suslik" when it tells none.
+   * Where a suggestion's facts come from, in desk-core's words (design 07): "Suslik wrote this from your calendar",
+   * "…from your whereabouts", "…from your calendar, as free/busy", two joined by suggestion.from.and
+   * ([AskCard.suggestionFrom]), or "Suslik wrote this" when it tells none.
    */
   protected fun suggestionFrom(c: me.jagajaga.suslik.core.circles.AskCard): String? {
     val from = suggestionSources(c)
-    return if (from.isEmpty()) said("suggestion.from.nothing") else said("suggestion.from", "from" to from.joinToString(", "))
+    if (from.isEmpty()) return said("suggestion.from.nothing")
+    val joined = from.reduceRight { a, b -> said("suggestion.from.and", "a" to a, "b" to b) ?: a }
+    return said("suggestion.from", "from" to joined)
   }
 
-  /** Each data part a suggestion tells, with its days ("Calendar Thu 24 Dec", "your own words"). */
+  /** Each data part a suggestion tells ("your calendar", "your whereabouts", "your own words"). */
   protected fun suggestionSources(c: me.jagajaga.suslik.core.circles.AskCard): List<String> = c.suggestionFrom().mapNotNull { p ->
     val days = if (p[1] != null) cw.days(p[1], p[2]) else null
     said("suggestion.from." + p[0], "dates" to days.orEmpty())?.trim()
@@ -388,10 +397,10 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   /** A trip the settings answer lists that Suslik found itself (`tf_`, no content of his): only ever said not right. */
   protected fun isFoundTrip(t: JSONObject): Boolean = Circles.foundTrip(t.optString("id")) && t.isNull("sha")
 
-  /** Where and when a found trip is, as he reads it ("Varmond", "Sun 10 Jan – Thu 14 Jan"); null when it does not say. */
+  /** Where and when a found trip is, as he reads it ("Varmond", "21–27 Dec": the app's short days); null when it does not say. */
   protected fun foundTripPlace(t: JSONObject): Pair<String, String>? {
     val place = Signing.foundPlace(cw, t.optString("country"), t.optString("city").takeIf { !t.isNull("city") }) ?: return null
-    val days = Signing.days(t.optString("from"), t.optString("to")) ?: return null
+    val days = cw.span(t.optString("from"), t.optString("to"), SusCirclesStore.today()) ?: return null
     return place to days
   }
 

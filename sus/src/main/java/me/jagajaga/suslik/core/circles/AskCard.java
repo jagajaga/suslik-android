@@ -637,9 +637,9 @@ public final class AskCard {
 
   /**
    * Where a ready suggestion's facts come from, by the card's parts whose rows it tells (its `used`): one entry per
-   * data part, in the order of the parts, each [part (calendar, travel, own_parts), from, to] with the days the parts
+   * data part, in the order of the parts, each [part (calendar, free_busy, travel, own_parts), from, to] with the days the parts
    * cover (null for own words, or a part without days). A desk that lists no rows on its parts names the drafted
-   * ones. Empty when it tells none: "Suggested by Suslik".
+   * ones. Empty when it tells none: "Suslik wrote this".
    */
   public List<String[]> suggestionFrom () {
     List<String[]> out = new ArrayList<>();
@@ -656,7 +656,10 @@ public final class AskCard {
         tells = "draft".equals(p.get("status"));
       }
       String intent = str(p, "intent");
-      String part = "whereabouts".equals(intent) ? "travel" : DAY_INTENTS.contains(intent) ? "calendar" : QUOTE_INTENTS.contains(intent) ? "own_parts" : null;
+      // a calendar part at a free/busy precision tells only free or busy: said so ("your calendar, as free/busy")
+      String precision = p.get("precision") instanceof String ? (String) p.get("precision") : "";
+      String part = "whereabouts".equals(intent) ? "travel" : DAY_INTENTS.contains(intent) ? (precision.startsWith("free_busy") ? "free_busy" : "calendar")
+        : QUOTE_INTENTS.contains(intent) ? "own_parts" : null;
       if (!tells || part == null) continue;
       Map<String, Object> r = map(p.get("range"));
       String from = r.isEmpty() || "own_parts".equals(part) ? null : str(r, "from"), to = from == null ? null : str(r, "to");

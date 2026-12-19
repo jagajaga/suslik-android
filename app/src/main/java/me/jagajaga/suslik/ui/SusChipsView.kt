@@ -38,15 +38,19 @@ class SusChipsView(context: Context) : View(context) {
    * [primary]: the card's one next step (design rule R5: Send, Confirm, Yes), filled with the theme's own green (the
    * colour an on switch fills its track with) and its label and icon in the colour that reads on it; only the first
    * primary chip of a row is filled, so a card never offers two.
+   * [link]: a quiet second thought drawn as a text link, not a pill (design 07b: "Not right?"): its label alone in the
+   * accent green, medium, on no filling, with the same 48 dp target and TalkBack button; a row of links alone starts
+   * at the card's text column ([SusTextBlock.TEXT_COLUMN]), under the text it is about.
    */
-  data class Chip(val icon: Int, val label: String, val dot: Int? = null, val hint: String? = null, val off: Boolean = false, val primary: Boolean = false) {
-    val hasIcon: Boolean get() = icon != 0 || dot != null
+  data class Chip(val icon: Int, val label: String, val dot: Int? = null, val hint: String? = null, val off: Boolean = false, val primary: Boolean = false,
+                  val link: Boolean = false) {
+    val hasIcon: Boolean get() = !link && (icon != 0 || dot != null)
   }
 
   var chips: List<Chip> = emptyList()
     set(value) {
       field = value
-      icons = value.map { if (it.icon != 0) Drawables.get(resources, it.icon) else null }
+      icons = value.map { if (it.icon != 0 && !it.link) Drawables.get(resources, it.icon) else null }
       requestLayout()
       invalidate()
       a11y.invalidateRoot()
@@ -137,6 +141,9 @@ class SusChipsView(context: Context) : View(context) {
 
   private fun textPaint() = Paints.getRegularTextPaint(textSp, Theme.getColor(ColorId.text))
 
+  /** A link's label: medium, in the accent green the cards' "Suslik wrote this" label has ([SusTextBlock.Tone.GOOD]). */
+  private fun linkPaint() = Paints.getMediumTextPaint(textSp, Theme.getColor(ColorId.textNeutral), false)
+
   /** Rows the chips took at the last layout: icon chips that do not fit go on to the next row, not cut to a stub. */
   private var rows = 1
 
@@ -148,14 +155,16 @@ class SusChipsView(context: Context) : View(context) {
 
   private fun layoutChips(width: Int = measuredWidth) {
     bounds.clear()
-    val left = Screen.dp(16f).toFloat()
+    // links alone: their text at the card's text column, the pressed veil reaching LINK_PAD to its left
+    val links = chips.isNotEmpty() && chips.all { it.link }
+    val left = if (links) Screen.dp(SusTextBlock.TEXT_COLUMN - LINK_PAD).toFloat() else Screen.dp(16f).toFloat()
     var x = left
     var top = Screen.dp(4f).toFloat()
     rows = 1
     val maxRight = width - Screen.dp(16f).toFloat()
     // Text-only chips (a filter row) narrow their padding before anything is cut: "Audio" fits at 720 px.
     val gap = Screen.dp(GAP)
-    val textOnly = chips.isNotEmpty() && chips.all { !it.hasIcon }
+    val textOnly = chips.isNotEmpty() && chips.all { !it.hasIcon && !it.link }
     var pad = Screen.dp(14f).toFloat()
     if (textOnly) {
       textSp = 15f
@@ -189,7 +198,8 @@ class SusChipsView(context: Context) : View(context) {
       return
     }
     for (c in chips) {
-      val w = (if (c.hasIcon) Screen.dp(12f + 18f + 8f + 14f).toFloat() else 2 * pad) + textPaint().measureText(c.label)
+      val w = if (c.link) 2 * Screen.dp(LINK_PAD) + linkPaint().measureText(c.label)
+        else (if (c.hasIcon) Screen.dp(12f + 18f + 8f + 14f).toFloat() else 2 * pad) + textPaint().measureText(c.label)
       if (!textOnly && x > left && x + w > maxRight) {
         // Search filters at 720 px: the third chip was its × alone at the edge (visual QA 2026-11-16, qa-search-11).
         x = left
@@ -225,6 +235,16 @@ class SusChipsView(context: Context) : View(context) {
       // a chosen chip is the accent; the primary one the theme's green, each with its own readable content
       val accent = Theme.getColor(if (primary) ColorId.togglerActiveBackground else ColorId.iconActive)
       val layer = if (chip.off) c.saveLayerAlpha(r, 102) else -1
+      if (chip.link) {
+        // a text link: no pill, only the press shows one
+        if (i == pressed) c.drawRoundRect(r, radius, radius, Paints.fillingPaint(fill))
+        val paint = linkPaint()
+        val label = TextUtils.ellipsize(chip.label, paint, r.width() - 2 * Screen.dp(LINK_PAD), TextUtils.TruncateAt.END).toString()
+        val fm = paint.fontMetrics
+        c.drawText(label, r.left + Screen.dp(LINK_PAD), r.centerY() - (fm.ascent + fm.descent) / 2f, paint)
+        if (layer >= 0) c.restoreToCount(layer)
+        return@forEachIndexed
+      }
       c.drawRoundRect(r, radius, radius, Paints.fillingPaint(if (on) accent else fill))
       // pressed: a filled chip takes a veil of its content's colour (its fill drawn twice would not change)
       if (i == pressed) c.drawRoundRect(r, radius, radius, Paints.fillingPaint(if (on) androidx.core.graphics.ColorUtils.setAlphaComponent(onAccent(accent), 41) else fill))
@@ -306,6 +326,8 @@ class SusChipsView(context: Context) : View(context) {
     /** A grid cell's icon inset and right padding (dp). */
     private const val ICON_LEFT_GRID = 10f
     private const val RIGHT_GRID = 8f
+    /** A link's room beside its text, for the pressed veil (dp). */
+    private const val LINK_PAD = 8f
     /** Between two rows: a whole touch target from one row to the next (48 dp each, not 42). */
     private const val ROW_GAP = me.jagajaga.suslik.core.ChipTargets.ROW_GAP
   }

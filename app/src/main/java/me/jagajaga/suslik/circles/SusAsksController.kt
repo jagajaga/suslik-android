@@ -10,7 +10,6 @@ import me.jagajaga.suslik.core.When
 import me.jagajaga.suslik.core.circles.AskCard
 import me.jagajaga.suslik.core.circles.Canonical
 import me.jagajaga.suslik.core.circles.Circles
-import me.jagajaga.suslik.core.circles.Digest
 import me.jagajaga.suslik.core.circles.DigestGroups
 import me.jagajaga.suslik.core.circles.OwnTexts
 import me.jagajaga.suslik.core.circles.Readers
@@ -40,12 +39,20 @@ internal object SusAsksCards {
 private val HELD_WHOLE = setOf("suspended", "no_approval")
 
 /**
+ * Digest groups ([DigestGroups]) whose ready line a card with an answer Suslik wrote leaves out: "ready" (the template's
+ * own) and "needs_answer" ("Write the answer yourself, or say no"), which only a card with no answer may say.
+ */
+private val WRITTEN_SAYS_NOTHING = setOf("ready", "needs_answer")
+
+/**
  * Asks (docs/CIRCLES.md §8.1, §8.3–§8.5, §15.1; design 07, 07b): the Questions tab of the Circles hub
  * ([SusCirclesHubController]); push kind `asks` and suslik://asks open the hub on it.
- * On top, what Suslik worked out (a trip it found, with "Not right?"), then the digest: "Send N ready" (a sheet listing
- * every ready text and its recipient, above one Send and one biometric), its counts, and the questions it carries sealed
- * (the kinds desk-core builds), opened with this device's audit key.
- * Below, one card per ask, each verified before it is shown ([AskCard]): the person and circle from the verified log
+ * The tab is the cards (design 07): on top one line, "Suslik wrote an answer to each question. Nothing goes out until
+ * you tap Send." (while every question has one), and what Suslik worked out (a trip it found, who is told, and "Not
+ * right?"). There is no digest block here: no counts, no "Send N ready", and none of the digest's calendar questions
+ * (the day signer's "Is this your calendar?" and "Calendar changes since you last looked"); only today's automatic
+ * answers, opened from its sealed summary, stand in a card under the questions.
+ * Then one card per ask, each verified before it is shown ([AskCard]): the person and circle from the verified log
  * (their row opens their page), "Dana asks" over the question in the fixed "someone else's words" component (with a
  * machine translation inside it, labelled), then the answer Suslik wrote, verified as the drafter signed it for this
  * very ask, under where it came from (suslik#245), or the template's body and why there is none; the parts it leaves
@@ -64,8 +71,6 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   private var settings: JSONObject? = null
   /** Asks whose Send is being checked by draft-check now: their chips wait. */
   private val checking = HashSet<String>()
-  /** The digest's questions that checked out, and how many did not. */
-  private var opened: Digest.Opened? = null
 
   /** The app's own name (the Circles hub's Questions tab), never the server's. */
   override fun getName(): CharSequence = SusCirclesHubController.questions().orEmpty()
@@ -77,8 +82,10 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     val a = answer ?: return@buildList
     a.optJSONObject("banner")?.let { text(line(it, "text"), it.optString("tone") == "warning") }
     unset()
+    // design 07: one line on what this tab is, while every question on it has an answer Suslik wrote
+    val open = cards.filter { it.ok() && it.open() && !it.wasDeclined() && !it.waitsForLog(SusCirclesStore.logFailure != null) }
+    if (open.isNotEmpty() && open.all { it.suggestion()?.isReady() == true }) text(said("asks.intro"))
     found()
-    digest?.let { d -> digestCard(d) }
     val declined = SusAsksCards.declined.values.filter { d -> cards.none { it.ask() == d.ask() } }
     if (cards.isEmpty() && declined.isEmpty()) text(line(a, "empty"))
     // cards not checked yet (the log still loading) say so once, with none of their words; only a real refusal says failed
@@ -104,6 +111,9 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
         row(R.id.btn_suslikAsksCollapsed, R.drawable.baseline_group_24, line(o, "line", "person" to personName(o.optString("person"))).orEmpty(), null, SusMemoryRows.AMBER, o)
       })
     }
+    // phase 3: what went out automatically today and what fell back to him, opened from the digest's sealed parts
+    // (§6), a card of its own under the questions; nothing else of the digest is on this tab (design 07)
+    digest?.optJSONObject("summary")?.let { s -> summaryRows(s).takeIf { it.isNotEmpty() }?.let { add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL)); addCard(it) } }
   }
 
   /** His name or his home time zone is not signed: nothing is drafted until it is, so each is said here with the page that asks for it. */
@@ -117,8 +127,10 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   }
 
   /**
-   * What Suslik worked out, as information (design 07b): each trip it found in his calendar and notes, where and when,
-   * the server's line under it, and "Not right?", his word on those days. It never asks "Is this a trip?".
+   * What Suslik worked out, as information (design 07b): each trip it found in his calendar, where and when in the
+   * app's short days ("You're in Varmond, 21–27 Dec (from your calendar)."), who is told of it, and "Not right?", a text
+   * link: his word on those days. It never asks "Is this a trip?". A trip held back (told to no one) says so in the
+   * server's own line instead of who is told.
    */
   private fun MutableList<ListItem>.found() {
     val trips = settings?.optJSONArray("trips") ?: return
@@ -126,80 +138,15 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
       if (!isFoundTrip(t)) continue
       val (place, days) = foundTripPlace(t) ?: continue
       val text = said("found.trip", "place" to place, "dates" to days) ?: continue
-      val rows = arrayListOf(textBlock(R.id.btn_suslikAsksFound, said("found.title"), text, line(t, "line"), payload = t))
-      if (mayApprove()) said("found.notRight")?.let { rows += chipsRow(R.id.btn_suslikAsksFoundChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_close_24, it) to { notRight(t) }))) }
+      val told = if (t.optString("state") == "held") line(t, "line") else said("found.told", "place" to place)
+      val rows = arrayListOf(textBlock(R.id.btn_suslikAsksFound, said("found.title"), text, told, payload = t))
+      if (mayApprove()) said("found.notRight")?.let { rows += chipsRow(R.id.btn_suslikAsksFoundChips, Chips(listOf(SusChipsView.Chip(0, it, link = true) to { notRight(t) }))) }
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(rows)
     }
   }
 
-  /** How many wait for him ("3 waiting for you"), none yet, or all answered: the side menu's badge, counted the same way. */
-  private fun asksLine(): String? {
-    val a = answer ?: return null
-    return SusCirclesStore.keepAsksWaiting(context(), a, cards).line(answer?.optJSONObject("words"))
-  }
-
-  /**
-   * The digest's lines, with its grouped ones (no_draft, review, held) counted from the cards this page verified, by
-   * desk-core's own table ([DigestGroups]), so they agree with the cards below them and follow a send or a lift at
-   * once. The digest's own lines stay as it words them; so do all of them while the page holds only some of the asks
-   * (a collapsed peer, a next page), since the rest are counted where they are.
-   */
-  private fun digestLines(d: JSONObject): List<String> {
-    val a = answer
-    val whole = a != null && (a.optJSONArray("collapsed")?.length() ?: 0) == 0 && (a.isNull("cursor") || a.optString("cursor").isEmpty())
-    val lines = d.optJSONArray("lines")
-    val out = ArrayList<String>()
-    if (lines != null) for (i in 0 until lines.length()) {
-      val l = lines.optJSONObject(i) ?: continue
-      if (whole && DigestGroups.grouped(l.optString("id"))) continue
-      line(l, "text")?.let { out += it }
-    }
-    if (whole) {
-      out += DigestGroups.lines(DigestGroups.count(cards) { SusCirclesStore.waiting(context(), it) }, a?.optJSONObject("words"))
-    }
-    return out
-  }
-
-  private fun MutableList<ListItem>.digestCard(d: JSONObject) {
-    val rows = ArrayList<ListItem>()
-    val ready = together()
-    // the digest's counts: its title over its lines, plain text (design 07: nothing in it is a question to tap)
-    rows += textBlock(R.id.btn_suslikAsksDigest, null, d.optString("title"), (listOfNotNull(line(d, "text"), asksLine()) + digestLines(d)).joinToString("\n").ifEmpty { null })
-    // every draft has a warning, so none may go with another: why the button is not there
-    val drafts = cards.filter { it.ok() && it.open() && it.hasBody() && !SusCirclesStore.waiting(context(), it.ask()) }
-    if (mayApprove() && !SusCirclesStore.stopHolds(context()) && drafts.isNotEmpty() && drafts.all { it.signsAlone(now()) }) said("ready.none")?.let { rows += note(R.id.btn_suslikAsksDigestLine, it) }
-    // a question that did not check out is never shown as one, and its absence is said
-    opened?.takeIf { it.failed > 0 }?.let { rows += note(R.id.btn_suslikAsksQuestion, w("digest.unverified") ?: cw.get("card.failed").orEmpty(), SusTextBlock.Tone.BAD) }
-    if (mayApprove() && ready.isNotEmpty()) wn("sendReady", ready.size)?.let { rows += button(R.id.btn_suslikAsksSendReady, R.drawable.baseline_send_24, it, SusMemoryRows.GREEN) }
-    for (q in opened?.questions.orEmpty()) rows += questionRows(q)
-    addCard(rows)
-    // phase 3: what went out automatically today and what fell back to him, opened from the sealed parts (§6, digest),
-    // a card of its own
-    d.optJSONObject("summary")?.let { s -> addCard(summaryRows(s)) }
-  }
-
   private fun now() = System.currentTimeMillis()
-
-  /** What "Send N ready" sends: never one that already waits to be sent. */
-  private fun together(): List<AskCard> = if (SusCirclesStore.stopHolds(context())) emptyList() else cards.filter { it.goesTogether(now()) && !SusCirclesStore.waiting(context(), it.ask()) }
-
-  /**
-   * One question: its text, then everything its answer would sign, a row each ("Seen all": every calendar change), and
-   * its answers, each button worded by what it signs ([Signing.answerLabel]), never by the question.
-   */
-  private fun questionRows(q: Digest.Question): List<ListItem> {
-    val rows = ArrayList<ListItem>()
-    // a calendar's own name as the question has it, when its text does not already say it
-    val lines = listOf(q.name, if (q.entries.isEmpty()) q.detail else "").filter { it.isNotEmpty() && it !in q.text }.joinToString("\n")
-    rows += textBlock(R.id.btn_suslikAsksQuestion, null, q.text, lines.ifEmpty { null })
-    val event = said("digest.removed_title") ?: return rows
-    for (e in q.entries) Signing.entryLine(e, event).let { rows += textBlock(R.id.btn_suslikAsksQuestion, null, it.title, it.detail?.ifEmpty { null }) }
-    if (mayApprove()) rows += chipsRow(R.id.btn_suslikAsksQuestionChips, Chips(q.answers.mapNotNull { a ->
-      Signing.answerLabel(a) { key -> w(key) }?.let { SusChipsView.Chip(0, it) to { answerQuestion(q, a, it) } }
-    }))
-    return rows
-  }
 
   /**
    * Today's automatic answers, one row each so every entry reads on its own: the title with the count, each answer that
@@ -244,20 +191,24 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     @Suppress("UNCHECKED_CAST")
     val decided = c.item["decided"] as? Map<String, Any?>
     val suggestion = c.suggestion()
+    // Suslik wrote an answer, or is writing one: the head never says to write it yourself (design 07)
+    val written = suggestion?.isReady() == true || suggestion?.state == "drafting"
+    val came = (c.card["received_at"] as? Long)?.let { ago(it) }
     val status = when {
       queued -> w("willSendOnline")
       c.answered() -> Circles.decidedLine(decided!!)
       c.state() == "changed" -> w("askChanged")
-      // what Suslik wrote says where it came from: the head row says only when the question came
-      suggestion?.isReady() == true && c.readyCode == "ready" -> (c.card["received_at"] as? Long)?.let { When.`when`(it / 1000) }
-      else -> cw.ready(c, person)
+      // what Suslik wrote says where it came from: the head row says when the question came ("12 min ago"), and what
+      // else the card waits for, never the template's "write it yourself"
+      written -> listOfNotNull(came, cw.ready(c, person).takeUnless { DigestGroups.group(c.readyCode) in WRITTEN_SAYS_NOTHING }).joinToString("\n").ifEmpty { null }
+      else -> listOfNotNull(came, cw.ready(c, person)).joinToString("\n").ifEmpty { null }
     }.let { line ->
       // an answer that came back unsent, or that he took back: what became of it, then what the card waits for now
       if (queued || c.answered() || decided == null) line else listOfNotNull(Circles.decidedLine(decided), line).joinToString("\n").ifEmpty { null }
     }
     // the person's row opens their page: their circle, their phones, what they asked before
     val head = listOfNotNull(person, circle).joinToString(" · ")
-    rows += row(R.id.btn_suslikAsksCard, R.drawable.baseline_person_24, head, status, if (c.ready) SusMemoryRows.GREEN else SusMemoryRows.AMBER, c)
+    rows += row(R.id.btn_suslikAsksCard, R.drawable.baseline_person_24, head, status, if (c.ready || suggestion?.isReady() == true) SusMemoryRows.GREEN else SusMemoryRows.AMBER, c)
     rows += foreign(R.id.btn_suslikAsksQuestionText, person, c.questionText(), c.translations().firstOrNull()?.get("text") as? String, c)
     if (c.noAi()) cw.get("card.no_ai", "person", person)?.let { rows += note(R.id.btn_suslikAsksPart, it) }
     // once he answered, the card is about what he signed: the draft's text, reasons, warnings and proposals stay only when that is the draft
@@ -325,8 +276,10 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     val person = personName(c.person())
     val circle = circleName(SusCirclesStore.log(context())?.circleOf(c.person()))
     val d = declined?.let { JSONObject(it) }
-    val title = line(d, "title", "person" to person) ?: w("declined", "person" to person) ?: said("card.declined")
-    val sees = line(d, "line", "person" to person) ?: w("declined.line", "person" to person) ?: said("card.declined.note", "person" to person)
+    // the person by their first name, as the card's "Ana asks" ("Tell Ana no", design 07b)
+    val first = firstName(person)
+    val title = line(d, "title", "person" to first) ?: w("declined", "person" to first) ?: said("card.declined")
+    val sees = line(d, "line", "person" to first) ?: w("declined.line", "person" to first) ?: said("card.declined.note", "person" to first)
     val rows = arrayListOf(
       row(R.id.btn_suslikAsksCard, R.drawable.baseline_person_24, listOfNotNull(person, circle).joinToString(" · "), title, SusMemoryRows.GREY, c),
       foreign(R.id.btn_suslikAsksQuestionText, person, c.questionText(), c.translations().firstOrNull()?.get("text") as? String, c),
@@ -334,7 +287,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     sees?.let { rows += note(R.id.btn_suslikAsksPart, it) }
     val no = c.refusal()
     if (d != null && no != null && mayApprove() && !SusCirclesStore.waiting(context(), c.ask()))
-      (line(d, "tell_no", "person" to person) ?: w("tellNo", "person" to person))?.let { label ->
+      (line(d, "tell_no", "person" to first) ?: w("tellNo", "person" to first))?.let { label ->
         rows += chipsRow(R.id.btn_suslikAsksChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_close_24, label) to { sendOther(c, label, no) })))
       }
     return rows
@@ -352,7 +305,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     val person = personName(c.person())
     val send = said("suggestion.send") ?: w("send")
     when {
-      c.readyCode == "unconfirmed" -> said("card.confirmPhone", "person" to person)?.let { add(SusChipsView.Chip(R.drawable.baseline_check_24, it, primary = true) to { openPerson(c) }) }
+      c.readyCode == "unconfirmed" -> said("card.confirmPhone", "person" to firstName(person))?.let { add(SusChipsView.Chip(R.drawable.baseline_check_24, it, primary = true) to { openPerson(c) }) }
       // a held card is never sent in one tap: its draft check waits for Edit's second step
       s != null && c.open() && c.daysChecked(now()) && c.readyCode !in HELD_WHOLE && c.readyCode != "hold" ->
         send?.let { add(SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off, primary = true) to { sendSuggestion(c) }) }
@@ -480,18 +433,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     load()
   }
 
-  /** One tap on an answer: its change, whose every line is on the question's card; the question is answered from then on. */
-  private fun answerQuestion(q: Digest.Question, a: Digest.Answer, label: String) =
-    signed(label, "POST", Circles.CHANGES, Digest.about(q), read = SusCirclesStore.Read.ON_PAGE, done = {
-      SusCirclesStore.digestMemory(context()).answer(q.topic, q.seq)
-      SusCirclesStore.keepDigestMemory(context())
-      digest?.let { openQuestions(it) }
-      load()
-    }) { it.answer(q, a) }
-
   override fun onClick(v: View) {
     when (v.id) {
-      R.id.btn_suslikAsksSendReady -> navigateTo(SusAsksBatchController(context(), tdlib, together(), answer))
       R.id.btn_suslikAsksCard -> (payload(v.tag as? ListItem) as? AskCard)?.let { openPerson(it) }
       R.id.btn_suslikAsksUnset -> SusOwnerHomeController.missing(context())?.let { navigateTo(SusOwnerHomeController(context(), tdlib, it)) }
       // the server sends no card for them; their history has each question as it came
@@ -503,13 +446,11 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
 
   override fun load() {
     SusCirclesStore.refresh(context(), tdlib) {
-      if (!isDestroyed) {
-        digest?.let { openQuestions(it) }   // checked against the log as it is now
-        verify()
-      }
+      if (!isDestroyed) verify()
     }
     api("GET", Circles.ASKERS) { o -> SusCirclesStore.keepAskers(context(), o); verify() }
-    api("GET", Circles.DIGEST) { o -> digest = o; openQuestions(o); rebuild() }
+    // the digest only for today's automatic answers (its questions are not asked here: design 07)
+    api("GET", Circles.DIGEST) { o -> digest = o; rebuild() }
     // the trips Suslik found, shown as what it worked out
     api("GET", Circles.SETTINGS) { o -> settings = o; rebuild() }
     api("GET", Circles.ASKS + "?state=open") { o ->
@@ -542,13 +483,6 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     cards.map { it.daysUntil(now) }.filter { it > now }.minOrNull()?.let { UI.post(ranOut, it - now) }
     if (SusDemo.isActive) android.util.Log.i("Suslik", "asks: " + cards.joinToString { "${it.ask()} ok=${it.ok()} ${it.failure} ready=${it.ready}/${it.readyCode}" })
     rebuild()
-  }
-
-  private fun openQuestions(d: JSONObject) {
-    // only the kinds each signer asks (calendar, seen, lapsed)
-    opened = Digest.openAll(SusCirclesStore.log(context()), d.optJSONArray("questions"), SusCirclesStore.auditSeeds(context()),
-      SusCirclesStore.digestMemory(context()))
-    SusCirclesStore.keepDigestMemory(context())
   }
 }
 
@@ -709,7 +643,7 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private var card: Ask
     // what Suslik wrote it from, and what this circle does not share (design 08: "What it used")
     card.suggestion()?.takeIf { it.isReady() && !addSentence }?.let { s ->
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-      addCard(listOf(textBlock(R.id.btn_suslikAsksBody, said("suggestion.used"), suggestionSources(card).joinToString(", ").ifEmpty { said("suggestion.from.nothing").orEmpty() },
+      addCard(listOf(textBlock(R.id.btn_suslikAsksBody, said("suggestion.used"), suggestionFrom(card).orEmpty(),
         suggestionMissing(s).joinToString("\n").ifEmpty { null })))
     }
     w("send")?.let {

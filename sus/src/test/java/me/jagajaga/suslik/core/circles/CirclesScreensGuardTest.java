@@ -20,6 +20,7 @@ import java.util.stream.Stream;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -187,8 +188,9 @@ public class CirclesScreensGuardTest {
     assertTrue("an answer that went shows his-language preview under it when it differs, as a card does",
       summary.contains("val preview = (x[\"preview\"] as? String)?.takeIf { it.isNotBlank() && it != body }?.let { p -> w(\"label.inYourLanguage\")?.let { \"$it: $p\" } ?: p }")
       && summary.contains("me.jagajaga.suslik.core.circles.AskText.foreign(body), preview)"));
-    assertTrue("the summary is a card of its own", asks.replaceAll("\\s+", " ").contains("d.optJSONObject(\"summary\")?.let { s -> addCard(summaryRows(s)) }"));
-    assertTrue("the status line is the ready word", asks.contains("else -> cw.ready(c, person)"));
+    assertTrue("the summary is a card of its own, under the questions", asks.replaceAll("\\s+", " ").contains(
+      "digest?.optJSONObject(\"summary\")?.let { s -> summaryRows(s).takeIf { it.isNotEmpty() }?.let { add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL)); addCard(it) } }"));
+    assertTrue("the status line is the ready word, after when it came", asks.contains("else -> listOfNotNull(came, cw.ready(c, person)).joinToString(\"\\n\").ifEmpty { null }"));
     assertTrue("suspended and no_approval hold the whole card", asks.contains("private val HELD_WHOLE = setOf(\"suspended\", \"no_approval\")"));
     String rows = asks.replaceAll("\\s+", " ");
     assertTrue("the reason row says why once, unless a part or the status line already does",
@@ -198,13 +200,58 @@ public class CirclesScreensGuardTest {
       assertEquals(k + " in en and ru", 2, words.split(k, -1).length - 1);
   }
 
-  /** The Asks row counts its grouped lines from the verified cards by desk-core's table (CardRulesTest pins the counts). */
-  @Test public void theAsksRowGroupsByTheDigestsTable () throws IOException {
-    String asks = code(read(DIR.resolve("SusAsksController.kt"))).replaceAll("\\s+", " ");
-    assertTrue("the digest card's lines are digestLines", asks.contains("rows += textBlock(R.id.btn_suslikAsksDigest, null, d.optString(\"title\"), (listOfNotNull(line(d, \"text\"), asksLine()) + digestLines(d)).joinToString(\"\\n\")"));
-    assertTrue("the grouped lines come from the cards", asks.contains("if (whole && DigestGroups.grouped(l.optString(\"id\"))) continue")
-      && asks.contains("out += DigestGroups.lines(DigestGroups.count(cards) { SusCirclesStore.waiting(context(), it) }, a?.optJSONObject(\"words\"))"));
-    assertFalse("no other place reads the digest's lines", asks.replace("val lines = d.optJSONArray(\"lines\")", "").contains("optJSONArray(\"lines\")"));
+  /**
+   * The Questions tab is the cards (design 07): no digest block on it, so no counts, no "Send N ready" and none of the
+   * digest's calendar questions ("Is this your calendar?", "Calendar changes since you last looked"); only today's
+   * automatic answers, from its sealed summary. The badge still counts by desk-core's table (CardRulesTest).
+   */
+  @Test public void theQuestionsTabIsTheCards () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    String tab = asks.substring(asks.indexOf("class SusAsksController("), asks.indexOf("class SusAsksBatchController("));
+    for (String gone : new String[] {"btn_suslikAsksDigest", "btn_suslikAsksSendReady", "btn_suslikAsksQuestionChips", "digestLines(", "questionRows(",
+      "Digest.openAll(", "optJSONArray(\"lines\")", "optJSONArray(\"questions\")", "sendReady", "ready.none", "digest.unverified"})
+      assertFalse("the Questions tab has the digest's " + gone, tab.contains(gone));
+    assertEquals("the digest is read for its summary alone", 1, tab.split("digest\\?\\.", -1).length - 1);
+    String flat = tab.replaceAll("\\s+", " ");
+    assertTrue("one line on top while every question has an answer Suslik wrote",
+      flat.contains("if (open.isNotEmpty() && open.all { it.suggestion()?.isReady() == true }) text(said(\"asks.intro\")) found()"));
+    for (String lang : new String[] {"en", "ru"}) assertNotNull(lang, CircleWords.of(lang).said("asks.intro"));
+  }
+
+  /**
+   * A card as design 07 has it: the head says when the question came ("12 min ago"), never the template's "Write the
+   * answer yourself" while Suslik wrote or is writing an answer; the asker by first name; a found trip in the app's
+   * short days with who is told and "Not right?" as a link; and the Questions tab only ever in the hub.
+   */
+  @Test public void aCardReadsAsDesign07 () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    String flat = asks.replaceAll("\\s+", " ");
+    assertTrue("a written answer's head leaves out ready and needs_answer",
+      flat.contains("val written = suggestion?.isReady() == true || suggestion?.state == \"drafting\"")
+      && flat.contains("written -> listOfNotNull(came, cw.ready(c, person).takeUnless { DigestGroups.group(c.readyCode) in WRITTEN_SAYS_NOTHING }).joinToString(\"\\n\").ifEmpty { null }")
+      && flat.contains("private val WRITTEN_SAYS_NOTHING = setOf(\"ready\", \"needs_answer\")"));
+    assertEquals("ready.no_draft is needs_answer's", "needs_answer", DigestGroups.group("no_draft"));
+    assertTrue("when it came, ago", flat.contains("val came = (c.card[\"received_at\"] as? Long)?.let { ago(it) }") && !asks.contains("When.`when`("));
+    assertTrue("the declined card and Confirm speak of the first name", flat.contains("val first = firstName(person)")
+      && flat.contains("(line(d, \"tell_no\", \"person\" to first) ?: w(\"tellNo\", \"person\" to first))")
+      && flat.contains("said(\"card.confirmPhone\", \"person\" to firstName(person))"));
+    String base = code(read(DIR.resolve("SusCirclesBase.kt")));
+    assertTrue("a found trip's days are the app's short ones", base.contains("val days = cw.span(t.optString(\"from\"), t.optString(\"to\"), SusCirclesStore.today()) ?: return null"));
+    assertTrue("who is told, and Not right? as a link", flat.contains("val told = if (t.optString(\"state\") == \"held\") line(t, \"line\") else said(\"found.told\", \"place\" to place)")
+      && flat.contains("SusChipsView.Chip(0, it, link = true) to { notRight(t) }"));
+    assertTrue("the draft's label joins its sources with desk-core's own and",
+      base.replaceAll("\\s+", " ").contains("val joined = from.reduceRight { a, b -> said(\"suggestion.from.and\", \"a\" to a, \"b\" to b) ?: a } return said(\"suggestion.from\", \"from\" to joined)"));
+    String chips = code(read(DIR.resolve("../ui/SusChipsView.kt")));
+    assertTrue("a link is drawn with no pill but its press", chips.replaceAll("\\s+", " ").contains("if (chip.link) { if (i == pressed) c.drawRoundRect(r, radius, radius, Paints.fillingPaint(fill))"));
+    // the tab is never a page of its own: only the hub makes it
+    for (Path p : allKotlin()) if (!p.endsWith("SusCirclesHubController.kt") && !p.endsWith("SusAsksController.kt"))
+      assertFalse(p.getFileName() + " opens the Questions tab on its own, not in the hub", code(read(p)).contains("SusAsksController("));
+    for (String lang : new String[] {"en", "ru"}) {
+      CircleWords w = CircleWords.of(lang);
+      for (String k : new String[] {"ago.now", "suggestion.from.free_busy"}) assertNotNull(lang + " " + k, w.said(k));
+      assertNotNull(lang + " found.told", w.said("found.told", "place", "x"));
+      assertNotNull(lang + " suggestion.from.and", w.said("suggestion.from.and", "a", "x", "b", "y"));
+    }
   }
 
   /** desk-core sends only the id of an earlier question that is over: no row with an icon and no words. */
@@ -378,7 +425,7 @@ public class CirclesScreensGuardTest {
 
   // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-audit-key-rotation,
   // byte for byte: re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
-  static final String CORE_WORDS_SHA256 = "ea7e057a573cc5b17169e8035eea210f89ffabbe704abb6f699fc2409ebc0c31";
+  static final String CORE_WORDS_SHA256 = "d1a575ca4f7e7dd1b1de767e7e4b2a1d9309035e2507a9924b0112f1a808ae04";
 
   // desk-core's language packs (the demo renders answers, previews, days and its own trip question with them) are
   // jagajaga/suslik frontdesk/lang/<lang>.json at fix/circles-core-decide-lock, byte for byte
@@ -425,8 +472,6 @@ public class CirclesScreensGuardTest {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
     assertTrue("no card actions", asks.contains("if (mayApprove() && !queued && c.open()) actions(c)"));
     assertTrue("no Not right?", asks.contains("if (mayApprove()) said(\"found.notRight\")"));
-    assertTrue("no Send N ready", asks.contains("if (mayApprove() && ready.isNotEmpty())"));
-    assertTrue("no digest answers", asks.contains("if (mayApprove()) rows += chipsRow(R.id.btn_suslikAsksQuestionChips,"));
     String ap = code(read(DIR.resolve("SusApproversController.kt")));
     int hide = ap.indexOf("if (!mayApprove()) return@buildList");
     assertTrue("no add, remove or recovery", hide >= 0 && hide < ap.indexOf("w(\"addDevice\")?.let { button(") && ap.contains("it.kind == \"hardware\" && mayApprove()"));
@@ -576,7 +621,7 @@ public class CirclesScreensGuardTest {
     assertTrue("at once or not at all, every stop", base.contains("save(title, Save.liftStops(log, direct) ?: return load(), needsServer = true, beside = Signing.Beside().stops(direct))"));
     assertTrue("no answer is signed meanwhile", store.contains("if ((a.op == Circles.DECIDE || a.op == Circles.DECIDE1) && stopHolds(ctx))"));
     assertTrue("pale, and deaf", asks.contains("SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off, primary = true)") && asks.contains("SusChipsView.Chip(R.drawable.baseline_edit_24, it, off = off)"));
-    assertTrue(asks.contains("if (SusCirclesStore.stopHolds(context())) emptyList() else cards"));
+    assertTrue("nothing goes together from the tab", !asks.substring(0, asks.indexOf("class SusAsksBatchController(")).contains("SusAsksBatchController("));
     assertTrue(code(read(DIR.resolve("../ui/SusChipsView.kt"))).contains("takeIf { chips.getOrNull(it)?.off != true } ?: -1"));
   }
 
@@ -769,8 +814,7 @@ public class CirclesScreensGuardTest {
   // the side menu's Circles badge, the Questions tab's badge and the Asks page's line are one count (AsksCount), never two
   @Test public void theAsksBadgeAndLineAreOneCount () throws IOException {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
-    String line = asks.substring(asks.indexOf("private fun asksLine()"), asks.indexOf("private fun MutableList<ListItem>.digestCard"));
-    assertTrue("the line is AsksCount's", line.contains("SusCirclesStore.keepAsksWaiting(") && line.contains(".line("));
+    assertTrue("the count is AsksCount's, kept as the cards are verified", asks.contains("SusCirclesStore.keepAsksWaiting(context(), a, cards)"));
     String store = code(read(DIR.resolve("SusCirclesStore.kt")));
     assertTrue("the badge is kept from AsksCount", store.contains("AsksCount.of("));
     String drawer = code(read(DIR.resolve("../ui/SusDrawer.kt")));
@@ -930,8 +974,6 @@ public class CirclesScreensGuardTest {
     String own = base.substring(base.indexOf("protected fun checkOwn("), base.indexOf("protected fun signedChange("));
     assertTrue("the check and the decision after it both stop as he stops", own.contains("needsServer = true, read = read, stopped = idle,") && own.contains("read = read, stopped = idle, done = {"));
     assertTrue("so does the card's Send", asks.contains("val idle = { checking.remove(c.ask()); rebuild() }") && asks.contains("live = { c.ask() in checking }, idle = idle)"));
-    String answer = asks.substring(asks.indexOf("private fun answerQuestion("), asks.indexOf("override fun onClick("));
-    assertTrue("a question is answered only once its change is signed", answer.indexOf("done = {") > 0 && answer.indexOf("done = {") < answer.indexOf(".answer(q.topic, q.seq)"));
   }
 
   // what waits is sent whatever is on screen: as the app starts, as he comes back to it, and as the network is back
@@ -1080,15 +1122,6 @@ public class CirclesScreensGuardTest {
     assertTrue("silent: the notices make the sound", line.contains(".setGroup(ASKS_GROUP).setGroupSummary(true).setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN)"));
     assertTrue("opens Asks, and the notices go with it", line.contains("SusLinks.intent(context, SusLink.asks(), SusEngine.signIn()?.id)") && line.contains(".setAutoCancel(true)"));
     assertTrue("never left alone", inbox.contains("if (nm.activeNotifications.none { it.notification.group == ASKS_GROUP && it.id != ASKS_SUMMARY && it.id != gone }) nm.cancel(NOTIFICATION_TAG, ASKS_SUMMARY)"));
-  }
-
-  /** A calendar change's row on Asks is the one its answer signs: a removed one under "Event", like the rows next to it. */
-  // feature: asks.digest
-  @Test public void aRemovedEventsRowHasANameLikeItsNeighbours () throws IOException {
-    String asks = code(read(DIR.resolve("SusAsksController.kt"))).replaceAll("\\s+", " ");
-    String rows = asks.substring(asks.indexOf("private fun questionRows("), asks.indexOf("if (mayApprove()) rows += chipsRow(R.id.btn_suslikAsksQuestionChips"));
-    assertTrue(rows.contains("val event = said(\"digest.removed_title\") ?: return rows for (e in q.entries) Signing.entryLine(e, event).let { rows += textBlock("));
-    for (String lang : new String[] {"en", "ru"}) assertFalse(lang, CircleWords.of(lang).said("digest.removed_title") == null);
   }
 
   /** The sheet read before the fingerprint: Cancel in his language, and a long action never under Cancel. */
@@ -1330,7 +1363,7 @@ public class CirclesScreensGuardTest {
       && base.contains("SusTextBlock(context()).also {"));
     // someone else's words never read as the app speaking (design 07, §15.1): "{person} asks" over them, and the quote mark beside them
     assertTrue("a question is text, not a row, under whose words it is, quoted",
-      base.contains("return textBlock(id, said(\"card.asks\", \"person\" to asker), shown, lines, payload = payload, quoted = true)"));
+      base.contains("return textBlock(id, said(\"card.asks\", \"person\" to firstName(asker)), shown, lines, payload = payload, quoted = true)"));
     for (Path p : screens()) {
       Matcher q = Pattern.compile("(?<![\\w.])foreign\\(([^\\n]*)").matcher(code(read(p)));
       while (q.find()) if (!q.group(1).startsWith("id: Int")) assertTrue(p.getFileName() + " gives an asker's words with no asker: foreign(" + q.group(1),
