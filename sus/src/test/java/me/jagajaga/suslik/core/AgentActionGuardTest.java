@@ -16,9 +16,20 @@ public class AgentActionGuardTest {
     for (int i = 0; i < actions.length(); i++) kinds.add(actions.getJSONObject(i).getString("kind"));
   }
 
+  @Test public void demoLoadsTheThreeGoldens() throws Exception {
+    JSONArray agents = new JSONObject(DemoAgents.read("/api/v1/agents")).getJSONArray("agents");
+    assertEquals(3, agents.length());
+    for (int i = 0; i < agents.length(); i++) {
+      String id = agents.getJSONObject(i).getString("id");
+      JSONObject bundle = new JSONObject(DemoAgents.read("/api/v1/agents/" + id));
+      assertEquals(id, bundle.getJSONObject("agent").getString("id"));
+      assertTrue(bundle.getJSONArray("items").length() > 0);
+    }
+  }
+
   @Test public void fixtureActionsStayInOneBar() throws Exception {
     Set<String> kinds = new HashSet<>();
-    try (var files = Files.list(Path.of("../contracts/agents/v1/fixtures"))) {
+    try (var files = Files.list(Path.of("src/main/resources/demo/agents"))) {
       for (Path file : files.toArray(Path[]::new)) {
         JSONObject bundle = new JSONObject(Files.readString(file));
         assertEquals("agents/v1", bundle.getString("schema"));

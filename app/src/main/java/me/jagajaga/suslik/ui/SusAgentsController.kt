@@ -39,22 +39,65 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
   private var generation = 0
   private var writing = false
   private val handler = Handler(Looper.getMainLooper())
-  private val poll = Runnable { if (isFocused && tab == "Stream") load() }
+  private var scheduled = false
+  private val poll = Runnable { scheduled = false; if (isFocused && tab == "Stream") load() }
+
+  private var subscription: SusFunctions.WatchAgent? = null
+  private var fetching = false
+  private var dirty = false
+
+  private fun watchStream() {
+    stopStream()
+    if (tab != "Stream" || key == null) return
+    lateinit var watch: SusFunctions.WatchAgent
+    watch = SusFunctions.WatchAgent(key, {
+      handler.post {
+        if (subscription === watch) {
+          if (fetching || writing) dirty = true
+          else if (!scheduled) {
+            scheduled = true
+            handler.postDelayed(poll, 250)
+          }
+        }
+      }
+    }, {
+      handler.post {
+        if (subscription === watch) {
+          subscription = null
+          handler.removeCallbacks(poll)
+          handler.postDelayed(poll, 5000)
+        }
+      }
+    })
+    subscription = watch
+    tdlib.client().send(watch) {}
+  }
+
+  private fun stopStream() {
+    subscription?.stop()
+    subscription = null
+    dirty = false
+    handler.removeCallbacks(poll)
+    scheduled = false
+  }
 
   override fun onFocus() {
     super.onFocus()
+    watchStream()
     if (!writing) load()
   }
 
   override fun onBlur() {
-    handler.removeCallbacks(poll)
+    stopStream()
     super.onBlur()
   }
 
   private fun load(command: String = "", body: JSONObject = JSONObject(), openDraft: Boolean = false) {
     if (writing) return
     handler.removeCallbacks(poll)
+    scheduled = false
     writing = command.isNotEmpty()
+    fetching = !writing
     val ticket = ++generation
     val request = if (writing) SusFunctions.Api("POST", "$path/$command", body.toString())
                   else SusFunctions.Api("GET", path, null)
@@ -62,6 +105,7 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
       handler.post {
         if (isDestroyed || ticket != generation) return@post
         writing = false
+        fetching = false
         val fresh = (result as? TdApi.Text)?.let { runCatching { JSONObject(it.text) }.getOrNull() }
         val hadProblem = problem != null
         problem = when {
@@ -77,7 +121,10 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
             tdlib.ui().openChat(this@SusAgentsController, it, org.thunderdog.challegram.telegram.TdlibUi.ChatOpenParameters().keepStack())
           }
         }
-        if (fresh != null && isFocused && tab == "Stream") handler.postDelayed(poll, 5000)
+        if (isFocused && tab == "Stream") {
+          if (dirty || subscription == null) handler.postDelayed(poll, if (dirty) 250L else 5000L)
+          dirty = false
+        }
       }
     }
   }
@@ -154,6 +201,7 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
         val tabs = listOf("Results", "Stream", "Info")
         choose(tabs) {
           tab = tabs[it]
+          watchStream()
           rebuild()
           if (tab == "Stream") load()
         }

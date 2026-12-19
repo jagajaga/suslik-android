@@ -94,6 +94,50 @@ public final class GatewayBackend implements SusBackend {
     return u;
   }
 
+  private final java.util.Set<Call> agentStreams = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
+
+  void watchAgent (SusFunctions.WatchAgent watch) {
+    if (closed || watch.id == null || !watch.id.matches("[A-Za-z0-9._:@-]{1,64}") ||
+        ".".equals(watch.id) || "..".equals(watch.id)) {
+      watch.ended.run();
+      return;
+    }
+    Request r = request(url("/api/v1/agents/" + watch.id + "/stream"))
+      .header("Accept", "text/event-stream").get().build();
+    Call call = http.newCall(r);
+    agentStreams.add(call);
+    watch.attach(call::cancel);
+    if (closed) call.cancel();
+    call.enqueue(new okhttp3.Callback() {
+      @Override public void onFailure (Call ignored, IOException e) {
+        agentStreams.remove(call);
+        watch.ended.run();
+      }
+
+      @Override public void onResponse (Call ignored, Response response) {
+        try (ResponseBody body = response.body()) {
+          if (!response.isSuccessful() || body == null ||
+              !response.header("Content-Type", "").startsWith("text/event-stream")) return;
+          watch.changed.run(); // close the gap between the initial GET and subscription
+          java.io.BufferedReader reader = new java.io.BufferedReader(body.charStream());
+          boolean dirty = false;
+          for (String line; !call.isCanceled() && (line = reader.readLine()) != null;) {
+            if (line.startsWith("data:")) dirty = true;
+            if (line.isEmpty() && dirty) {
+              watch.changed.run();
+              dirty = false;
+            }
+          }
+        } catch (IOException ignoredRead) {
+          // The screen falls back to timed refresh until the next focus.
+        } finally {
+          agentStreams.remove(call);
+          watch.ended.run();
+        }
+      }
+    });
+  }
+
   private Request.Builder request (HttpUrl url) {
     Request.Builder b = new Request.Builder().url(url).header("Accept", "application/json");
     String t = token;
@@ -999,6 +1043,7 @@ public final class GatewayBackend implements SusBackend {
   @Override
   public void close () {
     closed = true;
+    for (Call call : agentStreams) call.cancel();
     listener = null;
     WebSocket s;
     synchronized (this) {

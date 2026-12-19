@@ -13,6 +13,35 @@ import org.drinkless.tdlib.TdApi;
 public final class SusFunctions {
   private SusFunctions () { }
 
+  /** A foreground page listens for invalidations and always reads a fresh bundle on reconnect. */
+  public static final class WatchAgent extends TdApi.Function<TdApi.Ok> {
+    public static final int CONSTRUCTOR = 0x5a5a0046;
+    final String id;
+    final Runnable changed, ended;
+    private Runnable cancel;
+    private boolean stopped;
+
+    public WatchAgent (String id, Runnable changed, Runnable ended) {
+      this.id = id;
+      this.changed = changed;
+      this.ended = ended;
+    }
+
+    synchronized void attach (Runnable cancel) {
+      if (stopped) cancel.run();
+      else this.cancel = cancel;
+    }
+
+    public synchronized void stop () {
+      stopped = true;
+      if (cancel != null) cancel.run();
+      cancel = null;
+    }
+
+    @Override public int getConstructor () { return CONSTRUCTOR; }
+    @Override public String toString () { return "WatchAgent"; }
+  }
+
   /** Log in to suslik-gateway. Valid in authorizationStateWaitPhoneNumber. Returns Ok. */
   public static final class Login extends TdApi.Function<TdApi.Ok> {
     public static final int CONSTRUCTOR = 0x5a5a0001;
