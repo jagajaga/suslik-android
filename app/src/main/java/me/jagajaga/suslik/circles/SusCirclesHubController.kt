@@ -127,7 +127,8 @@ class SusCirclesHubController(context: Context, tdlib: Tdlib, private val start:
       val activity = c.context() as? BaseActivity ?: return
       if (c.isSuslikTopLevel) return me.jagajaga.suslik.ui.SusDrawer.openSection(activity, hub)
       val nav = activity.navigation()
-      nav.navigateTo(hub)
+      // navigation busy: the hub was never shown, so it lets go of what it listens to; the next focus tries again
+      if (!nav.navigateTo(hub)) return hub.destroy()
       hub.postOnAnimationExecute { nav.stack.indexOf(c).takeIf { it >= 0 }?.let { nav.stack.destroy(it) } }
     }
   }

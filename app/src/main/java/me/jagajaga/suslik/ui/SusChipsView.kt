@@ -81,32 +81,17 @@ class SusChipsView(context: Context) : View(context) {
   private val bounds = ArrayList<android.graphics.RectF>()
 
   init {
-    layoutParams = RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, Screen.dp(CHIP_HEIGHT + 14f))
+    layoutParams = RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, Screen.dp(TOUCH))
   }
 
   /**
-   * The chip under ([x], [y]), or -1: each chip's target is [TOUCH] dp tall around it (the first row's from the top of
-   * the view, the last row's to its bottom) and half the gap wider on each side; where two overlap, the nearer centre.
+   * The chip under ([x], [y]), or -1: each chip's target is [TOUCH] dp tall around it, rows a whole target apart (the
+   * first row's from the top of the view, the last row's to its bottom), and half the gap wider on each side
+   * ([me.jagajaga.suslik.core.ChipTargets]).
    */
-  internal fun hitAt(x: Float, y: Float): Int {
-    if (bounds.isEmpty()) return -1
-    val half = Screen.dp(TOUCH / 2f).toFloat()
-    val side = Screen.dp(GAP / 2f).toFloat()
-    val firstTop = bounds.minOf { it.top }
-    val lastTop = bounds.maxOf { it.top }
-    var best = -1
-    var bestD = Float.MAX_VALUE
-    bounds.forEachIndexed { i, r ->
-      if (x < r.left - side || x > r.right + side) return@forEachIndexed
-      val dy = y - r.centerY()
-      val inside = Math.abs(dy) <= half || (r.top == firstTop && dy < 0) || (r.top == lastTop && dy > 0)
-      if (!inside) return@forEachIndexed
-      val dx = if (x < r.left) r.left - x else if (x > r.right) x - r.right else 0f
-      val d = dx + Math.abs(dy)
-      if (d < bestD) { bestD = d; best = i }
-    }
-    return best
-  }
+  internal fun hitAt(x: Float, y: Float): Int =
+    me.jagajaga.suslik.core.ChipTargets.hit(Array(bounds.size) { floatArrayOf(bounds[it].left, bounds[it].top, bounds[it].right, bounds[it].bottom) },
+      x, y, Screen.dp(TOUCH / 2f).toFloat(), Screen.dp(GAP / 2f).toFloat())
 
   /** TalkBack's view of the chips: one button each, with its label (and hint), enabled unless [Chip.off]. */
   private val a11y = object : ExploreByTouchHelper(this) {
@@ -158,7 +143,7 @@ class SusChipsView(context: Context) : View(context) {
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
     val width = MeasureSpec.getSize(widthMeasureSpec)
     if (chips.isNotEmpty()) layoutChips(width)
-    setMeasuredDimension(width, if (chips.isEmpty()) 0 else Screen.dp(CHIP_HEIGHT + 14f) + (rows - 1) * Screen.dp(CHIP_HEIGHT + ROW_GAP))
+    setMeasuredDimension(width, if (chips.isEmpty()) 0 else Screen.dp(TOUCH) + (rows - 1) * Screen.dp(CHIP_HEIGHT + ROW_GAP))
   }
 
   private fun layoutChips(width: Int = measuredWidth) {
@@ -313,14 +298,15 @@ class SusChipsView(context: Context) : View(context) {
       return if ((1.05) / (l + 0.05) >= (l + 0.05) / 0.05) android.graphics.Color.WHITE else 0xFF111111.toInt()
     }
 
-    const val CHIP_HEIGHT = 34f
+    const val CHIP_HEIGHT = me.jagajaga.suslik.core.ChipTargets.CHIP_HEIGHT
     /** A chip's touch target, however small it is drawn (Android's 48 dp). */
-    const val TOUCH = 48f
+    const val TOUCH = me.jagajaga.suslik.core.ChipTargets.TOUCH
     /** Between two chips. */
-    private const val GAP = 8f
+    private const val GAP = me.jagajaga.suslik.core.ChipTargets.GAP
     /** A grid cell's icon inset and right padding (dp). */
     private const val ICON_LEFT_GRID = 10f
     private const val RIGHT_GRID = 8f
-    private const val ROW_GAP = 8f
+    /** Between two rows: a whole touch target from one row to the next (48 dp each, not 42). */
+    private const val ROW_GAP = me.jagajaga.suslik.core.ChipTargets.ROW_GAP
   }
 }

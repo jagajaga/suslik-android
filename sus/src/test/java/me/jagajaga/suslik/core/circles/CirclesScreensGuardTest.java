@@ -1340,7 +1340,9 @@ public class CirclesScreensGuardTest {
     String chips = code(read(DIR.resolve("../ui/SusChipsView.kt")));
     assertTrue("only a row's first primary chip is filled", chips.contains("val firstPrimary = chips.indexOfFirst { it.primary }") && chips.contains("val primary = i == firstPrimary"));
     // a chip is a 48 dp target for a finger, and a button of its own for TalkBack
-    assertTrue("a chip's touch target is 48 dp", chips.contains("const val TOUCH = 48f") && chips.contains("val hit = hitAt(e.x, e.y)")
+    // ChipTargetsTest: every chip in every wrapped row is a 48 dp target
+    assertTrue("a chip's touch target is 48 dp", chips.contains("const val TOUCH = me.jagajaga.suslik.core.ChipTargets.TOUCH") && chips.contains("val hit = hitAt(e.x, e.y)")
+      && chips.contains("private const val ROW_GAP = me.jagajaga.suslik.core.ChipTargets.ROW_GAP") && chips.contains("me.jagajaga.suslik.core.ChipTargets.hit(")
       && !chips.contains("bounds.indexOfFirst { it.contains(e.x, e.y) }"));
     assertTrue("each chip is a node TalkBack presses", chips.contains("ViewCompat.setAccessibilityDelegate(this, a11y)") && chips.contains("for (i in chips.indices) ids.add(i)")
       && chips.contains("node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK)") && chips.contains("onChip?.invoke(id)") && chips.contains("a11y.invalidateRoot()")
