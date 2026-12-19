@@ -104,9 +104,16 @@ class SusCirclesHubController(context: Context, tdlib: Tdlib, private val start:
 
     @JvmStatic fun settingsTitle(): String? = cw.get("hub.settings")
 
-    /** Opens the hub as the side menu does (a top-level section), on [tab] (null: Questions when anything waits there). */
+    /**
+     * Opens Circles as the side menu does (a top-level section): the hub on [tab] (null: Questions when anything waits
+     * there); before circles is set up on this phone, the page that sets it up, under the same title and with no tabs
+     * (design 02: there are no questions or circles yet).
+     */
     @JvmStatic fun open(activity: BaseActivity, tab: Tab? = null) {
-      me.jagajaga.suslik.ui.SusDrawer.openSection(activity, SusCirclesHubController(activity, activity.currentTdlib(), tab))
+      val tdlib = activity.currentTdlib()
+      me.jagajaga.suslik.ui.SusDrawer.openSection(activity,
+        if (SusCirclesStore.pinned(activity) == null) SusCirclesController(activity, tdlib, part = SusCirclesController.Part.CIRCLES)
+        else SusCirclesHubController(activity, tdlib, tab))
     }
   }
 }

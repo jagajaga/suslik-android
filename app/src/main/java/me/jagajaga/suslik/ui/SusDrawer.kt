@@ -66,7 +66,7 @@ object SusDrawer {
       R.id.btn_suslikMemory -> openSection(context, me.jagajaga.suslik.memory.SusMemoryController(context, context.currentTdlib()))
       R.id.btn_suslikNotes -> me.jagajaga.suslik.notes.SusNotes.open(context, null)
       R.id.btn_suslikInbox -> openSection(context, me.jagajaga.suslik.inbox.SusInboxController(context, context.currentTdlib()))
-      R.id.btn_suslikCircles -> openSection(context, me.jagajaga.suslik.circles.SusCirclesHubController(context, context.currentTdlib()))
+      R.id.btn_suslikCircles -> me.jagajaga.suslik.circles.SusCirclesHubController.open(context)
       R.id.btn_suslikFavourites -> openSection(context, me.jagajaga.suslik.favourites.SusFavouritesController(context, context.currentTdlib()))
       R.id.btn_suslikFiles -> openSection(context, me.jagajaga.suslik.files.SusFilesController(context, context.currentTdlib()))
       else -> return false
@@ -117,7 +117,7 @@ object SusDrawer {
     return R.id.btn_suslikChats
   }
 
-  /** Screens that are not ours to mark: Inbox and Settings by id, Meetings / People by their package, Memory's pages. */
+  /** Screens that are not ours to mark: Inbox and Settings by id, Meetings / People by their package, Memory's and Circles' pages. */
   private fun sectionOf(c: ViewController<*>): Int? = when {
     c.id == R.id.controller_suslikInbox -> R.id.btn_suslikInbox
     c.id == R.id.controller_suslikFavourites -> R.id.btn_suslikFavourites
@@ -128,6 +128,7 @@ object SusDrawer {
     c.javaClass.name.startsWith("me.jagajaga.suslik.people.") -> R.id.btn_suslikPeople
     c.javaClass.name.startsWith("me.jagajaga.suslik.notes.") -> R.id.btn_suslikNotes
     c.javaClass.name.startsWith("me.jagajaga.suslik.memory.") -> R.id.btn_suslikMemory
+    c.javaClass.name.startsWith("me.jagajaga.suslik.circles.") -> R.id.btn_suslikCircles
     else -> null
   }
 

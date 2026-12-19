@@ -788,8 +788,10 @@ public class CirclesScreensGuardTest {
     assertTrue("shown on a server with circles", item.contains("if (!me.jagajaga.suslik.circles.SusCirclesStore.present(c)) return null"));
     assertTrue("under the app's own name, nothing else gates it", item.contains("val title = me.jagajaga.suslik.circles.SusCirclesHubController.title() ?: return null")
       && item.split("return null", -1).length == 4);
-    assertTrue("the row opens the hub", drawer.contains("R.id.btn_suslikCircles -> openSection(context, me.jagajaga.suslik.circles.SusCirclesHubController(context, context.currentTdlib()))"));
+    assertTrue("the row opens Circles", drawer.contains("R.id.btn_suslikCircles -> me.jagajaga.suslik.circles.SusCirclesHubController.open(context)"));
     String hub = code(read(DIR.resolve("SusCirclesHubController.kt")));
+    assertTrue("the hub once circles is set up here, else the page that sets it up", hub.contains(
+      "if (SusCirclesStore.pinned(activity) == null) SusCirclesController(activity, tdlib, part = SusCirclesController.Part.CIRCLES)\n        else SusCirclesHubController(activity, tdlib, tab))"));
     assertTrue("the hub's title is the app's", hub.contains("override fun getName(): CharSequence = title().orEmpty()"));
     assertTrue("its tabs are Questions and Circles", hub.contains("Tab.QUESTIONS -> SusAsksController(") && hub.contains("Tab.CIRCLES -> SusCirclesController(context(), tdlib, part = SusCirclesController.Part.CIRCLES)"));
     assertTrue("the gear opens Circles settings", hub.contains("navigateTo(SusCirclesController(context(), tdlib, part = SusCirclesController.Part.SETTINGS))"));
@@ -797,7 +799,8 @@ public class CirclesScreensGuardTest {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
     assertTrue("Questions is the app's name", asks.contains("override fun getName(): CharSequence = SusCirclesHubController.questions().orEmpty()"));
     String circles = code(read(DIR.resolve("SusCirclesController.kt")));
-    assertTrue("Circles settings is the app's name", circles.contains("if (part == Part.CIRCLES) SusCirclesHubController.title() else SusCirclesHubController.settingsTitle()"));
+    assertTrue("Circles and Circles settings are the app's names", circles.contains("override fun getName(): CharSequence = (if (part == Part.CIRCLES) SusCirclesHubController.title()")
+      && circles.contains("?: SusCirclesHubController.settingsTitle()).orEmpty()"));
     for (Path p : screens()) assertFalse(p.getFileName() + " keeps a server title for a menu or a tab", code(read(p)).matches("(?s).*\\b(asksTitle|keepAsksTitle|circlesTitle)\\(.*"));
     String links = code(read(DIR.resolve("../ui/SusLinks.kt")));
     assertTrue("suslik://asks opens the hub on Questions", links.contains("SusLink.Kind.ASKS -> me.jagajaga.suslik.circles.SusCirclesHubController.open(activity, me.jagajaga.suslik.circles.SusCirclesHubController.Tab.QUESTIONS)"));

@@ -292,9 +292,12 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     return st.optString("genesis") == "done" && SusCirclesStore.pinned(context()) != null && SusCirclesStore.log(context())?.verified() == true
   }
 
-  /** The state screen's title (title.state) until circles is set up, then the app's own: Circles settings (or Circles, the hub's tab). */
-  override fun getName(): CharSequence = (if (state != null && !setUp()) w("title.state") else null)
-    ?: (if (part == Part.CIRCLES) SusCirclesHubController.title() else SusCirclesHubController.settingsTitle()).orEmpty()
+  /**
+   * The app's own title: Circles for the hub's tab (and the set-up page the side menu opens before circles is set up);
+   * Circles settings, or the state screen's (title.state) until circles is set up.
+   */
+  override fun getName(): CharSequence = (if (part == Part.CIRCLES) SusCirclesHubController.title()
+    else (if (state != null && !setUp()) w("title.state") else null) ?: SusCirclesHubController.settingsTitle()).orEmpty()
 
   /** Before circles is set up only its state is on the page. The phone's copy may say it was set up on an earlier run. */
   override fun wanted(path: String): Boolean = path == Circles.STATE || state?.optString("genesis") == "done"
