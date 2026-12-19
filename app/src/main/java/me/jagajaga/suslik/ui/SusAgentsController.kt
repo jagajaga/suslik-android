@@ -51,7 +51,7 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
     super.onBlur()
   }
 
-  private fun load(command: String = "", body: JSONObject = JSONObject()) {
+  private fun load(command: String = "", body: JSONObject = JSONObject(), openDraft: Boolean = false) {
     if (writing) return
     handler.removeCallbacks(poll)
     writing = command.isNotEmpty()
@@ -63,6 +63,7 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
         if (isDestroyed || ticket != generation) return@post
         writing = false
         val fresh = (result as? TdApi.Text)?.let { runCatching { JSONObject(it.text) }.getOrNull() }
+        val hadProblem = problem != null
         problem = when {
           result is TdApi.Error -> PlainReason.of(result, null)
           fresh == null -> "Could not read the agent response."
@@ -70,7 +71,12 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
         }
         val changed = fresh?.toString() != answer?.toString()
         if (fresh != null) answer = fresh
-        if (changed || problem != null || command.isNotEmpty()) rebuild()
+        if (hadProblem || changed || problem != null || command.isNotEmpty()) rebuild()
+        if (fresh != null && isFocused && openDraft) {
+          fresh.optJSONObject("agent")?.optLong("chatId")?.takeIf { it > 0 }?.let {
+            tdlib.ui().openChat(this@SusAgentsController, it, org.thunderdog.challegram.telegram.TdlibUi.ChatOpenParameters().keepStack())
+          }
+        }
         if (fresh != null && isFocused && tab == "Stream") handler.postDelayed(poll, 5000)
       }
     }
@@ -137,6 +143,12 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
         }
         "paused" -> add(row("Resume") { load("resume") })
       }
+      if (a.str("state") in listOf("draft", "paused")) add(row("Edit goal") {
+        openInputAlert("Edit goal", "Goal", R.string.Save, R.string.Cancel, a.str("goal"), { _, goal ->
+          if (goal.isNotBlank()) load("edit", JSONObject().put("goal", goal.trim()))
+          goal.isNotBlank()
+        }, true)
+      })
       if (a.optLong("chatId") > 0) add(row("Ask this agent") { tdlib.ui().openChat(this@SusAgentsController, a.optLong("chatId"), null) })
       add(row("$tab  ▾") {
         val tabs = listOf("Results", "Stream", "Info")
@@ -230,6 +242,9 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
         else -> addNote(label + "   " + value.display())
       }
     }
+    if (item.optBoolean("unread")) addCard(listOf(row("Mark as read") {
+      load("read", JSONObject().put("item", itemId))
+    }))
     actionBar(a, item, fields)
     addHeader("History")
     for (event in item.objects("history")) addNote(event.time("ts") + "   " + event.str("text"))
@@ -252,7 +267,7 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
           }, true)
         }
         "act" -> row("Prepare · $label") {
-          confirm("Prepare for your approval in chat?", "Prepare", R.drawable.baseline_edit_24) { load("action", body) }
+          confirm("Prepare for your approval in chat?", "Prepare", R.drawable.baseline_edit_24) { load("action", body, openDraft = true) }
         }
         else -> null
       }
