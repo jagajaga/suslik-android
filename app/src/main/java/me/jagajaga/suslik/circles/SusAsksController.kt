@@ -620,6 +620,17 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private var card: Ask
   private val field = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikAskBody, 0, w("writeOwn").orEmpty())
     .setStringValue(start())
     .setInputFilters(arrayOf<android.text.InputFilter>(android.text.InputFilter.LengthFilter(AskCard.Suggestion.MAX_TEXT)))
+
+  /** The whole answer in view, read from its first line: a one-line field scrolled to its end and cut the start off. */
+  override fun editRow(item: ListItem, edit: org.thunderdog.challegram.widget.MaterialEditTextGroup) {
+    super.editRow(item, edit)
+    if (item.id != R.id.edit_suslikAskBody) return
+    edit.editText.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+    edit.editText.maxLines = 12
+    edit.editText.setHorizontallyScrolling(false)
+    if (!edit.editText.hasFocus()) edit.editText.setSelection(0)
+  }
+
   private var checking = false
   /** A check begun before the card changed is not the one he waits for. */
   private var round = 0
