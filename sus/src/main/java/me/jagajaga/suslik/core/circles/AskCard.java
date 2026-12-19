@@ -79,6 +79,20 @@ public final class AskCard {
     return failure == Failure.NO_LOG && !logFailed;
   }
 
+  /**
+   * The open list's "declined just now" (suslik#250: {until, person, title, line, tell_no}): he declined it, quietly,
+   * and until [until] the one thing it takes is "Tell {person} no". Null when it has none or its time is over.
+   */
+  public Map<String, Object> declined (long nowMs) {
+    Map<String, Object> d = map(item.get("declined"));
+    return d.get("until") instanceof Number && ((Number) d.get("until")).longValue() > nowMs ? d : null;
+  }
+
+  /** Declined, whether or not "Tell {person} no" is still open: it waits for nothing more from him. */
+  public boolean wasDeclined () {
+    return item.get("declined") instanceof Map;
+  }
+
   // ------------------------------------------------------------------------------------------ fields
 
   public String id () {
@@ -629,7 +643,7 @@ public final class AskCard {
    */
   public List<String[]> suggestionFrom () {
     List<String[]> out = new ArrayList<>();
-    if (suggestion == null || !suggestion.ready() || suggestion.used.isEmpty()) return out;
+    if (suggestion == null || !suggestion.isReady() || suggestion.used.isEmpty()) return out;
     boolean rowsListed = false;
     for (Map<String, Object> p : parts()) if (p.get("rows") instanceof List && !((List<?>) p.get("rows")).isEmpty()) rowsListed = true;
     Map<String, String[]> by = new LinkedHashMap<>();
@@ -692,7 +706,7 @@ public final class AskCard {
       this.missing = missing;
     }
 
-    public boolean ready () {
+    public boolean isReady () {
       return "ready".equals(state);
     }
 

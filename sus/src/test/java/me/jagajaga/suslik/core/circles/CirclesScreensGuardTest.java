@@ -378,7 +378,7 @@ public class CirclesScreensGuardTest {
 
   // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-audit-key-rotation,
   // byte for byte: re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
-  static final String CORE_WORDS_SHA256 = "403fb72411c2c39459ba1aecf0b4ed1943dfd2df1c380ea37172efc542066825";
+  static final String CORE_WORDS_SHA256 = "ea7e057a573cc5b17169e8035eea210f89ffabbe704abb6f699fc2409ebc0c31";
 
   // desk-core's language packs (the demo renders answers, previews, days and its own trip question with them) are
   // jagajaga/suslik frontdesk/lang/<lang>.json at fix/circles-core-decide-lock, byte for byte
@@ -884,6 +884,20 @@ public class CirclesScreensGuardTest {
       assertFalse(p.getFileName() + " says its page shows every line", code(read(p)).contains("Read.ON_PAGE"));
   }
 
+  // Decline is quiet; while the server keeps the card declined, its one action is "Tell {person} no" (suslik#250)
+  // feature: asks.list, asks.dismiss
+  @Test public void aDeclinedCardOffersOnlyTellThemNo () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    assertTrue("a declined card is drawn as one", asks.contains("addCard(if (c.ok() && c.wasDeclined()) declinedRows(c, c.declined(now())) else cardRows(c))"));
+    int from = asks.indexOf("private fun declinedRows("), to = asks.indexOf("\n  }\n", from);
+    String rows = asks.substring(from, to);
+    assertTrue("Tell them no is the card's polite no, while the server takes it", rows.contains("if (d != null && no != null && mayApprove() && !SusCirclesStore.waiting(context(), c.ask()))")
+      && rows.contains("to { sendOther(c, label, no) }") && rows.contains("val no = c.refusal()"));
+    assertEquals("nothing else acts on it", 2, rows.split("SusChipsView.Chip\\(", -1).length);
+    String decline = asks.substring(asks.indexOf("private fun decline(c: AskCard)"), asks.indexOf("private fun undo("));
+    assertTrue("Decline signs nothing", decline.contains("Circles.Write(\"POST\", Circles.DISMISS, body, c.ask(), \"\")") && !decline.contains("signed("));
+  }
+
   // a card checked before the log verified says "checking", never "failed" (CardLoadingTest has the rule itself)
   // feature: asks.list
   @Test public void aCardNotCheckedYetSaysCheckingNotFailed () throws IOException {
@@ -1016,14 +1030,14 @@ public class CirclesScreensGuardTest {
       && rows.contains("val drafted = if (answered) mine?.drafted == true else true"));
     assertTrue("the draft, what he signed, or one plain line", rows.contains("if (!answered) rows += draftRows(c, person) else if (mine != null) rows += answerRows(mine, person, c)"
       + " else cw.get(\"answer.notHere\", \"device\", cw.get(if (UI.isTablet()) \"answer.onTablet\" else \"answer.onPhone\"))?.let { rows += note(R.id.btn_suslikAsksBody, it, payload = c) }"));
-    assertTrue("the draft is what Suslik wrote, else the template's text", rows.contains("if (s?.ready() == true) return suggestionRows(c, c) val rows = ArrayList<ListItem>(answerRows(c, person, c))"));
+    assertTrue("the draft is what Suslik wrote, else the template's text", rows.contains("if (s?.isReady() == true) return suggestionRows(c, c) val rows = ArrayList<ListItem>(answerRows(c, person, c))"));
     String[][] here = {{"en", "Answered. The text isn't on this phone.", "Answered. The text isn't on this tablet."}, {"ru", "Ответ дан. Текста нет на этом телефоне.", "Ответ дан. Текста нет на этом планшете."}};
     for (String[] l : here) {
       CircleWords w = CircleWords.of(l[0]);
       assertEquals(l[1], w.get("answer.notHere", "device", w.get("answer.onPhone")));
       assertEquals(l[2], w.get("answer.notHere", "device", w.get("answer.onTablet")));
     }
-    for (String draft : new String[] {"if (drafted && (answered || suggestion?.ready() != true)) rows += leftOutRows(c, mine)", "if (drafted && c.readyCode in HELD_WHOLE", "if (drafted) warningRow(c, person)", "c.risks().filter { drafted && ",
+    for (String draft : new String[] {"if (drafted && (answered || suggestion?.isReady() != true)) rows += leftOutRows(c, mine)", "if (drafted && c.readyCode in HELD_WHOLE", "if (drafted) warningRow(c, person)", "c.risks().filter { drafted && ",
       "if (drafted) c.widen()?.let", "if (drafted) (c.item[\"learned\"]"}) assertTrue("only with the draft: " + draft, rows.contains(draft));
     // each of them stands there once: none is drawn a second time without its condition
     for (String once : new String[] {"answerRows(c,", "leftOutRows(", "warningRow(", "c.risks()", "c.widen()", "\"learned\""}) assertEquals(once, 2, rows.split(Pattern.quote(once), -1).length);

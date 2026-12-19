@@ -946,23 +946,12 @@ public final class Circles {
     return b.toString();
   }
 
-  /** A Remember's diff on its card, in the app's words: widen.intent / widen.contour. */
+  /** A widening's diff on its card, in the app's words: widen.intent / widen.contour. */
   public static String widenLine (Map<String, Object> widen, CircleWords w, String person, String contourName) {
     if (widen == null) return null;
     if (widen.get("contour") instanceof String) return w.get("widen.contour", "person", person, "contour", contourName);
     return w.get("widen.intent", "person", person, "intent", w.intent(AskCard.str(widen, "intent")),
       "precision", w.precision(AskCard.str(widen, "precision")), "was", w.precision(AskCard.str(widen, "was")));
-  }
-
-  /**
-   * What he confirms before a Remember is signed: widen.confirm, which names the person (the card's lines no longer
-   * do); a contour widening has no such word and keeps widen.contour.
-   */
-  public static String widenConfirm (Map<String, Object> widen, CircleWords w, String person, String contourName) {
-    if (widen == null) return null;
-    if (widen.get("contour") instanceof String) return widenLine(widen, w, person, contourName);
-    return w.get("widen.confirm", "person", person, "intent", w.intent(AskCard.str(widen, "intent")),
-      "precision", w.precision(AskCard.str(widen, "precision")));
   }
 
   /**

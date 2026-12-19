@@ -90,11 +90,12 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     for (c in cards) {
       if (c in unchecked) continue
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-      addCard(cardRows(c))
+      // declined just now (suslik#250): the server keeps it a while, for "Tell {person} no"
+      addCard(if (c.ok() && c.wasDeclined()) declinedRows(c, c.declined(now())) else cardRows(c))
     }
     for (c in declined) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-      addCard(declinedRows(c))
+      addCard(declinedRows(c, null))
     }
     val collapsed = a.optJSONArray("collapsed")
     if (collapsed != null && collapsed.length() > 0) {
@@ -248,7 +249,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
       c.answered() -> Circles.decidedLine(decided!!)
       c.state() == "changed" -> w("askChanged")
       // what Suslik wrote says where it came from: the head row says only when the question came
-      suggestion?.ready() == true && c.readyCode == "ready" -> (c.card["received_at"] as? Long)?.let { When.`when`(it / 1000) }
+      suggestion?.isReady() == true && c.readyCode == "ready" -> (c.card["received_at"] as? Long)?.let { When.`when`(it / 1000) }
       else -> cw.ready(c, person)
     }.let { line ->
       // an answer that came back unsent, or that he took back: what became of it, then what the card waits for now
@@ -268,7 +269,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     else if (mine != null) rows += answerRows(mine, person, c)
     else cw.get("answer.notHere", "device", cw.get(if (UI.isTablet()) "answer.onTablet" else "answer.onPhone"))?.let { rows += note(R.id.btn_suslikAsksBody, it, payload = c) }
     // what Suslik wrote is the answer: the parts the template leaves out are said only under the template's text
-    if (drafted && (answered || suggestion?.ready() != true)) rows += leftOutRows(c, mine)
+    if (drafted && (answered || suggestion?.isReady() != true)) rows += leftOutRows(c, mine)
     if (c.open() && !queued && SusCirclesStore.ownTexts(context()).has(c.ask(), now())) said("own.notSent")?.let { rows += note(R.id.btn_suslikAsksOwn, it) }
     // a card held as a whole (suspended, no_approval) says why once, the way a hold is said, unless a part already
     // does or the status line above already reads the same
@@ -309,20 +310,34 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
    */
   private fun draftRows(c: AskCard, person: String): List<ListItem> {
     val s = c.suggestion()
-    if (s?.ready() == true) return suggestionRows(c, c)
+    if (s?.isReady() == true) return suggestionRows(c, c)
     val rows = ArrayList<ListItem>(answerRows(c, person, c))
     suggestionState(s)?.let { rows += note(R.id.btn_suslikAsksBody, it, payload = c) }
     return rows
   }
 
-  /** A card he declined (design 07b): who, what they asked, and what they see now. Nothing on it acts but the person. */
-  private fun declinedRows(c: AskCard): List<ListItem> {
+  /**
+   * A card he declined (design 07b): who, what they asked, and what they see now, in the server's words while it keeps
+   * the card ([declined]: {title, line, tell_no}), else the app's. Its one action is "Tell {person} no" (the card's
+   * polite no, one signed decision) while the server still takes it; nothing else acts but the person.
+   */
+  private fun declinedRows(c: AskCard, declined: Map<String, Any?>?): List<ListItem> {
     val person = personName(c.person())
     val circle = circleName(SusCirclesStore.log(context())?.circleOf(c.person()))
-    return listOf(
-      row(R.id.btn_suslikAsksCard, R.drawable.baseline_person_24, listOfNotNull(person, circle).joinToString(" · "), said("card.declined"), SusMemoryRows.GREY, c),
+    val d = declined?.let { JSONObject(it) }
+    val title = line(d, "title", "person" to person) ?: w("declined", "person" to person) ?: said("card.declined")
+    val sees = line(d, "line", "person" to person) ?: w("declined.line", "person" to person) ?: said("card.declined.note", "person" to person)
+    val rows = arrayListOf(
+      row(R.id.btn_suslikAsksCard, R.drawable.baseline_person_24, listOfNotNull(person, circle).joinToString(" · "), title, SusMemoryRows.GREY, c),
       foreign(R.id.btn_suslikAsksQuestionText, person, c.questionText(), c.translations().firstOrNull()?.get("text") as? String, c),
-    ) + listOfNotNull(said("card.declined.note", "person" to person)?.let { note(R.id.btn_suslikAsksPart, it) })
+    )
+    sees?.let { rows += note(R.id.btn_suslikAsksPart, it) }
+    val no = c.refusal()
+    if (d != null && no != null && mayApprove() && !SusCirclesStore.waiting(context(), c.ask()))
+      (line(d, "tell_no", "person" to person) ?: w("tellNo", "person" to person))?.let { label ->
+        rows += chipsRow(R.id.btn_suslikAsksChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_close_24, label) to { sendOther(c, label, no) })))
+      }
+    return rows
   }
 
   /**
@@ -333,7 +348,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
    */
   private fun actions(c: AskCard): List<Pair<SusChipsView.Chip, () -> Unit>> = buildList {
     val off = SusCirclesStore.stopHolds(context()) || c.ask() in checking
-    val s = c.suggestion()?.takeIf { it.ready() }
+    val s = c.suggestion()?.takeIf { it.isReady() }
     val person = personName(c.person())
     val send = said("suggestion.send") ?: w("send")
     when {
@@ -414,7 +429,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
    * its verdict goes with them (suslik#245); proceed signs the decision, held opens its screen. The text is on the card.
    */
   private fun sendSuggestion(c: AskCard) {
-    val s = c.suggestion()?.takeIf { it.ready() } ?: return
+    val s = c.suggestion()?.takeIf { it.isReady() } ?: return
     if (!checking.add(c.ask())) return
     rebuild()
     val idle = { checking.remove(c.ask()); rebuild() }
@@ -615,7 +630,7 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private var card: Ask
 
   /** What the field starts with: his kept text, else the answer the card shows (Suslik's, else the template's). */
   private fun start(): String = SusCirclesStore.ownTexts(context()).get(card.ask(), kind(), System.currentTimeMillis())
-    ?: if (addSentence) "" else card.suggestion()?.takeIf { it.ready() }?.text ?: if (card.hasBody()) card.bodyText() else ""
+    ?: if (addSentence) "" else card.suggestion()?.takeIf { it.isReady() }?.text ?: if (card.hasBody()) card.bodyText() else ""
 
   private val field = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikAskBody, 0, w("writeOwn").orEmpty())
     .setStringValue(start())
@@ -692,7 +707,7 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private var card: Ask
     addCard(listOf(field))
     if (checking) w("checking")?.let { text(it) }
     // what Suslik wrote it from, and what this circle does not share (design 08: "What it used")
-    card.suggestion()?.takeIf { it.ready() && !addSentence }?.let { s ->
+    card.suggestion()?.takeIf { it.isReady() && !addSentence }?.let { s ->
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(listOf(textBlock(R.id.btn_suslikAsksBody, said("suggestion.used"), suggestionSources(card).joinToString(", ").ifEmpty { said("suggestion.from.nothing").orEmpty() },
         suggestionMissing(s).joinToString("\n").ifEmpty { null })))
@@ -713,7 +728,7 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private var card: Ask
     if (text.isEmpty() || addSentence && !card.daysChecked(System.currentTimeMillis())) return
     val mine = ++round
     // in the language of what Suslik wrote, which the field starts with, else the asker's
-    val lang = card.suggestion()?.takeIf { it.ready() && !addSentence }?.lang ?: card.askObj()["lang"] as? String ?: "en"
+    val lang = card.suggestion()?.takeIf { it.isReady() && !addSentence }?.lang ?: card.askObj()["lang"] as? String ?: "en"
     checking = true
     rebuild()
     val idle = { checking = false; rebuild() }

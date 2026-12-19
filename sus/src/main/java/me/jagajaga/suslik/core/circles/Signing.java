@@ -830,9 +830,10 @@ public final class Signing {
     if (send.widenLeaf != null) {
       card.checkWiden(send.widenLeaf);
       Map<String, Object> b = Dcbor.map(send.widenLeaf.get("body"), "body");
-      boolean once = Boolean.TRUE.equals(b.get("once"));
+      // for this answer alone: nothing is remembered for them any more (suslik#250; desk-core refuses it as not_once)
+      if (!Boolean.TRUE.equals(b.get("once"))) throw new Refused(NO_LINE, "a widening remembered for them");
       if (b.get("contour") instanceof String) out.add(new Line(cw.get("widen.contour", "contour", contour(b.get("contour"), true)), who));
-      else out.add(new Line(cw.get(once ? "widen.once" : "widen.confirm", "person", who, "intent", cw.intent((String) b.get("intent")),
+      else out.add(new Line(cw.get("widen.once", "person", who, "intent", cw.intent((String) b.get("intent")),
         "precision", cw.precision((String) b.get("precision"))), null));
     }
     return out;

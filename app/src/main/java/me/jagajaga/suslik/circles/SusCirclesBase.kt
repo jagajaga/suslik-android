@@ -372,7 +372,7 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
    * does not share under it; then the same reply in his own language when it is written in the asker's.
    */
   protected fun suggestionRows(c: me.jagajaga.suslik.core.circles.AskCard, payload: Any? = null): List<ListItem> {
-    val s = c.suggestion()?.takeIf { it.ready() } ?: return emptyList()
+    val s = c.suggestion()?.takeIf { it.isReady() } ?: return emptyList()
     val notes = ArrayList<String>()
     // written in his language for an asker in another: the asker's could not be checked
     if (s.lang != (c.askObj()["lang"] as? String) && s.preview == null) said("suggestion.otherLang")?.let { notes += it }

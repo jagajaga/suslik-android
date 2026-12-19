@@ -1182,11 +1182,8 @@ public final class DemoCircles {
     return w;
   }
 
-  /** desk-core's words for drafts and found trips the demo's server says, as pending_words.json has them until they are vendored. */
-  static final String[] SERVER_PENDING = {"suggestion.from", "suggestion.from.calendar", "suggestion.from.travel", "suggestion.from.own_parts",
-    "suggestion.from.nothing", "suggestion.drafting", "suggestion.failed.paused", "suggestion.failed.no_ai", "suggestion.failed.unsafe_text",
-    "suggestion.failed.model", "suggestion.failed.changed", "suggestion.missing.calendar", "suggestion.missing.travel", "suggestion.missing.own_parts",
-    "suggestion.otherLang", "suggestion.preview", "suggestion.send", "suggestion.edit", "suggestion.decline", "line.trip.found"};
+  /** desk-core's words for found trips (suslik#247) the demo's server says, as pending_words.json has them until they are vendored. */
+  static final String[] SERVER_PENDING = {"line.trip.found"};
 
   private static JSONObject served () throws JSONException {
     // desk-core's own words (frontdesk/core_words.json, vendored byte for byte), so the demo words every screen as the
@@ -1271,7 +1268,16 @@ public final class DemoCircles {
       case Circles.DISMISS: {
         JSONArray a = b.optJSONArray("asks");
         JSONArray out = new JSONArray();
-        if (a != null) for (int i = 0; i < a.length(); i++) if (cards.remove(a.optString(i)) != null) out.put(a.optString(i));
+        // quiet, as desk-core (suslik#250): a card from an invite link stays 15 minutes, declined, for "Tell {person} no"
+        if (a != null) for (int i = 0; i < a.length(); i++) {
+          JSONObject item = cards.get(a.optString(i));
+          if (item == null) continue;
+          JSONObject w = served();
+          item.put("declined", new JSONObject().put("until", System.currentTimeMillis() + 15 * 60_000L)
+            .put("person", item.getJSONObject("card").getJSONObject("obj").optString("person"))
+            .put("title", w.optString("declined")).put("line", w.optString("declined.line")).put("tell_no", w.optString("tellNo")));
+          out.put(a.optString(i));
+        }
         return new JSONObject().put("dismissed", out).put("words", words()).toString();
       }
       case Circles.APPROVERS: {
@@ -1660,6 +1666,16 @@ public final class DemoCircles {
       JSONObject r = new JSONObject().put("ask", ask);
       if (item == null) {
         results.put(r.put("state", "refused").put("code", "expired").put("slot_at", JSONObject.NULL).put("line", "This question has closed."));
+        continue;
+      }
+      // declined: only "Tell {person} no" is taken, and then the card goes
+      if (item.has("declined")) {
+        if (!"refusal".equals(leaf.get("kind"))) {
+          results.put(r.put("state", "refused").put("code", "declined").put("slot_at", JSONObject.NULL).put("line", "You declined this question."));
+          continue;
+        }
+        cards.remove(ask);
+        results.put(r.put("state", "queued").put("code", JSONObject.NULL).put("slot_at", JSONObject.NULL));
         continue;
       }
       String sha = item.optString("card_sha256");

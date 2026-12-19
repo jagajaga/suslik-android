@@ -70,6 +70,8 @@ public final class DigestGroups {
       if (AskCard.answered(c.item.get("decided")) || (c.state() != null && !"open".equals(c.state()))) continue;
       // with no verified log its readiness is not known yet: in no group (not "needs your own answer")
       if (c.failure == AskCard.Failure.NO_LOG) continue;
+      // declined (quietly, suslik#250): nothing waits on him but an optional "Tell them no"
+      if (c.wasDeclined()) continue;
       String ask = c.ask() != null ? c.ask() : c.item.get("ask") instanceof String ? (String) c.item.get("ask") : null;
       if (ask != null && queued.test(ask)) continue;
       by.merge(group(c.readyCode), 1, Integer::sum);

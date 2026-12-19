@@ -82,7 +82,7 @@ public class SuggestionTest {
     AskCard dana = verify(item("ak_DANAAVAIL00000001"));
     assertTrue(dana.failure + " " + dana.failureDetail, dana.ok());
     AskCard.Suggestion s = dana.suggestion();
-    assertTrue(s.ready());
+    assertTrue(s.isReady());
     assertEquals("answer", s.kind);
     assertTrue("first person, not \"Alex's evening\": " + s.text, s.text.startsWith("Yes, I'm free on ") && !s.text.contains("Alex"));
     assertFalse("at Close friends' level: no times", s.text.contains("18:00"));
@@ -147,7 +147,7 @@ public class SuggestionTest {
     Object[][] unsafe = {{"text", "I'm  free."}, {"text", "I'm free\u00a0then."}, {"text", ""}, {"preview", "Я  свободен."}, {"lang", null}, {"kind", "maybe"},
       {"text", new String(new char[AskCard.Suggestion.MAX_TEXT + 1]).replace('\0', 'a')}};
     for (Object[] u : unsafe) assertEquals(Arrays.toString(u), "unsafe_text", verify(with(dana, draft(dana, "desk-llm-proxy", u[0], u[1]))).suggestion().why);
-    assertTrue("1200 is still one", verify(with(dana, draft(dana, "desk-llm-proxy", "text", new String(new char[AskCard.Suggestion.MAX_TEXT]).replace('\0', 'a')))).suggestion().ready());
+    assertTrue("1200 is still one", verify(with(dana, draft(dana, "desk-llm-proxy", "text", new String(new char[AskCard.Suggestion.MAX_TEXT]).replace('\0', 'a')))).suggestion().isReady());
     // the proxy's own no: no text, and its why
     AskCard none = verify(with(dana, draft(dana, "desk-llm-proxy", "kind", null, "why", "unsafe_text", "text", null)));
     assertEquals("unsafe_text", none.suggestion().why);
