@@ -234,7 +234,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     // does or the status line above already reads the same
     if (drafted && c.readyCode in HELD_WHOLE && c.parts().none { it["status"] != "draft" && it["reason"] == c.readyCode }) {
       val why = cw.reason(c.readyCode, person)
-      if (why != status) rows += note(R.id.btn_suslikAsksPart, why)
+      if (why !in status.orEmpty().split("\n")) rows += note(R.id.btn_suslikAsksPart, why)
     }
     // only the day signer's own statement warns of his days; desk-core's word for it is not shown beside it
     if (drafted) warningRow(c, person)?.let { rows += it }
@@ -585,8 +585,8 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private var card: Ask
   private fun start(): String = SusCirclesStore.ownTexts(context()).get(card.ask(), kind(), System.currentTimeMillis())
     ?: if (addSentence) "" else card.editStart(System.currentTimeMillis())
 
-  /** The field's label is what its text is: the answer they will see ("Dana will see this"), never "Write my own" over Suslik's draft. */
-  private val field = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikAskBody, 0, w("askerWillSee", "person" to firstName(personName(card.person()))).orEmpty())
+  /** The field; its label is set with the page ([items]), once the asker's name can be read. */
+  private val field = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikAskBody, 0, "")
     .setStringValue(start())
     .setInputFilters(arrayOf<android.text.InputFilter>(android.text.InputFilter.LengthFilter(AskCard.Suggestion.MAX_TEXT)))
 
@@ -658,6 +658,8 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private var card: Ask
     }
     if (addSentence && !card.daysChecked(System.currentTimeMillis())) text(cw.ready(card.readyCode, person), true)
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    // the field's label is what its text is: the answer they will see ("Dana will see this"), never "Write my own" over Suslik's draft
+    field.setString(w("askerWillSee", "person" to firstName(person)).orEmpty())
     addCard(listOf(field))
     if (checking) w("checking")?.let { text(it) }
     // what Suslik wrote it from, and what this circle does not share (design 08: "What it used")

@@ -195,7 +195,7 @@ public class CirclesScreensGuardTest {
       && AskCard.HELD_WHOLE.equals(java.util.Set.of("suspended", "no_approval")));
     String rows = asks.replaceAll("\\s+", " ");
     assertTrue("the reason row says why once, unless a part or the status line already does",
-      rows.contains("if (drafted && c.readyCode in HELD_WHOLE && c.parts().none { it[\"status\"] != \"draft\" && it[\"reason\"] == c.readyCode }) { val why = cw.reason(c.readyCode, person) if (why != status) rows += note(R.id.btn_suslikAsksPart, why) }"));
+      rows.contains("if (drafted && c.readyCode in HELD_WHOLE && c.parts().none { it[\"status\"] != \"draft\" && it[\"reason\"] == c.readyCode }) { val why = cw.reason(c.readyCode, person) if (why !in status.orEmpty().split(\"\\n\")) rows += note(R.id.btn_suslikAsksPart, why) }"));
     String words = new String(Files.readAllBytes(java.nio.file.Paths.get("src/main/resources/circles/words.json")), java.nio.charset.StandardCharsets.UTF_8);
     for (String k : new String[] {"\"ready.suspended\"", "\"reason.suspended\"", "\"ready.no_approval\"", "\"reason.no_approval\""})
       assertEquals(k + " in en and ru", 2, words.split(k, -1).length - 1);
@@ -287,7 +287,7 @@ public class CirclesScreensGuardTest {
       && tab.contains("val no = c.refusal()"));
     String edit = flat.substring(flat.indexOf("class SusAskEditController("), flat.indexOf("class SusAskHeldController("));
     assertTrue("Edit starts with what the card shows", edit.contains("?: if (addSentence) \"\" else card.editStart(System.currentTimeMillis())"));
-    assertTrue("under who will see it, never Write my own", edit.contains("R.id.edit_suslikAskBody, 0, w(\"askerWillSee\", \"person\" to firstName(personName(card.person()))).orEmpty())")
+    assertTrue("under who will see it, never Write my own", edit.contains("field.setString(w(\"askerWillSee\", \"person\" to firstName(person)).orEmpty()) addCard(listOf(field))")
       && !edit.contains("writeOwn"));
     assertTrue("a card that may go automatically says when and with what", tab.contains("if (!answered && !queued && c.mayGoAutomatically(SusCirclesStore.log(context()))) autoAt(c)?.let {")
       && tab.contains("return said(\"card.autoAt\", \"time\" to time, \"text\" to c.bodyText())"));
