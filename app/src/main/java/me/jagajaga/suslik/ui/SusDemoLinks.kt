@@ -92,7 +92,7 @@ object SusDemoLinks {
     // approversOffline (Remove device refused offline), approversOpenedOffline (the page with no network), enrol, batch (Send N ready), edit (Dana's card), settings (Circles settings, the hub's gear),
     // trip (the candidate trip's sheet), addTrip (a new trip: its page under the first-day
     // picker), editTrip (the candidate trip's page), reinvited (People who can ask after Re-invite
-    // everyone), settingsHome (Settings ▸ Circles down at his name and zone; -in-unnamed: neither signed yet), ownerHome (the set-up's last step), timeZone (its list), history (Dana's asks and answers), preview (What would Dana get?), held (Edit's held check, its second step).
+    // everyone), settingsHome (Settings ▸ Circles down at his name and zone; -in-unnamed: neither signed yet), ownerHome (the set-up's last step), timeZone (its list), history (Dana's asks and answers), declined (Dana's first card declined just now: Tell Dana no), preview (What would Dana get?), held (Edit's held check, its second step).
     // members (the circle's list to tick), editChanged (his text, and the draft that changed under it), heldUnreadable (a
     // check whose reason this device can't read), stuck (a change the server keeps failing on). With -in-<state> a screen
     // opens in that state: demo-circles-open-circle-in-nonames.
@@ -212,6 +212,18 @@ object SusDemoLinks {
             if (!c.demoScrollToFirstCard() && ++tries < 20) org.thunderdog.challegram.tool.UI.post({ scroll() }, 300)
           }
           org.thunderdog.challegram.tool.UI.post({ scroll() }, 1000)
+        }
+        // Dana's dinner question declined just now (suslik#250): quiet, kept a while for "Tell Dana no", at the top
+        "declined" -> {
+          me.jagajaga.suslik.core.circles.DemoCircles.answer("POST", me.jagajaga.suslik.core.circles.Circles.DISMISS, "{\"asks\":[\"ak_DANAAVAIL00000001\"]}")
+          me.jagajaga.suslik.circles.SusAsksController(activity, tdlib).also { c ->
+            var tries = 0
+            fun scroll() {
+              if (c.isDestroyed || gen != circlesGen) return
+              if (!c.demoScrollToFirstCard() && ++tries < 20) org.thunderdog.challegram.tool.UI.post({ scroll() }, 300)
+            }
+            org.thunderdog.challegram.tool.UI.post({ scroll() }, 1000)
+          }
         }
         // a card held with its person, its More open: Release hold first
         "heldMore" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib).also { c ->
