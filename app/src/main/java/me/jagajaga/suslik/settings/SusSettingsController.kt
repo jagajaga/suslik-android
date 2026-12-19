@@ -274,7 +274,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       })
       R.id.btn_suslikMeetingSettings -> navigateTo(SusMeetingSettingsController(context(), tdlib))
       R.id.btn_suslikSecure -> navigateTo(me.jagajaga.suslik.secure.SusSecretsController(context(), tdlib))
-      R.id.btn_suslikCirclesSettings -> navigateTo(me.jagajaga.suslik.circles.SusCirclesHubController(context(), tdlib))
+      R.id.btn_suslikCirclesSettings -> navigateTo(me.jagajaga.suslik.circles.SusCirclesHubController.page(context(), tdlib))
       R.id.btn_suslikBackups -> navigateTo(SusBackupsController(context(), tdlib))
       R.id.btn_suslikConnections -> navigateTo(me.jagajaga.suslik.connect.SusConnectionsController(context(), tdlib))
       R.id.btn_suslikReadAloud -> navigateTo(SusReadAloudController(context(), tdlib))

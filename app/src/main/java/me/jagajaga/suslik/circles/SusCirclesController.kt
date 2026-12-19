@@ -39,6 +39,15 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
 
   override fun getId(): Int = R.id.controller_suslikCircles
 
+  /**
+   * The set-up page standing on its own (not the hub's Circles tab): once this phone has joined circles (set-up done,
+   * or added as a device) he lands on the hub, its tabs and gear, not on this page alone.
+   */
+  override fun onFocus() {
+    super.onFocus()
+    if (part == Part.CIRCLES && parentOrSelf === this && SusCirclesStore.joined(context())) SusCirclesHubController.replace(this)
+  }
+
   private var state: JSONObject? = null
   private var settings: JSONObject? = null
   private var circles: JSONObject? = null

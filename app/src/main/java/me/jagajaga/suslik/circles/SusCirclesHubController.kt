@@ -110,10 +110,25 @@ class SusCirclesHubController(context: Context, tdlib: Tdlib, private val start:
      * (design 02: there are no questions or circles yet).
      */
     @JvmStatic fun open(activity: BaseActivity, tab: Tab? = null) {
-      val tdlib = activity.currentTdlib()
-      me.jagajaga.suslik.ui.SusDrawer.openSection(activity,
-        if (SusCirclesStore.pinned(activity) == null) SusCirclesController(activity, tdlib, part = SusCirclesController.Part.CIRCLES)
-        else SusCirclesHubController(activity, tdlib, tab))
+      me.jagajaga.suslik.ui.SusDrawer.openSection(activity, page(activity, activity.currentTdlib(), tab))
+    }
+
+    /**
+     * Circles, wherever it is opened from (the side menu, Settings, a link, a notice): the hub once this phone has
+     * joined circles, else the page that sets it up. The badge counts only when it is the hub ([SusCirclesStore.joined]).
+     */
+    @JvmStatic fun page(context: Context, tdlib: Tdlib, tab: Tab? = null): ViewController<*> =
+      if (SusCirclesStore.joined(context)) SusCirclesHubController(context, tdlib, tab)
+      else SusCirclesController(context, tdlib, part = SusCirclesController.Part.CIRCLES)
+
+    /** The set-up page [c], once this phone has joined: the hub in its place, as a section or where it was pushed. */
+    @JvmStatic fun replace(c: ViewController<*>) {
+      val hub = SusCirclesHubController(c.context(), c.tdlib(), Tab.CIRCLES)
+      val activity = c.context() as? BaseActivity ?: return
+      if (c.isSuslikTopLevel) return me.jagajaga.suslik.ui.SusDrawer.openSection(activity, hub)
+      val nav = activity.navigation()
+      nav.navigateTo(hub)
+      hub.postOnAnimationExecute { nav.stack.indexOf(c).takeIf { it >= 0 }?.let { nav.stack.destroy(it) } }
     }
   }
 }

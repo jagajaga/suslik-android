@@ -40,6 +40,13 @@ public class CirclesScreensGuardTest {
     }
   }
 
+  /** Every Kotlin source of the app's own code (me.jagajaga.suslik), for a rule that holds outside the circles screens too. */
+  static List<Path> allKotlin () throws IOException {
+    try (Stream<Path> s = Files.walk(DIR.getParent())) {
+      return s.filter(p -> p.getFileName().toString().endsWith(".kt")).sorted().collect(Collectors.toList());
+    }
+  }
+
   static String code (String src) {
     // drop comments: // … and /* … */ (KDoc says what screens do, in words, by design)
     return src.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("(?m)//.*$", "");
@@ -790,8 +797,18 @@ public class CirclesScreensGuardTest {
       && item.split("return null", -1).length == 4);
     assertTrue("the row opens Circles", drawer.contains("R.id.btn_suslikCircles -> me.jagajaga.suslik.circles.SusCirclesHubController.open(context)"));
     String hub = code(read(DIR.resolve("SusCirclesHubController.kt")));
-    assertTrue("the hub once circles is set up here, else the page that sets it up", hub.contains(
-      "if (SusCirclesStore.pinned(activity) == null) SusCirclesController(activity, tdlib, part = SusCirclesController.Part.CIRCLES)\n        else SusCirclesHubController(activity, tdlib, tab))"));
+    // one condition (SusCirclesStore.joined) for the badge and for hub or set-up, one factory (page) for every way in
+    assertTrue("the hub once this phone has joined circles, else the page that sets it up", hub.contains(
+      "if (SusCirclesStore.joined(context)) SusCirclesHubController(context, tdlib, tab)\n      else SusCirclesController(context, tdlib, part = SusCirclesController.Part.CIRCLES)"));
+    assertTrue("the side menu, links and notices go through it", hub.contains("SusDrawer.openSection(activity, page(activity, activity.currentTdlib(), tab))"));
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    assertTrue("joined is the pin", store.contains("fun joined(c: Context): Boolean = pinned(c) != null"));
+    assertTrue("no badge for questions it could not open", store.contains("fun asksWaiting(c: Context): Int = if (joined(c)) prefs(c).getInt(\"asks_waiting\", 0) else 0")
+      && store.contains("if (o.optString(\"genesis\") == \"done\" && joined(c))"));
+    for (Path p : allKotlin()) if (!p.endsWith("SusCirclesHubController.kt"))
+      assertFalse(p.getFileName() + " makes the hub itself, skipping the set-up choice (SusCirclesHubController.page)", code(read(p)).contains("SusCirclesHubController("));
+    String setUp = code(read(DIR.resolve("SusCirclesController.kt")));
+    assertTrue("set-up done, he lands on the hub", setUp.contains("if (part == Part.CIRCLES && parentOrSelf === this && SusCirclesStore.joined(context())) SusCirclesHubController.replace(this)"));
     assertTrue("the hub's title is the app's", hub.contains("override fun getName(): CharSequence = title().orEmpty()"));
     assertTrue("its tabs are Questions and Circles", hub.contains("Tab.QUESTIONS -> SusAsksController(") && hub.contains("Tab.CIRCLES -> SusCirclesController(context(), tdlib, part = SusCirclesController.Part.CIRCLES)"));
     assertTrue("the gear opens Circles settings", hub.contains("navigateTo(SusCirclesController(context(), tdlib, part = SusCirclesController.Part.SETTINGS))"));
@@ -805,7 +822,7 @@ public class CirclesScreensGuardTest {
     String links = code(read(DIR.resolve("../ui/SusLinks.kt")));
     assertTrue("suslik://asks opens the hub on Questions", links.contains("SusLink.Kind.ASKS -> me.jagajaga.suslik.circles.SusCirclesHubController.open(activity, me.jagajaga.suslik.circles.SusCirclesHubController.Tab.QUESTIONS)"));
     String settings = code(read(DIR.resolve("../settings/SusSettingsController.kt")));
-    assertTrue("Settings ▸ Circles goes to the hub", settings.contains("R.id.btn_suslikCirclesSettings -> navigateTo(me.jagajaga.suslik.circles.SusCirclesHubController(context(), tdlib))"));
+    assertTrue("Settings ▸ Circles goes where the side menu does", settings.contains("R.id.btn_suslikCirclesSettings -> navigateTo(me.jagajaga.suslik.circles.SusCirclesHubController.page(context(), tdlib))"));
   }
 
   // the invite link's owner name (n): a field next to the link and its QR, which follow it in place; every link has it
