@@ -36,6 +36,7 @@ import org.thunderdog.challegram.ui.ListItem
 import org.thunderdog.challegram.ui.SettingHolder
 import org.thunderdog.challegram.ui.SettingsAdapter
 import org.thunderdog.challegram.unsorted.Size
+import org.thunderdog.challegram.util.text.Counter
 import org.thunderdog.challegram.util.text.Letters
 import org.thunderdog.challegram.v.CustomRecyclerView
 import org.thunderdog.challegram.widget.ShadowView
@@ -50,6 +51,8 @@ import me.jagajaga.suslik.ui.glass.GlassDrawable
  * subtitle, Telegram X's floating button inside the coloured header, and tabs swiped like shared media. A tab is a
  * Telegram X list (ListItem rows through SettingsAdapter) or a whole Telegram X screen (a recording's transcript
  * chat), which keeps the header collapsed. Switching tabs never moves the header: lists follow the visible one.
+ * A section with tabs (Circles: Questions, Circles) is the same page with [plainHeader]: the app's usual bar with the
+ * page's own title, no profile header, the same tabs under it; its tabs are screens.
  */
 abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<Void>(context, tdlib), Menu, MoreDelegate,
   View.OnClickListener, androidx.viewpager.widget.ViewPager.OnPageChangeListener, ViewPagerTopView.OnItemClickListener {
@@ -69,9 +72,16 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
   protected open fun rowHeight(item: ListItem): Int? = null
   protected open fun onTabSelected(tab: Int) {}
   protected open fun onHeaderFactor(factor: Float) {}
+  /** A tab's count (Telegram X's counter beside its title, the side menu's badge), or null. */
+  protected open fun tabCounter(tab: Int): Counter? = null
+  /**
+   * A section, not a profile: the bar is the app's usual one with [getName] as its title (no cover, no avatar, never
+   * expanded), and every tab is a [screenTab].
+   */
+  protected open fun plainHeader(): Boolean = false
 
   override fun getBackButton(): Int = BackHeaderButton.TYPE_BACK
-  override fun getCustomHeaderCell(): View? = headerCell
+  override fun getCustomHeaderCell(): View? = if (plainHeader()) null else headerCell
   /** The floating button sits inside the coloured header, clear of the tabs under it. */
   override fun getFloatingButtonOffsetY(): Int = -Screen.dp(40f)
 
@@ -89,6 +99,8 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
   /** Room above the glass strip for its shadow (hidden under the header) and below it. */
   private val stripRoomTop: Int get() = if (glassTabs) Screen.dp(16f) else 0
   private val stripRoomBottom: Int get() = if (glassTabs) Screen.dp(32f) else Screen.dp(6f)
+  /** A section's glass strip stands a little below its bar, not on the bar's edge (there is no cover for it to lie on). */
+  private val sectionGap: Int get() = if (glassTabs && plainHeader()) Screen.dp(8f) else 0
   private var stripExtension: android.graphics.drawable.ColorDrawable? = null
   /** What the glass strip shows through it while it lies on the cover's edge: the cover above, the page below. */
   private val stripBackdrop = me.jagajaga.suslik.ui.glass.GlassBackdrop.Edge()
@@ -100,15 +112,15 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
   private var collapseStart = false
 
   override fun getHeaderHeight(): Int = (Size.getHeaderPortraitSize() + sizeDiff * factor).toInt()
-  override fun getMaximumHeaderHeight(): Int = Size.getHeaderBigPortraitSize(true)
+  override fun getMaximumHeaderHeight(): Int = if (plainHeader()) Size.getHeaderPortraitSize() else Size.getHeaderBigPortraitSize(true)
   /** Header glass buttons are white "cover" glass while the cover shows (see HeaderButton). */
   override fun getSuslikGlassCover(): Float {
-    if (!::headerCell.isInitialized) return -1f
+    if (!::headerCell.isInitialized || plainHeader()) return -1f
     val bar = headerView?.filling?.color?.let { Glass.coverFactor(it) } ?: 0f
     return maxOf(headerCell.avatarExpandFactor, bar)
   }
 
-  override fun getHeaderIconColorId(): Int = if (::headerCell.isInitialized && !headerCell.isCollapsed) ColorId.white else ColorId.headerIcon
+  override fun getHeaderIconColorId(): Int = if (::headerCell.isInitialized && !plainHeader() && !headerCell.isCollapsed) ColorId.white else ColorId.headerIcon
 
   val currentTab: Int get() = if (::pager.isInitialized) pager.currentItem else startTab()
 
@@ -155,7 +167,9 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
 
   private var allowanceSet = false
 
-  private fun applyFactor(f: Float) {
+  private fun applyFactor(to: Float) {
+    // a section's bar never expands
+    val f = if (plainHeader()) 0f else to
     factor = f
     if (!allowanceSet) {
       // Not "by scroll" once: ComplexHeaderView then allows its full-colour expanded block (the profile's big header);
@@ -164,7 +178,7 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
       headerCell.setScaleFactor(if (f == 0f) 0.001f else f, 0f, f, false)
     }
     headerCell.setScaleFactor(f, f, f, true)
-    tabsWrap.translationY = sizeDiff * f - stripRoomTop
+    tabsWrap.translationY = sizeDiff * f - stripRoomTop + sectionGap
     // The cover reaches down behind the top half of the glass strip, so the strip sits on its edge.
     stripExtension?.color = coverAccent?.let { ColorUtils.setAlphaComponent(it.primaryBigColor, (255 * f).toInt()) } ?: 0
     coverAccent?.let { stripBackdrop.top = it.primaryBigColor }
@@ -215,6 +229,8 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
 
   override fun attachNavigationController(navigationController: NavigationController) {
     super.attachNavigationController(navigationController)
+    // screen tabs made with the page, before it was on the stack, are attached now
+    if (::pager.isInitialized) pages.forEach { p -> p.screen?.second?.onAttachStateChanged(navigationController, true) }
     if (focused && floatingButtonId != 0) navigationController.floatingButton?.setHeightFactor(factor, 0f, false)
   }
 
@@ -284,7 +300,10 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
     }
     tabs.recyclerView.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     top.setFitsParentWidth(true)
-    top.setItems(titles.map { if (glassTabs) it.lowercase().replaceFirstChar { c -> c.uppercase() } else it.uppercase() }.toTypedArray())
+    top.setItems(titles.mapIndexed { i, t ->
+      val title = if (glassTabs) t.lowercase().replaceFirstChar { c -> c.uppercase() } else t.uppercase()
+      tabCounter(i)?.let { ViewPagerTopView.Item(title, it) } ?: ViewPagerTopView.Item(title)
+    })
     top.setOnItemClickListener(this)
     top.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
     addThemeInvalidateListener(top)
@@ -330,6 +349,13 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
   }
 
   // ---------------------------------------------------------------- tabs and pages
+
+  /** A [tabCounter] changed: its tab is drawn again (laid out again when its width changed). */
+  protected fun tabCounterChanged(tab: Int, sizeChanged: Boolean) {
+    if (!::tabs.isInitialized) return
+    if (sizeChanged) tabs.topView.requestItemLayoutAt(tab)
+    tabs.topView.invalidate()
+  }
 
   /** Shows these rows in a list tab. */
   protected fun setRows(tab: Int, rows: List<ListItem>) = pages.getOrNull(tab)?.set(rows)
@@ -485,7 +511,7 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
         c.bindThemeListeners(this@SusProfilePager)
         (s.first.parent as? ViewGroup)?.removeView(s.first)
         // Under the tabs; the header above is collapsed while this tab shows.
-        screenWrap.addView(s.first, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).also { it.topMargin = tabsHeight })
+        screenWrap.addView(s.first, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).also { it.topMargin = tabsHeight + sectionGap })
         navigationController?.let { c.onAttachStateChanged(it, true) }
       }
     }

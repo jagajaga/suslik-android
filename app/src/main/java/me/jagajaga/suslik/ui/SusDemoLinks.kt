@@ -85,10 +85,11 @@ object SusDemoLinks {
     // feature: asks.list, circles.edit
     // The demo front desk in one of its states (core DemoCircles: ready, enrol, forged, empty, off); suslik://asks and
     // suslik://settings/circles open it.
-    // demo-circles-open-<screen>: one circles screen straight away, in the ready world (the captures): asks, menu (Asks
-    // under the open side menu, its badge), circle, auto,
+    // demo-circles-open-<screen>: one circles screen straight away, in the ready world (the captures): asks, hub (Circles
+    // from the side menu, on Questions), hubCircles (on its Circles tab), menu (Circles under the open side menu, its
+    // badge), circle, auto,
     // people, person, tomas (Tomas' page: his passkey flagged as copied), tomasCopied (its row tapped), invite, approvers,
-    // approversOffline (Remove device refused offline), approversOpenedOffline (the page with no network), enrol, batch (Send N ready), edit (Dana's card), settings (Settings ▸ Circles),
+    // approversOffline (Remove device refused offline), approversOpenedOffline (the page with no network), enrol, batch (Send N ready), edit (Dana's card), settings (Circles settings, the hub's gear),
     // trip (the candidate trip's sheet), addTrip (a new trip: its page under the first-day
     // picker), editTrip (the candidate trip's page), reinvited (People who can ask after Re-invite
     // everyone), settingsHome (Settings ▸ Circles down at his name and zone; -in-unnamed: neither signed yet), ownerHome (the set-up's last step), timeZone (its list), history (Dana's asks and answers), preview (What would Dana get?), held (Edit's held check, its second step).
@@ -113,11 +114,16 @@ object SusDemoLinks {
       val dana = "pe_dana2kir"
       val c: org.thunderdog.challegram.navigation.ViewController<*> = when (val screen = page.removePrefix("demo-circles-open-").substringBefore("-in-")) {
         "asks" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib)
-        // Asks with the side menu open over it: the menu's Asks badge beside the page's "{n} waiting for you". Opened
-        // as the side menu opens it (a top-level section): only those pages have the menu, so a pushed page kept it shut.
+        // Circles as the side menu opens it (a top-level section, the menu button): on Questions, or on its Circles tab
+        "hub", "hubCircles" -> {
+          me.jagajaga.suslik.circles.SusCirclesHubController.open(activity,
+            if (screen == "hub") me.jagajaga.suslik.circles.SusCirclesHubController.Tab.QUESTIONS else me.jagajaga.suslik.circles.SusCirclesHubController.Tab.CIRCLES)
+          return true
+        }
+        // Circles with the side menu open over it: the menu's Circles badge beside the Questions tab's. Opened as the
+        // side menu opens it (a top-level section): only those pages have the menu, so a pushed page kept it shut.
         "menu" -> {
-          val asks = me.jagajaga.suslik.circles.SusAsksController(activity, tdlib)
-          SusDrawer.openSection(activity, asks)
+          me.jagajaga.suslik.circles.SusCirclesHubController.open(activity)
           activity.getDrawer()?.let { d -> org.thunderdog.challegram.tool.UI.post({ d.open() }, 2500) }
           return true
         }

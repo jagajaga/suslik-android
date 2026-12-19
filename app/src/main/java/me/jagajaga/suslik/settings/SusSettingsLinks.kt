@@ -77,7 +77,8 @@ object SusSettingsLinks {
       "read-aloud" -> SusReadAloudController(activity, tdlib)
       "secure", "secrets" -> me.jagajaga.suslik.secure.SusSecretsController(activity, tdlib)
       // feature: circles.edit
-      "circles" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
+      // the side menu's Circles, on its Circles tab
+      "circles" -> return me.jagajaga.suslik.circles.SusCirclesHubController.open(activity, me.jagajaga.suslik.circles.SusCirclesHubController.Tab.CIRCLES)
       "backups" -> SusBackupsController(activity, tdlib) // feature: settings.backups
       "secrets-keys" -> me.jagajaga.suslik.secure.SusSecretKeysController(activity, tdlib)
       // One key's page, e.g. suslik://settings/secrets-key-OPENAI_API_KEY (the name only; nothing secret in a link).

@@ -38,7 +38,7 @@
   <item name="btn_suslikAskersInvite" type="id"/>
   <item name="btn_suslikAskersPerson" type="id"/>
   <item name="btn_suslikAskerWidening" type="id"/>
-  <item name="btn_suslikAsks" type="id"/>
+  <item name="btn_suslikCircles" type="id"/>
   <item name="btn_suslikAsksBatchSend" type="id"/>
   <item name="btn_suslikAsksBody" type="id"/>
   <item name="btn_suslikAsksCard" type="id"/>
@@ -111,6 +111,9 @@
   <item name="controller_suslikCircle" type="id"/>
   <item name="controller_suslikCircleAuto" type="id"/>
   <item name="controller_suslikCircles" type="id"/>
+  <item name="controller_suslikCirclesHub" type="id"/>
+  <item name="menu_suslikCirclesHub" type="id"/>
+  <item name="menu_btn_suslikCirclesSettings" type="id"/>
   <item name="controller_suslikCirclesEnrol" type="id"/>
   <item name="edit_suslikAskBody" type="id"/>
   <item name="btn_suslikCirclesSettings" type="id"/>

@@ -23,7 +23,6 @@ import me.jagajaga.suslik.memory.SusMemoryRows
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.addHeader
 import me.jagajaga.suslik.ui.SusChipsView
-import me.jagajaga.suslik.ui.SusSection
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.telegram.Tdlib
@@ -40,7 +39,8 @@ internal object SusAsksCards {
 private val HELD_WHOLE = setOf("suspended", "no_approval")
 
 /**
- * Asks (docs/CIRCLES.md §8.1, §8.3–§8.5, §15.1), a section next to Inbox; push kind `asks` and suslik://asks open it.
+ * Asks (docs/CIRCLES.md §8.1, §8.3–§8.5, §15.1): the Questions tab of the Circles hub ([SusCirclesHubController]); push
+ * kind `asks` and suslik://asks open the hub on it.
  * On top, the digest: "Send N ready" (a sheet listing every ready text and its recipient, above one Send and one
  * biometric), its lines, and the questions it carries sealed (the kinds desk-core builds), opened with this device's audit key.
  * Below, one card per ask, each verified before it is shown ([AskCard]): the question in the fixed "someone else's
@@ -50,16 +50,16 @@ private val HELD_WHOLE = setOf("suspended", "no_approval")
  * Deny and More. A card that fails verification says so (card.failed) and offers only Deny.
  */
 // feature: asks.list, asks.decide, asks.dismiss, asks.digest, asks.undo, asks.release_hold
-class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context, tdlib), SusSection {
+class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikAsks
-  override val sectionId: Int get() = R.id.btn_suslikAsks
 
   private var digest: JSONObject? = null
   private var cards: List<AskCard> = emptyList()
   /** The digest's questions that checked out, and how many did not. */
   private var opened: Digest.Opened? = null
 
-  override fun getName(): CharSequence = answer?.optString("title")?.takeIf { it.isNotEmpty() } ?: SusCirclesStore.asksTitle(context()).orEmpty()
+  /** The app's own name (the Circles hub's Questions tab), never the server's. */
+  override fun getName(): CharSequence = SusCirclesHubController.questions().orEmpty()
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -218,7 +218,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     }
     val head = listOfNotNull(person, circle).joinToString(" · ")
     rows += row(R.id.btn_suslikAsksCard, R.drawable.baseline_person_24, head, status, if (c.ready) SusMemoryRows.GREEN else SusMemoryRows.AMBER, c)
-    rows += foreign(R.id.btn_suslikAsksQuestionText, c.questionText(), c.translations().firstOrNull()?.get("text") as? String, c)
+    rows += foreign(R.id.btn_suslikAsksQuestionText, person, c.questionText(), c.translations().firstOrNull()?.get("text") as? String, c)
     if (c.noAi()) cw.get("card.no_ai", "person", person)?.let { rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_info_24, it, null, SusMemoryRows.GREY) }
     // once he answered, the card is about what he signed: the draft's text, reasons, warnings and proposals stay only when that is the draft
     val waiting = SusCirclesStore.outbox(context())?.items().orEmpty()
@@ -265,12 +265,12 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
 
   /**
    * Send, Edit, Deny, More; each only when the answer words it. "Remember" and "Send at this precision once" have no
-   * button yet (core [Signing] signs either only with every line it needs).
+   * button yet (core [Signing] signs either only with every line it needs). Send is the card's one primary chip.
    */
   private fun actions(c: AskCard): List<Pair<SusChipsView.Chip, () -> Unit>> = buildList {
     // a held card is never sent in one tap: its draft check waits for Edit's second step
     val off = SusCirclesStore.stopHolds(context())
-    if (c.sendableInOneTap(now())) w("send")?.let { add(SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off) to { sendOne(c) }) }
+    if (c.sendableInOneTap(now())) w("send")?.let { add(SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off, primary = true) to { sendOne(c) }) }
     w("edit")?.let { add(SusChipsView.Chip(R.drawable.baseline_edit_24, it, off = off) to { navigateTo(SusAskEditController(context(), tdlib, c, answer)) }) }
     w("deny")?.let { add(SusChipsView.Chip(R.drawable.baseline_close_24, it) to { deny(c) }) }
     w("more")?.let { add(SusChipsView.Chip(R.drawable.baseline_more_horiz_24, it) to { more(c) }) }
@@ -424,8 +424,6 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     api("GET", Circles.DIGEST) { o -> digest = o; openQuestions(o); rebuild() }
     api("GET", Circles.ASKS + "?state=open") { o ->
       answer = o
-      SusCirclesStore.keepAsksTitle(context(), o.optString("title"))
-      retitle()
       verify()
     }
   }
@@ -592,7 +590,7 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private var card: Ask
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     changed?.let { text(said(it), true) }
-    addCard(listOf(foreign(R.id.btn_suslikAsksQuestionText, card.questionText(), null)))
+    addCard(listOf(foreign(R.id.btn_suslikAsksQuestionText, personName(card.person()), card.questionText(), null)))
     if (card.hasBody()) {
       if (!addSentence) w("draftAbove")?.let { text(it) }
       addCard(listOfNotNull(row(R.id.btn_suslikAsksBody, R.drawable.baseline_description_24, card.bodyText(), null, SusMemoryRows.GREY),
@@ -708,7 +706,7 @@ class SusAskHeldController(
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    addCard(listOf(foreign(R.id.btn_suslikAsksQuestionText, card.questionText(), null)))
+    addCard(listOf(foreign(R.id.btn_suslikAsksQuestionText, personName(card.person()), card.questionText(), null)))
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     // the whole answer as it goes, "Add a sentence" included: the very text under the signature
     addCard(listOf(row(R.id.btn_suslikAsksBody, R.drawable.baseline_description_24, card.texts(send)[0], w("askerWillSee", "person" to personName(card.person())), SusMemoryRows.GREY)))

@@ -91,8 +91,9 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       add(ListItem(ListItem.TYPE_SEPARATOR))
       add(row(R.id.btn_suslikSecure, R.drawable.baseline_security_24, me.jagajaga.suslik.secure.SusSecretsController.title()))
       // feature: circles.edit
-      // Settings ▸ Circles, only on a server with circles (GET /api/v1/circles/state answers; its title is the server's)
-      me.jagajaga.suslik.circles.SusCirclesStore.circlesTitle(context())?.takeIf { me.jagajaga.suslik.circles.SusCirclesStore.present(context()) }?.let { t ->
+      // Settings ▸ Circles, only on a server with circles (GET /api/v1/circles/state answers): a way to the side menu's
+      // Circles, under the app's own name
+      me.jagajaga.suslik.circles.SusCirclesHubController.title()?.takeIf { me.jagajaga.suslik.circles.SusCirclesStore.present(context()) }?.let { t ->
         add(ListItem(ListItem.TYPE_SEPARATOR))
         add(row(R.id.btn_suslikCirclesSettings, R.drawable.baseline_group_24, t))
       }
@@ -273,7 +274,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       })
       R.id.btn_suslikMeetingSettings -> navigateTo(SusMeetingSettingsController(context(), tdlib))
       R.id.btn_suslikSecure -> navigateTo(me.jagajaga.suslik.secure.SusSecretsController(context(), tdlib))
-      R.id.btn_suslikCirclesSettings -> navigateTo(me.jagajaga.suslik.circles.SusCirclesController(context(), tdlib))
+      R.id.btn_suslikCirclesSettings -> navigateTo(me.jagajaga.suslik.circles.SusCirclesHubController.page(context(), tdlib))
       R.id.btn_suslikBackups -> navigateTo(SusBackupsController(context(), tdlib))
       R.id.btn_suslikConnections -> navigateTo(me.jagajaga.suslik.connect.SusConnectionsController(context(), tdlib))
       R.id.btn_suslikReadAloud -> navigateTo(SusReadAloudController(context(), tdlib))

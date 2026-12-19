@@ -23,6 +23,7 @@ import me.jagajaga.suslik.settings.SusList
 import me.jagajaga.suslik.settings.addCard
 import me.jagajaga.suslik.settings.addNote
 import me.jagajaga.suslik.ui.SusChipsView
+import me.jagajaga.suslik.ui.SusTextBlock
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.base.SettingView
@@ -280,12 +281,13 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     is Tile -> d.payload
     is SusMemoryRows.Info -> d.payload
     is Toggle -> d.payload
+    is Text -> d.payload
     else -> null
   }
 
   /**
-   * A card's answer, each line labelled under it: what the asker will see ("Dana will see this"), then the same answer
-   * in his own language when it differs ("In your language": the preview is no translation, §15). None without a body.
+   * A card's answer as text blocks, each under its label: what the asker will see ("Dana will see this"), then the same
+   * answer in his own language when it differs ("In your language": the preview is no translation, §15). None without a body.
    */
   protected fun answerRows(c: me.jagajaga.suslik.core.circles.AskCard, person: String, payload: Any? = null): List<ListItem> =
     if (c.hasBody()) textRows(c.bodyText(), c.preview(), person, payload) else emptyList()
@@ -295,9 +297,9 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
 
   private fun textRows(text: String, preview: String?, person: String, payload: Any?): List<ListItem> {
     val rows = ArrayList<ListItem>()
-    rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_send_24, text, w("askerWillSee", "person" to person), SusMemoryRows.BLUE, payload)
+    rows += textBlock(R.id.btn_suslikAsksBody, w("askerWillSee", "person" to person), text, payload = payload)
     preview?.takeIf { it.isNotBlank() && it != text }?.let {
-      rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_translate_24, it, w("label.inYourLanguage"), SusMemoryRows.GREY, payload)
+      rows += textBlock(R.id.btn_suslikAsksBody, w("label.inYourLanguage"), it, payload = payload)
     }
     return rows
   }
@@ -324,14 +326,28 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   /**
    * The fixed "someone else's words" component (§15.1): an asker's question, shown literally but with control, format
    * and private-use characters stripped and its lines capped, so nobody else's text can pose as the app's; a machine
-   * translation sits inside it, labelled as such.
+   * translation sits under it, labelled as such. Text, not a row: nothing about it is tappable.
    */
-  protected fun foreign(id: Int, text: String, translation: String?, payload: Any? = null): ListItem {
+  protected fun foreign(id: Int, asker: String, text: String, translation: String?, payload: Any? = null): ListItem {
     val shown = me.jagajaga.suslik.core.circles.AskText.foreign(text)
     // a translation is never shown unlabelled: without the word it stays out
     val lines = translation?.let { t -> w("label.machineTranslation")?.let { it + ": " + me.jagajaga.suslik.core.circles.AskText.foreign(t) } }
-    return row(id, R.drawable.baseline_format_quote_close_24, shown, lines, SusMemoryRows.GREY, payload)
+    // whose words they are ("Dana asks", design 07), and the quote mark beside them: never the app speaking
+    return textBlock(id, said("card.asks", "person" to asker), shown, lines, payload = payload, quoted = true)
   }
+
+  /**
+   * Static text in a card ([SusTextBlock]): a grey [label] over the [text], a quieter [note] under it, at the card's text
+   * column, with nothing to tap. The only way a circles screen shows text that does nothing: a tile row reads as a
+   * button, so it is only ever drawn for an action (design rule R2; the guard tileRowsActAndTextIsAText). [step] makes
+   * it a numbered step.
+   */
+  protected fun textBlock(id: Int, label: String?, text: String, note: String? = null, labelTone: SusTextBlock.Tone = SusTextBlock.Tone.PLAIN,
+                          noteTone: SusTextBlock.Tone = SusTextBlock.Tone.PLAIN, step: SusTextBlock.Step? = null, number: Int = 0, payload: Any? = null,
+                          quoted: Boolean = false): ListItem =
+    ListItem(ROW_TEXT, id).setData(Text(SusTextBlock.Block(label, text, note, labelTone, noteTone, step, number, quoted), payload))
+
+  protected class Text(val block: SusTextBlock.Block, val payload: Any?)
 
   // ---------------------------------------------------------------- the chips under a card
 
@@ -339,8 +355,8 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
 
   protected fun chipsRow(id: Int, chips: Chips): ListItem = ListItem(ROW_CHIPS, id).setData(chips)
 
-  /** A card of this screen: the chips stand right under what they act on, with no line between. */
-  protected fun MutableList<ListItem>.addCard(rows: List<ListItem>) = addCard(rows) { it.viewType == ROW_CHIPS }
+  /** A card of this screen: the chips stand right under what they act on, and text under the row it is about, with no line between. */
+  protected fun MutableList<ListItem>.addCard(rows: List<ListItem>) = addCard(rows) { it.viewType == ROW_CHIPS || it.viewType == ROW_TEXT }
 
   /** A QR code row: the code drawn from [text] (an invite link, a device key, the pins), on the card's filling. */
   protected fun qrRow(id: Int, text: String): ListItem = ListItem(ROW_QR, id).setData(QrText(text))
@@ -370,6 +386,9 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     it.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
     it.setPadding(0, org.thunderdog.challegram.tool.Screen.dp(16f), 0, org.thunderdog.challegram.tool.Screen.dp(16f))
     org.thunderdog.challegram.support.ViewSupport.setThemedBackground(it, ColorId.filling, this)
+  } else if (type == ListItem.TYPE_CUSTOM - ROW_TEXT) SusTextBlock(context()).also {
+    org.thunderdog.challegram.support.ViewSupport.setThemedBackground(it, ColorId.filling, this)
+    addThemeInvalidateListener(it)
   } else SusChipsView(context()).also {
     org.thunderdog.challegram.support.ViewSupport.setThemedBackground(it, ColorId.filling, this)
   }
@@ -380,6 +399,17 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
         iv.setImageBitmap(SusQr.bitmap(q.text, org.thunderdog.challegram.tool.Screen.dp(240f)))
         iv.contentDescription = "QR"
       }
+      return
+    }
+    (item.data as? Text)?.let { t ->
+      val v = view as? SusTextBlock ?: return
+      // the card's own inset above its first block and under its last; half the gap between two blocks elsewhere
+      val i = adapter.items.indexOf(item)
+      val above = adapter.items.getOrNull(i - 1)?.viewType
+      v.first = above == ListItem.TYPE_SHADOW_TOP
+      v.afterRow = above != null && above != ListItem.TYPE_SHADOW_TOP && above != ROW_TEXT && above != ROW_CHIPS && above != ListItem.TYPE_SEPARATOR
+      v.last = adapter.items.getOrNull(i + 1)?.viewType == ListItem.TYPE_SHADOW_BOTTOM
+      v.block = t.block
       return
     }
     val v = view as? SusChipsView ?: return
@@ -486,6 +516,13 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     // only a page that shows them: a rebuild would take a field's keyboard away
     if (showsNarrowings && ready) rebuild()
   }
+
+  /**
+   * A tab of the Circles hub is no screen of the stack itself: what it opens goes on the stack of the page hosting it
+   * ([getParentOrSelf]), as from any other circles screen.
+   */
+  override fun navigateTo(c: org.thunderdog.challegram.navigation.ViewController<*>): Boolean =
+    if (navigationController() == null && parentOrSelf !== this) parentOrSelf.navigateTo(c) else super.navigateTo(c)
 
   /** Retitled once the answer came (the title is the answer's). */
   protected fun retitle() {
@@ -602,6 +639,7 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   companion object {
     const val ROW_CHIPS = ListItem.TYPE_CUSTOM - 1
     const val ROW_QR = ListItem.TYPE_CUSTOM - 2
+    const val ROW_TEXT = ListItem.TYPE_CUSTOM - 3
 
     /** The widest a circles list gets (a tablet): its cards in the middle. */
     const val MAX_WIDTH_DP = 720f

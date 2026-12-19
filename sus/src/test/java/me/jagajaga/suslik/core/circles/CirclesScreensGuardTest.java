@@ -40,6 +40,13 @@ public class CirclesScreensGuardTest {
     }
   }
 
+  /** Every Kotlin source of the app's own code (me.jagajaga.suslik), for a rule that holds outside the circles screens too. */
+  static List<Path> allKotlin () throws IOException {
+    try (Stream<Path> s = Files.walk(DIR.getParent())) {
+      return s.filter(p -> p.getFileName().toString().endsWith(".kt")).sorted().collect(Collectors.toList());
+    }
+  }
+
   static String code (String src) {
     // drop comments: // … and /* … */ (KDoc says what screens do, in words, by design)
     return src.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("(?m)//.*$", "");
@@ -565,7 +572,7 @@ public class CirclesScreensGuardTest {
       && base.contains("val title = if (n.stop() == null) null else if (somewhere) said(\"stop.on\") else w(\"stopAll\")") && base.contains("title ?: oneLine(n.shown)"));
     assertTrue("at once or not at all, every stop", base.contains("save(title, Save.liftStops(log, direct) ?: return load(), needsServer = true, beside = Signing.Beside().stops(direct))"));
     assertTrue("no answer is signed meanwhile", store.contains("if ((a.op == Circles.DECIDE || a.op == Circles.DECIDE1) && stopHolds(ctx))"));
-    assertTrue("pale, and deaf", asks.contains("SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off)") && asks.contains("SusChipsView.Chip(R.drawable.baseline_edit_24, it, off = off)"));
+    assertTrue("pale, and deaf", asks.contains("SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off, primary = true)") && asks.contains("SusChipsView.Chip(R.drawable.baseline_edit_24, it, off = off)"));
     assertTrue(asks.contains("if (SusCirclesStore.stopHolds(context())) emptyList() else cards"));
     assertTrue(code(read(DIR.resolve("../ui/SusChipsView.kt"))).contains("takeIf { chips.getOrNull(it)?.off != true } ?: -1"));
   }
@@ -581,7 +588,7 @@ public class CirclesScreensGuardTest {
     assertTrue("what waits can be discarded", rows.contains("box.held().flatMap { write ->") && rows.contains("said(\"queue.discard\")?.let {") && rows.contains("said(if (box.failing(write)) \"write.stuck\" else \"narrow.waiting\")") && rows.contains("{ discard(box, write) }"));
     assertTrue("and what it answered may be asked again", rows.contains("if (box.discard(write)) SusCirclesStore.askAgain(context(), write)"));
     assertTrue("expired, or taken back", rows.contains("said(if (e.expired) \"queue.expired\" else \"queue.taken_back\")"));
-    assertTrue("the chips stand under their row", base.contains("addCard(rows) { it.viewType == ROW_CHIPS }"));
+    assertTrue("the chips stand under their row", base.contains("addCard(rows) { it.viewType == ROW_CHIPS || it.viewType == ROW_TEXT }"));
     assertTrue("a change sent at once says why it failed", code(read(DIR.resolve("SusCirclesStore.kt"))).contains("atOnce(it, json != null, e)"));
   }
 
@@ -756,7 +763,7 @@ public class CirclesScreensGuardTest {
     assertTrue("each language has every word: " + missing, missing.isEmpty());
   }
 
-  // the side menu's Asks badge and the Asks page's line are one count (AsksCount), never two
+  // the side menu's Circles badge, the Questions tab's badge and the Asks page's line are one count (AsksCount), never two
   @Test public void theAsksBadgeAndLineAreOneCount () throws IOException {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
     String line = asks.substring(asks.indexOf("private fun asksLine()"), asks.indexOf("private fun MutableList<ListItem>.digestCard"));
@@ -764,15 +771,58 @@ public class CirclesScreensGuardTest {
     String store = code(read(DIR.resolve("SusCirclesStore.kt")));
     assertTrue("the badge is kept from AsksCount", store.contains("AsksCount.of("));
     String drawer = code(read(DIR.resolve("../ui/SusDrawer.kt")));
-    assertTrue("the side menu's badge is the kept count", drawer.contains("R.id.btn_suslikAsks -> UI.getContext()?.let { me.jagajaga.suslik.circles.SusCirclesStore.asksWaiting(it) }"));
-    // the menu is built once: Asks joins it when it opens, once circles is known here, right after Inbox
+    assertTrue("the side menu's badge is the kept count", drawer.contains("R.id.btn_suslikCircles -> UI.getContext()?.let { me.jagajaga.suslik.circles.SusCirclesStore.asksWaiting(it) }"));
+    // the menu is built once: Circles joins it when it opens, once circles is known here, right after Inbox
     String onShow = drawer.substring(drawer.indexOf("fun onShow("), drawer.indexOf("private fun refreshRows("));
-    assertTrue("the menu syncs its Asks row as it opens", onShow.contains("syncAsksRow(adapter)"));
-    assertTrue("Asks goes in after Inbox", onShow.contains("adapter.indexOfViewById(R.id.btn_suslikInbox).takeIf { it >= 0 }?.let { adapter.addItem(it + 1, want) }"));
+    assertTrue("the menu syncs its Circles row as it opens", onShow.contains("syncCirclesRow(adapter)"));
+    assertTrue("Circles goes in after Inbox", onShow.contains("adapter.indexOfViewById(R.id.btn_suslikInbox).takeIf { it >= 0 }?.let { adapter.addItem(it + 1, want) }"));
+    String hub = code(read(DIR.resolve("SusCirclesHubController.kt")));
+    assertTrue("the Questions tab's badge is the kept count", hub.contains("waiting.setCount(SusCirclesStore.asksWaiting(") && hub.contains("override fun tabCounter(tab: Int): Counter? = if (tab == Tab.QUESTIONS.ordinal) waiting else null"));
     for (Path p : screens()) {
       String c = code(read(p));
       assertFalse(p.getFileName() + " counts waiting asks itself", c.contains("\"line.asks\""));
     }
+  }
+
+  /**
+   * Circles lives in the side menu (design 01, the README's (e)): the row is there on every server with circles, before
+   * it is set up too, and opens the hub; the hub, its Questions tab and Circles settings carry the app's own names,
+   * never a title the server sent; Settings ▸ Circles and the asks links go to the same hub.
+   */
+  @Test public void circlesIsInTheSideMenuUnderTheAppsOwnNames () throws IOException {
+    String drawer = code(read(DIR.resolve("../ui/SusDrawer.kt")));
+    String item = drawer.substring(drawer.indexOf("private fun circlesItem()"), drawer.indexOf("private fun item("));
+    assertTrue("shown on a server with circles", item.contains("if (!me.jagajaga.suslik.circles.SusCirclesStore.present(c)) return null"));
+    assertTrue("under the app's own name, nothing else gates it", item.contains("val title = me.jagajaga.suslik.circles.SusCirclesHubController.title() ?: return null")
+      && item.split("return null", -1).length == 4);
+    assertTrue("the row opens Circles", drawer.contains("R.id.btn_suslikCircles -> me.jagajaga.suslik.circles.SusCirclesHubController.open(context)"));
+    String hub = code(read(DIR.resolve("SusCirclesHubController.kt")));
+    // one condition (SusCirclesStore.joined) for the badge and for hub or set-up, one factory (page) for every way in
+    assertTrue("the hub once this phone has joined circles, else the page that sets it up", hub.contains(
+      "if (SusCirclesStore.joined(context)) SusCirclesHubController(context, tdlib, tab)\n      else SusCirclesController(context, tdlib, part = SusCirclesController.Part.CIRCLES)"));
+    assertTrue("the side menu, links and notices go through it", hub.contains("SusDrawer.openSection(activity, page(activity, activity.currentTdlib(), tab))"));
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    assertTrue("joined is the pin", store.contains("fun joined(c: Context): Boolean = pinned(c) != null"));
+    assertTrue("no badge for questions it could not open", store.contains("fun asksWaiting(c: Context): Int = if (joined(c)) prefs(c).getInt(\"asks_waiting\", 0) else 0")
+      && store.contains("if (o.optString(\"genesis\") == \"done\" && joined(c))"));
+    for (Path p : allKotlin()) if (!p.endsWith("SusCirclesHubController.kt"))
+      assertFalse(p.getFileName() + " makes the hub itself, skipping the set-up choice (SusCirclesHubController.page)", code(read(p)).contains("SusCirclesHubController("));
+    String setUp = code(read(DIR.resolve("SusCirclesController.kt")));
+    assertTrue("set-up done, he lands on the hub", setUp.contains("if (part == Part.CIRCLES && parentOrSelf === this && SusCirclesStore.joined(context())) SusCirclesHubController.replace(this)"));
+    assertTrue("the hub's title is the app's", hub.contains("override fun getName(): CharSequence = title().orEmpty()"));
+    assertTrue("its tabs are Questions and Circles", hub.contains("Tab.QUESTIONS -> SusAsksController(") && hub.contains("Tab.CIRCLES -> SusCirclesController(context(), tdlib, part = SusCirclesController.Part.CIRCLES)"));
+    assertTrue("the gear opens Circles settings", hub.contains("navigateTo(SusCirclesController(context(), tdlib, part = SusCirclesController.Part.SETTINGS))"));
+    for (String k : new String[] {"hub.title", "hub.questions", "hub.settings"}) assertTrue(k, hub.contains("cw.get(\"" + k + "\")"));
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    assertTrue("Questions is the app's name", asks.contains("override fun getName(): CharSequence = SusCirclesHubController.questions().orEmpty()"));
+    String circles = code(read(DIR.resolve("SusCirclesController.kt")));
+    assertTrue("Circles and Circles settings are the app's names", circles.contains("override fun getName(): CharSequence = (if (part == Part.CIRCLES) SusCirclesHubController.title()")
+      && circles.contains("?: SusCirclesHubController.settingsTitle()).orEmpty()"));
+    for (Path p : screens()) assertFalse(p.getFileName() + " keeps a server title for a menu or a tab", code(read(p)).matches("(?s).*\\b(asksTitle|keepAsksTitle|circlesTitle)\\(.*"));
+    String links = code(read(DIR.resolve("../ui/SusLinks.kt")));
+    assertTrue("suslik://asks opens the hub on Questions", links.contains("SusLink.Kind.ASKS -> me.jagajaga.suslik.circles.SusCirclesHubController.open(activity, me.jagajaga.suslik.circles.SusCirclesHubController.Tab.QUESTIONS)"));
+    String settings = code(read(DIR.resolve("../settings/SusSettingsController.kt")));
+    assertTrue("Settings ▸ Circles goes where the side menu does", settings.contains("R.id.btn_suslikCirclesSettings -> navigateTo(me.jagajaga.suslik.circles.SusCirclesHubController.page(context(), tdlib))"));
   }
 
   // the invite link's owner name (n): a field next to the link and its QR, which follow it in place; every link has it
@@ -1112,5 +1162,186 @@ public class CirclesScreensGuardTest {
     assertEquals(60_000, CodeClip.CLEAR_AFTER_MS);
     for (String lang : new String[] {"en", "ru"}) for (String k : new String[] {"copy", "copied", "recoveryCopied"}) assertTrue(lang + ":" + k, CircleWords.of(lang).has(k));
     assertEquals("Copied. Paste it into your password manager.", CircleWords.of("en").get("recoveryCopied"));
+  }
+
+  /**
+   * Tile rows still standing for text that does nothing, each until the PR that redraws its screen makes it a text
+   * block or gives it its action (design §7: A3 the Questions tab, A4 Circles and people, A6 the set-up, A7 settings).
+   * The list only shrinks: an id that gets its action, or is no longer drawn, must come off it.
+   */
+  static final java.util.Map<String, String> STATIC_TILE_ROWS_LEFT = new java.util.TreeMap<>();
+  static {
+    for (String id : new String[] {"btn_suslikAsksBody", "btn_suslikAsksCard", "btn_suslikAsksDigest", "btn_suslikAsksDigestLine", "btn_suslikAsksLearned",
+      "btn_suslikAsksOwn", "btn_suslikAsksPart", "btn_suslikAsksPrevious", "btn_suslikAsksQuestion", "btn_suslikAsksRisk", "btn_suslikAsksSummary",
+      "btn_suslikAsksSummaryLine", "btn_suslikAsksWiden", "btn_suslikAskHeldReason", "btn_suslikSignLine"}) STATIC_TILE_ROWS_LEFT.put(id, "A3");
+    for (String id : new String[] {"btn_suslikAskerHeld", "btn_suslikAskerHistoryItem", "btn_suslikAskerInvite", "btn_suslikAskerPolicy", "btn_suslikAskerRefused",
+      "btn_suslikCircleAutoLine", "btn_suslikContourName"}) STATIC_TILE_ROWS_LEFT.put(id, "A4");
+    for (String id : new String[] {"btn_suslikEnrolFingerprint", "btn_suslikEnrolTofu"}) STATIC_TILE_ROWS_LEFT.put(id, "A6");
+    for (String id : new String[] {"btn_suslikCirclesCalendarsNone", "btn_suslikCirclesDelivery", "btn_suslikCirclesHost", "btn_suslikCirclesLate", "btn_suslikCirclesLost",
+      "btn_suslikCirclesTripsNone", "btn_suslikCirclesNarrow", "btn_suslikCirclesStopped"}) STATIC_TILE_ROWS_LEFT.put(id, "A7");
+  }
+
+  static final List<String> TILE_ROW_MAKERS = List.of("row", "button", "toggle", "SusMemoryRows\\.row");
+
+  /**
+   * The helpers that hand an Int they are given to a tile row as its id (foreign(id, …) drew one, whatever its
+   * parameter is called): a row made through them is one too, and so is one made through a helper that calls them.
+   */
+  static List<String> tileRowMakers (String src) {
+    List<String> out = new ArrayList<>(TILE_ROW_MAKERS);
+    Pattern fun = Pattern.compile("(?m)^( *)(?:[a-z]+ )*fun (\\w+)\\(\\s*(\\w+): Int\\b");
+    for (boolean more = true; more; ) {
+      more = false;
+      Matcher f = fun.matcher(src);
+      while (f.find()) {
+        if (out.contains(f.group(2))) continue;
+        // its body: up to the next line written no deeper than the fun itself (its closing brace, or the next member)
+        Matcher end = Pattern.compile("\n {0," + f.group(1).length() + "}\\S").matcher(src);
+        String body = src.substring(f.end(), end.find(f.end()) ? end.start() : src.length());
+        if (Pattern.compile("(?<![\\w.])(?:" + String.join("|", out) + ")\\(\\s*" + Pattern.quote(f.group(3)) + "\\s*,").matcher(body).find()) {
+          out.add(f.group(2));
+          more = true;
+        }
+      }
+    }
+    return out;
+  }
+
+  /** A tile row made with its id written out (R.id.x) or held in a name first (val x = R.id.x; row(x, …)). */
+  static Pattern tileRow (List<String> makers) {
+    return Pattern.compile("(?<![\\w.])(?:" + String.join("|", makers) + ")\\(\\s*(?:R\\.id\\.(\\w+)|(\\w+)\\s*,)");
+  }
+
+  static final Pattern ID_HELD = Pattern.compile("\\b(?:val|var) (\\w+)(?:\\s*:\\s*Int)?\\s*=\\s*R\\.id\\.(\\w+)\\b");
+
+  /** The bodies of the screens' click handlers (override fun onClick(v: View) { … }), by their braces. */
+  static String clickBodies (List<String> sources) {
+    StringBuilder out = new StringBuilder();
+    Pattern head = Pattern.compile("override fun onClick\\(\\w+: View\\)\\s*\\{");
+    for (String c : sources) {
+      Matcher m = head.matcher(c);
+      while (m.find()) {
+        int depth = 1, i = m.end();
+        for (; i < c.length() && depth > 0; i++) {
+          if (c.charAt(i) == '{') depth++;
+          else if (c.charAt(i) == '}') depth--;
+        }
+        out.append(c, m.end(), i).append('\n');
+      }
+    }
+    return out.toString();
+  }
+
+  /**
+   * Whether a tap on [id] does something: a branch for it, or a test of the tapped view's id against it, inside a
+   * click handler's body ([clicks]); the same words in any other `when` or test act on no tap.
+   */
+  static boolean acted (String clicks, String id) {
+    String q = "R\\.id\\." + Pattern.quote(id) + "\\b";
+    return Pattern.compile(q + "\\s*->|" + q + "\\s*,[^\\n]*->|[=!]=\\s*" + q + "|" + q + "\\s*[=!]=").matcher(clicks).find();
+  }
+
+  /** The tile rows the circles screens draw that no tap acts on, by id. */
+  static java.util.Set<String> deadTileRows (List<String> sources, List<String> makers) {
+    String clicks = clickBodies(sources);
+    java.util.Set<String> dead = new java.util.TreeSet<>();
+    Pattern rows = tileRow(makers);
+    for (String c : sources) {
+      java.util.Map<String, String> held = new java.util.HashMap<>();
+      Matcher h = ID_HELD.matcher(c);
+      while (h.find()) held.put(h.group(1), h.group(2));
+      Matcher m = rows.matcher(c);
+      while (m.find()) {
+        String id = m.group(1) != null ? m.group(1) : held.get(m.group(2));
+        if (id != null && !acted(clicks, id)) dead.add(id);
+      }
+    }
+    return dead;
+  }
+
+  /**
+   * Design rule R2 / R3 (docs: the owner's circles design, 2026-12-19): in the app a tile row reads as a button, so a
+   * circles screen draws one only for an action, and shows text that does nothing only as the text block
+   * (SusCirclesBase.textBlock, ui/SusTextBlock: a grey label over the text at the card's text column, no tap). Cards
+   * and chips are the app's own (SusList's addCard, ui/SusChipsView with its one filled primary chip): no screen builds
+   * a row, a card, a chip or a text of its own.
+   */
+  // feature: asks.list, circles.edit
+  @Test public void tileRowsActAndTextIsAText () throws IOException {
+    List<String> sources = new ArrayList<>();
+    for (Path p : screens()) sources.add(code(read(p)));
+    java.util.Set<String> dead = deadTileRows(sources, tileRowMakers(String.join("\n", sources)));
+    java.util.Set<String> fresh = new java.util.TreeSet<>(dead);
+    fresh.removeAll(STATIC_TILE_ROWS_LEFT.keySet());
+    assertTrue("a tile row that no tap acts on (static text is a textBlock; an action needs its click):\n" + String.join("\n", fresh), fresh.isEmpty());
+    java.util.Set<String> gone = new java.util.TreeSet<>(STATIC_TILE_ROWS_LEFT.keySet());
+    gone.removeAll(dead);
+    assertTrue("off the list of static tile rows left (it acts now, or is drawn no more):\n" + String.join("\n", gone), gone.isEmpty());
+
+    String base = code(read(DIR.resolve("SusCirclesBase.kt")));
+    for (Path p : screens()) {
+      String c = code(read(p)), f = p.getFileName().toString();
+      // rows, cards, chips and text come from the base's helpers only
+      if (!f.equals("SusCirclesBase.kt")) {
+        assertFalse(f + " builds a setting or info row of its own", c.matches("(?s).*ListItem\\.TYPE_(SETTING|RADIO_SETTING|INFO|INFO_MULTILINE|INFO_SETTING|VALUED_SETTING\\w*)\\b.*"));
+        assertFalse(f + " makes its own chips or text block view", c.contains("SusChipsView(") || c.contains("SusTextBlock("));
+        assertFalse(f + " opens or closes a card of its own", c.contains("TYPE_SHADOW_TOP") || c.contains("TYPE_SHADOW_BOTTOM"));
+      }
+      assertFalse(f + " draws for itself", c.matches("(?s).*(\\bonDraw\\(|\\bCanvas\\b|drawRoundRect|drawText\\(|:\\s*(android\\.view\\.)?View\\().*"));
+      assertFalse(f + " shows text in a description row inside a card", c.matches("(?s).*\\bTYPE_DESCRIPTION\\b.*"));
+    }
+    assertTrue("the base's text block is the app's", base.contains("ListItem(ROW_TEXT, id).setData(Text(SusTextBlock.Block(label, text, note, labelTone, noteTone, step, number, quoted), payload))")
+      && base.contains("SusTextBlock(context()).also {"));
+    // someone else's words never read as the app speaking (design 07, §15.1): "{person} asks" over them, and the quote mark beside them
+    assertTrue("a question is text, not a row, under whose words it is, quoted",
+      base.contains("return textBlock(id, said(\"card.asks\", \"person\" to asker), shown, lines, payload = payload, quoted = true)"));
+    for (Path p : screens()) {
+      Matcher q = Pattern.compile("(?<![\\w.])foreign\\(([^\\n]*)").matcher(code(read(p)));
+      while (q.find()) if (!q.group(1).startsWith("id: Int")) assertTrue(p.getFileName() + " gives an asker's words with no asker: foreign(" + q.group(1),
+        q.group(1).matches("R\\.id\\.\\w+, (person|personName\\([^)]*\\)\\)), .*"));
+    }
+    assertTrue("an answer is text under its label", base.contains("rows += textBlock(R.id.btn_suslikAsksBody, w(\"askerWillSee\", \"person\" to person), text, payload = payload)"));
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    assertTrue("Send is the card's primary chip", asks.contains("SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off, primary = true)"));
+    assertEquals("one primary chip on the asks card", 2, asks.split("primary = true", -1).length);
+
+    // the components themselves: static text with no tap, and the chips filling only one primary chip
+    String block = code(read(DIR.resolve("../ui/SusTextBlock.kt")));
+    assertTrue("the text block is not tappable", block.contains("isClickable = false") && !block.contains("setOnClickListener") && !block.contains("onTouchEvent"));
+    assertTrue("at the card's text column", block.contains("const val TEXT_COLUMN = 73f"));
+    assertTrue("a quoted text has its quote mark, and is drawn as written", block.contains("if (b.quoted) drawQuote(c, textTop, rtl)")
+      && block.contains("R.drawable.baseline_format_quote_close_24") && block.contains("if (b.quoted) it else me.jagajaga.suslik.core.MemorySources.note(it)"));
+    String chips = code(read(DIR.resolve("../ui/SusChipsView.kt")));
+    assertTrue("only a row's first primary chip is filled", chips.contains("val firstPrimary = chips.indexOfFirst { it.primary }") && chips.contains("val primary = i == firstPrimary"));
+    // a chip is a 48 dp target for a finger, and a button of its own for TalkBack
+    assertTrue("a chip's touch target is 48 dp", chips.contains("const val TOUCH = 48f") && chips.contains("val hit = hitAt(e.x, e.y)")
+      && !chips.contains("bounds.indexOfFirst { it.contains(e.x, e.y) }"));
+    assertTrue("each chip is a node TalkBack presses", chips.contains("ViewCompat.setAccessibilityDelegate(this, a11y)") && chips.contains("for (i in chips.indices) ids.add(i)")
+      && chips.contains("node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK)") && chips.contains("onChip?.invoke(id)") && chips.contains("a11y.invalidateRoot()")
+      && chips.contains("override fun dispatchHoverEvent(event: MotionEvent): Boolean = a11y.dispatchHoverEvent(event)"));
+  }
+
+  @Test public void theTileRowScanSeesWhatItBans () {
+    List<String> m = TILE_ROW_MAKERS;
+    String click = "  override fun onClick(v: View) {\n    when (v.id) {\n      R.id.x -> go()\n    }\n  }\n";
+    assertEquals(java.util.Set.of("x"), deadTileRows(List.of("rows += row(R.id.x, 0, t)"), m));
+    assertTrue(deadTileRows(List.of("rows += row(R.id.x, 0, t)", click), m).isEmpty());
+    assertTrue(deadTileRows(List.of("rows += button(R.id.x, 0, t)", "override fun onClick(v: View) {\n when (v.id) {\n R.id.y, R.id.x -> go()\n }\n}"), m).isEmpty());
+    assertTrue(deadTileRows(List.of("rows += toggle(R.id.x, 0, t, g)", "override fun onClick(v: View) {\n if (v.id == R.id.x) go()\n}"), m).isEmpty());
+    assertTrue(deadTileRows(List.of("rows += toggle(R.id.x, 0, t, g)", "override fun onClick(v: View) {\n if (v.id != R.id.x || busy) return\n go()\n}"), m).isEmpty());
+    assertEquals(java.util.Set.of("xy"), deadTileRows(List.of("rows += row(R.id.xy, 0, t)", click), m));
+    assertTrue("a text block is no tile row", deadTileRows(List.of("rows += textBlock(R.id.x, null, t)"), m).isEmpty());
+    // (B) the same words anywhere but a click handler act on no tap
+    assertEquals(java.util.Set.of("x"), deadTileRows(List.of("rows += row(R.id.x, 0, t)", "fun kind(i: Int) = when (i) {\n  R.id.x -> 1\n  else -> 0\n}\nval same = i == R.id.x"), m));
+    assertEquals(java.util.Set.of("x"), deadTileRows(List.of("rows += row(R.id.x, 0, t)\n  override fun onClick(v: View) {\n    when (v.id) {\n      R.id.y -> go()\n    }\n  }\n  fun kind(i: Int) = when (i) {\n    R.id.x -> 1\n  }"), m));
+    // (C) an id held in a name first is the same row
+    assertEquals(java.util.Set.of("x"), deadTileRows(List.of("val dead = R.id.x\nrows += row(dead, 0, t)"), m));
+    assertTrue(deadTileRows(List.of("val live: Int = R.id.x\nrows += row(live, 0, t)", click), m).isEmpty());
+    // (E) a helper that draws its Int as a tile row makes one wherever it is called, whatever the Int is named
+    String base = "  protected fun foreign(id: Int, text: String): ListItem {\n    return row(id, 0, text)\n  }\n  protected fun said(id: Int, text: String): ListItem {\n    return textBlock(id, null, text)\n  }\n"
+      + "  private fun note(nid: Int, t: String) = row(nid, 0, t)\n  fun plain(n: Int, t: String) = textBlock(n, null, t)\n  fun again(k: Int) = note(k, \"\")\n";
+    assertEquals(List.of("row", "button", "toggle", "SusMemoryRows\\.row", "foreign", "note", "again"), tileRowMakers(base));
+    assertEquals(java.util.Set.of("q", "n", "a"), deadTileRows(List.of("rows += foreign(R.id.q, t)", "rows += said(R.id.s, t)", "rows += note(R.id.n, t)",
+      "rows += plain(R.id.p, t)", "rows += again(R.id.a)"), tileRowMakers(base)));
   }
 }

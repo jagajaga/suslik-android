@@ -453,7 +453,7 @@ class SusAskPreviewController(context: Context, tdlib: Tdlib, private val previe
       return@buildList
     }
     val rows = ArrayList<ListItem>()
-    rows += foreign(R.id.btn_suslikAsksQuestionText, c.questionText(), null)
+    rows += foreign(R.id.btn_suslikAsksQuestionText, personName(c.person()), c.questionText(), null)
     // without a draft, or with days that are not checked yet: why, as its card would say it
     if (!c.hasBody() && c.parts().isEmpty() || c.hasBody() && !c.daysChecked(System.currentTimeMillis()))
       rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_info_24, cw.ready(c.readyCode, personName(c.person())), null, SusMemoryRows.AMBER)

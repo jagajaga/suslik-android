@@ -24,15 +24,29 @@ import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.ui.ListItem
 
 /**
- * Settings ▸ Circles (docs/CIRCLES.md §15.1): before the genesis, the way to set circles up on this device; then the
- * circles (each with its members and its policy in the app's own words), the people who can ask and "Invite someone
- * new", the approving devices and the recovery code, and the front desk's settings: the name askers see, digest
- * times, quiet hours, delivery, calendars, and the lines the server writes for segments, trips, wording and the asker
- * host; trips (confirm, edit, add) and Stop all release. Each Save is one signed change (POST /api/v1/circles/changes).
+ * Circles (docs/CIRCLES.md §15.1), in two parts ([Part]): before the genesis, either is the way to set circles up on
+ * this device. Then [Part.CIRCLES], the Circles hub's Circles tab, is the circles (each with its members and its policy
+ * in the app's own words) and New circle; [Part.SETTINGS], Circles settings behind the hub's gear, is the people who can
+ * ask and "Invite someone new", the approving devices and the recovery code, and the front desk's settings: the name
+ * askers see, digest times, quiet hours, delivery, calendars, and the lines the server writes for segments, trips,
+ * wording and the asker host; trips (confirm, edit, add) and Stop all release. Each Save is one signed change
+ * (POST /api/v1/circles/changes).
  */
 // feature: circles.edit, circles.settings, circles.calendars, circles.trips, circles.stop_all, askers.list, approvers.manage
-class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen: String? = null) : SusOwnerPage(context, tdlib) {
+class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen: String? = null, private val part: Part = Part.SETTINGS) : SusOwnerPage(context, tdlib) {
+  /** Which half of circles the page is: the hub's Circles tab, or Circles settings. */
+  enum class Part { CIRCLES, SETTINGS }
+
   override fun getId(): Int = R.id.controller_suslikCircles
+
+  /**
+   * The set-up page standing on its own (not the hub's Circles tab): once this phone has joined circles (set-up done,
+   * or added as a device) he lands on the hub, its tabs and gear, not on this page alone.
+   */
+  override fun onFocus() {
+    super.onFocus()
+    if (part == Part.CIRCLES && parentOrSelf === this && SusCirclesStore.joined(context())) SusCirclesHubController.replace(this)
+  }
 
   private var state: JSONObject? = null
   private var settings: JSONObject? = null
@@ -49,22 +63,24 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     }
     banners()
     lostDevices(log)
+    if (part == Part.CIRCLES) {
+      addDevice()
+      // the circles, from the verified log
+      val rows = ArrayList<ListItem>()
+      for (c in log.circles()) {
+        val members = log.members(c).map { personName(it) }
+        val policy = Circles.policyLines(log.policy(c), cw)
+        rows += row(R.id.btn_suslikCirclesCircle, R.drawable.baseline_group_24, circleName(c).orEmpty(),
+          (listOf(members.joinToString(", ")) + policy).filter { it.isNotEmpty() }.joinToString("\n"), if (log.circleUrgent(c)) SusMemoryRows.AMBER else SusMemoryRows.BLUE, c)
+      }
+      w("newCircle")?.let { rows += button(R.id.btn_suslikCirclesNew, R.drawable.baseline_add_24, it) }
+      addCard(rows)
+      return@buildList
+    }
     lateJobs(st.optJSONArray("jobs"))
     contourNames(circles?.optJSONArray("contours"))
     text(line(settings, "text"))
-    // this phone is no approver (no key, the old one stopped working, or it was removed): it can be added from here
-    if (SusCirclesStore.deviceState(context()) in setOf(CircleLog.DeviceState.NOT_APPROVER, CircleLog.DeviceState.REVOKED)) w("addDevice")?.let { addCard(listOf(button(R.id.btn_suslikCirclesEnrol, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.GREEN))) }
-    // the circles, from the verified log
-    val rows = ArrayList<ListItem>()
-    for (c in log.circles()) {
-      val members = log.members(c).map { personName(it) }
-      val policy = Circles.policyLines(log.policy(c), cw)
-      rows += row(R.id.btn_suslikCirclesCircle, R.drawable.baseline_group_24, circleName(c).orEmpty(),
-        (listOf(members.joinToString(", ")) + policy).filter { it.isNotEmpty() }.joinToString("\n"), if (log.circleUrgent(c)) SusMemoryRows.AMBER else SusMemoryRows.BLUE, c)
-    }
-    w("newCircle")?.let { rows += button(R.id.btn_suslikCirclesNew, R.drawable.baseline_add_24, it) }
-    w("title.circles")?.let { addHeader(it) }
-    addCard(rows)
+    addDevice()
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(listOfNotNull(
       w("people")?.let { row(R.id.btn_suslikCirclesPeople, R.drawable.baseline_group_24, it, log.people().joinToString(", ") { p -> personName(p) }, SusMemoryRows.PURPLE) },
@@ -122,6 +138,11 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     s.optJSONObject("asker_host")?.let { h -> w("askerHost")?.let { prefs += row(R.id.btn_suslikCirclesHost, R.drawable.baseline_link_24, it, hostLine(h), SusMemoryRows.GREY) } }
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(prefs)
+  }
+
+  /** This phone is no approver (no key, the old one stopped working, or it was removed): it can be added from here. */
+  private fun MutableList<ListItem>.addDevice() {
+    if (SusCirclesStore.deviceState(context()) in setOf(CircleLog.DeviceState.NOT_APPROVER, CircleLog.DeviceState.REVOKED)) w("addDevice")?.let { addCard(listOf(button(R.id.btn_suslikCirclesEnrol, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.GREEN))) }
   }
 
   /** The server's scheduled jobs that have not finished for too long, each in the server's words: answers may wait for one. */
@@ -280,8 +301,12 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     return st.optString("genesis") == "done" && SusCirclesStore.pinned(context()) != null && SusCirclesStore.log(context())?.verified() == true
   }
 
-  /** The state screen's title (title.state) until circles is set up, then the settings answer's own. */
-  override fun getName(): CharSequence = (if (state != null && !setUp()) w("title.state") else null) ?: super.getName()
+  /**
+   * The app's own title: Circles for the hub's tab (and the set-up page the side menu opens before circles is set up);
+   * Circles settings, or the state screen's (title.state) until circles is set up.
+   */
+  override fun getName(): CharSequence = (if (part == Part.CIRCLES) SusCirclesHubController.title()
+    else (if (state != null && !setUp()) w("title.state") else null) ?: SusCirclesHubController.settingsTitle()).orEmpty()
 
   /** Before circles is set up only its state is on the page. The phone's copy may say it was set up on an earlier run. */
   override fun wanted(path: String): Boolean = path == Circles.STATE || state?.optString("genesis") == "done"
