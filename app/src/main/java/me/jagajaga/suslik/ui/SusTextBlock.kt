@@ -52,7 +52,7 @@ class SusTextBlock(context: Context) : View(context) {
   var block: Block? = null
     set(value) {
       field = value
-      contentDescription = value?.let { listOfNotNull(it.label, it.text, it.note).joinToString(". ") }
+      contentDescription = value?.let { listOfNotNull(it.label, it.text, it.note).filter { s -> s.isNotEmpty() }.joinToString(". ") }
       laidFor = -1
       requestLayout()
       invalidate()
@@ -121,7 +121,8 @@ class SusTextBlock(context: Context) : View(context) {
     var h = top() + bottom()
     labelLayout?.let { h += it.height + Screen.dp(LABEL_GAP) }
     textLayout?.let { h += it.height }
-    noteLayout?.let { h += Screen.dp(NOTE_GAP) + it.height }
+    // a note alone (a reason, a warning) has no gap above it: the block's own top is its room
+    noteLayout?.let { h += (if (labelLayout != null || textLayout != null) Screen.dp(NOTE_GAP) else 0) + it.height }
     if (block?.step != null) h = h.coerceAtLeast(top() + Screen.dp(RING) + bottom())
     setMeasuredDimension(width, if (block == null) 0 else h)
   }
@@ -150,7 +151,7 @@ class SusTextBlock(context: Context) : View(context) {
     if (labelLayout != null) y += Screen.dp(LABEL_GAP)
     val textTop = y
     draw(textLayout, textPaint, Theme.getColor(ColorId.text))
-    if (noteLayout != null) y += Screen.dp(NOTE_GAP)
+    if (noteLayout != null && (labelLayout != null || textLayout != null)) y += Screen.dp(NOTE_GAP)
     draw(noteLayout, notePaint, color(b.noteTone))
     b.step?.let { drawStep(c, it, b.number, textTop, rtl) }
     if (b.quoted) drawQuote(c, textTop, rtl)

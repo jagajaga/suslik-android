@@ -637,6 +637,26 @@ public final class Circles {
     return change(log, "release", "trip.confirm", "trip:" + trip, m("trip", trip, "sha", sha, "contours", contours, "deleted", deleted));
   }
 
+  private static final java.util.regex.Pattern FOUND_TRIP = java.util.regex.Pattern.compile("tf_[0-9a-f]{32}"),
+    ISO_DAY = java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}"), COUNTRY = java.util.regex.Pattern.compile("[A-Z]{2}");
+
+  /** Whether [trip] is the id of a trip Suslik found itself (`tf_` and the hash of its evidence), not one of his. */
+  public static boolean foundTrip (String trip) {
+    return trip != null && FOUND_TRIP.matcher(trip).matches();
+  }
+
+  /**
+   * "Not right?" for a trip Suslik found in his calendar and notes (API.md circles-settings `trips`, PROTOCOL.md §9 trip
+   * row): a deleted trip.confirm of its id with no content and no contours, naming its days [from]..[to] (YYYY-MM-DD)
+   * and its [country] (ISO 3166-1 alpha-2), since the id changes with the evidence and his word on those days does not.
+   */
+  public static Map<String, Object> notRight (CircleLog log, String trip, String from, String to, String country) {
+    if (!foundTrip(trip) || from == null || to == null || country == null || !ISO_DAY.matcher(from).matches() || !ISO_DAY.matcher(to).matches()
+      || from.compareTo(to) > 0 || !COUNTRY.matcher(country).matches()) throw new ProtoException("bad_trip: not a trip Suslik found");
+    return change(log, "release", "trip.confirm", "trip:" + trip, m("trip", trip, "sha", null, "contours", new ArrayList<>(), "deleted", true,
+      "from", from, "to", to, "country", country));
+  }
+
   private static final java.util.regex.Pattern TRIP = java.util.regex.Pattern.compile(
     "^\\s*(\\d{4}-\\d{2}-\\d{2})\\s*(?:\u2013|\u2014|-|to)\\s*(\\d{4}-\\d{2}-\\d{2})\\s*,\\s*([^,]+?)\\s*(?:,\\s*([^,]+?)\\s*)?$");
 

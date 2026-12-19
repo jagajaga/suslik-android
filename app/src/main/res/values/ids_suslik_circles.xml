@@ -46,6 +46,8 @@
   <item name="btn_suslikAsksCollapsed" type="id"/>
   <item name="btn_suslikAsksDigest" type="id"/>
   <item name="btn_suslikAsksDigestLine" type="id"/>
+  <item name="btn_suslikAsksFound" type="id"/>
+  <item name="btn_suslikAsksFoundChips" type="id"/>
   <item name="btn_suslikAsksLearned" type="id"/>
   <item name="btn_suslikAsksPart" type="id"/>
   <item name="btn_suslikAsksPrevious" type="id"/>

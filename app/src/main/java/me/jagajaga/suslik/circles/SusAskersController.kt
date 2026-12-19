@@ -449,17 +449,20 @@ class SusAskPreviewController(context: Context, tdlib: Tdlib, private val previe
     val item = JSONObject().put("card", preview.optJSONObject("card") ?: return@buildList)
     val c = me.jagajaga.suslik.core.circles.AskCard.verify(item, SusCirclesStore.log(context()), SusCirclesStore.keys(context()), System.currentTimeMillis(), SusCirclesStore.today())
     if (!c.ok()) {
-      addCard(listOf(row(R.id.btn_suslikAsksCard, R.drawable.baseline_error_24, cw.get("card.failed").orEmpty(), null, SusMemoryRows.RED, negative = true)))
+      addCard(listOf(note(R.id.btn_suslikAsksCard, cw.get("card.failed").orEmpty(), me.jagajaga.suslik.ui.SusTextBlock.Tone.BAD)))
       return@buildList
     }
     val rows = ArrayList<ListItem>()
-    rows += foreign(R.id.btn_suslikAsksQuestionText, personName(c.person()), c.questionText(), null)
+    val person = personName(c.person())
+    rows += foreign(R.id.btn_suslikAsksQuestionText, person, c.questionText(), null)
     // without a draft, or with days that are not checked yet: why, as its card would say it
     if (!c.hasBody() && c.parts().isEmpty() || c.hasBody() && !c.daysChecked(System.currentTimeMillis()))
-      rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_info_24, cw.ready(c.readyCode, personName(c.person())), null, SusMemoryRows.AMBER)
-    rows += answerRows(c, personName(c.person()))
-    warningRow(c, personName(c.person()))?.let { rows += it }
-    rows += leftOutRows(c)
+      rows += note(R.id.btn_suslikAsksPart, cw.ready(c.readyCode, person))
+    // what Suslik would write, as on the card; else the template's text and why there is nothing written
+    val written = suggestionRows(c)
+    rows += written.ifEmpty { answerRows(c, person) + listOfNotNull(suggestionState(c.suggestion())?.let { note(R.id.btn_suslikAsksBody, it) }) }
+    warningRow(c, person)?.let { rows += it }
+    if (written.isEmpty()) rows += leftOutRows(c)
     addCard(rows)
     if (!noteSaid) w("previewNothingSent")?.let { text(it) }
   }

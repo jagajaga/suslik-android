@@ -219,6 +219,11 @@ public final class Save {
     return c == null ? s : s.with(c.getKey(), c.getValue(), text);
   }
 
+  /** "Not right?" under a trip Suslik found: his word on its days, so no circle is told of it ({@link Circles#notRight}). */
+  public static Save notRight (CircleLog log, String trip, String from, String to, String country) {
+    return of("POST", Circles.CHANGES, "trip:" + trip, Circles.notRight(log, trip, from, to, country));
+  }
+
   /** The contours' names he confirmed, and the list when one of them joins it ({@link ContourNames}). */
   static Save contourNames (List<Map<String, Object>> leaves) {
     return new Save("POST", Circles.CHANGES, "contours", leaves);

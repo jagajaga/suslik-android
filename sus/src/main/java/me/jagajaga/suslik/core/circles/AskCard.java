@@ -57,6 +57,8 @@ public final class AskCard {
   /** The app's ready code (words ready.&lt;code&gt;). */
   public String readyCode = "no_draft";
   public boolean receiptVerified, flagVerified, parseVerified, deviceConfirmed;
+  /** The drafter's reply ({@link #suggestion}), read and verified with the card; null where there is none to show. */
+  private Suggestion suggestion;
 
   private AskCard (Map<String, Object> item, Map<String, Object> card, String cardSha) {
     this.item = item;
@@ -419,6 +421,7 @@ public final class AskCard {
       }
       parseVerified = true;
     }
+    suggestion = Suggestion.read(card.get("suggestion"), key(st, "desk-llm-proxy"), askSha, asker());
     if (card.get("flag") instanceof Map) {
       Map<String, Object> f = map(card.get("flag"));
       String signer = key(st, "day-signer");
@@ -597,6 +600,132 @@ public final class AskCard {
     to.put("asker", asker());
     to.put("person", person());
     return to;
+  }
+
+  /**
+   * The drafter's written reply for this question (PROTOCOL.md §10 `suggestion`, §9 Draft), or null: none written, or
+   * one this app could not verify. A ready one is shown only when desk-llm-proxy's key signed it for this very ask and
+   * asker, and its text and preview are canonical (§11) and within 1200 characters, as desk-core checks it again; it
+   * leaves only as his own words ({@link Send#kind} owner, its draft check first), never as a draft.
+   */
+  public Suggestion suggestion () {
+    return suggestion;
+  }
+
+  /**
+   * Where a ready suggestion's facts come from, by the card's parts whose rows it tells (its `used`): one entry per
+   * data part, in the order of the parts, each [part (calendar, travel, own_parts), from, to] with the days the parts
+   * cover (null for own words, or a part without days). A desk that lists no rows on its parts names the drafted
+   * ones. Empty when it tells none: "Suggested by Suslik".
+   */
+  public List<String[]> suggestionFrom () {
+    List<String[]> out = new ArrayList<>();
+    if (suggestion == null || !suggestion.ready() || suggestion.used.isEmpty()) return out;
+    boolean rowsListed = false;
+    for (Map<String, Object> p : parts()) if (p.get("rows") instanceof List && !((List<?>) p.get("rows")).isEmpty()) rowsListed = true;
+    Map<String, String[]> by = new LinkedHashMap<>();
+    for (Map<String, Object> p : parts()) {
+      boolean tells;
+      if (rowsListed) {
+        tells = false;
+        if (p.get("rows") instanceof List) for (Object r : (List<?>) p.get("rows")) tells |= suggestion.used.contains(r);
+      } else {
+        tells = "draft".equals(p.get("status"));
+      }
+      String intent = str(p, "intent");
+      String part = "whereabouts".equals(intent) ? "travel" : DAY_INTENTS.contains(intent) ? "calendar" : QUOTE_INTENTS.contains(intent) ? "own_parts" : null;
+      if (!tells || part == null) continue;
+      Map<String, Object> r = map(p.get("range"));
+      String from = r.isEmpty() || "own_parts".equals(part) ? null : str(r, "from"), to = from == null ? null : str(r, "to");
+      String[] was = by.get(part);
+      if (was == null) {
+        by.put(part, new String[] {part, from, to});
+      } else if (from != null) {
+        if (was[1] == null || from.compareTo(was[1]) < 0) was[1] = from;
+        if (was[2] == null || to.compareTo(was[2]) > 0) was[2] = to;
+      }
+    }
+    out.addAll(by.values());
+    return out;
+  }
+
+  /** Whether a new card shows the same reply as this one: an Edit begun from it still stands. */
+  public boolean sameSuggestion (AskCard other) {
+    Suggestion a = suggestion, b = other.suggestion;
+    if (a == null || b == null) return a == b;
+    return a.state.equals(b.state) && a.why.equals(b.why) && String.valueOf(a.text).equals(String.valueOf(b.text)) && String.valueOf(a.preview).equals(String.valueOf(b.preview));
+  }
+
+  /**
+   * A suggestion as the card carries it: [state] drafting, ready or failed; [why] the failure's code (paused, no_ai,
+   * changed, model, unsafe_text; "" otherwise). A ready one has its [kind] (answer, holding, decline), [text] in [lang],
+   * [preview] in the owner's language or null, [used] the row ids it tells and [missing] the data parts (calendar,
+   * travel, own_parts) it needed and this circle does not share.
+   */
+  public static final class Suggestion {
+    public static final int MAX_TEXT = 1200;
+    static final Set<String> STATES = Proto.set("drafting", "ready", "failed");
+    static final Set<String> WHY = Proto.set("paused", "no_ai", "changed", "model", "unsafe_text");
+    static final Set<String> KINDS = Proto.set("answer", "holding", "decline");
+    public static final List<String> MISSING = Collections.unmodifiableList(Arrays.asList("calendar", "travel", "own_parts"));
+
+    public final String state, why, kind, text, preview, lang;
+    public final List<String> used, missing;
+
+    private Suggestion (String state, String why, String kind, String text, String preview, String lang, List<String> used, List<String> missing) {
+      this.state = state;
+      this.why = why;
+      this.kind = kind;
+      this.text = text;
+      this.preview = preview;
+      this.lang = lang;
+      this.used = used;
+      this.missing = missing;
+    }
+
+    public boolean ready () {
+      return "ready".equals(state);
+    }
+
+    /** What the owner reads in his own language: the preview when the reply is in the asker's, else the text. */
+    public String own () {
+      return preview != null ? preview : text;
+    }
+
+    private static Suggestion failed (String why) {
+      return new Suggestion("failed", why, null, null, null, null, Collections.emptyList(), Collections.emptyList());
+    }
+
+    /**
+     * [o] read against desk-llm-proxy's key [proxy], the card's [askSha] and [asker]: null when it is not there or
+     * does not read as one; a ready draft that does not verify is "failed" with why "model" (the card never shows
+     * text the drafter did not sign for this ask).
+     */
+    static Suggestion read (Object o, String proxy, String askSha, String asker) {
+      if (!(o instanceof Map)) return null;
+      Map<String, Object> s = map(o);
+      String state = str(s, "state");
+      if (!STATES.contains(state)) return null;
+      if ("drafting".equals(state)) return new Suggestion(state, "", null, null, null, null, Collections.emptyList(), Collections.emptyList());
+      if ("failed".equals(state)) return failed(WHY.contains(str(s, "why")) ? str(s, "why") : "model");
+      Map<String, Object> signed = map(s.get("signed"));
+      Map<String, Object> d = map(signed.get("obj"));
+      try {
+        if (proxy == null || !"desk-llm-proxy".equals(signed.get("by")) || !Proto.componentVerify(proxy, "desk-llm-proxy", "draft", d, str(signed, "sig"))
+          || !"draft".equals(d.get("k")) || !askSha.equals(d.get("ask_sha256")) || !asker.equals(d.get("asker"))) return failed("model");
+      } catch (ProtoException e) {
+        return failed("model");
+      }
+      if (d.get("kind") == null) return failed("unsafe_text".equals(d.get("why")) ? "unsafe_text" : "model");
+      String kind = str(d, "kind"), text = str(d, "text"), lang = str(d, "lang");
+      Object preview = d.get("preview");
+      if (!KINDS.contains(kind) || !(d.get("lang") instanceof String) || text.isEmpty() || text.length() > MAX_TEXT || !Canonical.form(text).equals(text)
+        || preview != null && (!(preview instanceof String) || ((String) preview).length() > MAX_TEXT || !Canonical.form((String) preview).equals(preview))) return failed("unsafe_text");
+      List<String> used = new ArrayList<>(), missing = new ArrayList<>();
+      if (d.get("used") instanceof List) for (Object u : (List<?>) d.get("used")) if (u instanceof String) used.add((String) u);
+      if (d.get("missing") instanceof List) for (Object m : (List<?>) d.get("missing")) if (MISSING.contains(m)) missing.add((String) m);
+      return new Suggestion(state, "", kind, text, (String) preview, lang, Collections.unmodifiableList(used), Collections.unmodifiableList(missing));
+    }
   }
 
   /** What a send decides: the template as shown, or an owner-written body with its verdict, or a narrowing of parts. */

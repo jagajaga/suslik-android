@@ -489,6 +489,16 @@ public final class Signing {
       case "settings.set":
         return setting(b);
       case "trip.confirm": {
+        if (b.containsKey("from") || b.get("sha") == null) {
+          // "Not right?" under a trip Suslik found: only ever deleted, with its days and country and nothing else
+          exact(b, "trip", "sha", "contours", "deleted", "from", "to", "country");
+          if (b.get("sha") != null || !Boolean.TRUE.equals(b.get("deleted")) || !Dcbor.list(b.get("contours"), "contours").isEmpty()
+            || !Circles.foundTrip(String.valueOf(b.get("trip")))) throw new Refused(WRONG_CHANGE, "a found trip is only ever said not right");
+          String place = foundPlace(cw, b.get("country") instanceof String ? (String) b.get("country") : null, null);
+          String days = b.get("from") instanceof String && b.get("to") instanceof String ? days((String) b.get("from"), (String) b.get("to")) : null;
+          if (place == null || days == null) throw new Refused(NO_LINE, "a found trip whose days and country are not here");
+          return one(place + ", " + days, cw.get("trip.notRight.sign"));
+        }
         exact(b, "trip", "sha", "contours", "deleted");
         boolean deleted = Boolean.TRUE.equals(b.get("deleted"));
         String text = textOf(b.get("sha"), rows, used);
@@ -665,6 +675,17 @@ public final class Signing {
   public static String trip (String content) {
     String[] p = tripParts(content);
     return p == null ? null : p[0] + ", " + p[1];
+  }
+
+  /**
+   * Where a trip Suslik found is, as he reads it: the [city] it names, else its [country] (ISO 3166-1 alpha-2) by the
+   * country's name in his language; null when the code names no country.
+   */
+  public static String foundPlace (CircleWords cw, String country, String city) {
+    if (city != null && !AskText.line(city).isEmpty()) return AskText.line(city);
+    if (country == null || !country.matches("[A-Z]{2}")) return null;
+    String name = new java.util.Locale("", country).getDisplayCountry(new java.util.Locale(cw.lang));
+    return name.isEmpty() || name.equals(country) ? null : name;
   }
 
   /** A trip's days ("21 Jan – 27 Jan 2027") and its place; null when the content is not a trip with both. */

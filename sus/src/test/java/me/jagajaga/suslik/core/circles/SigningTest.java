@@ -244,6 +244,34 @@ public class SigningTest {
     assertEquals("deleting it needs no text", 1, s.change(Circles.tripConfirm(log, "tr_1", blank.getKey(), true)).lines.size());
   }
 
+  /** "Not right?" under a trip Suslik found (suslik#247): its days and country, deleted, and nothing else is signed. */
+  @Test public void aFoundTripIsOnlySaidNotRight () {
+    String tf = "tf_1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f";
+    Signing s = TestLog.signing(log);
+    Map<String, Object> leaf = Circles.notRight(log, tf, "2027-03-04", "2027-03-09", "PT");
+    assertEquals(DemoCircles.m("trip", tf, "sha", null, "contours", Collections.emptyList(), "deleted", true, "from", "2027-03-04", "to", "2027-03-09", "country", "PT"), leaf.get("body"));
+    assertEquals(Collections.singletonList("Portugal, 4 Mar 2027 – 9 Mar 2027: Not right: no one is told about this trip"),
+      texts(s.change(leaf)).stream().map(t -> t.replace('\u00a0', ' ')).collect(java.util.stream.Collectors.toList()));
+    for (String[] bad : new String[][] {{"tr_1", "2027-03-04", "2027-03-09", "PT"}, {tf, "2027-03-09", "2027-03-04", "PT"}, {tf, "4 Mar", "2027-03-09", "PT"}, {tf, "2027-03-04", "2027-03-09", "Portugal"}}) {
+      try {
+        Circles.notRight(log, bad[0], bad[1], bad[2], bad[3]);
+        fail(Arrays.toString(bad));
+      } catch (ProtoException expected) {
+        // not a found trip, or not its days and country
+      }
+    }
+    Map<String, Object> body = DemoCircles.m("trip", tf, "sha", null, "contours", Collections.emptyList(), "deleted", true, "from", "2027-03-04", "to", "2027-03-09", "country", "PT");
+    Object[][] wrong = {{"deleted", false}, {"contours", Collections.singletonList("ct_x")}, {"sha", "ab".repeat(32)}};
+    for (Object[] w : wrong) {
+      Map<String, Object> b = new java.util.LinkedHashMap<>(body);
+      b.put((String) w[0], w[1]);
+      refused(Signing.WRONG_CHANGE, "a found trip " + w[0], () -> s.change(Circles.change(log, "release", "trip.confirm", "trip:" + tf, b)));
+    }
+    Map<String, Object> mine = new java.util.LinkedHashMap<>(body);
+    mine.put("trip", "tr_1");
+    refused(Signing.WRONG_CHANGE, "one of his own trips", () -> s.change(Circles.change(log, "release", "trip.confirm", "trip:tr_1", mine)));
+  }
+
   @Test public void aCalendarIsClassedOnlyUnderAVerifiedQuestionsName () {
     Map<String, Object> leaf = Circles.change(log, "changes", "calendar.classify", "calendar:" + DemoCircles.ROWING, DemoCircles.m("calendar", DemoCircles.ROWING, "class", "not_mine"));
     refused(Signing.UNSIGNED_NAME, "a calendar only the server named", () -> TestLog.signing(log).change(leaf));
