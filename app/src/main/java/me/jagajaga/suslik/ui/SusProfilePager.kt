@@ -99,6 +99,8 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
   /** Room above the glass strip for its shadow (hidden under the header) and below it. */
   private val stripRoomTop: Int get() = if (glassTabs) Screen.dp(16f) else 0
   private val stripRoomBottom: Int get() = if (glassTabs) Screen.dp(32f) else Screen.dp(6f)
+  /** A section's glass strip stands a little below its bar, not on the bar's edge (there is no cover for it to lie on). */
+  private val sectionGap: Int get() = if (glassTabs && plainHeader()) Screen.dp(8f) else 0
   private var stripExtension: android.graphics.drawable.ColorDrawable? = null
   /** What the glass strip shows through it while it lies on the cover's edge: the cover above, the page below. */
   private val stripBackdrop = me.jagajaga.suslik.ui.glass.GlassBackdrop.Edge()
@@ -176,7 +178,7 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
       headerCell.setScaleFactor(if (f == 0f) 0.001f else f, 0f, f, false)
     }
     headerCell.setScaleFactor(f, f, f, true)
-    tabsWrap.translationY = sizeDiff * f - stripRoomTop
+    tabsWrap.translationY = sizeDiff * f - stripRoomTop + sectionGap
     // The cover reaches down behind the top half of the glass strip, so the strip sits on its edge.
     stripExtension?.color = coverAccent?.let { ColorUtils.setAlphaComponent(it.primaryBigColor, (255 * f).toInt()) } ?: 0
     coverAccent?.let { stripBackdrop.top = it.primaryBigColor }
@@ -509,7 +511,7 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
         c.bindThemeListeners(this@SusProfilePager)
         (s.first.parent as? ViewGroup)?.removeView(s.first)
         // Under the tabs; the header above is collapsed while this tab shows.
-        screenWrap.addView(s.first, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).also { it.topMargin = tabsHeight })
+        screenWrap.addView(s.first, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).also { it.topMargin = tabsHeight + sectionGap })
         navigationController?.let { c.onAttachStateChanged(it, true) }
       }
     }
