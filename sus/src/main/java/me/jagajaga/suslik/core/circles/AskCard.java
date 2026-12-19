@@ -70,6 +70,15 @@ public final class AskCard {
     return failure == Failure.NONE;
   }
 
+  /**
+   * Not checked yet: refused only because this phone's log has not verified, while nothing says it will not
+   * ([logFailed] false: it is still loading, or the network is away). Such a card is "checking", never "failed": only a
+   * refusal of the card itself, or a log that did not verify, is a failure.
+   */
+  public boolean waitsForLog (boolean logFailed) {
+    return failure == Failure.NO_LOG && !logFailed;
+  }
+
   // ------------------------------------------------------------------------------------------ fields
 
   public String id () {

@@ -448,6 +448,10 @@ class SusAskPreviewController(context: Context, tdlib: Tdlib, private val previe
     val noteSaid = lead != null && w("previewNothingSent")?.let { lead.startsWith(it) } == true
     val item = JSONObject().put("card", preview.optJSONObject("card") ?: return@buildList)
     val c = me.jagajaga.suslik.core.circles.AskCard.verify(item, SusCirclesStore.log(context()), SusCirclesStore.keys(context()), System.currentTimeMillis(), SusCirclesStore.today())
+    if (c.waitsForLog(SusCirclesStore.logFailure != null)) {
+      addCard(listOf(note(R.id.btn_suslikAsksCard, said("card.checking").orEmpty())))
+      return@buildList
+    }
     if (!c.ok()) {
       addCard(listOf(note(R.id.btn_suslikAsksCard, cw.get("card.failed").orEmpty(), me.jagajaga.suslik.ui.SusTextBlock.Tone.BAD)))
       return@buildList

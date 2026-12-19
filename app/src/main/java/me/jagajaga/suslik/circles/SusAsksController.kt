@@ -81,7 +81,14 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     digest?.let { d -> digestCard(d) }
     val declined = SusAsksCards.declined.values.filter { d -> cards.none { it.ask() == d.ask() } }
     if (cards.isEmpty() && declined.isEmpty()) text(line(a, "empty"))
+    // cards not checked yet (the log still loading) say so once, with none of their words; only a real refusal says failed
+    val unchecked = cards.filter { it.waitsForLog(SusCirclesStore.logFailure != null) }
+    if (unchecked.isNotEmpty()) {
+      add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+      addCard(listOf(note(R.id.btn_suslikAsksCard, said("card.checking").orEmpty())))
+    }
     for (c in cards) {
+      if (c in unchecked) continue
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(cardRows(c))
     }

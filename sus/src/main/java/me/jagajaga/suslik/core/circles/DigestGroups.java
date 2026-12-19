@@ -59,7 +59,7 @@ public final class DigestGroups {
   }
 
   /**
-   * Each group's count, every group present, in the table's order: the open, undecided [cards] not [queued] (a
+   * Each group's count, every group present, in the table's order: the open, undecided [cards] not [queued] and checked against a verified log (a
    * decision about the ask waits in the offline queue), each in its readiness' group.
    */
   public static Map<String, Integer> count (List<AskCard> cards, Predicate<String> queued) {
@@ -68,6 +68,8 @@ public final class DigestGroups {
     if (groups != null) for (int i = 0; i < groups.length(); i++) by.put(groups.optString(i), 0);
     for (AskCard c : cards) {
       if (AskCard.answered(c.item.get("decided")) || (c.state() != null && !"open".equals(c.state()))) continue;
+      // with no verified log its readiness is not known yet: in no group (not "needs your own answer")
+      if (c.failure == AskCard.Failure.NO_LOG) continue;
       String ask = c.ask() != null ? c.ask() : c.item.get("ask") instanceof String ? (String) c.item.get("ask") : null;
       if (ask != null && queued.test(ask)) continue;
       by.merge(group(c.readyCode), 1, Integer::sum);

@@ -884,6 +884,19 @@ public class CirclesScreensGuardTest {
       assertFalse(p.getFileName() + " says its page shows every line", code(read(p)).contains("Read.ON_PAGE"));
   }
 
+  // a card checked before the log verified says "checking", never "failed" (CardLoadingTest has the rule itself)
+  // feature: asks.list
+  @Test public void aCardNotCheckedYetSaysCheckingNotFailed () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    assertTrue("the list holds back cards not checked yet, and says so once", asks.contains("val unchecked = cards.filter { it.waitsForLog(SusCirclesStore.logFailure != null) }")
+      && asks.contains("addCard(listOf(note(R.id.btn_suslikAsksCard, said(\"card.checking\").orEmpty())))") && asks.contains("if (c in unchecked) continue"));
+    String preview = code(read(DIR.resolve("SusAskersController.kt")));
+    int checking = preview.indexOf("if (c.waitsForLog(SusCirclesStore.logFailure != null))"), failed = preview.indexOf("cw.get(\"card.failed\")");
+    assertTrue("the preview says checking before it could say failed", checking > 0 && checking < failed);
+    String groups = read(Paths.get("src/main/java/me/jagajaga/suslik/core/circles/DigestGroups.java"));
+    assertTrue("in no digest group", groups.contains("if (c.failure == AskCard.Failure.NO_LOG) continue;"));
+  }
+
   // a fingerprint he cancelled says so, and leaves nothing marked sent, queued or still checking
   @Test public void aCancelledFingerprintIsSaidAndLeavesNothing () throws IOException {
     String store = code(read(DIR.resolve("SusCirclesStore.kt")));
