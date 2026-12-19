@@ -572,7 +572,7 @@ public class CirclesScreensGuardTest {
       && base.contains("val title = if (n.stop() == null) null else if (somewhere) said(\"stop.on\") else w(\"stopAll\")") && base.contains("title ?: oneLine(n.shown)"));
     assertTrue("at once or not at all, every stop", base.contains("save(title, Save.liftStops(log, direct) ?: return load(), needsServer = true, beside = Signing.Beside().stops(direct))"));
     assertTrue("no answer is signed meanwhile", store.contains("if ((a.op == Circles.DECIDE || a.op == Circles.DECIDE1) && stopHolds(ctx))"));
-    assertTrue("pale, and deaf", asks.contains("SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off)") && asks.contains("SusChipsView.Chip(R.drawable.baseline_edit_24, it, off = off)"));
+    assertTrue("pale, and deaf", asks.contains("SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off, primary = true)") && asks.contains("SusChipsView.Chip(R.drawable.baseline_edit_24, it, off = off)"));
     assertTrue(asks.contains("if (SusCirclesStore.stopHolds(context())) emptyList() else cards"));
     assertTrue(code(read(DIR.resolve("../ui/SusChipsView.kt"))).contains("takeIf { chips.getOrNull(it)?.off != true } ?: -1"));
   }
@@ -588,7 +588,7 @@ public class CirclesScreensGuardTest {
     assertTrue("what waits can be discarded", rows.contains("box.held().flatMap { write ->") && rows.contains("said(\"queue.discard\")?.let {") && rows.contains("said(if (box.failing(write)) \"write.stuck\" else \"narrow.waiting\")") && rows.contains("{ discard(box, write) }"));
     assertTrue("and what it answered may be asked again", rows.contains("if (box.discard(write)) SusCirclesStore.askAgain(context(), write)"));
     assertTrue("expired, or taken back", rows.contains("said(if (e.expired) \"queue.expired\" else \"queue.taken_back\")"));
-    assertTrue("the chips stand under their row", base.contains("addCard(rows) { it.viewType == ROW_CHIPS }"));
+    assertTrue("the chips stand under their row", base.contains("addCard(rows) { it.viewType == ROW_CHIPS || it.viewType == ROW_TEXT }"));
     assertTrue("a change sent at once says why it failed", code(read(DIR.resolve("SusCirclesStore.kt"))).contains("atOnce(it, json != null, e)"));
   }
 
@@ -1162,5 +1162,119 @@ public class CirclesScreensGuardTest {
     assertEquals(60_000, CodeClip.CLEAR_AFTER_MS);
     for (String lang : new String[] {"en", "ru"}) for (String k : new String[] {"copy", "copied", "recoveryCopied"}) assertTrue(lang + ":" + k, CircleWords.of(lang).has(k));
     assertEquals("Copied. Paste it into your password manager.", CircleWords.of("en").get("recoveryCopied"));
+  }
+
+  /**
+   * Tile rows still standing for text that does nothing, each until the PR that redraws its screen makes it a text
+   * block or gives it its action (design §7: A3 the Questions tab, A4 Circles and people, A6 the set-up, A7 settings).
+   * The list only shrinks: an id that gets its action, or is no longer drawn, must come off it.
+   */
+  static final java.util.Map<String, String> STATIC_TILE_ROWS_LEFT = new java.util.TreeMap<>();
+  static {
+    for (String id : new String[] {"btn_suslikAsksBody", "btn_suslikAsksCard", "btn_suslikAsksDigest", "btn_suslikAsksDigestLine", "btn_suslikAsksLearned",
+      "btn_suslikAsksOwn", "btn_suslikAsksPart", "btn_suslikAsksPrevious", "btn_suslikAsksQuestion", "btn_suslikAsksRisk", "btn_suslikAsksSummary",
+      "btn_suslikAsksSummaryLine", "btn_suslikAsksWiden", "btn_suslikAskHeldReason", "btn_suslikSignLine"}) STATIC_TILE_ROWS_LEFT.put(id, "A3");
+    for (String id : new String[] {"btn_suslikAskerHeld", "btn_suslikAskerHistoryItem", "btn_suslikAskerInvite", "btn_suslikAskerPolicy", "btn_suslikAskerRefused",
+      "btn_suslikCircleAutoLine", "btn_suslikContourName"}) STATIC_TILE_ROWS_LEFT.put(id, "A4");
+    for (String id : new String[] {"btn_suslikEnrolFingerprint", "btn_suslikEnrolTofu"}) STATIC_TILE_ROWS_LEFT.put(id, "A6");
+    for (String id : new String[] {"btn_suslikCirclesCalendarsNone", "btn_suslikCirclesDelivery", "btn_suslikCirclesHost", "btn_suslikCirclesLate", "btn_suslikCirclesLost",
+      "btn_suslikCirclesTripsNone", "btn_suslikCirclesNarrow", "btn_suslikCirclesStopped"}) STATIC_TILE_ROWS_LEFT.put(id, "A7");
+  }
+
+  static final List<String> TILE_ROW_MAKERS = List.of("row", "button", "toggle", "SusMemoryRows\\.row");
+
+  /** The base's helpers that hand their id to a tile row (foreign(id, …) drew one): a row made through them is one too. */
+  static List<String> tileRowMakers (String base) {
+    List<String> out = new ArrayList<>(TILE_ROW_MAKERS);
+    Matcher f = Pattern.compile("fun (\\w+)\\(id: Int").matcher(base);
+    while (f.find()) {
+      int end = base.indexOf("\n  }", f.end());
+      String body = base.substring(f.end(), end < 0 ? base.length() : end);
+      if (!out.contains(f.group(1)) && Pattern.compile("\\b(?:row|button|toggle|SusMemoryRows\\.row)\\(id,").matcher(body).find()) out.add(f.group(1));
+    }
+    return out;
+  }
+
+  static Pattern tileRow (List<String> makers) {
+    return Pattern.compile("(?<![\\w.])(?:" + String.join("|", makers) + ")\\(\\s*R\\.id\\.(\\w+)");
+  }
+
+  /** Whether a tap on [id] does something: a click handler's branch for it, or a test of the tapped view's id against it. */
+  static boolean acted (String all, String id) {
+    String q = "R\\.id\\." + Pattern.quote(id) + "\\b";
+    return Pattern.compile(q + "\\s*->|" + q + "\\s*,[^\\n]*->|[=!]=\\s*" + q + "|" + q + "\\s*[=!]=").matcher(all).find();
+  }
+
+  /** The tile rows the circles screens draw that no tap acts on, by id. */
+  static java.util.Set<String> deadTileRows (List<String> sources, List<String> makers) {
+    String all = String.join("\n", sources);
+    java.util.Set<String> dead = new java.util.TreeSet<>();
+    Pattern rows = tileRow(makers);
+    for (String c : sources) {
+      Matcher m = rows.matcher(c);
+      while (m.find()) if (!acted(all, m.group(1))) dead.add(m.group(1));
+    }
+    return dead;
+  }
+
+  /**
+   * Design rule R2 / R3 (docs: the owner's circles design, 2026-12-19): in the app a tile row reads as a button, so a
+   * circles screen draws one only for an action, and shows text that does nothing only as the text block
+   * (SusCirclesBase.textBlock, ui/SusTextBlock: a grey label over the text at the card's text column, no tap). Cards
+   * and chips are the app's own (SusList's addCard, ui/SusChipsView with its one filled primary chip): no screen builds
+   * a row, a card, a chip or a text of its own.
+   */
+  // feature: asks.list, circles.edit
+  @Test public void tileRowsActAndTextIsAText () throws IOException {
+    List<String> sources = new ArrayList<>();
+    for (Path p : screens()) sources.add(code(read(p)));
+    java.util.Set<String> dead = deadTileRows(sources, tileRowMakers(code(read(DIR.resolve("SusCirclesBase.kt")))));
+    java.util.Set<String> fresh = new java.util.TreeSet<>(dead);
+    fresh.removeAll(STATIC_TILE_ROWS_LEFT.keySet());
+    assertTrue("a tile row that no tap acts on (static text is a textBlock; an action needs its click):\n" + String.join("\n", fresh), fresh.isEmpty());
+    java.util.Set<String> gone = new java.util.TreeSet<>(STATIC_TILE_ROWS_LEFT.keySet());
+    gone.removeAll(dead);
+    assertTrue("off the list of static tile rows left (it acts now, or is drawn no more):\n" + String.join("\n", gone), gone.isEmpty());
+
+    String base = code(read(DIR.resolve("SusCirclesBase.kt")));
+    for (Path p : screens()) {
+      String c = code(read(p)), f = p.getFileName().toString();
+      // rows, cards, chips and text come from the base's helpers only
+      if (!f.equals("SusCirclesBase.kt")) {
+        assertFalse(f + " builds a setting or info row of its own", c.matches("(?s).*ListItem\\.TYPE_(SETTING|RADIO_SETTING|INFO|INFO_MULTILINE|INFO_SETTING|VALUED_SETTING\\w*)\\b.*"));
+        assertFalse(f + " makes its own chips or text block view", c.contains("SusChipsView(") || c.contains("SusTextBlock("));
+        assertFalse(f + " opens or closes a card of its own", c.contains("TYPE_SHADOW_TOP") || c.contains("TYPE_SHADOW_BOTTOM"));
+      }
+      assertFalse(f + " draws for itself", c.matches("(?s).*(\\bonDraw\\(|\\bCanvas\\b|drawRoundRect|drawText\\(|:\\s*(android\\.view\\.)?View\\().*"));
+      assertFalse(f + " shows text in a description row inside a card", c.matches("(?s).*\\bTYPE_DESCRIPTION\\b.*"));
+    }
+    assertTrue("the base's text block is the app's", base.contains("ListItem(ROW_TEXT, id).setData(Text(SusTextBlock.Block(label, text, note, labelTone, noteTone, step, number), payload))")
+      && base.contains("SusTextBlock(context()).also {"));
+    assertTrue("a question is text, not a row", base.contains("return textBlock(id, null, shown, lines, payload = payload)"));
+    assertTrue("an answer is text under its label", base.contains("rows += textBlock(R.id.btn_suslikAsksBody, w(\"askerWillSee\", \"person\" to person), text, payload = payload)"));
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    assertTrue("Send is the card's primary chip", asks.contains("SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off, primary = true)"));
+    assertEquals("one primary chip on the asks card", 2, asks.split("primary = true", -1).length);
+
+    // the components themselves: static text with no tap, and the chips filling only one primary chip
+    String block = code(read(DIR.resolve("../ui/SusTextBlock.kt")));
+    assertTrue("the text block is not tappable", block.contains("isClickable = false") && !block.contains("setOnClickListener") && !block.contains("onTouchEvent"));
+    assertTrue("at the card's text column", block.contains("const val TEXT_COLUMN = 73f"));
+    String chips = code(read(DIR.resolve("../ui/SusChipsView.kt")));
+    assertTrue("only a row's first primary chip is filled", chips.contains("val firstPrimary = chips.indexOfFirst { it.primary }") && chips.contains("val primary = i == firstPrimary"));
+  }
+
+  @Test public void theTileRowScanSeesWhatItBans () {
+    List<String> m = TILE_ROW_MAKERS;
+    assertEquals(java.util.Set.of("x"), deadTileRows(List.of("rows += row(R.id.x, 0, t)"), m));
+    assertTrue(deadTileRows(List.of("rows += row(R.id.x, 0, t)", "when (v.id) {\n R.id.x -> go()\n}"), m).isEmpty());
+    assertTrue(deadTileRows(List.of("rows += button(R.id.x, 0, t)", "when (v.id) {\n R.id.y, R.id.x -> go()\n}"), m).isEmpty());
+    assertTrue(deadTileRows(List.of("rows += toggle(R.id.x, 0, t, g)", "if (v.id == R.id.x) go()"), m).isEmpty());
+    assertEquals(java.util.Set.of("xy"), deadTileRows(List.of("rows += row(R.id.xy, 0, t)", "when (v.id) {\n R.id.x -> go()\n}"), m));
+    assertTrue("a text block is no tile row", deadTileRows(List.of("rows += textBlock(R.id.x, null, t)"), m).isEmpty());
+    // a helper that draws its id as a tile row makes one wherever it is called
+    String base = "  protected fun foreign(id: Int, text: String): ListItem {\n    return row(id, 0, text)\n  }\n  protected fun said(id: Int, text: String): ListItem {\n    return textBlock(id, null, text)\n  }\n";
+    assertEquals(List.of("row", "button", "toggle", "SusMemoryRows\\.row", "foreign"), tileRowMakers(base));
+    assertEquals(java.util.Set.of("q"), deadTileRows(List.of("rows += foreign(R.id.q, t)", "rows += said(R.id.s, t)"), tileRowMakers(base)));
   }
 }

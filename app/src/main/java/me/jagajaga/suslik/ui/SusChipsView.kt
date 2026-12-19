@@ -29,8 +29,11 @@ class SusChipsView(context: Context) : View(context) {
   /**
    * [dot]: a colour drawn as a dot in the icon's place (a legend: Graphs' circles), or null. [hint]: a quieter word
    * after the label ("Catch up  1 min"), left out when the cell has no room for it. [off]: drawn pale, and a tap does nothing.
+   * [primary]: the card's one next step (design rule R5: Send, Confirm, Yes), filled with the theme's own green (the
+   * colour an on switch fills its track with) and its label and icon in the colour that reads on it; only the first
+   * primary chip of a row is filled, so a card never offers two.
    */
-  data class Chip(val icon: Int, val label: String, val dot: Int? = null, val hint: String? = null, val off: Boolean = false) {
+  data class Chip(val icon: Int, val label: String, val dot: Int? = null, val hint: String? = null, val off: Boolean = false, val primary: Boolean = false) {
     val hasIcon: Boolean get() = icon != 0 || dot != null
   }
 
@@ -155,17 +158,21 @@ class SusChipsView(context: Context) : View(context) {
 
   override fun onDraw(c: Canvas) {
     layoutChips()
+    val firstPrimary = chips.indexOfFirst { it.primary }
     val iconLeft = if (columns > 0) ICON_LEFT_GRID else 12f
     val radius = Screen.dp(CHIP_HEIGHT / 2f).toFloat()
     val fill = Theme.getColor(ColorId.fillingActive)
     chips.forEachIndexed { i, chip ->
       val r = bounds.getOrNull(i) ?: return@forEachIndexed
       if (r.width() <= 0) return@forEachIndexed
-      val on = i == selected || i in marked
-      val accent = Theme.getColor(ColorId.iconActive)
+      val primary = i == firstPrimary
+      val on = i == selected || i in marked || primary
+      // a chosen chip is the accent; the primary one the theme's green, each with its own readable content
+      val accent = Theme.getColor(if (primary) ColorId.togglerActiveBackground else ColorId.iconActive)
       val layer = if (chip.off) c.saveLayerAlpha(r, 102) else -1
       c.drawRoundRect(r, radius, radius, Paints.fillingPaint(if (on) accent else fill))
-      if (i == pressed) c.drawRoundRect(r, radius, radius, Paints.fillingPaint(if (on) accent else fill))
+      // pressed: a filled chip takes a veil of its content's colour (its fill drawn twice would not change)
+      if (i == pressed) c.drawRoundRect(r, radius, radius, Paints.fillingPaint(if (on) androidx.core.graphics.ColorUtils.setAlphaComponent(onAccent(accent), 41) else fill))
       chip.dot?.let { color ->
         // A legend dot: the colour itself (on a chosen chip ringed in the text's colour so it stays visible).
         val cx = r.left + Screen.dp(iconLeft + 9f)
@@ -228,14 +235,14 @@ class SusChipsView(context: Context) : View(context) {
 
   override fun performClick(): Boolean = super.performClick()
 
-  /** White or near-black on the accent, whichever reads (the light theme's green is light enough for black). */
-  private fun onAccent(accent: Int): Int {
-    fun lin(c: Int): Double { val v = c / 255.0; return if (v <= 0.03928) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4) }
-    val l = 0.2126 * lin(android.graphics.Color.red(accent)) + 0.7152 * lin(android.graphics.Color.green(accent)) + 0.0722 * lin(android.graphics.Color.blue(accent))
-    return if ((1.05) / (l + 0.05) >= (l + 0.05) / 0.05) android.graphics.Color.WHITE else 0xFF111111.toInt()
-  }
-
   companion object {
+    /** White or near-black on the accent, whichever reads (the light theme's green is light enough for black). */
+    @JvmStatic fun onAccent(accent: Int): Int {
+      fun lin(c: Int): Double { val v = c / 255.0; return if (v <= 0.03928) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4) }
+      val l = 0.2126 * lin(android.graphics.Color.red(accent)) + 0.7152 * lin(android.graphics.Color.green(accent)) + 0.0722 * lin(android.graphics.Color.blue(accent))
+      return if ((1.05) / (l + 0.05) >= (l + 0.05) / 0.05) android.graphics.Color.WHITE else 0xFF111111.toInt()
+    }
+
     const val CHIP_HEIGHT = 34f
     /** A grid cell's icon inset and right padding (dp). */
     private const val ICON_LEFT_GRID = 10f

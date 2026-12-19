@@ -265,12 +265,12 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
 
   /**
    * Send, Edit, Deny, More; each only when the answer words it. "Remember" and "Send at this precision once" have no
-   * button yet (core [Signing] signs either only with every line it needs).
+   * button yet (core [Signing] signs either only with every line it needs). Send is the card's one primary chip.
    */
   private fun actions(c: AskCard): List<Pair<SusChipsView.Chip, () -> Unit>> = buildList {
     // a held card is never sent in one tap: its draft check waits for Edit's second step
     val off = SusCirclesStore.stopHolds(context())
-    if (c.sendableInOneTap(now())) w("send")?.let { add(SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off) to { sendOne(c) }) }
+    if (c.sendableInOneTap(now())) w("send")?.let { add(SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off, primary = true) to { sendOne(c) }) }
     w("edit")?.let { add(SusChipsView.Chip(R.drawable.baseline_edit_24, it, off = off) to { navigateTo(SusAskEditController(context(), tdlib, c, answer)) }) }
     w("deny")?.let { add(SusChipsView.Chip(R.drawable.baseline_close_24, it) to { deny(c) }) }
     w("more")?.let { add(SusChipsView.Chip(R.drawable.baseline_more_horiz_24, it) to { more(c) }) }
