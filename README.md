@@ -87,9 +87,9 @@ Where this app stands (generated from `features.yml` by `scripts/docs_check.py -
 <!-- generated:features -->
 | App | done | partial | missing | not here on purpose |
 |---|---|---|---|---|
-| Android | 188 | 8 | 9 | 12 |
+| Android | 188 | 8 | 10 | 13 |
 
-**Android: 17 gaps**, each with its issue:
+**Android: 18 gaps**, each with its issue:
 
 - `asks.outgoing` missing (jagajaga/suslik-android#52)
 - `auth.pair.show_code` missing (jagajaga/suslik-android#25)
@@ -100,6 +100,7 @@ Where this app stands (generated from `features.yml` by `scripts/docs_check.py -
 - `peers.remove` missing (jagajaga/suslik-android#52)
 - `peers.revoke` missing (jagajaga/suslik-android#52)
 - `peers.verify` missing (jagajaga/suslik-android#52)
+- `settings.time_zone` missing (jagajaga/suslik-android#60)
 - `asks.decide` partial (jagajaga/suslik-android#53)
 - `chat.inspector` partial (jagajaga/suslik-android#26)
 - `chat.selection.document` partial (jagajaga/suslik-android#26)
@@ -114,6 +115,7 @@ App-specific on purpose (not gaps):
 - `auth.passkey_sign_in` (not on Mac or iPhone): Android-only by owner decision: passkeys on Apple need an associated domain on each self-hosted server
 - `auth.passkeys.add` (not on Mac or iPhone): Android-only by owner decision: passkeys on Apple need an associated domain on each self-hosted server
 - `chat.newline_key` (not on Android or iPhone): A hardware keyboard's Shift-Return; a phone's on-screen Enter already makes a new line
+- `meetings.call_record` (not on Android or iPhone): Phones can't record another app's call
 - `meetings.upload.settings` (not on Mac or iPhone): Android's own recorder app writes to a folder the app watches; the Mac and the iPhone upload a picked file
 - `updates.self` (not on iPhone): The App Store and TestFlight update the iPhone app
 - `quick_ask` (not on Android or iPhone): A global keyboard shortcut and a floating panel over every app are a desktop thing

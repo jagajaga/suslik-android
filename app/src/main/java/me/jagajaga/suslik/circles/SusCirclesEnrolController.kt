@@ -57,9 +57,11 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     if (answer == null) return@buildList
     deviceSecret?.let { secret ->
-      addCard(listOf(qrRow(R.id.btn_suslikEnrolQr, Enrolment.deviceQr(secret)),
-        row(R.id.btn_suslikEnrolCode, R.drawable.baseline_vpn_key_24, Proto.groupedCode(Proto.typedCode(secret)),
-          SusApproverKey.publicKey()?.let { Proto.shortFingerprint(Proto.hx(Proto.unb64u(it))) }, SusMemoryRows.BLUE)))
+      val code = Proto.groupedCode(Proto.typedCode(secret))
+      addCard(listOfNotNull(qrRow(R.id.btn_suslikEnrolQr, Enrolment.deviceQr(secret)),
+        row(R.id.btn_suslikEnrolCode, R.drawable.baseline_vpn_key_24, code,
+          SusApproverKey.publicKey()?.let { Proto.shortFingerprint(Proto.hx(Proto.unb64u(it))) }, SusMemoryRows.BLUE),
+        copyRow(code, secret = true)))
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(listOfNotNull(w("scan")?.let { button(R.id.btn_suslikEnrolScanPins, R.drawable.xt3000_baseline_qrcode_scan_24, it, SusMemoryRows.GREEN) }))
       return@buildList
@@ -104,12 +106,16 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
       }
       SetUp.Step.CODE -> {
         w("recoveryShown")?.let { text(it, true) }
-        addCard(listOf(row(R.id.btn_suslikEnrolCode, R.drawable.baseline_vpn_key_24, Proto.groupedCode(setUp.code().orEmpty()), w("recoveryTypeBack"), SusMemoryRows.AMBER)))
+        val code = Proto.groupedCode(setUp.code().orEmpty())
+        addCard(listOfNotNull(row(R.id.btn_suslikEnrolCode, R.drawable.baseline_vpn_key_24, code, w("recoveryTypeBack"), SusMemoryRows.AMBER),
+          copyRow(code, secret = true, said = cw.get("recoveryCopied"))))
       }
       // what he typed is right and the server has not got it yet: one tap sends it, with nothing to type again
       SetUp.Step.READY -> addCard(listOfNotNull(w("send")?.let { button(R.id.btn_suslikEnrolSend, R.drawable.baseline_send_24, it, SusMemoryRows.GREEN) }))
       SetUp.Step.SENT -> {
-        addCard(listOf(row(R.id.btn_suslikEnrolFingerprint, R.drawable.baseline_fingerprint_24, Proto.shortFingerprint(setUp.fingerprint().orEmpty()), cw.get("genesis.compare"), SusMemoryRows.BLUE)))
+        val fp = Proto.shortFingerprint(setUp.fingerprint().orEmpty())
+        addCard(listOfNotNull(row(R.id.btn_suslikEnrolFingerprint, R.drawable.baseline_fingerprint_24, fp, cw.get("genesis.compare"), SusMemoryRows.BLUE),
+          copyRow(fp, secret = false)))
         text(line(g, "text"))
       }
       SetUp.Step.DONE -> text(line(g, "text"))
@@ -127,6 +133,7 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
       R.id.btn_suslikEnrolMakeNew -> fresh { setUp.makeNew() }
       R.id.btn_suslikEnrolCode -> if (setUp.step() == SetUp.Step.CODE) askCode(w("recoveryTypeBack") ?: return) { typed -> setUp.typedBack(typed).also { ok -> if (ok) next() } }
       R.id.btn_suslikEnrolSend -> next()
+      R.id.btn_suslikCirclesCopy -> copy(v)
       R.id.btn_suslikEnrolNewDevice -> newDevice()
       R.id.btn_suslikEnrolScanPins -> SusQr.scan(this, v) { text -> pins(text) }
       R.id.btn_suslikEnrolRecover -> askCode(w("recover") ?: return) { typed -> recover(typed); true }

@@ -1075,4 +1075,42 @@ public class CirclesScreensGuardTest {
     assertTrue(ownWords("x.kt", "KeyStore.getInstance(\"AndroidKeyStore\")").isEmpty());
     assertTrue(OWN_LOOK.matcher("val c = 0xFF22B3A0.toInt()").find());
   }
+
+  /**
+   * Every code or number a circles screen shows to write down, compare or pass on has the one Copy row in its card
+   * (copyRow, its tap copy(v)): the recovery code and a device's one-time code as secrets (sensitive, off the clipboard
+   * after a minute), the set-up's number as it is. No screen builds a copy row or a clip of its own.
+   */
+  // feature: approvers.manage, approvers.recovery
+  @Test public void eachShownCodeCanBeCopied () throws IOException {
+    java.util.Map<String, String> rows = new java.util.LinkedHashMap<>();
+    rows.put("SusCirclesEnrolController.kt:row(R.id.btn_suslikEnrolCode, R.drawable.baseline_vpn_key_24, code, w(\"recoveryTypeBack\")", "copyRow(code, secret = true, said = cw.get(\"recoveryCopied\"))");
+    rows.put("SusCirclesEnrolController.kt:row(R.id.btn_suslikEnrolCode, R.drawable.baseline_vpn_key_24, code,\n", "copyRow(code, secret = true)");
+    rows.put("SusCirclesEnrolController.kt:row(R.id.btn_suslikEnrolFingerprint", "copyRow(fp, secret = false)");
+    rows.put("SusApproversController.kt:row(R.id.btn_suslikApproversCode", "copyRow(code, secret = true, said = cw.get(\"recoveryCopied\"))");
+    for (java.util.Map.Entry<String, String> e : rows.entrySet()) {
+      String file = e.getKey().substring(0, e.getKey().indexOf(':')), row = e.getKey().substring(file.length() + 1);
+      String c = code(read(DIR.resolve(file)));
+      int at = c.indexOf(row);
+      assertTrue(file + " shows " + row, at >= 0);
+      String card = calls(c.substring(c.lastIndexOf("addCard(", at)), "addCard(").get(0);
+      assertTrue(file + ": the card of " + row.trim() + " has " + e.getValue() + ":\n" + card, card.contains(e.getValue()));
+      assertTrue(file + " sends the Copy row's tap to copy(v)", c.contains("R.id.btn_suslikCirclesCopy -> copy(v)"));
+    }
+    // what is shown is what is copied: the row's title and the copy are the same value
+    String enrol = code(read(DIR.resolve("SusCirclesEnrolController.kt")));
+    assertTrue(enrol.contains("val code = Proto.groupedCode(setUp.code().orEmpty())") && enrol.contains("val fp = Proto.shortFingerprint(setUp.fingerprint().orEmpty())"));
+    for (Path p : screens()) {
+      String c = code(read(p)), f = p.getFileName().toString();
+      if (!f.equals("SusCirclesBase.kt")) assertFalse(f + " builds a copy row of its own", c.contains("baseline_content_copy_24") || c.contains("btn_suslikCirclesCopy,"));
+      if (!f.equals("SusCodeClip.kt")) assertFalse(f + " puts a clip of its own", c.contains("setPrimaryClip") || c.contains("ClipData"));
+      if (c.contains("copyRow(") && !f.equals("SusCirclesBase.kt")) assertTrue(f + " shows a Copy row and drops its tap", c.contains("R.id.btn_suslikCirclesCopy -> copy(v)"));
+    }
+    String clip = code(read(DIR.resolve("SusCodeClip.kt")));
+    assertTrue("a secret is marked sensitive", clip.contains("ClipDescription.EXTRA_IS_SENSITIVE") && clip.contains("if (secret &&"));
+    assertTrue("taken off after the minute, only while it is still there", clip.contains("UI.post(check, CodeClip.CLEAR_AFTER_MS)") && clip.contains("if (!CodeClip.holds(now, text)) return"));
+    assertEquals(60_000, CodeClip.CLEAR_AFTER_MS);
+    for (String lang : new String[] {"en", "ru"}) for (String k : new String[] {"copy", "copied", "recoveryCopied"}) assertTrue(lang + ":" + k, CircleWords.of(lang).has(k));
+    assertEquals("Copied. Paste it into your password manager.", CircleWords.of("en").get("recoveryCopied"));
+  }
 }
