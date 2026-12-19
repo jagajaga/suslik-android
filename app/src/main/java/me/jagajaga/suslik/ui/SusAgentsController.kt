@@ -1,0 +1,262 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.ui
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import me.jagajaga.suslik.core.PlainReason
+import me.jagajaga.suslik.core.SusFunctions
+import me.jagajaga.suslik.graphs.askInNewChat
+import me.jagajaga.suslik.settings.SusList
+import me.jagajaga.suslik.settings.addCard
+import me.jagajaga.suslik.settings.addHeader
+import me.jagajaga.suslik.settings.addNote
+import me.jagajaga.suslik.settings.rowTime
+import org.drinkless.tdlib.TdApi
+import org.json.JSONObject
+import org.thunderdog.challegram.R
+import org.thunderdog.challegram.telegram.Tdlib
+import org.thunderdog.challegram.ui.ListItem
+
+// feature: agents
+class SusAgentsController(context: Context, tdlib: Tdlib, private val key: String? = null,
+                          private val titleText: String = "Agents", private val itemId: String? = null) :
+  SusList(context, tdlib), SusSection {
+  override val sectionId get() = R.id.btn_suslikAgents
+  override fun getId() = R.id.controller_suslikAgents
+  override fun getName(): CharSequence = titleText
+
+  private val path = "/api/v1/agents" + (key?.let { "/" + Uri.encode(it) } ?: "")
+  private var answer: JSONObject? = null
+  private var problem: String? = null
+  private var tab = "Results"
+  private var generation = 0
+  private var writing = false
+  private val handler = Handler(Looper.getMainLooper())
+  private val poll = Runnable { if (isFocused && tab == "Stream") load() }
+
+  override fun onFocus() {
+    super.onFocus()
+    if (!writing) load()
+  }
+
+  override fun onBlur() {
+    handler.removeCallbacks(poll)
+    super.onBlur()
+  }
+
+  private fun load(command: String = "", body: JSONObject = JSONObject()) {
+    if (writing) return
+    handler.removeCallbacks(poll)
+    writing = command.isNotEmpty()
+    val ticket = ++generation
+    val request = if (writing) SusFunctions.Api("POST", "$path/$command", body.toString())
+                  else SusFunctions.Api("GET", path, null)
+    tdlib.client().send(request) { result ->
+      handler.post {
+        if (isDestroyed || ticket != generation) return@post
+        writing = false
+        val fresh = (result as? TdApi.Text)?.let { runCatching { JSONObject(it.text) }.getOrNull() }
+        problem = when {
+          result is TdApi.Error -> PlainReason.of(result, null)
+          fresh == null -> "Could not read the agent response."
+          else -> null
+        }
+        val changed = fresh?.toString() != answer?.toString()
+        if (fresh != null) answer = fresh
+        if (changed || problem != null || command.isNotEmpty()) rebuild()
+        if (fresh != null && isFocused && tab == "Stream") handler.postDelayed(poll, 5000)
+      }
+    }
+  }
+
+  private class Tap(val fire: () -> Unit)
+  override fun onClick(v: View) {
+    ((v.tag as? ListItem)?.data as? Tap)?.fire?.invoke()
+  }
+
+  private fun row(label: String, fire: () -> Unit) =
+    ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikAgentRow, 0, label, false).setData(Tap(fire))
+
+  private fun JSONObject.objects(name: String): List<JSONObject> {
+    val array = optJSONArray(name) ?: return emptyList()
+    return (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+  }
+
+  private fun JSONObject.str(name: String) = if (isNull(name)) "" else optString(name)
+  private fun JSONObject.time(name: String) = rowTime(context(), optLong(name) * 1000)
+  private fun JSONObject.heading() = (str("emoji") + " " + str("title")).trim()
+  private fun JSONObject.summary(): String {
+    val minutes = optJSONObject("schedule")?.str("everyMinutes")
+    val budget = optJSONObject("budget")
+    return listOfNotNull(str("state"), minutes?.let { "Every $it min" },
+      optJSONObject("counts")?.let { it.str("new") + " new" },
+      budget?.let { it.str("spentTotal") + " " + it.str("currency") }).joinToString(" · ")
+  }
+
+  override fun items(): List<ListItem> = buildList {
+    problem?.let {
+      addNote(it)
+      addCard(listOf(row("Refresh") { load() }))
+    }
+    if (key == null) addCard(listOf(row("New agent") { askInNewChat("Create a personal agent to ") }))
+    val data = answer ?: run {
+      if (problem == null) addNote("Loading…")
+      return@buildList
+    }
+    if (key == null) {
+      val agents = data.objects("agents")
+      addHeader("Agents (" + agents.size + ")")
+      if (agents.isEmpty()) addNote("Describe what to watch and how often to check. Review the draft before starting.")
+      for (a in agents) {
+        addCard(listOf(row(a.heading()) { navigateTo(SusAgentsController(context(), tdlib, a.str("id"), a.heading())) }))
+        addNote(a.summary() + "\n" + a.str("goal"))
+      }
+      return@buildList
+    }
+    val a = data.optJSONObject("agent") ?: return@buildList
+    val results = data.objects("items")
+    if (itemId != null) {
+      val item = results.find { it.str("id") == itemId }
+      if (item == null) addNote("This result is no longer available.") else detail(a, item)
+      return@buildList
+    }
+    addNote(a.summary() + if (a.isNull("nextRunAt")) "" else "\nNext check " + a.time("nextRunAt"))
+    addCard(buildList {
+      when (a.str("state")) {
+        "draft" -> add(row("Start") { load("start") })
+        "running" -> {
+          add(row("Pause") { load("pause") })
+          add(row("Run now") { load("run") })
+        }
+        "paused" -> add(row("Resume") { load("resume") })
+      }
+      if (a.optLong("chatId") > 0) add(row("Ask this agent") { tdlib.ui().openChat(this@SusAgentsController, a.optLong("chatId"), null) })
+      add(row("$tab  ▾") {
+        val tabs = listOf("Results", "Stream", "Info")
+        choose(tabs) {
+          tab = tabs[it]
+          rebuild()
+          if (tab == "Stream") load()
+        }
+      })
+    })
+    when (tab) {
+      "Stream" -> {
+        if (data.objects("runs").isEmpty()) addNote("No runs yet.")
+        for (run in data.objects("runs").sortedByDescending { it.optLong("startedAt") }) {
+          addHeader(run.time("startedAt") + " · " + run.str("status"))
+          addNote(run.str("summary"))
+          for (step in run.objects("steps")) {
+            addNote(step.time("ts") + "   " + step.str("text"))
+            link("Open source", step.str("link"))
+            link("View screenshot", step.str("screenshot"))
+          }
+        }
+      }
+      "Info" -> {
+        addHeader("Goal")
+        addNote(a.str("goal"))
+        a.optJSONObject("budget")?.let {
+          addHeader("Budget · " + it.str("currency"))
+          addNote("Today " + it.str("spentToday") + " / " + it.str("perDay") +
+            "\nTotal " + it.str("spentTotal") + " / " + it.str("total"))
+        }
+        for (rule in data.objects("rules").filter { it.optBoolean("active") }) {
+          addNote(rule.str("text"))
+          addCard(listOf(row("Undo rule") { load("undo", JSONObject().put("rule", rule.str("id"))) }))
+        }
+        if (a.str("state") in listOf("running", "paused")) addCard(listOf(row("Stop agent") {
+          confirm("Stop this agent permanently?", "Stop", R.drawable.baseline_cancel_24) { load("stop") }
+        }))
+      }
+      else -> {
+        if (results.isEmpty()) addNote("No results yet.")
+        for (item in results) {
+          val layouts = a.objects("layouts")
+          val layout = layouts.find { it.str("id") == item.str("layout") } ?: layouts.firstOrNull()
+          val fields = item.optJSONObject("fields") ?: continue
+          val title = fields.optJSONObject(layout?.str("titleField").orEmpty())?.display().orEmpty().ifBlank { item.str("key") }
+          addCard(listOf(row(title) { navigateTo(SusAgentsController(context(), tdlib, key, title, item.str("id"))) }))
+          val status = a.objects("pipeline").find { it.str("id") == item.str("status") }?.str("label") ?: item.str("status")
+          val values = listOf("primaryField", "subtitleField").mapNotNull { fields.optJSONObject(layout?.str(it).orEmpty())?.display() }
+          addNote((values + status).joinToString(" · "))
+          if (layout?.str("type") == "tracker") {
+            for (series in layout.objects("series")) {
+              val field = series.str("field")
+              val past = item.objects("history").mapNotNull { it.optJSONObject("changes")?.optJSONObject(field)?.str("from") }
+              val current = fields.optJSONObject(field)?.display() ?: continue
+              addNote(series.str("label") + "   " + (past + current).joinToString(" → "))
+            }
+            layout.optJSONObject("threshold")?.let { addNote(it.str("label") + " · " + it.str("direction") + " " + it.str("value")) }
+          }
+        }
+      }
+    }
+  }
+
+  private fun JSONObject.display() = when (str("type")) {
+    "money" -> (str("amount") + " " + str("currency") + str("period").let { if (it.isEmpty()) "" else "/$it" })
+    "link" -> str("label").ifBlank { str("url") }
+    "geo" -> str("label").ifBlank { str("lat") + ", " + str("lon") }
+    else -> (str("value") + " " + str("unit")).trim()
+  }
+
+  private fun open(url: String) {
+    val uri = Uri.parse(url)
+    if (uri.scheme == "https" && !uri.host.isNullOrBlank()) openSystem(Intent(Intent.ACTION_VIEW, uri))
+  }
+
+  private fun MutableList<ListItem>.link(label: String, url: String) {
+    if (url.startsWith("https://")) addCard(listOf(row(label) { open(url) }))
+  }
+
+  private fun MutableList<ListItem>.detail(a: JSONObject, item: JSONObject) {
+    val fields = item.optJSONObject("fields") ?: return
+    for (field in a.objects("fields")) {
+      val value = fields.optJSONObject(field.str("key")) ?: continue
+      val label = field.str("label")
+      when (value.str("type")) {
+        "link" -> link(label, value.str("url"))
+        "image" -> value.optJSONArray("urls")?.let { urls ->
+          for (i in 0 until urls.length()) link("$label " + (i + 1), urls.optString(i))
+        }
+        else -> addNote(label + "   " + value.display())
+      }
+    }
+    actionBar(a, item, fields)
+    addHeader("History")
+    for (event in item.objects("history")) addNote(event.time("ts") + "   " + event.str("text"))
+  }
+
+  private fun MutableList<ListItem>.actionBar(a: JSONObject, item: JSONObject, fields: JSONObject) {
+    val buttons = (a.objects("actions") + item.objects("actions")).distinctBy { it.str("id") }.mapNotNull { action ->
+      val label = action.str("label")
+      val payload = action.optJSONObject("payload") ?: return@mapNotNull null
+      val body = JSONObject().put("item", itemId).put("action", action.str("id"))
+      when (action.str("kind")) {
+        "look" -> fields.optJSONObject(payload.str("open"))?.str("url")?.takeIf { it.startsWith("https://") }?.let { url ->
+          row(label) { open(url) }
+        }
+        "teach" -> row(label) {
+          if (!payload.optBoolean("ask")) load("action", body)
+          else openInputAlert(label, "Feedback", R.string.Save, R.string.Cancel, "", { _, text ->
+            load("action", body.put("text", text.trim()))
+            true
+          }, true)
+        }
+        "act" -> row("Prepare · $label") {
+          confirm("Prepare for your approval in chat?", "Prepare", R.drawable.baseline_edit_24) { load("action", body) }
+        }
+        else -> null
+      }
+    }
+    if (buttons.isNotEmpty()) addCard(buttons)
+  }
+}
