@@ -11,6 +11,9 @@ import android.graphics.drawable.Drawable
 import android.text.TextUtils
 import android.view.MotionEvent
 import android.view.View
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.customview.widget.ExploreByTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import org.thunderdog.challegram.theme.ColorId
 import org.thunderdog.challegram.theme.Theme
@@ -24,6 +27,9 @@ import org.thunderdog.challegram.tool.Screen
  * chip is the accent with its own readable text; a chip without an icon ([Chip.icon] 0) is its label alone.
  * With [columns] set, the chips are a grid of equal cells (the live screen's quick actions, two by two) instead of a
  * row that wraps where it runs out.
+ *
+ * Each chip is a 48 dp touch target (its row's whole height, and half the gap beside it), however small it is drawn, and
+ * a button of its own for TalkBack ([ExploreByTouchHelper]): Send, Edit and Decline are read and pressed one by one.
  */
 class SusChipsView(context: Context) : View(context) {
   /**
@@ -43,6 +49,7 @@ class SusChipsView(context: Context) : View(context) {
       icons = value.map { if (it.icon != 0) Drawables.get(resources, it.icon) else null }
       requestLayout()
       invalidate()
+      a11y.invalidateRoot()
     }
   var onChip: ((Int) -> Unit)? = null
 
@@ -77,6 +84,69 @@ class SusChipsView(context: Context) : View(context) {
     layoutParams = RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, Screen.dp(CHIP_HEIGHT + 14f))
   }
 
+  /**
+   * The chip under ([x], [y]), or -1: each chip's target is [TOUCH] dp tall around it (the first row's from the top of
+   * the view, the last row's to its bottom) and half the gap wider on each side; where two overlap, the nearer centre.
+   */
+  internal fun hitAt(x: Float, y: Float): Int {
+    if (bounds.isEmpty()) return -1
+    val half = Screen.dp(TOUCH / 2f).toFloat()
+    val side = Screen.dp(GAP / 2f).toFloat()
+    val firstTop = bounds.minOf { it.top }
+    val lastTop = bounds.maxOf { it.top }
+    var best = -1
+    var bestD = Float.MAX_VALUE
+    bounds.forEachIndexed { i, r ->
+      if (x < r.left - side || x > r.right + side) return@forEachIndexed
+      val dy = y - r.centerY()
+      val inside = Math.abs(dy) <= half || (r.top == firstTop && dy < 0) || (r.top == lastTop && dy > 0)
+      if (!inside) return@forEachIndexed
+      val dx = if (x < r.left) r.left - x else if (x > r.right) x - r.right else 0f
+      val d = dx + Math.abs(dy)
+      if (d < bestD) { bestD = d; best = i }
+    }
+    return best
+  }
+
+  /** TalkBack's view of the chips: one button each, with its label (and hint), enabled unless [Chip.off]. */
+  private val a11y = object : ExploreByTouchHelper(this) {
+    override fun getVirtualViewAt(x: Float, y: Float): Int = hitAt(x, y).takeIf { it >= 0 } ?: INVALID_ID
+
+    override fun getVisibleVirtualViews(ids: MutableList<Int>) {
+      for (i in chips.indices) ids.add(i)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onPopulateNodeForVirtualView(id: Int, node: AccessibilityNodeInfoCompat) {
+      val chip = chips.getOrNull(id)
+      node.contentDescription = listOfNotNull(chip?.label, chip?.hint).joinToString(" ")
+      node.className = android.widget.Button::class.java.name
+      val r = bounds.getOrNull(id)
+      // a node needs bounds: before the first layout, a pixel
+      node.setBoundsInParent(if (r == null || r.isEmpty) android.graphics.Rect(0, 0, 1, 1) else android.graphics.Rect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt()))
+      node.isEnabled = chip?.off != true
+      if (id == selected || id in marked) {
+        node.isCheckable = true
+        node.isChecked = true
+      }
+      if (chip?.off != true) node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK)
+    }
+
+    override fun onPerformActionForVirtualView(id: Int, action: Int, arguments: android.os.Bundle?): Boolean {
+      if (action != AccessibilityNodeInfoCompat.ACTION_CLICK || chips.getOrNull(id)?.off != false) return false
+      onChip?.invoke(id)
+      sendEventForVirtualView(id, android.view.accessibility.AccessibilityEvent.TYPE_VIEW_CLICKED)
+      return true
+    }
+  }
+
+  init {
+    // after [a11y] is made (Kotlin initialises in the order written)
+    ViewCompat.setAccessibilityDelegate(this, a11y)
+  }
+
+  override fun dispatchHoverEvent(event: MotionEvent): Boolean = a11y.dispatchHoverEvent(event) || super.dispatchHoverEvent(event)
+
   /** 15 sp, less (down to 12) only when a text-only filter row would not fit even at its narrowest padding. */
   private var textSp = 15f
 
@@ -99,7 +169,7 @@ class SusChipsView(context: Context) : View(context) {
     rows = 1
     val maxRight = width - Screen.dp(16f).toFloat()
     // Text-only chips (a filter row) narrow their padding before anything is cut: "Audio" fits at 720 px.
-    val gap = Screen.dp(8f)
+    val gap = Screen.dp(GAP)
     val textOnly = chips.isNotEmpty() && chips.all { !it.hasIcon }
     var pad = Screen.dp(14f).toFloat()
     if (textOnly) {
@@ -209,7 +279,7 @@ class SusChipsView(context: Context) : View(context) {
 
   @SuppressLint("ClickableViewAccessibility")
   override fun onTouchEvent(e: MotionEvent): Boolean {
-    val hit = bounds.indexOfFirst { it.contains(e.x, e.y) }.takeIf { chips.getOrNull(it)?.off != true } ?: -1
+    val hit = hitAt(e.x, e.y).takeIf { chips.getOrNull(it)?.off != true } ?: -1
     when (e.action) {
       MotionEvent.ACTION_DOWN -> {
         pressed = hit
@@ -244,6 +314,10 @@ class SusChipsView(context: Context) : View(context) {
     }
 
     const val CHIP_HEIGHT = 34f
+    /** A chip's touch target, however small it is drawn (Android's 48 dp). */
+    const val TOUCH = 48f
+    /** Between two chips. */
+    private const val GAP = 8f
     /** A grid cell's icon inset and right padding (dp). */
     private const val ICON_LEFT_GRID = 10f
     private const val RIGHT_GRID = 8f

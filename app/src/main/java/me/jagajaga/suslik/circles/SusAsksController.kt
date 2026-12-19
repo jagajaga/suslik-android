@@ -218,7 +218,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     }
     val head = listOfNotNull(person, circle).joinToString(" · ")
     rows += row(R.id.btn_suslikAsksCard, R.drawable.baseline_person_24, head, status, if (c.ready) SusMemoryRows.GREEN else SusMemoryRows.AMBER, c)
-    rows += foreign(R.id.btn_suslikAsksQuestionText, c.questionText(), c.translations().firstOrNull()?.get("text") as? String, c)
+    rows += foreign(R.id.btn_suslikAsksQuestionText, person, c.questionText(), c.translations().firstOrNull()?.get("text") as? String, c)
     if (c.noAi()) cw.get("card.no_ai", "person", person)?.let { rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_info_24, it, null, SusMemoryRows.GREY) }
     // once he answered, the card is about what he signed: the draft's text, reasons, warnings and proposals stay only when that is the draft
     val waiting = SusCirclesStore.outbox(context())?.items().orEmpty()
@@ -590,7 +590,7 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private var card: Ask
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     changed?.let { text(said(it), true) }
-    addCard(listOf(foreign(R.id.btn_suslikAsksQuestionText, card.questionText(), null)))
+    addCard(listOf(foreign(R.id.btn_suslikAsksQuestionText, personName(card.person()), card.questionText(), null)))
     if (card.hasBody()) {
       if (!addSentence) w("draftAbove")?.let { text(it) }
       addCard(listOfNotNull(row(R.id.btn_suslikAsksBody, R.drawable.baseline_description_24, card.bodyText(), null, SusMemoryRows.GREY),
@@ -706,7 +706,7 @@ class SusAskHeldController(
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    addCard(listOf(foreign(R.id.btn_suslikAsksQuestionText, card.questionText(), null)))
+    addCard(listOf(foreign(R.id.btn_suslikAsksQuestionText, personName(card.person()), card.questionText(), null)))
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     // the whole answer as it goes, "Add a sentence" included: the very text under the signature
     addCard(listOf(row(R.id.btn_suslikAsksBody, R.drawable.baseline_description_24, card.texts(send)[0], w("askerWillSee", "person" to personName(card.person())), SusMemoryRows.GREY)))

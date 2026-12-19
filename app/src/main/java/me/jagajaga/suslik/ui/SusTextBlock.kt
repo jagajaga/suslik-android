@@ -27,6 +27,9 @@ import org.thunderdog.challegram.tool.Screen
  * and a quieter note under it (design rule R2: a question, a draft, a note or a step is plain text in the card, never a
  * tile row, which reads as a button). Nothing on it is tappable and it has no ripple; a card's actions are its chips.
  *
+ * With [Block.quoted] the text is someone else's words (an asker's question, §15.1): a quote mark stands in the icon
+ * column beside it, so it never reads as the app speaking, and the text is drawn as written (no line-breaking help).
+ *
  * With a [Block.step] it is a numbered step instead (design 03, the set-up's progress): the number in a ring left of
  * the text column, ticked when done, grey while later, turning only while it runs ([Step.BUSY]).
  */
@@ -43,7 +46,7 @@ class SusTextBlock(context: Context) : View(context) {
   data class Block(
     val label: String?, val text: String, val note: String? = null,
     val labelTone: Tone = Tone.PLAIN, val noteTone: Tone = Tone.PLAIN,
-    val step: Step? = null, val number: Int = 0,
+    val step: Step? = null, val number: Int = 0, val quoted: Boolean = false,
   )
 
   var block: Block? = null
@@ -104,7 +107,8 @@ class SusTextBlock(context: Context) : View(context) {
     val w = (width - Screen.dp(TEXT_COLUMN) - Screen.dp(RIGHT)).coerceAtLeast(Screen.dp(48f))
     labelLayout = layout(b?.label, labelPaint, w, LABEL_LINE)
     // its last word never alone on the last line, its dates whole (the Memory rows' rule)
-    textLayout = layout(b?.text?.let { me.jagajaga.suslik.core.MemorySources.note(it) }, textPaint, w, TEXT_LINE)
+    // someone else's words stay as they wrote them
+    textLayout = layout(b?.text?.let { if (b.quoted) it else me.jagajaga.suslik.core.MemorySources.note(it) }, textPaint, w, TEXT_LINE)
     noteLayout = layout(b?.note?.let { me.jagajaga.suslik.core.MemorySources.note(it) }, notePaint, w, LABEL_LINE)
   }
 
@@ -149,6 +153,22 @@ class SusTextBlock(context: Context) : View(context) {
     if (noteLayout != null) y += Screen.dp(NOTE_GAP)
     draw(noteLayout, notePaint, color(b.noteTone))
     b.step?.let { drawStep(c, it, b.number, textTop, rtl) }
+    if (b.quoted) drawQuote(c, textTop, rtl)
+  }
+
+  /** Someone else's words: the quote mark, in the description's grey, centred where a row's icon is, on the text's first line. */
+  private fun drawQuote(c: Canvas, textTop: Float, rtl: Boolean) {
+    val first = textLayout ?: return
+    val d = Drawables.get(resources, R.drawable.baseline_format_quote_close_24) ?: return
+    val size = Screen.dp(QUOTE)
+    val fm = textPaint.fontMetrics
+    val cy = textTop + first.getLineBaseline(0) + (fm.ascent + fm.descent) / 2f
+    val cx = if (rtl) width - Screen.dp(QUOTE_CENTRE).toFloat() else Screen.dp(QUOTE_CENTRE).toFloat()
+    c.save()
+    c.translate(cx - size / 2f, cy - size / 2f)
+    c.scale(size.toFloat() / d.minimumWidth, size.toFloat() / d.minimumHeight)
+    Drawables.draw(c, d, 0f, 0f, Paints.getPorterDuffPaint(Theme.getColor(ColorId.textLight)))
+    c.restore()
   }
 
   /** The step's ring, centred on the text's first line, in the gap left of the text column. */
@@ -197,6 +217,9 @@ class SusTextBlock(context: Context) : View(context) {
   companion object {
     /** Where text starts in a card: a tile row's title column (Telegram X's 73 dp with an icon). */
     const val TEXT_COLUMN = 73f
+    /** The quote mark's size and centre (dp): where a tile row's icon stands. */
+    private const val QUOTE = 20f
+    private const val QUOTE_CENTRE = 30f
     private const val RIGHT = 16f
     private const val LABEL_SP = 13f
     private const val TEXT_SP = 16f

@@ -328,11 +328,12 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
    * and private-use characters stripped and its lines capped, so nobody else's text can pose as the app's; a machine
    * translation sits under it, labelled as such. Text, not a row: nothing about it is tappable.
    */
-  protected fun foreign(id: Int, text: String, translation: String?, payload: Any? = null): ListItem {
+  protected fun foreign(id: Int, asker: String, text: String, translation: String?, payload: Any? = null): ListItem {
     val shown = me.jagajaga.suslik.core.circles.AskText.foreign(text)
     // a translation is never shown unlabelled: without the word it stays out
     val lines = translation?.let { t -> w("label.machineTranslation")?.let { it + ": " + me.jagajaga.suslik.core.circles.AskText.foreign(t) } }
-    return textBlock(id, null, shown, lines, payload = payload)
+    // whose words they are ("Dana asks", design 07), and the quote mark beside them: never the app speaking
+    return textBlock(id, said("card.asks", "person" to asker), shown, lines, payload = payload, quoted = true)
   }
 
   /**
@@ -342,8 +343,9 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
    * it a numbered step.
    */
   protected fun textBlock(id: Int, label: String?, text: String, note: String? = null, labelTone: SusTextBlock.Tone = SusTextBlock.Tone.PLAIN,
-                          noteTone: SusTextBlock.Tone = SusTextBlock.Tone.PLAIN, step: SusTextBlock.Step? = null, number: Int = 0, payload: Any? = null): ListItem =
-    ListItem(ROW_TEXT, id).setData(Text(SusTextBlock.Block(label, text, note, labelTone, noteTone, step, number), payload))
+                          noteTone: SusTextBlock.Tone = SusTextBlock.Tone.PLAIN, step: SusTextBlock.Step? = null, number: Int = 0, payload: Any? = null,
+                          quoted: Boolean = false): ListItem =
+    ListItem(ROW_TEXT, id).setData(Text(SusTextBlock.Block(label, text, note, labelTone, noteTone, step, number, quoted), payload))
 
   protected class Text(val block: SusTextBlock.Block, val payload: Any?)
 
