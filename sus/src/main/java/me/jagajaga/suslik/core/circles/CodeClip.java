@@ -9,7 +9,6 @@ package me.jagajaga.suslik.core.circles;
  * stays on the clipboard, and whether the clipboard still holds it when that is up. It is taken off then, and only then:
  * whatever he copied since stays.
  */
-// feature: approvers.recovery
 public final class CodeClip {
   private CodeClip () {}
 
