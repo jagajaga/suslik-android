@@ -117,33 +117,27 @@ object SusCirclesStore {
     if (now !== known) prefs(c).edit().putString("host", now.first()).putString("hosts", now.drop(1).joinToString("\n")).apply()
   }
 
-  /** Whether this server has circles (the last state answer was not a 404): the Asks row and Settings ▸ Circles show. */
+  /** Whether this server has circles (the last state answer was not a 404): the side menu's Circles and Settings ▸ Circles show. */
   fun present(c: Context): Boolean = prefs(c).getBoolean("present", false) || SusDemo.isActive && me.jagajaga.suslik.core.circles.DemoCircles.fingerprint() != null
 
   fun keepPresent(c: Context, on: Boolean) {
     prefs(c).edit().putBoolean("present", on).apply()
   }
 
-  /** Settings ▸ Circles' title (the state answer's), kept for the Settings row. */
-  fun circlesTitle(c: Context): String? = prefs(c).getString("circles_title", null)
-
   /**
    * Whether this server has circles: GET /api/v1/circles/state. A 404 (no circles module) or 403 forgets everything
-   * and hides the rows; an answer keeps its title. [done] true when that changed what shows.
+   * and hides the rows. [done] true when that changed what shows.
    */
   fun probe(c: Context, done: (Boolean) -> Unit) {
-    val before = present(c) to circlesTitle(c)
+    val before = present(c)
     me.jagajaga.suslik.ui.SusApi.callCoded("GET", Circles.STATE, null) { text, e ->
       when {
         text != null -> runCatching { JSONObject(text) }.getOrNull()?.let { o ->
           keepPresent(c, true)
-          o.optString("title").takeIf { it.isNotEmpty() }?.let { prefs(c).edit().putString("circles_title", it).apply() }
           keepHost(c, o.optString("asker_host").takeIf { o.opt("asker_host") is String })
-          // the side menu's Asks row needs the Asks answer's own title once
-          // and its badge: the open asks counted as the page counts them
+          // the side menu's badge: the open asks counted as the Questions tab counts them
           if (o.optString("genesis") == "done") me.jagajaga.suslik.ui.SusApi.callCoded("GET", Circles.ASKS + "?state=open", null) { t, _ ->
             val asks = t?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@callCoded
-            keepAsksTitle(c, asks.optString("title"))
             val arr = asks.optJSONArray("cards") ?: org.json.JSONArray()
             val now = System.currentTimeMillis()
             keepAsksWaiting(c, asks, (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.map { me.jagajaga.suslik.core.circles.AskCard.verify(it, log(c), keys(c), now, today()) })
@@ -151,11 +145,11 @@ object SusCirclesStore {
         }
         e != null && (e.status == 404 || e.status == 403) -> forget(c)
       }
-      done(before != (present(c) to circlesTitle(c)))
+      done(before != present(c))
     }
   }
 
-  /** The side menu's Asks badge: [AsksCount.waiting] of the last Asks answer seen (the page's line counts the same). */
+  /** The side menu's Circles badge: [AsksCount.waiting] of the last Asks answer seen (the Questions tab's line counts the same). */
   fun asksWaiting(c: Context): Int = prefs(c).getInt("asks_waiting", 0)
 
   /** Counts [asks] (an Asks answer) with the page's own function and keeps it for the badge; the count. */
@@ -172,13 +166,6 @@ object SusCirclesStore {
   }
 
   val asksWaitingListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
-
-  /** The Asks answer's title, kept for the side menu's row (the server writes it). */
-  fun asksTitle(c: Context): String? = prefs(c).getString("asks_title", null)
-
-  fun keepAsksTitle(c: Context, title: String?) {
-    if (!title.isNullOrEmpty()) prefs(c).edit().putString("asks_title", title).apply()
-  }
 
   /**
    * What this device saw and answered of the digest's questions, and the calendars' names from them ([Digest.Memory]),

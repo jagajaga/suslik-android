@@ -487,6 +487,13 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     if (showsNarrowings && ready) rebuild()
   }
 
+  /**
+   * A tab of the Circles hub is no screen of the stack itself: what it opens goes on the stack of the page hosting it
+   * ([getParentOrSelf]), as from any other circles screen.
+   */
+  override fun navigateTo(c: org.thunderdog.challegram.navigation.ViewController<*>): Boolean =
+    if (navigationController() == null && parentOrSelf !== this) parentOrSelf.navigateTo(c) else super.navigateTo(c)
+
   /** Retitled once the answer came (the title is the answer's). */
   protected fun retitle() {
     headerView?.updateTextTitle(id, getName())

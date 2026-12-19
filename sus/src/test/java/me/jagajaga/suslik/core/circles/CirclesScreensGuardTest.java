@@ -756,7 +756,7 @@ public class CirclesScreensGuardTest {
     assertTrue("each language has every word: " + missing, missing.isEmpty());
   }
 
-  // the side menu's Asks badge and the Asks page's line are one count (AsksCount), never two
+  // the side menu's Circles badge, the Questions tab's badge and the Asks page's line are one count (AsksCount), never two
   @Test public void theAsksBadgeAndLineAreOneCount () throws IOException {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
     String line = asks.substring(asks.indexOf("private fun asksLine()"), asks.indexOf("private fun MutableList<ListItem>.digestCard"));
@@ -764,15 +764,45 @@ public class CirclesScreensGuardTest {
     String store = code(read(DIR.resolve("SusCirclesStore.kt")));
     assertTrue("the badge is kept from AsksCount", store.contains("AsksCount.of("));
     String drawer = code(read(DIR.resolve("../ui/SusDrawer.kt")));
-    assertTrue("the side menu's badge is the kept count", drawer.contains("R.id.btn_suslikAsks -> UI.getContext()?.let { me.jagajaga.suslik.circles.SusCirclesStore.asksWaiting(it) }"));
-    // the menu is built once: Asks joins it when it opens, once circles is known here, right after Inbox
+    assertTrue("the side menu's badge is the kept count", drawer.contains("R.id.btn_suslikCircles -> UI.getContext()?.let { me.jagajaga.suslik.circles.SusCirclesStore.asksWaiting(it) }"));
+    // the menu is built once: Circles joins it when it opens, once circles is known here, right after Inbox
     String onShow = drawer.substring(drawer.indexOf("fun onShow("), drawer.indexOf("private fun refreshRows("));
-    assertTrue("the menu syncs its Asks row as it opens", onShow.contains("syncAsksRow(adapter)"));
-    assertTrue("Asks goes in after Inbox", onShow.contains("adapter.indexOfViewById(R.id.btn_suslikInbox).takeIf { it >= 0 }?.let { adapter.addItem(it + 1, want) }"));
+    assertTrue("the menu syncs its Circles row as it opens", onShow.contains("syncCirclesRow(adapter)"));
+    assertTrue("Circles goes in after Inbox", onShow.contains("adapter.indexOfViewById(R.id.btn_suslikInbox).takeIf { it >= 0 }?.let { adapter.addItem(it + 1, want) }"));
+    String hub = code(read(DIR.resolve("SusCirclesHubController.kt")));
+    assertTrue("the Questions tab's badge is the kept count", hub.contains("waiting.setCount(SusCirclesStore.asksWaiting(") && hub.contains("override fun tabCounter(tab: Int): Counter? = if (tab == Tab.QUESTIONS.ordinal) waiting else null"));
     for (Path p : screens()) {
       String c = code(read(p));
       assertFalse(p.getFileName() + " counts waiting asks itself", c.contains("\"line.asks\""));
     }
+  }
+
+  /**
+   * Circles lives in the side menu (design 01, the README's (e)): the row is there on every server with circles, before
+   * it is set up too, and opens the hub; the hub, its Questions tab and Circles settings carry the app's own names,
+   * never a title the server sent; Settings ▸ Circles and the asks links go to the same hub.
+   */
+  @Test public void circlesIsInTheSideMenuUnderTheAppsOwnNames () throws IOException {
+    String drawer = code(read(DIR.resolve("../ui/SusDrawer.kt")));
+    String item = drawer.substring(drawer.indexOf("private fun circlesItem()"), drawer.indexOf("private fun item("));
+    assertTrue("shown on a server with circles", item.contains("if (!me.jagajaga.suslik.circles.SusCirclesStore.present(c)) return null"));
+    assertTrue("under the app's own name, nothing else gates it", item.contains("val title = me.jagajaga.suslik.circles.SusCirclesHubController.title() ?: return null")
+      && item.split("return null", -1).length == 4);
+    assertTrue("the row opens the hub", drawer.contains("R.id.btn_suslikCircles -> openSection(context, me.jagajaga.suslik.circles.SusCirclesHubController(context, context.currentTdlib()))"));
+    String hub = code(read(DIR.resolve("SusCirclesHubController.kt")));
+    assertTrue("the hub's title is the app's", hub.contains("override fun getName(): CharSequence = title().orEmpty()"));
+    assertTrue("its tabs are Questions and Circles", hub.contains("Tab.QUESTIONS -> SusAsksController(") && hub.contains("Tab.CIRCLES -> SusCirclesController(context(), tdlib, part = SusCirclesController.Part.CIRCLES)"));
+    assertTrue("the gear opens Circles settings", hub.contains("navigateTo(SusCirclesController(context(), tdlib, part = SusCirclesController.Part.SETTINGS))"));
+    for (String k : new String[] {"hub.title", "hub.questions", "hub.settings"}) assertTrue(k, hub.contains("cw.get(\"" + k + "\")"));
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    assertTrue("Questions is the app's name", asks.contains("override fun getName(): CharSequence = SusCirclesHubController.questions().orEmpty()"));
+    String circles = code(read(DIR.resolve("SusCirclesController.kt")));
+    assertTrue("Circles settings is the app's name", circles.contains("if (part == Part.CIRCLES) SusCirclesHubController.title() else SusCirclesHubController.settingsTitle()"));
+    for (Path p : screens()) assertFalse(p.getFileName() + " keeps a server title for a menu or a tab", code(read(p)).matches("(?s).*\\b(asksTitle|keepAsksTitle|circlesTitle)\\(.*"));
+    String links = code(read(DIR.resolve("../ui/SusLinks.kt")));
+    assertTrue("suslik://asks opens the hub on Questions", links.contains("SusLink.Kind.ASKS -> me.jagajaga.suslik.circles.SusCirclesHubController.open(activity, me.jagajaga.suslik.circles.SusCirclesHubController.Tab.QUESTIONS)"));
+    String settings = code(read(DIR.resolve("../settings/SusSettingsController.kt")));
+    assertTrue("Settings ▸ Circles goes to the hub", settings.contains("R.id.btn_suslikCirclesSettings -> navigateTo(me.jagajaga.suslik.circles.SusCirclesHubController(context(), tdlib))"));
   }
 
   // the invite link's owner name (n): a field next to the link and its QR, which follow it in place; every link has it

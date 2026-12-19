@@ -23,7 +23,6 @@ import me.jagajaga.suslik.memory.SusMemoryRows
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.addHeader
 import me.jagajaga.suslik.ui.SusChipsView
-import me.jagajaga.suslik.ui.SusSection
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.telegram.Tdlib
@@ -40,7 +39,8 @@ internal object SusAsksCards {
 private val HELD_WHOLE = setOf("suspended", "no_approval")
 
 /**
- * Asks (docs/CIRCLES.md §8.1, §8.3–§8.5, §15.1), a section next to Inbox; push kind `asks` and suslik://asks open it.
+ * Asks (docs/CIRCLES.md §8.1, §8.3–§8.5, §15.1): the Questions tab of the Circles hub ([SusCirclesHubController]); push
+ * kind `asks` and suslik://asks open the hub on it.
  * On top, the digest: "Send N ready" (a sheet listing every ready text and its recipient, above one Send and one
  * biometric), its lines, and the questions it carries sealed (the kinds desk-core builds), opened with this device's audit key.
  * Below, one card per ask, each verified before it is shown ([AskCard]): the question in the fixed "someone else's
@@ -50,16 +50,16 @@ private val HELD_WHOLE = setOf("suspended", "no_approval")
  * Deny and More. A card that fails verification says so (card.failed) and offers only Deny.
  */
 // feature: asks.list, asks.decide, asks.dismiss, asks.digest, asks.undo, asks.release_hold
-class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context, tdlib), SusSection {
+class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikAsks
-  override val sectionId: Int get() = R.id.btn_suslikAsks
 
   private var digest: JSONObject? = null
   private var cards: List<AskCard> = emptyList()
   /** The digest's questions that checked out, and how many did not. */
   private var opened: Digest.Opened? = null
 
-  override fun getName(): CharSequence = answer?.optString("title")?.takeIf { it.isNotEmpty() } ?: SusCirclesStore.asksTitle(context()).orEmpty()
+  /** The app's own name (the Circles hub's Questions tab), never the server's. */
+  override fun getName(): CharSequence = SusCirclesHubController.questions().orEmpty()
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -424,8 +424,6 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     api("GET", Circles.DIGEST) { o -> digest = o; openQuestions(o); rebuild() }
     api("GET", Circles.ASKS + "?state=open") { o ->
       answer = o
-      SusCirclesStore.keepAsksTitle(context(), o.optString("title"))
-      retitle()
       verify()
     }
   }

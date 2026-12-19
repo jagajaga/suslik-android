@@ -24,7 +24,7 @@ interface SusSection {
 
 /**
  * The side menu (design 01), Telegram X's drawer: Chats, Meetings, People, Graphs, Memory (a badge when something there
- * needs him), Notes, Inbox (unread count), Favourites, Files, then Settings and Night Mode. The section on screen is highlighted. Sections sit right over the chat list as
+ * needs him), Notes, Inbox (unread count), Circles (the questions waiting for him), Favourites, Files, then Settings and Night Mode. The section on screen is highlighted. Sections sit right over the chat list as
  * top-level screens (menu button, Back opens this menu; see [SusNavigation]); Chats is the item that returns there.
  */
 object SusDrawer {
@@ -40,17 +40,17 @@ object SusDrawer {
     item(R.id.btn_suslikNotes, R.drawable.baseline_description_24, SusStrings.get(SusStrings.NOTES)),
     item(R.id.btn_suslikInbox, R.drawable.baseline_inbox_24, SusStrings.get(SusStrings.INBOX)),
     // feature: asks.list
-    // Asks (circles), next to Inbox, only on a server with circles; its title is the server's (the kept Asks answer)
-    asksItem(),
+    // Circles, next to Inbox, on every server with circles, before it is set up too; its title is the app's own
+    circlesItem(),
     item(R.id.btn_suslikFavourites, R.drawable.baseline_star_border_24, SusStrings.get(SusStrings.FAVOURITES)),
     item(R.id.btn_suslikFiles, R.drawable.baseline_folder_24, "Files"),
   )
 
-  private fun asksItem(): ListItem? {
+  private fun circlesItem(): ListItem? {
     val c = org.thunderdog.challegram.tool.UI.getContext() ?: return null
     if (!me.jagajaga.suslik.circles.SusCirclesStore.present(c)) return null
-    val title = me.jagajaga.suslik.circles.SusCirclesStore.asksTitle(c) ?: return null
-    return item(R.id.btn_suslikAsks, R.drawable.baseline_forum_24, title)
+    val title = me.jagajaga.suslik.circles.SusCirclesHubController.title() ?: return null
+    return item(R.id.btn_suslikCircles, R.drawable.baseline_forum_24, title)
   }
 
   private fun item(id: Int, icon: Int, title: String) = ListItem(ListItem.TYPE_DRAWER_ITEM, id, icon, title, false)
@@ -66,7 +66,7 @@ object SusDrawer {
       R.id.btn_suslikMemory -> openSection(context, me.jagajaga.suslik.memory.SusMemoryController(context, context.currentTdlib()))
       R.id.btn_suslikNotes -> me.jagajaga.suslik.notes.SusNotes.open(context, null)
       R.id.btn_suslikInbox -> openSection(context, me.jagajaga.suslik.inbox.SusInboxController(context, context.currentTdlib()))
-      R.id.btn_suslikAsks -> openSection(context, me.jagajaga.suslik.circles.SusAsksController(context, context.currentTdlib()))
+      R.id.btn_suslikCircles -> openSection(context, me.jagajaga.suslik.circles.SusCirclesHubController(context, context.currentTdlib()))
       R.id.btn_suslikFavourites -> openSection(context, me.jagajaga.suslik.favourites.SusFavouritesController(context, context.currentTdlib()))
       R.id.btn_suslikFiles -> openSection(context, me.jagajaga.suslik.files.SusFilesController(context, context.currentTdlib()))
       else -> return false
@@ -137,8 +137,8 @@ object SusDrawer {
   @JvmStatic
   fun unreadCount(id: Int): Int = when (id) {
     R.id.btn_suslikInbox -> inboxUnread
-    // the asks waiting for him, counted as the Asks page's line counts them (AsksCount)
-    R.id.btn_suslikAsks -> UI.getContext()?.let { me.jagajaga.suslik.circles.SusCirclesStore.asksWaiting(it) } ?: 0
+    // the asks waiting for him, counted as the Questions tab's line counts them (AsksCount)
+    R.id.btn_suslikCircles -> UI.getContext()?.let { me.jagajaga.suslik.circles.SusCirclesStore.asksWaiting(it) } ?: 0
     R.id.btn_suslikMemory -> if (me.jagajaga.suslik.memory.SusMemoryBadge.isOn) org.thunderdog.challegram.telegram.Tdlib.CHAT_FAILED else 0
     else -> 0
   }
@@ -158,7 +158,7 @@ object SusDrawer {
       shown?.get()?.let { a -> a.indexOfViewById(R.id.btn_suslikMemory).takeIf { it >= 0 }?.let { a.notifyItemChanged(it) } }
     }
     me.jagajaga.suslik.circles.SusCirclesStore.asksWaitingListeners += {
-      shown?.get()?.let { a -> a.indexOfViewById(R.id.btn_suslikAsks).takeIf { it >= 0 }?.let { a.notifyItemChanged(it) } }
+      shown?.get()?.let { a -> a.indexOfViewById(R.id.btn_suslikCircles).takeIf { it >= 0 }?.let { a.notifyItemChanged(it) } }
     }
   }
 
@@ -167,7 +167,7 @@ object SusDrawer {
   fun onShow(context: BaseActivity, adapter: SettingsAdapter?) {
     adapter ?: return
     shown = java.lang.ref.WeakReference(adapter)
-    syncAsksRow(adapter)
+    syncCirclesRow(adapter)
     refreshRows(adapter)
     me.jagajaga.suslik.memory.SusMemoryBadge.refresh(context, context.currentTdlib())
     // feature: asks.list
@@ -186,19 +186,19 @@ object SusDrawer {
   }
 
   /**
-   * The menu's rows are made once, when it is first built: Asks comes (or goes) here once circles is known to this
-   * server (its title kept from the first Asks answer), right after Inbox.
+   * The menu's rows are made once, when it is first built: Circles comes (or goes) here once this server is known to
+   * have circles, right after Inbox.
    */
   // feature: asks.list
-  private fun syncAsksRow(adapter: SettingsAdapter) {
-    val want = asksItem()
-    val at = adapter.indexOfViewById(R.id.btn_suslikAsks)
+  private fun syncCirclesRow(adapter: SettingsAdapter) {
+    val want = circlesItem()
+    val at = adapter.indexOfViewById(R.id.btn_suslikCircles)
     if (want != null && at < 0) adapter.indexOfViewById(R.id.btn_suslikInbox).takeIf { it >= 0 }?.let { adapter.addItem(it + 1, want) }
     else if (want == null && at >= 0) adapter.removeItem(at)
   }
 
   private fun refreshRows(adapter: SettingsAdapter) {
-    for (id in intArrayOf(R.id.btn_suslikChats, R.id.btn_suslikMeetings, R.id.btn_suslikPeople, R.id.btn_suslikGraphs, R.id.btn_suslikMemory, R.id.btn_suslikNotes, R.id.btn_suslikInbox, R.id.btn_suslikAsks, R.id.btn_settings)) {
+    for (id in intArrayOf(R.id.btn_suslikChats, R.id.btn_suslikMeetings, R.id.btn_suslikPeople, R.id.btn_suslikGraphs, R.id.btn_suslikMemory, R.id.btn_suslikNotes, R.id.btn_suslikInbox, R.id.btn_suslikCircles, R.id.btn_settings)) {
       adapter.indexOfViewById(id).takeIf { it >= 0 }?.let { adapter.notifyItemChanged(it) }
     }
   }

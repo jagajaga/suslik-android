@@ -88,7 +88,7 @@ object SusInbox {
   /** The asks group's line: it opens Asks, and its notices go with it. They make the sound, it makes none. */
   private fun asksSummary(context: Context): Notification = Notification.Builder(context, CHANNEL)
     .setSmallIcon(R.drawable.suslik_notification)
-    .setContentTitle(me.jagajaga.suslik.circles.SusCirclesStore.asksTitle(context) ?: SusStrings.get(SusStrings.INBOX))
+    .setContentTitle(me.jagajaga.suslik.circles.SusCirclesHubController.questions() ?: SusStrings.get(SusStrings.INBOX))
     .setGroup(ASKS_GROUP).setGroupSummary(true).setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN)
     .setAutoCancel(true)
     .setContentIntent(PendingIntent.getActivity(context, ASKS_SUMMARY, SusLinks.intent(context, SusLink.asks(), SusEngine.signIn()?.id),
