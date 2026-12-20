@@ -16,9 +16,7 @@ import android.os.Looper
 import android.util.LruCache
 import android.widget.Toast
 import me.jagajaga.suslik.core.CardMedia
-import okhttp3.Dns
-import okhttp3.OkHttpClient
-import okhttp3.Request
+import me.jagajaga.suslik.core.MediaDownload
 import org.drinkless.tdlib.TdApi
 import org.thunderdog.challegram.loader.ImageGalleryFile
 import org.thunderdog.challegram.mediaview.MediaViewController
@@ -27,11 +25,8 @@ import org.thunderdog.challegram.mediaview.data.MediaStack
 import org.thunderdog.challegram.navigation.ViewController
 import org.thunderdog.challegram.tool.Screen
 import java.io.File
-import java.net.InetAddress
-import java.net.UnknownHostException
 import java.security.MessageDigest
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 /** Both surfaces use this strip and open the ordinary Telegram X media stack. */
 internal class SusGallery(private val entries: List<CardMedia>) {
@@ -157,17 +152,6 @@ internal class SusGallery(private val entries: List<CardMedia>) {
     private val main = Handler(Looper.getMainLooper())
     private val workers = Executors.newFixedThreadPool(3)
     private val thumbnails = LruCache<String, Bitmap>(24)
-    // An independent client, with no gateway cookies, token, interceptors or redirect forwarding.
-    private val client = OkHttpClient.Builder().followRedirects(false).callTimeout(25, TimeUnit.SECONDS)
-      .dns(object : Dns {
-        override fun lookup(hostname: String): List<InetAddress> {
-          val ips = Dns.SYSTEM.lookup(hostname)
-          if (ips.any { it.isAnyLocalAddress || it.isLoopbackAddress || it.isLinkLocalAddress ||
-              it.isSiteLocalAddress || it.isMulticastAddress || (it.address.size == 16 && (it.address[0].toInt() and 254) == 252) })
-            throw UnknownHostException()
-          return ips
-        }
-      }).build()
 
     private fun dimensions(path: String): BitmapFactory.Options {
       val o = BitmapFactory.Options().apply { inJustDecodeBounds = true; inSampleSize = 1 }
@@ -210,7 +194,7 @@ internal class SusGallery(private val entries: List<CardMedia>) {
           org.thunderdog.challegram.tool.UI.getContext().assets.open("agents-demo/$name").use { input ->
             part.outputStream().use { output -> input.copyTo(output) }
           }
-        } else client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+        } else MediaDownload.open(url).use { response ->
           require(response.isSuccessful)
           val body = response.body
           require(body.contentLength() <= max)

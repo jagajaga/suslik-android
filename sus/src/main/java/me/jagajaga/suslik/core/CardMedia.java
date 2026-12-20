@@ -22,7 +22,7 @@ public final class CardMedia {
     this.video = video;
   }
 
-  private static String https (String value) {
+  static String https (String value) {
     if (value.length() > 2000 || !value.startsWith("https://") || value.matches("(?s).*[\\\\\\s].*")) return "";
     HttpUrl parsed = HttpUrl.parse(value);
     if (parsed == null || parsed.port() != 443) return "";
