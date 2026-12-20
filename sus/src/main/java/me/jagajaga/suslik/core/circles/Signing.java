@@ -104,6 +104,8 @@ public final class Signing {
   /** The server's own contour names (never signed): shown only marked unverified. */
   private final Map<String, String> contourHints = new HashMap<>();
   private long now = System.currentTimeMillis();
+  /** Who the envelope being read frees from a block ({@link #freed}), and those of them a line has named already. */
+  private Set<String> freed = Collections.emptySet(), told = new HashSet<>();
 
   public Signing (CircleLog log, CircleWords cw, Words words) {
     if (log == null || !log.verified()) throw new Refused("no_log", "no verified log");
@@ -320,7 +322,7 @@ public final class Signing {
       if (b == null || what == null) throw new Refused(NO_WORDS, "circle.blocked");
       out.add(new Line(b, what));
     }
-    if (lifts) out.add(lifted(id));
+    if (lifts) out.addAll(lifted(id));
     for (String k : Ticks.kinds("kind")) {
       String kind = Ticks.kindWord(lang, k), level = Ticks.levelWord(lang, k, read.levels.get(k));
       if (kind == null || level == null) throw new Refused(NO_WORDS, k);
@@ -343,19 +345,85 @@ public final class Signing {
    * The block lifted, said on a line of its own (it reads like any empty circle otherwise): who gets what their circles
    * share again, each under their signed name (it grants to them), or that nobody is in it.
    */
-  private Line lifted (String circle) {
+  private List<Line> lifted (String circle) {
     List<String> people = log.members(circle);
-    String title = cw.get("circle.unblocked");
-    String what;
-    if (people.isEmpty()) what = cw.get("circle.unblocked.nobody");
-    else {
-      List<String> names = new ArrayList<>();
-      for (String p : people) names.add(person(p, true));
-      String line = cw.counted("circle.unblocked.line", people.size());
-      what = line == null ? null : line.replace("{people}", String.join(", ", names));
+    if (people.isEmpty() && afterLists.getOrDefault(circle, Collections.emptyList()).isEmpty()) {
+      String title = cw.get("circle.unblocked"), what = cw.get("circle.unblocked.nobody");
+      if (title == null || what == null) throw new Refused(NO_WORDS, "circle.unblocked");
+      return Collections.singletonList(new Line(title, what));
     }
-    if (title == null || what == null) throw new Refused(NO_WORDS, "circle.unblocked");
-    return new Line(title, what);
+    // only those it frees: someone another circle still blocks gets nothing still, and is not named here
+    people.retainAll(freed);
+    if (people.isEmpty()) {
+      String title = cw.get("circle.unblocked");
+      if (title == null) throw new Refused(NO_WORDS, "circle.unblocked");
+      return Collections.singletonList(new Line(title, null));
+    }
+    return unblocked(people);
+  }
+
+  /**
+   * The block ends for [people]: those on a circle once it is signed get what their circles share again, under their
+   * signed names (it grants to them); those on none wait, and get nothing. Each is said once per envelope.
+   */
+  private List<Line> unblocked (List<String> people) {
+    String title = cw.get("circle.unblocked");
+    if (title == null) throw new Refused(NO_WORDS, "circle.unblocked");
+    List<String> get = new ArrayList<>(), wait = new ArrayList<>();
+    for (String p : people) {
+      told.add(p);
+      (after.containsKey(p) ? get : wait).add(p);
+    }
+    List<Line> out = new ArrayList<>();
+    if (!get.isEmpty()) out.add(new Line(title, named("circle.unblocked.line", get, true)));
+    if (!wait.isEmpty()) out.add(new Line(title, named("circle.unblocked.waits", wait, false)));
+    return out;
+  }
+
+  private String named (String key, List<String> people, boolean grants) {
+    List<String> names = new ArrayList<>();
+    for (String p : people) names.add(person(p, grants));
+    String line = cw.counted(key, people.size());
+    if (line == null) throw new Refused(NO_WORDS, key);
+    return line.replace("{people}", String.join(", ", names));
+  }
+
+  /** Each person on a circle once the envelope being read is signed → whether one of those circles blocks them. */
+  private Map<String, Boolean> after = Collections.emptyMap();
+  /** Each circle's people once the envelope being read is signed. */
+  private Map<String, List<String>> afterLists = Collections.emptyMap();
+
+  /**
+   * Who [leaves] free from a block: on a circle that blocks them now, and on none that does once they are signed (its
+   * people as the envelope's circle.members sets them, a circle it deletes gone, its policy as the envelope signs it).
+   */
+  private Set<String> freed (List<Map<String, Object>> leaves) {
+    Map<String, List<String>> lists = log.lists();
+    Map<String, Boolean> blocks = new HashMap<>();
+    for (String c : lists.keySet()) blocks.put(c, log.blocks(c));
+    for (Map<String, Object> leaf : leaves) {
+      Object o = leaf.get("op"), body = leaf.get("body");
+      if (!(o instanceof String) || !(body instanceof Map)) continue;
+      @SuppressWarnings("unchecked") Map<String, Object> b = (Map<String, Object>) body;
+      if (!(b.get("circle") instanceof String)) continue;
+      String c = (String) b.get("circle");
+      switch ((String) o) {
+        case "circle.members": lists.put(c, CircleLog.membersOf(b, c)); break;
+        case "circle.delete": lists.remove(c); break;
+        case "policy.set": case "policy.set2": blocks.put(c, Ticks.blocks((String) o, b)); break;
+        default: break;
+      }
+    }
+    Map<String, Boolean> on = new HashMap<>();
+    for (Map.Entry<String, List<String>> e : lists.entrySet()) {
+      boolean blocking = blocks.containsKey(e.getKey()) ? blocks.get(e.getKey()) : log.blocks(e.getKey());
+      for (String p : e.getValue()) on.put(p, on.getOrDefault(p, false) || blocking);
+    }
+    after = on;
+    afterLists = lists;
+    Set<String> out = new java.util.LinkedHashSet<>();
+    for (String c : log.lists().keySet()) if (log.blocks(c)) for (String p : log.members(c)) if (!on.getOrDefault(p, false)) out.add(p);
+    return out;
   }
 
   /**
@@ -468,10 +536,18 @@ public final class Signing {
     List<Line> lines = new ArrayList<>();
     // names this very envelope signs: a new circle's policy, a new person's circle
     Map<String, String> made = new HashMap<>();
+    freed = freed(leaves);
+    told = new HashSet<>();
     for (Map<String, Object> leaf : leaves) {
       if (!"change".equals(leaf.get("t")) || !may.contains(leaf.get("op"))) throw new Refused(WRONG_CHANGE, op + " carries " + leaf.get("op"));
       lines.addAll(lines(leaf, rows, used, made, b));
     }
+    // a block ends for whoever the envelope takes off every circle that blocks them, however it does (out of Blocked,
+    // Blocked deleted, the marker switched off): said on a line of its own, each under their signed name (it widens)
+    List<String> rest = new ArrayList<>(freed);
+    rest.removeAll(told);
+    if (!rest.isEmpty()) lines.addAll(unblocked(rest));
+    freed = Collections.emptySet();
     if (approvers) lines.addAll(wraps(op, leaves, extra, b.devices));
     // however many stops hold, it is one thing he does
     if ("lift.stop".equals(op)) lines = new ArrayList<>(lines.subList(0, 1));

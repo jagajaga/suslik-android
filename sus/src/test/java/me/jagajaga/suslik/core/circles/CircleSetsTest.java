@@ -372,6 +372,79 @@ public class CircleSetsTest {
     Map<String, Object> pr = Ticks.proposals(log.contours(), new ArrayList<>(), new ArrayList<>()).get(0);
     Save s = Save.acceptProposal(log, (String) pr.get("id"), "tc_prop1te", "Travel", (Ticks.Choice) pr.get("ticks"), named);
     for (Map<String, Object> l : s.leaves) if ("circle.members".equals(l.get("op"))) assertEquals(List.of(DemoCircles.DANA), Dcbor.map(l.get("body"), "body").get("people"));
+    assertEquals("a proposal makes a new circle: it frees nobody", List.of(), unblocks(s));
+  }
+
+  /** The lines that say a block ends, of any envelope. */
+  List<String> unblocks (Save s) {
+    List<String> out = new ArrayList<>();
+    for (String l : lines(s)) if (l.startsWith("No longer Blocked")) out.add(l);
+    return out;
+  }
+
+  static final String FREED = "No longer Blocked | Tomas Vell gets what their circles share again";
+
+  /**
+   * Taking someone off a circle that blocks them ends the block for them as surely as switching Blocked off: the members
+   * sheet's Save, the plain list, the person page moving them out, and the circle deleted each say so on a line of their
+   * own. Taking someone off a circle that blocks nobody, or putting someone in, says nothing of the kind.
+   */
+  @Test public void takingSomeoneOutOfBlockedSaysTheBlockEnds () throws Exception {
+    world("blocking");
+    String b = DemoCircles.BLOCKED, t = DemoCircles.TOMAS;
+    Save form = Save.circleForm(log, b, false, null, log.circleUrgent(b), Save.formChoice(log, b, false, null, NONE, NONE), List.of());
+    assertEquals(lines(form).toString(), List.of(FREED), unblocks(form));
+    assertEquals(List.of(FREED), unblocks(Save.members(log, b, List.of())));
+    assertEquals("moved out on the person page", List.of(FREED), unblocks(Save.personCircles(log, t, List.of(DemoCircles.WORK))));
+    assertEquals("Blocked deleted", List.of(FREED), unblocks(Save.deleteCircle(log, b)));
+    // switched off and Tomas taken out in one Save: said once
+    Save both = Save.circleForm(log, b, false, null, log.circleUrgent(b), Save.formChoice(log, b, false, false, NONE, NONE), List.of());
+    assertEquals(lines(both).toString(), List.of(FREED), unblocks(both));
+    // Ines out of Work, Dana into Blocked: no block ends
+    assertEquals(List.of(), unblocks(Save.members(log, DemoCircles.WORK, List.of(t))));
+    assertEquals(List.of(), unblocks(Save.members(log, b, List.of(t, DemoCircles.DANA))));
+  }
+
+  /** Out of Blocked and on no circle at all: the block ends, and the sheet says they wait and get nothing. */
+  @Test public void takenOutOfEveryCircleTheyWait () throws Exception {
+    world("blocking");
+    assertEquals(List.of("No longer Blocked | Tomas Vell is in no circle: gets nothing, and their questions wait until you choose a circle"),
+      unblocks(Save.personCircles(log, DemoCircles.TOMAS, List.of())));
+  }
+
+  /** Still on another circle that blocks them: nothing ends for them, and no line names them. */
+  @Test public void someoneAnotherCircleStillBlocksIsNotSaidFreed () throws Exception {
+    world("blocking");
+    String b = DemoCircles.BLOCKED, t = DemoCircles.TOMAS;
+    Save made = Save.circleForm(log, "tc_block3te", true, "Blocked too", false, new Ticks.Choice(null, null, true), List.of(t));
+    assertTrue(post(Circles.TRUST_CIRCLES, made) instanceof String);
+    assertEquals(List.of(b, "tc_block3te"), log.blockedBy(t));
+    assertEquals(List.of(), unblocks(Save.members(log, b, List.of())));
+    assertEquals(List.of(), unblocks(Save.personCircles(log, t, List.of(DemoCircles.WORK, "tc_block3te"))));
+    Save off = Save.circleForm(log, b, false, null, log.circleUrgent(b), Save.formChoice(log, b, false, false, NONE, NONE), null);
+    assertEquals("the circle no longer blocks, Tomas still is", List.of("No longer Blocked | "), unblocks(off));
+    // out of both at once: said once
+    assertEquals(List.of(FREED), unblocks(Save.personCircles(log, t, List.of(DemoCircles.WORK))));
+  }
+
+  /** A block ending grants: whoever it frees is named under their signed name, or nothing is signed. */
+  @Test public void endingABlockNeedsTheSignedNamesOfWhoItFrees () throws Exception {
+    world("blocking");
+    String b = DemoCircles.BLOCKED, ghost = "pe_ghost9no";
+    // someone the server put on Blocked and Work whose name this phone has not signed
+    assertTrue(post(Circles.CHANGES, Save.members(log, b, List.of(DemoCircles.TOMAS, ghost))) instanceof String);
+    assertTrue(post(Circles.CHANGES, Save.members(log, DemoCircles.WORK, List.of(DemoCircles.TOMAS, DemoCircles.INES, ghost))) instanceof String);
+    assertEquals(List.of(b), log.blockedBy(ghost));
+    Save out = Save.members(log, b, List.of(DemoCircles.TOMAS));
+    try {
+      signing().change(out.op(), out.leaves, out.extra(), null);
+      fail("freed under no signed name");
+    } catch (Signing.Refused e) {
+      assertEquals(Signing.UNSIGNED_NAME, e.code);
+    }
+    // taken out of every circle, they get nothing: no name is needed
+    Save gone = Save.personCircles(log, ghost, List.of());
+    assertEquals(1, unblocks(gone).size());
   }
 
   /** A counted word the server vendored (circle.count, with its {n}) is found as well as the app's own ones. */

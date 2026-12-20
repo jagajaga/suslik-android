@@ -228,10 +228,11 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
    * The demo's captures of the signing sheet: the Blocked switch set to [blocked] (null: as signed) and Save tapped,
    * once the page has its answer. False until then.
    */
-  internal fun demoSign(blocked: Boolean?): Boolean {
+  internal fun demoSign(blocked: Boolean?, people: List<String>? = null): Boolean {
     val log = SusCirclesStore.log(context())?.takeIf { it.verified() } ?: return false
     if (answer == null) return false
     if (blocked != null) blockedEdit = blocked
+    if (people != null) peopleEdit = people
     rebuild()
     saveForm(log)
     return true
