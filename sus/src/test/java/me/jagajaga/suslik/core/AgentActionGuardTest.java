@@ -92,6 +92,9 @@ public class AgentActionGuardTest {
     assertTrue(bar > 0);
     String handlers = screen.substring(bar);
     assertTrue(screen.contains("AgentActions.askChatId(a)"));
+    assertTrue(screen.contains("long && !goalExpanded"));
+    for (String field : java.util.List.of("spentToday", "spentTotal", "perDay", "total"))
+      assertTrue(screen.contains("AgentPresentation.amount(budget, \"" + field + "\")"));
     assertTrue(handlers.contains("AgentActions.forItem(a, item)"));
     assertTrue(handlers.contains("if (AgentActions.changesStatus(payload)) load(\"action\", body)"));
     assertTrue(handlers.contains("!payload.has(\"open\") || AgentActions.changesStatus(payload)"));

@@ -37,8 +37,14 @@ internal object AgentPresentation {
     val budget = (bundle.optJSONObject("agent") ?: bundle).optJSONObject("budget") ?: return ""
     val total = budget.optDouble("spentTotal", 0.0)
     if (total <= 0.0 || !total.isFinite()) return ""
+    return amount(budget, "spentTotal")
+  }
+
+  fun amount(budget: JSONObject, field: String): String {
+    val value = budget.optDouble(field)
+    if (!value.isFinite()) return "—"
     val code = budget.str("currency").ifEmpty { "USD" }
-    return if (total < 0.01) "<" + money(0.01, code) else money(total, code)
+    return if (value > 0 && value < 0.01) "<" + money(0.01, code) else money(value, code)
   }
 
   fun summary(bundle: JSONObject): String =

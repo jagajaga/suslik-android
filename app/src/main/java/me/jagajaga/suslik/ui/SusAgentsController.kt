@@ -4,6 +4,9 @@
  */
 package me.jagajaga.suslik.ui
 
+import android.graphics.drawable.InsetDrawable
+import me.jagajaga.suslik.ui.glass.Glass
+import me.jagajaga.suslik.ui.glass.GlassDrawable
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -69,6 +72,7 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
   private var problem: String? = null
   private var tab = "Results"
   private var generation = 0
+  private var goalExpanded = false
   private val expanded = mutableSetOf<String>()
   private var showRejected = false
   private val compared = linkedSetOf<String>()
@@ -176,7 +180,10 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
   override fun createRow(): View = LinearLayout(context()).apply {
     orientation = LinearLayout.VERTICAL
     layoutParams = androidx.recyclerview.widget.RecyclerView.LayoutParams(-1, -2)
-    ViewSupport.setThemedBackground(this, ColorId.filling, this@SusAgentsController)
+    if (Glass.on()) ViewSupport.setThemedBackground(this, ColorId.filling, this@SusAgentsController)
+    else background = InsetDrawable(
+      GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_DENSE, ColorId.filling, 0f, 18f),
+      Screen.dp(12f), Screen.dp(5f), Screen.dp(12f), Screen.dp(5f))
   }
 
   override fun bindRow(item: ListItem, view: View) {
@@ -187,14 +194,15 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
     box.isClickable = false
     box.isFocusable = false
     box.foreground = null
-    val side = Screen.dp(content.inset.toFloat())
-    val vertical = Screen.dp(minOf(13, content.inset).toFloat())
+    val side = Screen.dp(content.inset.toFloat()) + if (Glass.on()) 0 else Screen.dp(12f)
+    val vertical = Screen.dp(minOf(13, content.inset).toFloat()) + if (Glass.on()) 0 else Screen.dp(5f)
     box.setPadding(side, vertical, side, vertical)
     content.render(AgentRows(box, this))
   }
 
   private fun MutableList<ListItem>.card(inset: Int = 15, render: AgentRows.() -> Unit) {
-    addCard(listOf(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikAgentRow).setData(Content(inset, render))))
+    val row = ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikAgentRow).setData(Content(inset, render))
+    if (Glass.on()) addCard(listOf(row)) else add(row)
   }
 
   private fun JSONObject.objects(name: String): List<JSONObject> {
@@ -243,7 +251,7 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
     }
     val controls = controls(a)
     card {
-      heading(joinedTitle(a), joined(a.state(), a.frequency()), AgentPresentation.cost(data))
+      heading(joinedTitle(a), joined(a.state(), a.frequency()), AgentPresentation.cost(data).let { if (it.isEmpty()) it else "Spent $it" })
       val summary = AgentPresentation.summary(data)
       if (summary.isNotBlank()) text(summary, 8, strong = true, lines = 3)
       if (a.optLong("nextRunAt") > 0) text("Next check " + a.time("nextRunAt"), 5)
@@ -380,13 +388,19 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
     }
     card {
       caption("Goal")
-      text(a.str("goal"), 5, strong = true)
+      val goal = a.str("goal")
+      val long = goal.length > 200 || goal.count { it == '\n' } >= 4
+      text(goal, 5, lines = if (long && !goalExpanded) 4 else Int.MAX_VALUE)
+      if (long) buttons(listOf(AgentButton(if (goalExpanded) "Show less" else "Read more") {
+        goalExpanded = !goalExpanded
+        rebuild()
+      }))
     }
     a.optJSONObject("budget")?.let { budget ->
       card {
         caption(joined("Budget", budget.str("currency")))
-        fact("Today", budget.str("spentToday") + " / " + budget.str("perDay"))
-        fact("Total", budget.str("spentTotal") + " / " + budget.str("total"))
+        fact("Today", AgentPresentation.amount(budget, "spentToday") + " / " + AgentPresentation.amount(budget, "perDay"))
+        fact("Total", AgentPresentation.amount(budget, "spentTotal") + " / " + AgentPresentation.amount(budget, "total"))
       }
     }
     for (rule in data.objects("rules").filter { it.optBoolean("active") }) card {
