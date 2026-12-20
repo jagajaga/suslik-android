@@ -87,10 +87,11 @@ Where this app stands (generated from `features.yml` by `scripts/docs_check.py -
 <!-- generated:features -->
 | App | done | partial | missing | not here on purpose |
 |---|---|---|---|---|
-| Android | 167 | 4 | 2 | 13 |
+| Android | 167 | 4 | 3 | 13 |
 
-**Android: 6 gaps**, each with its issue:
+**Android: 7 gaps**, each with its issue:
 
+- `agents` missing (jagajaga/suslik-android#66)
 - `auth.pair.show_code` missing (jagajaga/suslik-android#25)
 - `chats.auto_rename` missing (jagajaga/suslik-android#23)
 - `chat.inspector` partial (jagajaga/suslik-android#26)

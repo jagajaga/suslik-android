@@ -215,8 +215,16 @@ class SusSourceController(
     val b = s.backup!!
     val tile = if (b.isSync) SYNC else BACKUP
     var phone = 0
-    return MemorySources.backupRows(s).map { r ->
-      when (r) {
+    return MemorySources.backupRows(s).flatMap { r ->
+      if (r == BackupRow.ACCOUNTS && b.accountChoices.isNotEmpty()) return@flatMap b.accountChoices.map { account ->
+        val pending = "backupAccount:" + account.label in waiting
+        val status = if (pending) MemorySourcesQueue.pending(MemorySourcesQueue.onOff(account.enabled))
+          else if (account.enabled) "Included in backups" else "Excluded from backups"
+        ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_suslikSourceAccount,
+          R.drawable.baseline_email_24, account.email, false)
+          .setData(Cell(account.email, status, tile, if (pending) ColorId.textNeutral else 0, key = account))
+      }
+      listOf(when (r) {
         BackupRow.SWITCH -> toggle(R.id.btn_suslikSourceBackup, if (b.isSync) R.drawable.baseline_sync_24 else R.drawable.baseline_cloud_done_24, MemorySources.backupSwitch(b),
           if ("backup" in waiting) MemorySourcesQueue.pending(MemorySourcesQueue.onOff(b.on)) else MemorySources.backupSwitchLine(b, b.on),
           tile, b.on, "backup" in waiting)
@@ -228,7 +236,7 @@ class SusSourceController(
         }
         BackupRow.ACCOUNTS -> info(R.id.btn_suslikSourceInfo, MemorySources.accountsTitle(), b.accounts.joinToString("\n"), R.drawable.baseline_email_24, tile)
         BackupRow.RUN_NOW -> action(R.id.btn_suslikSourceRunNow, R.drawable.baseline_sync_24, MemorySources.runNow(b), tile)
-      }
+      })
     }
   }
 
@@ -297,7 +305,7 @@ class SusSourceController(
         view.setDataColorId(c.color)
         view.contentDescription = c.title + ", " + c.value
         if (item.viewType == ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER) {
-          view.toggler.setRadioEnabled(c.key == true, isUpdate)
+          view.toggler.setRadioEnabled((c.key as? MemorySources.BackupAccount)?.enabled ?: (c.key == true), isUpdate)
         }
       }
       else -> view.contentDescription = c.title
@@ -311,6 +319,9 @@ class SusSourceController(
     val s = source
     when (v.id) {
       R.id.btn_suslikSourceMemory -> s.memory?.let { send(MemorySources.setMemory(s.id, it.on != true)) }
+      R.id.btn_suslikSourceAccount -> ((item?.data as? Cell)?.key as? MemorySources.BackupAccount)?.let {
+        send(MemorySources.setGmailAccount(it, !it.enabled))
+      }
       R.id.btn_suslikSourceBackup -> s.backup?.let { send(MemorySources.setBackup(s.id, !it.on)) }
       R.id.btn_suslikSourceSince -> pickSince()
       R.id.btn_suslikSourcePriority -> pickPriority()
