@@ -95,7 +95,7 @@ private class AgentFlow(val ctx: Context, val expanded: MutableSet<String>, val 
       minimumHeight = dp(54)
       setPaddingRelative(dp(9), dp(9), dp(10), dp(9))
       background = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, 36)),
-        GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_BAR, ColorId.filling, 0f, 13f), null)
+        GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_BAR, ColorId.background, 0f, 13f), null)
     }
     panel.addView(head, -1, -2)
     fun glyph(res: Int, color: Int) = ImageView(ctx).apply {
