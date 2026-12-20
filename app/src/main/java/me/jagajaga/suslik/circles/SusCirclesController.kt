@@ -291,8 +291,8 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
   }
 
   /**
-   * A proposal in short lines, the registry's words filled from its ticks: what it shares (its parts, then each kind
-   * that is on at its level), what it asks him first (each kind at Ask me), and the people it suggests. A registry
+   * A proposal in short lines, the registry's words filled from its ticks: what it shares (each kind that is on at its
+   * level, then each part at its level: [Ticks.shares]), what it asks him first (each kind at Ask me), and the people it suggests. A registry
    * without those words (before suslik's proposal.shares) says it in its older sentence.
    */
   private fun proposalLines(p: JSONObject, partName: String, people: List<String>): List<String> {
@@ -300,12 +300,10 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     val ticks = Ticks.choiceOf(p.optJSONObject("ticks"))
     val names = people.joinToString(", ") { personName(it) }
     if (ticks != null && Ticks.word(lang, "proposal.shares", "what", "") != null) {
-      val parts = ticks.parts.filter { Ticks.on(it.value) }.keys.map { contourName(it, contourHint(circles, it)) }
-      val kinds = Ticks.kinds("kind").filter { Ticks.on(ticks.levels[it]) }.mapNotNull { Ticks.levelWord(lang, it, ticks.levels[it]) }
+      // each part with its level, as the sheet that adds it says it ("Rowing club: What you marked, …")
+      val shares = Ticks.shares(lang, ticks, SusCirclesStore.log(context())?.contours().orEmpty()) { contourName(it, contourHint(circles, it)) }
       val asks = Ticks.kinds("kind").filter { !Ticks.on(ticks.levels[it]) }.mapNotNull { Ticks.kindWord(lang, it) }
-      return listOfNotNull(
-        listOf(parts.joinToString(", "), kinds.joinToString("; ")).filter { it.isNotEmpty() }.joinToString("; ").takeIf { it.isNotEmpty() }
-          ?.let { Ticks.word(lang, "proposal.shares", "what", it) },
+      return shares + listOfNotNull(
         asks.takeIf { it.isNotEmpty() }?.let { Ticks.word(lang, "proposal.asksFirst", "what", it.joinToString(", ")) },
         names.takeIf { it.isNotEmpty() }?.let { Ticks.word(lang, "proposal.people", "people", it) },
       )

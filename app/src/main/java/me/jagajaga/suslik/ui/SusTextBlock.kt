@@ -29,6 +29,8 @@ import org.thunderdog.challegram.tool.Screen
  *
  * With [Block.quoted] the text is someone else's words (an asker's question, §15.1): a quote mark stands in the icon
  * column beside it, so it never reads as the app speaking, and the text is drawn as written (no line-breaking help).
+ * [Block.icon] stands in that column the same way, in the same grey, for a line that says what something is (an
+ * invite's "Joined on …"): it fills the column the rows around it have, and is no tile, so it reads as no button.
  *
  * With a [Block.step] it is a numbered step instead (design 03, the set-up's progress): the number in a ring left of
  * the text column, ticked when done, grey while later, turning only while it runs ([Step.BUSY]).
@@ -56,7 +58,7 @@ class SusTextBlock(context: Context) : View(context) {
     val label: String?, val text: String, val note: String? = null,
     val labelTone: Tone = Tone.PLAIN, val noteTone: Tone = Tone.PLAIN,
     val step: Step? = null, val number: Int = 0, val quoted: Boolean = false,
-    val wide: Boolean = false, val style: Style = Style.PLAIN,
+    val wide: Boolean = false, val style: Style = Style.PLAIN, val icon: Int = 0,
   )
 
   /** Where this block's text starts: the card's text column, or its own inset when [Block.wide]. */
@@ -177,13 +179,17 @@ class SusTextBlock(context: Context) : View(context) {
     if (noteLayout != null && (labelLayout != null || textLayout != null)) y += Screen.dp(NOTE_GAP)
     draw(noteLayout, notePaint, color(b.noteTone))
     b.step?.let { drawStep(c, it, b.number, textTop, rtl) }
-    if (b.quoted) drawQuote(c, textTop, rtl)
+    if (b.quoted) drawMark(c, R.drawable.baseline_format_quote_close_24, textTop, rtl)
+    else if (b.icon != 0 && !b.wide) drawMark(c, b.icon, textTop, rtl)
   }
 
-  /** Someone else's words: the quote mark, in the description's grey, centred where a row's icon is, on the text's first line. */
-  private fun drawQuote(c: Canvas, textTop: Float, rtl: Boolean) {
+  /**
+   * Someone else's words (the quote mark) or [Block.icon]: in the description's grey, centred where a row's icon is,
+   * on the text's first line.
+   */
+  private fun drawMark(c: Canvas, icon: Int, textTop: Float, rtl: Boolean) {
     val first = textLayout ?: return
-    val d = Drawables.get(resources, R.drawable.baseline_format_quote_close_24) ?: return
+    val d = Drawables.get(resources, icon) ?: return
     val size = Screen.dp(QUOTE)
     val fm = textPaint.fontMetrics
     val cy = textTop + first.getLineBaseline(0) + (fm.ascent + fm.descent) / 2f

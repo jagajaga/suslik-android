@@ -657,6 +657,32 @@ public final class Ticks {
     return s == null ? null : Circles.filled(s, fill);
   }
 
+  /**
+   * What a proposal's [ticks] share, in short lines of the registry's words: "Shares: {what}" with each kind that is on
+   * at its level, then each part that is on at its level ("Rowing club: What you marked, …"), as the sheet that adds it
+   * says them; a proposal that shares no kind names its parts in the first line. [partName] names a part by its id.
+   * Empty when nothing is on, or the registry has no proposal.shares.
+   */
+  public static List<String> shares (String lang, Choice ticks, Map<String, Map<String, Object>> contours, java.util.function.Function<String, String> partName) {
+    List<String> out = new ArrayList<>();
+    if (ticks == null || word(lang, "proposal.shares", "what", "") == null) return out;
+    List<String> kinds = new ArrayList<>(), names = new ArrayList<>(), parts = new ArrayList<>();
+    for (String k : kinds("kind")) {
+      String w = on(ticks.levels.get(k)) ? levelWord(lang, k, ticks.levels.get(k)) : null;
+      if (w != null) kinds.add(w);
+    }
+    for (Map.Entry<String, Object> e : ticks.parts.entrySet()) {
+      if (!on(e.getValue())) continue;
+      String name = partName.apply(e.getKey()), level = levelWord(lang, partKind(e.getKey(), contours), e.getValue());
+      names.add(name);
+      parts.add(level == null ? name : name + ": " + level);
+    }
+    String what = kinds.isEmpty() ? String.join(", ", names) : String.join("; ", kinds);
+    if (!what.isEmpty()) out.add(word(lang, "proposal.shares", "what", what));
+    out.addAll(parts);
+    return out;
+  }
+
   /** A kind's name ("Availability"). */
   public static String kindWord (String lang, String kind) {
     return word(lang, "type." + kind);

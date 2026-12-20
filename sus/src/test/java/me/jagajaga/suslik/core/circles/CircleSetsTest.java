@@ -375,6 +375,25 @@ public class CircleSetsTest {
     assertEquals("a proposal makes a new circle: it frees nobody", List.of(), unblocks(s));
   }
 
+  /** A proposal card says each part it shares at its level, as the sheet that adds it does (review of #78, low). */
+  @Test public void aProposalSaysEachPartAtItsLevel () throws Exception {
+    Map<String, Object> pr = Ticks.proposals(log.contours(), new ArrayList<>(), new ArrayList<>()).get(0);
+    Ticks.Choice t = (Ticks.Choice) pr.get("ticks");
+    String part = (String) pr.get("part"), name = log.contourName(part);
+    String level = Ticks.levelWord("en", Ticks.partKind(part, log.contours()), t.parts.get(part));
+    List<String> shares = Ticks.shares("en", t, log.contours(), log::contourName);
+    assertEquals(shares.toString(), 2, shares.size());
+    assertTrue(shares.toString(), shares.get(0).startsWith("Shares: ") && !shares.get(0).contains(name));
+    assertEquals(name + ": " + level, shares.get(1));
+    // the sheet that adds it says the same of the part
+    Save s = Save.acceptProposal(log, (String) pr.get("id"), "tc_prop2te", name, t, List.of());
+    assertTrue(lines(s).toString(), lines(s).contains(name + " | " + level));
+    assertEquals(name + ": " + Ticks.levelWord("ru", Ticks.partKind(part, log.contours()), t.parts.get(part)), Ticks.shares("ru", t, log.contours(), log::contourName).get(1));
+    // a proposal that shares no kind names its parts in its first line
+    Map<String, Object> none = new java.util.LinkedHashMap<>();
+    assertEquals(List.of("Shares: " + name, name + ": " + level), Ticks.shares("en", new Ticks.Choice(none, t.parts), log.contours(), log::contourName));
+  }
+
   /** The lines that say a block ends, of any envelope. */
   List<String> unblocks (Save s) {
     List<String> out = new ArrayList<>();
@@ -445,6 +464,69 @@ public class CircleSetsTest {
     // taken out of every circle, they get nothing: no name is needed
     Save gone = Save.personCircles(log, ghost, List.of());
     assertEquals(1, unblocks(gone).size());
+  }
+
+  // ------------------------------------------------------------------------------------------ a block starting (review of #78, low)
+
+  /** The lines that say a block starts for someone, of any envelope. */
+  List<String> blocksStart (Save s) {
+    List<String> out = new ArrayList<>();
+    for (String l : lines(s)) if (l.startsWith("Blocked | ") && l.endsWith("will get nothing from any circle")) out.add(l);
+    return out;
+  }
+
+  /**
+   * Putting someone on a circle that blocks says so as plainly as taking them off does: on the members sheet, from the
+   * person page, and when a circle with people in it is marked Blocked, each under the name it has here. Someone a
+   * circle blocks already, and someone put on a circle that blocks nobody, get no such line.
+   */
+  @Test public void puttingSomeoneOnBlockedSaysTheyWillGetNothing () throws Exception {
+    world("blocking");
+    String b = DemoCircles.BLOCKED, t = DemoCircles.TOMAS, i = DemoCircles.INES, d = DemoCircles.DANA;
+    String ines = log.personName(i), dana = log.personName(d);
+    assertEquals(List.of("Blocked | " + dana + " will get nothing from any circle"), blocksStart(Save.members(log, b, List.of(t, d))));
+    assertEquals("from the person page", List.of("Blocked | " + ines + " will get nothing from any circle"),
+      blocksStart(Save.personCircles(log, i, List.of(DemoCircles.WORK, b))));
+    assertEquals("two at once: one line", List.of("Blocked | " + dana + ", " + ines + " will get nothing from any circle"),
+      blocksStart(Save.members(log, b, List.of(t, i, d))));
+    // Tomas is on Blocked already; Dana into Work blocks nobody
+    assertEquals(List.of(), blocksStart(Save.members(log, DemoCircles.WORK, List.of(t, i, d))));
+    assertEquals(List.of(), blocksStart(Save.personCircles(log, t, List.of(b))));
+    // a circle of his own marked Blocked, with people in it: each of them, Tomas (blocked already) left out
+    String w = DemoCircles.WORK;
+    Save mark = Save.circleForm(log, w, false, null, log.circleUrgent(w), Save.formChoice(log, w, false, true, NONE, NONE), null);
+    assertEquals(lines(mark).toString(), List.of("Blocked | " + ines + " will get nothing from any circle"), blocksStart(mark));
+    // a new circle marked Blocked with someone in it
+    Save made = Save.circleForm(log, "tc_block4te", true, "Not now", false, new Ticks.Choice(null, null, true), List.of(d));
+    assertEquals(List.of("Blocked | " + dana + " will get nothing from any circle"), blocksStart(made));
+    // taking someone off Blocked starts nothing
+    assertEquals(List.of(), blocksStart(Save.members(log, b, List.of())));
+    assertTrue(CircleWords.of("ru").counted("circle.blocking.line", 2).contains("не будут"));
+    assertTrue(CircleWords.of("ru").counted("circle.blocking.line", 1).contains("не будет"));
+  }
+
+  /**
+   * "Tell me right away" is hidden while a circle blocks and stays as signed. On, it comes back with the block's end,
+   * so the sheet that ends the block says it is on; off, or signed anew in the same Save, nothing more is said.
+   */
+  @Test public void endingABlockSaysTellMeRightAwayIsOnAgain () throws Exception {
+    world("blocking");
+    String b = DemoCircles.BLOCKED;
+    final String on = "Tell me right away | On";
+    assertFalse(log.circleUrgent(b));
+    Save off = Save.circleForm(log, b, false, null, false, Save.formChoice(log, b, false, false, NONE, NONE), null);
+    assertFalse(lines(off).toString(), lines(off).contains(on));
+    assertTrue(post(Circles.CHANGES, Save.urgent(log, b, true)) instanceof String);
+    assertTrue(log.circleUrgent(b));
+    Save lift = Save.circleForm(log, b, false, null, true, Save.formChoice(log, b, false, false, NONE, NONE), null);
+    assertTrue(lines(lift).toString(), lines(lift).contains(on));
+    // still Blocked: no such line
+    Save members = Save.circleForm(log, b, false, null, true, Save.formChoice(log, b, false, null, NONE, NONE), List.of(DemoCircles.TOMAS, DemoCircles.DANA));
+    assertFalse(lines(members).toString(), lines(members).contains(on));
+    // switched off in the same Save: the name's own line says Off, once
+    Save both = Save.circleForm(log, b, false, null, false, Save.formChoice(log, b, false, false, NONE, NONE), null);
+    assertEquals(lines(both).toString(), 1, lines(both).stream().filter(l -> l.startsWith("Tell me right away")).count());
+    assertTrue(lines(both).contains("Tell me right away | Off"));
   }
 
   /** A counted word the server vendored (circle.count, with its {n}) is found as well as the app's own ones. */

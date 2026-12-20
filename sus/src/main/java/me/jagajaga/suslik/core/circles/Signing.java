@@ -276,14 +276,14 @@ public final class Signing {
       if (!cw.has("intent." + e.getKey()) || !cw.has("precision." + e.getValue())) throw new Refused(NO_WORDS, e.getKey() + " " + e.getValue());
       out.add(new Line(cw.intent(e.getKey()), cw.precision((String) e.getValue())));
     }
-    if (intents.isEmpty()) out.add(new Line(word("whatTheyCanAsk"), cw.precision("none")));
+    if (intents.isEmpty()) out.add(new Line(said("whatTheyCanAsk"), cw.precision("none")));
     Set<Object> seen = new HashSet<>();
     for (Object c : (List<?>) body.get("contours")) {
       if (!(c instanceof String) || !seen.add(c)) throw new Refused(WRONG_CHANGE, "a policy's contours are ids, each once");
-      out.add(new Line(contour(c, widens), word("whereFrom")));
+      out.add(new Line(contour(c, widens), said("whereFrom")));
     }
-    out.add(new Line(word("tripLeadDays"), String.valueOf(body.get("trip_lead_days"))));
-    out.add(new Line(word("quotesAuto"), word(Boolean.TRUE.equals(body.get("quotes_auto")) ? "on" : "off")));
+    out.add(new Line(said("tripLeadDays"), String.valueOf(body.get("trip_lead_days"))));
+    out.add(new Line(said("quotesAuto"), word(Boolean.TRUE.equals(body.get("quotes_auto")) ? "on" : "off")));
     return out;
   }
 
@@ -322,7 +322,12 @@ public final class Signing {
       if (b == null || what == null) throw new Refused(NO_WORDS, "circle.blocked");
       out.add(new Line(b, what));
     }
-    if (lifts) out.addAll(lifted(id));
+    if (lifts) {
+      out.addAll(lifted(id));
+      // "Tell me right away" is hidden while a circle blocks (none of its people is urgent then) and stays as signed:
+      // on, it is on again for its people once the block ends, so the sheet says so (unless this envelope signs it anew)
+      if (newCircle == null && log.circleUrgent(id)) out.add(new Line(word("urgent"), word("on")));
+    }
     for (String k : Ticks.kinds("kind")) {
       String kind = Ticks.kindWord(lang, k), level = Ticks.levelWord(lang, k, read.levels.get(k));
       if (kind == null || level == null) throw new Refused(NO_WORDS, k);
@@ -388,6 +393,21 @@ public final class Signing {
     return line.replace("{people}", String.join(", ", names));
   }
 
+  /** Who the envelope being read puts under a block: on no circle that blocks them now, and on one once it is signed. */
+  private Set<String> blocking = Collections.emptySet();
+
+  /** The block starts for [people]: "Blocked | Ines Ortega will get nothing from any circle", each by the name this envelope signs for them, else their own. */
+  private Line blocked (Set<String> people, Map<String, String> made) {
+    String title = Ticks.word(cw.lang, "circle.blocked"), line = cw.counted("circle.blocking.line", people.size());
+    if (title == null || line == null) throw new Refused(NO_WORDS, "circle.blocking.line");
+    List<String> names = new ArrayList<>();
+    for (String p : people) {
+      String named = made.get("person:" + p);
+      names.add(named != null ? named : person(p, false));
+    }
+    return new Line(title, line.replace("{people}", String.join(", ", names)));
+  }
+
   /** Each person on a circle once the envelope being read is signed → whether one of those circles blocks them. */
   private Map<String, Boolean> after = Collections.emptyMap();
   /** Each circle's people once the envelope being read is signed. */
@@ -421,8 +441,14 @@ public final class Signing {
     }
     after = on;
     afterLists = lists;
-    Set<String> out = new java.util.LinkedHashSet<>();
-    for (String c : log.lists().keySet()) if (log.blocks(c)) for (String p : log.members(c)) if (!on.getOrDefault(p, false)) out.add(p);
+    Set<String> out = new java.util.LinkedHashSet<>(), before = new HashSet<>();
+    for (String c : log.lists().keySet()) if (log.blocks(c)) for (String p : log.members(c)) {
+      before.add(p);
+      if (!on.getOrDefault(p, false)) out.add(p);
+    }
+    Set<String> starts = new java.util.LinkedHashSet<>();
+    for (Map.Entry<String, List<String>> e : lists.entrySet()) for (String p : e.getValue()) if (on.getOrDefault(p, false) && !before.contains(p)) starts.add(p);
+    blocking = starts;
     return out;
   }
 
@@ -547,7 +573,11 @@ public final class Signing {
     List<String> rest = new ArrayList<>(freed);
     rest.removeAll(told);
     if (!rest.isEmpty()) lines.addAll(unblocked(rest));
+    // and a block starts for whoever it puts on a circle that blocks (put in Blocked, or a circle marked Blocked):
+    // narrowing, so it needs no signed name, but said as plainly as its end is
+    if (!blocking.isEmpty()) lines.add(blocked(blocking, made));
     freed = Collections.emptySet();
+    blocking = Collections.emptySet();
     if (approvers) lines.addAll(wraps(op, leaves, extra, b.devices));
     // however many stops hold, it is one thing he does
     if ("lift.stop".equals(op)) lines = new ArrayList<>(lines.subList(0, 1));
@@ -715,7 +745,7 @@ public final class Signing {
         if (trip == null && !deleted) throw new Refused(NO_LINE, "a trip whose days and place are not here");
         List<Line> out = one(trip == null ? unverified(null) : trip, word(deleted ? "delete" : "confirm"));
         // a trip's contours only hold it back (§5.6), so an unsigned name is shown as one
-        for (Object c : Dcbor.list(b.get("contours"), "contours")) out.add(new Line(contour(c, false), word("whereFrom")));
+        for (Object c : Dcbor.list(b.get("contours"), "contours")) out.add(new Line(contour(c, false), said("whereFrom")));
         return out;
       }
       case "stop.all":
@@ -895,7 +925,7 @@ public final class Signing {
     for (Object p : Dcbor.list(to.get("people"), "people")) out.add(new Line(person(p, grants), word("people")));
     if (out.size() == 1) out.add(new Line(word("circle"), cw.precision("none")));
     boolean told = out.size() > 1 && !(Dcbor.list(to.get("circles"), "circles").isEmpty() && Dcbor.list(to.get("people"), "people").isEmpty());
-    for (Object c : Dcbor.list(b.get("contours"), "contours")) out.add(new Line(contour(c, grants && told), word("whereFrom")));
+    for (Object c : Dcbor.list(b.get("contours"), "contours")) out.add(new Line(contour(c, grants && told), said("whereFrom")));
     return out;
   }
 

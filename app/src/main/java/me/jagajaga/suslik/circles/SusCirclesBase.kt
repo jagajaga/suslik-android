@@ -455,8 +455,8 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
    */
   protected fun textBlock(id: Int, label: String?, text: String, note: String? = null, labelTone: SusTextBlock.Tone = SusTextBlock.Tone.PLAIN,
                           noteTone: SusTextBlock.Tone = SusTextBlock.Tone.PLAIN, step: SusTextBlock.Step? = null, number: Int = 0, payload: Any? = null,
-                          quoted: Boolean = false, wide: Boolean = false, style: SusTextBlock.Style = SusTextBlock.Style.PLAIN): ListItem =
-    ListItem(ROW_TEXT, id).setData(Text(SusTextBlock.Block(label, text, note, labelTone, noteTone, step, number, quoted, wide, style), payload))
+                          quoted: Boolean = false, wide: Boolean = false, style: SusTextBlock.Style = SusTextBlock.Style.PLAIN, icon: Int = 0): ListItem =
+    ListItem(ROW_TEXT, id).setData(Text(SusTextBlock.Block(label, text, note, labelTone, noteTone, step, number, quoted, wide, style, icon), payload))
 
   protected class Text(val block: SusTextBlock.Block, val payload: Any?)
 

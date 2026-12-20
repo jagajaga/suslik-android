@@ -23,6 +23,9 @@ internal object SusSignSheet {
   /** Whether the system's prompt shows all of [a]: it cuts a longer text, or makes it scroll unseen. */
   fun fits(a: Signing.Approved): Boolean = a.text().let { it.length <= PROMPT_CHARS && it.count { c -> c == '\n' } < PROMPT_LINES }
 
+  /** Cancel in his language, on this sheet and on the demo's stand-in for the prompt: Telegram X's own word is English only. */
+  fun cancel(c: android.content.Context): String? = SusCirclesStore.word(c, "cancel") ?: SusCirclesStore.words.said("cancel")
+
   /** [a]'s lines under [title]; [go] on its button once the sheet is closed, [cancelled] on any other way out. */
   fun show(c: ViewController<*>, title: String, a: Signing.Approved, cancelled: () -> Unit, go: () -> Unit) {
     var ok = false
@@ -31,8 +34,24 @@ internal object SusSignSheet {
       .setSettingProcessor { item, view, _ -> SusMemoryRows.bind(item, view) }
       .setIntDelegate { _, _ -> ok = true }
       .setDismissListener { if (ok) go() else cancelled() }
-    // Cancel in his language too: Telegram X's own word is English only
-    (SusCirclesStore.word(c.context(), "cancel") ?: SusCirclesStore.words.said("cancel"))?.let { b.setCancelStr(it) }
-    if (c.showSettings(b) == null) cancelled()
+    cancel(c.context())?.let { b.setCancelStr(it) }
+    val shown = c.showSettings(b) ?: return cancelled()
+    shown.recyclerView?.let { markScroll(it) }
+  }
+
+  /**
+   * A list longer than the sheet keeps a thin bar at its edge, which does not fade: at some heights (720 px wide, a
+   * long policy) its rows end exactly at Save and Cancel, and nothing else would say there is more below. A list that
+   * fits draws none.
+   */
+  private fun markScroll(list: androidx.recyclerview.widget.RecyclerView) {
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return
+    list.isVerticalScrollBarEnabled = true
+    list.isScrollbarFadingEnabled = false
+    list.scrollBarSize = org.thunderdog.challegram.tool.Screen.dp(3f)
+    list.verticalScrollbarThumbDrawable = android.graphics.drawable.GradientDrawable().apply {
+      cornerRadius = org.thunderdog.challegram.tool.Screen.dp(1.5f).toFloat()
+      setColor(org.thunderdog.challegram.theme.Theme.getColor(org.thunderdog.challegram.theme.ColorId.iconLight))
+    }
   }
 }

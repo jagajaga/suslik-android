@@ -40,9 +40,16 @@ class SusConfirmPhoneController(
 ) : SusCirclesBase(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikConfirmPhone
 
-  // whose invite it is comes from the log, also when the phone does not check out (the screen then says why)
-  override fun getName(): CharSequence = (phone()?.person ?: SusCirclesStore.log(context())?.askers()?.get(asker)?.person)
-    ?.let { said("confirm.button", "person" to firstName(personName(it))) }.orEmpty()
+  // whose invite it is comes from the log, also when the phone does not check out (the screen then says why). "Confirm
+  // it's {person}" only while there is that to do: a phone removed, or one whose key can't be confirmed here (another
+  // invite's, or not the one named), is under their name alone
+  override fun getName(): CharSequence {
+    val log = SusCirclesStore.log(context())
+    val p = phone()
+    val person = p?.person ?: log?.askers()?.get(asker)?.person ?: return ""
+    val confirmable = p != null && log != null && stepOf(log, p) != ConfirmNumber.Step.REMOVED
+    return (if (confirmable) said("confirm.button", "person" to firstName(personName(person))) else personName(person)).orEmpty()
+  }
 
   /** The server's to-do for this phone (GET /v1/asks `to_confirm`): when it opened the invite, and what it asked that waits. */
   private var todo: JSONObject? = null

@@ -201,7 +201,8 @@ public final class DemoCircles {
    * signed), hold (ready: Dana is on hold and Tomas over budget, and desk-core had neither question read), days (ready: Dana's answer tells days the day signer warns of, and Tomas' days are not checked yet), unread
    * (ready: nobody could read Dana's question yet), nonames (ready, on a server that takes no contour names yet), failing
    * (ready, and desk-core fails on every change), removed (ready, this phone no approver any more), place (ready, and Nina, in no
-   * circle, asked for the first time), blocking (ready, and Tomas also on Blocked, a circle with nothing ticked), off (404; the
+   * circle, asked for the first time), blocking (ready, and Tomas also on Blocked, a circle with nothing ticked), blockurgent (blocking, with
+   * "Tell me right away" signed on for Blocked), off (404; the
    * world stays as it is).
    */
   public static synchronized boolean setState (String s) {
@@ -374,10 +375,11 @@ public final class DemoCircles {
         }
         return true;
       case "blocking":
+      case "blockurgent":
         enabled = true;
         reset("ready");
         try {
-          seedBlocking();
+          seedBlocking("blockurgent".equals(s));
         } catch (Exception e) {
           throw new IllegalStateException(e);
         }
@@ -1243,19 +1245,8 @@ public final class DemoCircles {
       if (noNames) w.remove("contour.name." + k);
       else if (!w.has("contour.name." + k)) w.put("contour.name." + k, CircleWords.of(java.util.Locale.getDefault().getLanguage()).get("contour.name." + k));
     }
-    // the words of a server with the drafter (suslik#245) and found trips (suslik#247), until they are vendored
-    CircleWords own = CircleWords.of(java.util.Locale.getDefault().getLanguage());
-    for (String k : SERVER_PENDING) if (!w.has(k) && own.get(k) != null) w.put(k, own.get(k));
     return w;
   }
-
-  /**
-   * desk-core's words for found trips (suslik#247), phones to confirm (suslik#259) and the sheet that sends a phone its
-   * number (sendNumber) the demo's server says, as pending_words.json has them until they are vendored; every plural
-   * form either language has.
-   */
-  static final String[] SERVER_PENDING = {"line.trip.found", "confirm.title", "confirm.line#one", "confirm.line#few", "confirm.line#many", "confirm.line#other",
-    "confirm.line.none", "confirm.button", "sendNumber"};
 
   private static JSONObject served () throws JSONException {
     // desk-core's own words (frontdesk/core_words.json, vendored byte for byte), so the demo words every screen as the
@@ -2034,10 +2025,10 @@ public final class DemoCircles {
    * The circle he marked Blocked (its policy.set2 carries the marker, and nothing ticked): Tomas is on it and in Work,
    * so he gets nothing from any circle (sender.blocked_by).
    */
-  private static void seedBlocking () throws Exception {
+  private static void seedBlocking (boolean urgent) throws Exception {
     Map<String, String> rows = new HashMap<>();
     CircleLog log = log();
-    sign(l3(Circles.change(log, "changes", "circle.name", "circle:" + BLOCKED, m("circle", BLOCKED, "name_sha", row(rows, own("Blocked", "Заблокированные")), "urgent", false))), rows);
+    sign(l3(Circles.change(log, "changes", "circle.name", "circle:" + BLOCKED, m("circle", BLOCKED, "name_sha", row(rows, own("Blocked", "Заблокированные")), "urgent", urgent))), rows);
     log = log();
     List<Map<String, Object>> a = new ArrayList<>();
     a.add(Circles.policy2(log, BLOCKED, new Ticks.Choice(null, null, true)));

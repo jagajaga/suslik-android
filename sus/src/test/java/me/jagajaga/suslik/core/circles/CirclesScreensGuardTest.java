@@ -80,6 +80,19 @@ public class CirclesScreensGuardTest {
     return new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
   }
 
+  /**
+   * Cancel on the signing sheet and on the demo's stand-in for the prompt is in his language (the circles words' own),
+   * never Telegram X's, which is English only (review of #79); the long sheet marks that it scrolls.
+   */
+  @Test public void theSigningSheetsCancelIsInHisLanguage () throws IOException {
+    String sheet = code(read(DIR.resolve("SusSignSheet.kt"))), key = code(read(DIR.resolve("SusApproverKey.kt")));
+    assertTrue(sheet.contains("fun cancel(c: android.content.Context): String? = SusCirclesStore.word(c, \"cancel\") ?: SusCirclesStore.words.said(\"cancel\")"));
+    assertTrue(sheet.contains("cancel(c.context())?.let { b.setCancelStr(it) }"));
+    assertTrue(key.contains("arrayOf(title, SusSignSheet.cancel(c.context()) ?: c.context().getString(R.string.Cancel))"));
+    assertEquals("Отмена", CircleWords.of("ru").said("cancel"));
+    assertTrue(sheet.contains("shown.recyclerView?.let { markScroll(it) }") && sheet.contains("list.isScrollbarFadingEnabled = false"));
+  }
+
   @Test public void noWordsOfTheirOwn () throws IOException {
     List<String> found = new ArrayList<>();
     for (Path p : screens()) found.addAll(ownWords(p.getFileName().toString(), read(p)));
@@ -489,8 +502,11 @@ public class CirclesScreensGuardTest {
   // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-audit-key-rotation
   // with suslik#291's word changes (Questions, Pause all answers, Суслик), experimental's `urgent` (532528bc) and the
   // words suslik#298 added or changed for the circle editor (experimental 20451e40) and suslik#300's line.device.pending
-  // (experimental 1526fff7), each as experimental has it: re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
-  static final String CORE_WORDS_SHA256 = "030477734c8ff49ea62b529cc963446401cd92cf0fb40f3bbde503816eb866e3";
+  // (experimental 1526fff7), each as experimental has it, then the phone-confirm words (confirm.title, confirm.line.none,
+  // confirm.button, sendNumber) and line.device.nonce_sent as experimental 1526fff7 has them, and without the sheet words
+  // #249 dropped (presets, whatTheyCanAsk, whereFrom, tripLeadDays, quotesAuto: the last four are the app's own now):
+  // re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
+  static final String CORE_WORDS_SHA256 = "76211f9751586fe5c4882356fddaf785fbe7e13cd5d3115d1b38bdb010a51037";
 
   // desk-core's language packs (the demo renders answers, previews, days and its own trip question with them) are
   // jagajaga/suslik frontdesk/lang/<lang>.json at fix/circles-core-decide-lock, byte for byte
@@ -1257,7 +1273,7 @@ public class CirclesScreensGuardTest {
   /** The sheet read before the fingerprint: Cancel in his language, and a long action never under Cancel. */
   // feature: asks.decide
   @Test public void theSignSheetsButtonsReadInHisLanguageApart () throws IOException {
-    assertTrue(code(read(DIR.resolve("SusSignSheet.kt"))).contains("(SusCirclesStore.word(c.context(), \"cancel\") ?: SusCirclesStore.words.said(\"cancel\"))?.let { b.setCancelStr(it) }"));
+    assertTrue(code(read(DIR.resolve("SusSignSheet.kt"))).contains("cancel(c.context())?.let { b.setCancelStr(it) }"));
     String tgx = code(read(DIR.resolve("../../../../org/thunderdog/challegram/navigation/ViewController.java"))).replaceAll("\\s+", " ");
     assertTrue(tgx.contains("int room = getMeasuredWidth() - getPaddingLeft() - getPaddingRight() - cancel.getMeasuredWidth(); if (room > 0 && done.getMeasuredWidth() > room) { done.measure(MeasureSpec.makeMeasureSpec(room, MeasureSpec.EXACTLY),"));
   }
@@ -1563,9 +1579,9 @@ public class CirclesScreensGuardTest {
       assertFalse(f + " draws for itself", c.matches("(?s).*(\\bonDraw\\(|\\bCanvas\\b|drawRoundRect|drawText\\(|:\\s*(android\\.view\\.)?View\\().*"));
       assertFalse(f + " shows text in a description row inside a card", c.matches("(?s).*\\bTYPE_DESCRIPTION\\b.*"));
     }
-    assertTrue("the base's text block is the app's", base.contains("ListItem(ROW_TEXT, id).setData(Text(SusTextBlock.Block(label, text, note, labelTone, noteTone, step, number, quoted, wide, style), payload))")
+    assertTrue("the base's text block is the app's", base.contains("ListItem(ROW_TEXT, id).setData(Text(SusTextBlock.Block(label, text, note, labelTone, noteTone, step, number, quoted, wide, style, icon), payload))")
       && base.contains("SusTextBlock(context()).also {"));
-    assertTrue("a block's text is at the card's text column, or its inset with no icon column", base.contains("SusTextBlock.Block(label, text, note, labelTone, noteTone, step, number, quoted, wide, style)"));
+    assertTrue("a block's text is at the card's text column, or its inset with no icon column", base.contains("SusTextBlock.Block(label, text, note, labelTone, noteTone, step, number, quoted, wide, style, icon)"));
     // someone else's words never read as the app speaking (design 07, §15.1): "{person} asks" over them, and the quote mark beside them
     assertTrue("a question is text, not a row, under whose words it is, quoted",
       base.contains("return textBlock(id, said(if (asked) \"card.asked\" else \"card.asks\", \"person\" to firstName(asker)), shown, lines, payload = payload, quoted = true)"));
@@ -1595,8 +1611,13 @@ public class CirclesScreensGuardTest {
     assertTrue("the text block is not tappable", block.contains("isClickable = false") && !block.contains("setOnClickListener") && !block.contains("onTouchEvent"));
     assertTrue("at the card's text column", block.contains("const val TEXT_COLUMN = 73f"));
     // a code is drawn as written too: its groups are what he copies
-    assertTrue("a quoted text has its quote mark, and is drawn as written", block.contains("if (b.quoted) drawQuote(c, textTop, rtl)")
+    assertTrue("a quoted text has its quote mark, and is drawn as written", block.contains("if (b.quoted) drawMark(c, R.drawable.baseline_format_quote_close_24, textTop, rtl)")
       && block.contains("R.drawable.baseline_format_quote_close_24") && block.contains("if (b.quoted || style == Style.CODE) it else me.jagajaga.suslik.core.MemorySources.note(it)"));
+    // an icon in a text block is the quote mark's grey mark in the icon column (no tile: it reads as no button), and an
+    // invite's state has one, like the rows under it (review of #78: "Joined on …" left a hole in that column)
+    assertTrue(block.contains("else if (b.icon != 0 && !b.wide) drawMark(c, b.icon, textTop, rtl)") && block.contains("Paints.getPorterDuffPaint(Theme.getColor(ColorId.textLight))"));
+    assertTrue(code(read(DIR.resolve("SusAskersController.kt"))).contains("rows += textBlock(R.id.btn_suslikAskerInvite, null, inviteLine(inv), "));
+    assertTrue(code(read(DIR.resolve("SusAskersController.kt"))).contains(", payload = inv, icon = icon)"));
     String chips = code(read(DIR.resolve("../ui/SusChipsView.kt")));
     assertTrue("only a row's first primary chip is filled", chips.contains("val firstPrimary = chips.indexOfFirst { it.primary }") && chips.contains("val primary = i == firstPrimary"));
     // a chip is a 48 dp target for a finger, and a button of its own for TalkBack

@@ -199,8 +199,10 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     val rows = ArrayList<ListItem>()
     val invites = p?.optJSONArray("invites")
     if (invites != null) for (i in 0 until invites.length()) invites.optJSONObject(i)?.let { inv ->
-      // what became of the invite: text, nothing to tap (its link and QR are the rows that act)
-      rows += textBlock(R.id.btn_suslikAskerInvite, null, inviteLine(inv), inv.optLong("expires_at").takeIf { it > 0 && inv.optString("state") == "not_opened" }?.let { When.day(it / 1000) }, payload = inv)
+      // what became of the invite: text, nothing to tap (its link and QR are the rows that act), its grey icon in the
+      // card's icon column like the rows under it
+      val icon = if (inv.optString("state") == "used") R.drawable.baseline_check_circle_24 else R.drawable.baseline_schedule_24
+      rows += textBlock(R.id.btn_suslikAskerInvite, null, inviteLine(inv), inv.optLong("expires_at").takeIf { it > 0 && inv.optString("state") == "not_opened" }?.let { When.day(it / 1000) }, payload = inv, icon = icon)
     }
     link?.let { l ->
       rows += linkRow(l)
