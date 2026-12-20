@@ -182,6 +182,55 @@ public final class CircleWords {
     return a.equals(b) ? a : said("date.range", "from", a, "to", b);
   }
 
+  /**
+   * Days [from]..[to] (YYYY-MM-DD) in the app's short style, as the Questions tab writes a trip (design 07b): "21–27 Dec",
+   * "28 Dec–3 Jan", one day once ("21 Dec"); the year only where it is not [today]'s ("8–12 Jan 2027"). Its words are
+   * desk-core's date.* (date.day, date.day_year, date.range); null when either is no day.
+   */
+  public String span (String from, String to, String today) {
+    java.time.LocalDate a, b, t;
+    try {
+      a = java.time.LocalDate.parse(from);
+      b = java.time.LocalDate.parse(to);
+      t = java.time.LocalDate.parse(today);
+    } catch (java.time.format.DateTimeParseException | NullPointerException e) {
+      return null;
+    }
+    if (b.isBefore(a)) return null;
+    String end = shortDay(b, b.getYear() != t.getYear());
+    if (end == null) return null;
+    if (a.equals(b)) return me.jagajaga.suslik.core.When.unbreakable(end);
+    String start = a.getYear() == b.getYear() && a.getMonth() == b.getMonth() ? String.valueOf(a.getDayOfMonth())
+      : shortDay(a, a.getYear() != b.getYear() && a.getYear() != t.getYear());
+    String range = start == null ? null : said("date.range", "from", start, "to", end);
+    return range == null ? null : me.jagajaga.suslik.core.When.unbreakable(range);
+  }
+
+  private String shortDay (java.time.LocalDate d, boolean year) {
+    String month = said("date.month." + d.getMonthValue());
+    if (month == null) return null;
+    return year ? said("date.day_year", "day", String.valueOf(d.getDayOfMonth()), "month", month, "year", String.valueOf(d.getYear()))
+      : said("date.day", "day", String.valueOf(d.getDayOfMonth()), "month", month);
+  }
+
+  /** How long ago [thenMs] was at [nowMs] ("just now", "12 min ago", "3 h ago", "2 d ago"): a card's head line (design 07). */
+  public String ago (long thenMs, long nowMs) {
+    long m = Math.max(0, nowMs - thenMs) / 60_000;
+    if (m < 1) return said("ago.now");
+    if (m < 60) return said("ago.min", "n", String.valueOf(m));
+    if (m < 24 * 60) return said("ago.h", "n", String.valueOf(m / 60));
+    return said("ago.d", "n", String.valueOf(m / (24 * 60)));
+  }
+
+  /** The first name of a display name, as the cards say it ("Dana asks", "Tell Dana no"): its first word; the whole name if it has one. */
+  public static String firstName (String name) {
+    if (name == null) return null;
+    String n = name.trim();
+    int i = 0;
+    while (i < n.length() && !Character.isWhitespace(n.charAt(i))) i++;
+    return i == 0 ? name : n.substring(0, i);
+  }
+
   private String day (String iso) {
     java.time.LocalDate d;
     try {

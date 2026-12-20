@@ -76,6 +76,12 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     return Circles.filled(me.jagajaga.suslik.core.circles.Plural.word(answer?.optJSONObject("words"), key, n.toLong()), *fill(args))
   }
 
+  /** A person's first name, as a card speaks of them ("Dana asks", "Tell Dana no"): [personName]'s first word. */
+  protected fun firstName(name: String): String = me.jagajaga.suslik.core.circles.CircleWords.firstName(name)
+
+  /** When something came, as a card's head says it: "12 min ago" (design 07). */
+  protected fun ago(ms: Long): String? = cw.ago(ms, System.currentTimeMillis())
+
   /** A name from the verified log, else the app-local "Unverified". */
   protected fun personName(id: String?): String = id?.let { SusCirclesStore.log(context())?.personName(it) } ?: cw.get("card.unverified_name").orEmpty()
 
@@ -306,8 +312,12 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
 
   /** The days the day signer's statement warns about, in red above the buttons: it is sent alone, with his eyes on it. */
   protected fun warningRow(c: me.jagajaga.suslik.core.circles.AskCard, person: String): ListItem? = c.warnedDays(System.currentTimeMillis())?.let { days ->
-    row(R.id.btn_suslikAsksRisk, R.drawable.baseline_warning_24, Signing.warning(cw, c, person, days), null, SusMemoryRows.RED, negative = true)
+    note(R.id.btn_suslikAsksRisk, Signing.warning(cw, c, person, days), SusTextBlock.Tone.BAD)
   }
+
+  /** A note in a card: the text block's quieter line alone (a reason, a warning in [tone]), nothing to tap. */
+  protected fun note(id: Int, text: String, tone: SusTextBlock.Tone = SusTextBlock.Tone.PLAIN, payload: Any? = null): ListItem =
+    textBlock(id, null, "", text, noteTone = tone, payload = payload)
 
   /**
    * Every asked part [c]'s own text leaves out, or [signed] when he signed less of it, and why: one row for each kind of
@@ -315,7 +325,7 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
    */
   protected fun leftOutRows(c: me.jagajaga.suslik.core.circles.AskCard, signed: SignedAnswers.Answer? = null): List<ListItem> =
     cw.leftOut(c.parts().filter { if (signed == null) it["status"] != "draft" else signed.leftOut.contains(it["n"] as? Long) }, c.readyCode == "hold", personName(c.person())).map { (title, lines) ->
-      row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24, title.orEmpty(), lines, SusMemoryRows.GREY)
+      note(R.id.btn_suslikAsksPart, listOfNotNull(title, lines).joinToString("\n"))
     }
 
   /** A switch row. */
@@ -328,12 +338,84 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
    * and private-use characters stripped and its lines capped, so nobody else's text can pose as the app's; a machine
    * translation sits under it, labelled as such. Text, not a row: nothing about it is tappable.
    */
-  protected fun foreign(id: Int, asker: String, text: String, translation: String?, payload: Any? = null): ListItem {
+  protected fun foreign(id: Int, asker: String, text: String, translation: String?, payload: Any? = null, asked: Boolean = false): ListItem {
     val shown = me.jagajaga.suslik.core.circles.AskText.foreign(text)
     // a translation is never shown unlabelled: without the word it stays out
     val lines = translation?.let { t -> w("label.machineTranslation")?.let { it + ": " + me.jagajaga.suslik.core.circles.AskText.foreign(t) } }
-    // whose words they are ("Dana asks", design 07), and the quote mark beside them: never the app speaking
-    return textBlock(id, said("card.asks", "person" to asker), shown, lines, payload = payload, quoted = true)
+    // whose words they are ("Dana asks", design 07: the first name; "Ana asked" on a card he declined, 07b), and the
+    // quote mark beside them: never the app speaking
+    return textBlock(id, said(if (asked) "card.asked" else "card.asks", "person" to firstName(asker)), shown, lines, payload = payload, quoted = true)
+  }
+
+  // ---------------------------------------------------------------- what the drafter wrote (suslik#245)
+
+  /**
+   * Where a suggestion's facts come from, in desk-core's words (design 07): "Suslik wrote this from your calendar",
+   * "…from your whereabouts", "…from your calendar, as free/busy", two joined by suggestion.from.and
+   * ([AskCard.suggestionFrom]), or "Suslik wrote this" when it tells none.
+   */
+  protected fun suggestionFrom(c: me.jagajaga.suslik.core.circles.AskCard): String? {
+    val from = suggestionSources(c)
+    if (from.isEmpty()) return said("suggestion.from.nothing")
+    val joined = from.reduceRight { a, b -> said("suggestion.from.and", "a" to a, "b" to b) ?: a }
+    return said("suggestion.from", "from" to joined)
+  }
+
+  /** Each data part a suggestion tells ("your calendar", "your whereabouts", "your own words"). */
+  protected fun suggestionSources(c: me.jagajaga.suslik.core.circles.AskCard): List<String> = c.suggestionFrom().mapNotNull { p ->
+    val days = if (p[1] != null) cw.days(p[1], p[2]) else null
+    said("suggestion.from." + p[0], "dates" to days.orEmpty())?.trim()
+  }
+
+  /** What a suggestion did not have: the data parts this circle does not share, a line each. */
+  protected fun suggestionMissing(s: me.jagajaga.suslik.core.circles.AskCard.Suggestion): List<String> = s.missing.mapNotNull { said("suggestion.missing.$it") }
+
+  /** Why there is no suggestion to show (still being written, or the reason it failed); null for a ready one or none. */
+  protected fun suggestionState(s: me.jagajaga.suslik.core.circles.AskCard.Suggestion?): String? = when (s?.state) {
+    "drafting" -> said("suggestion.drafting")
+    "failed" -> said("suggestion.failed." + s.why) ?: said("suggestion.failed.model")
+    else -> null
+  }
+
+  /**
+   * A ready suggestion as text blocks: what Suslik wrote, under where it came from (in the accent), with what the circle
+   * does not share under it; then the same reply in his own language when it is written in the asker's.
+   */
+  protected fun suggestionRows(c: me.jagajaga.suslik.core.circles.AskCard, payload: Any? = null): List<ListItem> {
+    val s = c.suggestion()?.takeIf { it.isReady() } ?: return emptyList()
+    val notes = ArrayList<String>()
+    // written in his language for an asker in another: the asker's could not be checked
+    if (s.lang != (c.askObj()["lang"] as? String) && s.preview == null) said("suggestion.otherLang")?.let { notes += it }
+    notes += suggestionMissing(s)
+    val rows = arrayListOf(textBlock(R.id.btn_suslikAsksBody, suggestionFrom(c), s.text, notes.joinToString("\n").ifEmpty { null },
+      labelTone = SusTextBlock.Tone.GOOD, payload = payload))
+    s.preview?.takeIf { it.isNotBlank() && it != s.text }?.let { rows += textBlock(R.id.btn_suslikAsksBody, said("suggestion.preview"), it, payload = payload) }
+    return rows
+  }
+
+  // ---------------------------------------------------------------- trips Suslik found (suslik#247)
+
+  /** A trip the settings answer lists that Suslik found itself (`tf_`, no content of his): only ever said not right. */
+  protected fun isFoundTrip(t: JSONObject): Boolean = Circles.foundTrip(t.optString("id")) && t.isNull("sha")
+
+  /** Where and when a found trip is, as he reads it ("Varmond", "21–27 Dec": the app's short days); null when it does not say. */
+  protected fun foundTripPlace(t: JSONObject): Pair<String, String>? {
+    val place = Signing.foundPlace(cw, t.optString("country"), t.optString("city").takeIf { !t.isNull("city") }) ?: return null
+    val days = cw.span(t.optString("from"), t.optString("to"), SusCirclesStore.today()) ?: return null
+    return place to days
+  }
+
+  /** Where a found trip was found, only as its row's `sources` say ([Circles.foundTripSource]); null when it does not say. */
+  protected fun foundTripSource(t: JSONObject): String? =
+    Circles.foundTripSource(t.optJSONArray("sources")?.let { a -> (0 until a.length()).map { a.optString(it) } })
+
+  /** "Not right?": his word on a found trip's days, so no circle is told of it ([Save.notRight]); the sheet names the city the card did. */
+  protected fun notRight(t: JSONObject) {
+    val log = SusCirclesStore.log(context()) ?: return
+    val s = try { Save.notRight(log, t.optString("id"), t.optString("from"), t.optString("to"), t.optString("country")) } catch (e: RuntimeException) {
+      return SusCirclesStore.sayRefused(context(), e)
+    }
+    save(said("found.notRight").orEmpty(), s, beside = Signing.Beside().foundTrip(t.optString("id"), t.optString("city").takeIf { !t.isNull("city") }))
   }
 
   /**
@@ -344,14 +426,15 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
    */
   protected fun textBlock(id: Int, label: String?, text: String, note: String? = null, labelTone: SusTextBlock.Tone = SusTextBlock.Tone.PLAIN,
                           noteTone: SusTextBlock.Tone = SusTextBlock.Tone.PLAIN, step: SusTextBlock.Step? = null, number: Int = 0, payload: Any? = null,
-                          quoted: Boolean = false): ListItem =
-    ListItem(ROW_TEXT, id).setData(Text(SusTextBlock.Block(label, text, note, labelTone, noteTone, step, number, quoted), payload))
+                          quoted: Boolean = false, wide: Boolean = false): ListItem =
+    ListItem(ROW_TEXT, id).setData(Text(SusTextBlock.Block(label, text, note, labelTone, noteTone, step, number, quoted, wide), payload))
 
   protected class Text(val block: SusTextBlock.Block, val payload: Any?)
 
   // ---------------------------------------------------------------- the chips under a card
 
-  protected class Chips(val chips: List<Pair<SusChipsView.Chip, () -> Unit>>)
+  /** [wide]: the chips of a card with no icon column, whose links start at its inset as its text does ([SusTextBlock.Block.wide]). */
+  protected class Chips(val chips: List<Pair<SusChipsView.Chip, () -> Unit>>, val wide: Boolean = false)
 
   protected fun chipsRow(id: Int, chips: Chips): ListItem = ListItem(ROW_CHIPS, id).setData(chips)
 
@@ -415,6 +498,7 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     val v = view as? SusChipsView ?: return
     val c = item.data as? Chips ?: return
     v.chips = c.chips.map { it.first }
+    v.linkColumn = if (c.wide) SusTextBlock.CARD_INSET else SusTextBlock.TEXT_COLUMN
     v.marked = emptySet()
     v.onChip = { i -> c.chips.getOrNull(i)?.second?.invoke() }
   }
@@ -480,6 +564,74 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     }
     SusCirclesStore.signed(this, tdlib, title, answer?.optString("title").orEmpty(), a, method, path, about, read, needsServer,
       { e -> if (!isDestroyed) { stopped(); refusedWrite(e) } }, { if (!isDestroyed) stopped() }, remake) { json -> if (!isDestroyed) done(json) }
+  }
+
+  // ---------------------------------------------------------------- his own words, checked before they leave
+
+  /**
+   * His own words leave only once draft-check has read them (PROTOCOL.md §10, `kind: "owner"`): [text] (canonical) is
+   * signed as a text leaf (op draft.check) and posted to the ask's check (needs the server), the check is polled, [before]
+   * may look at the card once more (false: it changed, nothing is sent), and [checked] gets the verified verdict.
+   * [live] false: a newer check took its place. [idle]: nothing more happens, the page may say so. [read]: where the
+   * page shows the text he signs (the calling page says).
+   */
+  protected fun checkOwn(
+    card: me.jagajaga.suslik.core.circles.AskCard, text: String, lang: String, read: SusCirclesStore.Read, live: () -> Boolean, idle: () -> Unit,
+    before: ((Boolean) -> Unit) -> Unit = { it(true) }, checked: (Map<String, Any?>) -> Unit,
+  ) {
+    val sha = me.jagajaga.suslik.core.circles.AskCard.bodySha(text)
+    signed(w("send") ?: "", "POST", Circles.ASKS + "/" + card.ask() + "/check", card.ask(), needsServer = true, read = read, stopped = idle, done = { json ->
+      val o = json?.let { runCatching { JSONObject(it) }.getOrNull() }
+      if (!live()) return@signed
+      // the server's canonical form must be the text this device signed
+      if (o == null || o.optString("body") != text || o.optString("body_sha256") != sha) {
+        UI.showToast(cw.get("card.failed").orEmpty(), Toast.LENGTH_LONG)
+        idle()
+      } else pollCheck(card.ask(), sha, live, idle, before, checked)
+    }) { it.text("draft.check", Circles.textLeaf(sha), mapOf("text" to text, "lang" to lang)) }
+  }
+
+  private fun pollCheck(ask: String, sha: String, live: () -> Boolean, idle: () -> Unit, before: ((Boolean) -> Unit) -> Unit, checked: (Map<String, Any?>) -> Unit) {
+    SusCirclesStore.send(tdlib, "GET", Circles.ASKS + "/" + ask + "/check", null, null) { json, _ ->
+      if (isDestroyed || !live()) return@send
+      val o = json?.let { runCatching { JSONObject(it) }.getOrNull() }
+      when (o?.optString("state")) {
+        "done" -> before { same ->
+          if (!same || !live()) return@before
+          val v = o.optJSONObject("verdict")
+          val obj = me.jagajaga.suslik.core.circles.AskCard.verdict(SusCirclesStore.log(context()),
+            v?.let { runCatching { me.jagajaga.suslik.core.circles.Dcbor.map(me.jagajaga.suslik.core.circles.Dcbor.fromJsonValue(it), "verdict") }.getOrNull() }, sha)
+          if (obj == null) {
+            UI.showToast(cw.get("card.failed").orEmpty(), Toast.LENGTH_LONG)
+            idle()
+          } else checked(obj)
+        }
+        "failed" -> { idle(); UI.showToast(w("checkFailed") ?: cw.get("card.failed").orEmpty(), Toast.LENGTH_LONG) }
+        else -> UI.post({ if (!isDestroyed) pollCheck(ask, sha, live, idle, before, checked) }, 3000)
+      }
+    }
+  }
+
+  /**
+   * After a verified verdict over [text]: proceed signs [send] (its decision alone, where he reads it as [read]); held
+   * opens its own screen, whose button alone confirms it ([SusAskHeldController]); anything else says the check failed.
+   */
+  protected fun afterCheck(
+    card: me.jagajaga.suslik.core.circles.AskCard, text: String, verdict: Map<String, Any?>, send: me.jagajaga.suslik.core.circles.AskCard.Send,
+    read: SusCirclesStore.Read, idle: () -> Unit, sent: () -> Unit,
+  ) {
+    when (verdict["class"]) {
+      "proceed" -> signed(w("send") ?: "", "POST", Circles.DECISIONS, card.ask(), read = read, stopped = idle, done = {
+        SusCirclesStore.keepSigned(context(), listOf(card), listOf(send))
+        sent()
+      }) { it.decision(card, send) }
+      "held" -> {
+        idle()
+        navigateTo(SusAskHeldController(context(), tdlib, card, answer, text, send,
+          me.jagajaga.suslik.core.circles.AskCard.Held.open(verdict, SusCirclesStore.auditSeeds(context()))))
+      }
+      else -> { idle(); UI.showToast(w("checkFailed") ?: "", Toast.LENGTH_LONG) }
+    }
   }
 
   /** The usual [signed]: one change (or several leaves of one kind) under [op], posted to [path]. */

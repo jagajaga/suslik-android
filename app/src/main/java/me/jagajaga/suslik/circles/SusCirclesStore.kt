@@ -90,7 +90,6 @@ object SusCirclesStore {
   /** What the invite link's name starts with: the signed owner.name, else the settings answer's. */
   fun inviteName(c: Context): String = me.jagajaga.suslik.core.circles.InviteName.prefill(log(c), ownerName(c))
 
-  /** The pinned genesis fingerprint, or null before this device enrolled (or learnt it from a device that had). */
   /**
    * Whether this phone has joined circles (its genesis pinned): the one condition for the side menu's Circles badge and
    * for Circles opening the hub rather than the page that sets circles up ([SusCirclesHubController.page]). A phone that
@@ -98,6 +97,7 @@ object SusCirclesStore {
    */
   fun joined(c: Context): Boolean = pinned(c) != null
 
+  /** The pinned genesis fingerprint, or null before this device enrolled (or learnt it from a device that had). */
   fun pinned(c: Context): String? = if (SusDemo.isActive) me.jagajaga.suslik.core.circles.DemoCircles.fingerprint() else prefs(c).getString("pinned", null)
 
   fun pin(c: Context, fingerprint: String) {

@@ -104,6 +104,13 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     val trips = s.optJSONArray("trips")
     if (trips != null) for (i in 0 until trips.length()) {
       val t = trips.optJSONObject(i) ?: continue
+      // a trip Suslik found (suslik#247): where and when, its line, and only "Not right?" behind it
+      if (isFoundTrip(t)) {
+        foundTripPlace(t)?.let { (place, days) ->
+          said("found.trip", "place" to place, "dates" to days)?.let { tripRows += row(R.id.btn_suslikCirclesTrip, R.drawable.baseline_flight_24, it, line(t, "line"), SusMemoryRows.AMBER, t) }
+        }
+        continue
+      }
       val candidate = t.optString("state") == "candidate"
       // the dates as days ("21 Jan – 27 Jan"), the place and the server's line ("Confirmed trip") under them; the line
       // alone when the content is not here
@@ -224,6 +231,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
 
   /** A trip: confirm a candidate, edit it on its page (dates, country, city), or delete it; each a signed trip.confirm. */
   private fun trip(t: JSONObject) {
+    if (isFoundTrip(t)) return said("found.notRight")?.let { n -> choose(listOf(n)) { notRight(t) } } ?: Unit
     val id = t.optString("id")
     val sha = t.optString("sha")
     val actions = ArrayList<Pair<String, () -> Unit>>()
@@ -264,7 +272,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
   }
 
   private fun candidate(trips: org.json.JSONArray?): JSONObject? =
-    (0 until (trips?.length() ?: 0)).mapNotNull { trips?.optJSONObject(it) }.firstOrNull { it.optString("state") == "candidate" }
+    (0 until (trips?.length() ?: 0)).mapNotNull { trips?.optJSONObject(it) }.firstOrNull { it.optString("state") == "candidate" && !isFoundTrip(it) }
 
   /** The demo's captures (SusDemoLinks), once: the candidate trip's sheet ("trip"), a new trip's page with its first-day
    *  picker ("addTrip"), the candidate's page ("editTrip"), or this page down at his name and zone ("settingsHome"). */

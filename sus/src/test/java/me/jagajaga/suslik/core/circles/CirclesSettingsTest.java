@@ -199,9 +199,30 @@ public class CirclesSettingsTest {
     assertEquals("", Circles.tripLine("not json"));
   }
 
+  /** His own trip in [state]: one Suslik found (tf_, suslik#247) is not his. */
   static JSONObject trip (JSONArray trips, String state) {
-    for (int i = 0; i < trips.length(); i++) if (state.equals(trips.getJSONObject(i).getString("state"))) return trips.getJSONObject(i);
+    for (int i = 0; i < trips.length(); i++) {
+      JSONObject t = trips.getJSONObject(i);
+      if (state.equals(t.getString("state")) && !Circles.foundTrip(t.getString("id"))) return t;
+    }
     return null;
+  }
+
+  static JSONObject found (JSONArray trips) {
+    for (int i = 0; i < trips.length(); i++) if (Circles.foundTrip(trips.getJSONObject(i).getString("id"))) return trips.getJSONObject(i);
+    return null;
+  }
+
+  /** A trip Suslik found is listed with its days and country and no content; "Not right?" signs his word on it, and it is gone. */
+  @Test public void aFoundTripIsSaidNotRight () throws Exception {
+    JSONObject t = found(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips"));
+    assertNotNull(t);
+    assertTrue(t.isNull("sha"));
+    assertEquals("PT", t.getString("country"));
+    assertEquals("Found in your calendar and notes", t.getString("line"));
+    assertTrue(post(Circles.CHANGES, "trip.confirm", Collections.singletonList(Circles.notRight(log, t.getString("id"), t.getString("from"), t.getString("to"), t.getString("country"))), null) instanceof String);
+    assertNull(found(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips")));
+    assertNull("not his trip either", trip(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips"), "confirmed"));
   }
 
   @Test public void confirmEditAndDeleteATrip () throws Exception {
@@ -224,7 +245,9 @@ public class CirclesSettingsTest {
     assertEquals("Confirmed trip", trip(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips"), "confirmed").getString("line"));
     assertEquals(1L, log.state().version("release", "trip:" + id) - 1);
     assertTrue(post(Circles.CHANGES, "trip.confirm", Collections.singletonList(Circles.tripConfirm(log, id, row.getKey(), true)), null) instanceof String);
-    assertEquals(0, AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips").length());
+    JSONArray left = AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips");
+    assertEquals("only the one Suslik found", 1, left.length());
+    assertNotNull(found(left));
   }
 
   @Test public void reinviteEveryoneWhoHadAnInvite () throws Exception {

@@ -42,17 +42,23 @@ class SusTextBlock(context: Context) : View(context) {
   /**
    * [label] over [text], then [note] (each but the text may be null). [step] with its [number]: a numbered step.
    * [first] / [last]: the block opens or closes its card (its outer gap is the card's 16 dp, not half of two blocks' gap).
+   * [wide]: in a card with no icon column at all (design 07b: what Suslik worked out), the text from the card's own
+   * inset ([CARD_INSET]), not beside an empty column.
    */
   data class Block(
     val label: String?, val text: String, val note: String? = null,
     val labelTone: Tone = Tone.PLAIN, val noteTone: Tone = Tone.PLAIN,
     val step: Step? = null, val number: Int = 0, val quoted: Boolean = false,
+    val wide: Boolean = false,
   )
+
+  /** Where this block's text starts: the card's text column, or its own inset when [Block.wide]. */
+  private fun column(): Float = if (block?.wide == true) CARD_INSET else TEXT_COLUMN
 
   var block: Block? = null
     set(value) {
       field = value
-      contentDescription = value?.let { listOfNotNull(it.label, it.text, it.note).joinToString(". ") }
+      contentDescription = value?.let { listOfNotNull(it.label, it.text, it.note).filter { s -> s.isNotEmpty() }.joinToString(". ") }
       laidFor = -1
       requestLayout()
       invalidate()
@@ -104,7 +110,7 @@ class SusTextBlock(context: Context) : View(context) {
     if (laidFor == width) return
     laidFor = width
     val b = block
-    val w = (width - Screen.dp(TEXT_COLUMN) - Screen.dp(RIGHT)).coerceAtLeast(Screen.dp(48f))
+    val w = (width - Screen.dp(column()) - Screen.dp(RIGHT)).coerceAtLeast(Screen.dp(48f))
     labelLayout = layout(b?.label, labelPaint, w, LABEL_LINE)
     // its last word never alone on the last line, its dates whole (the Memory rows' rule)
     // someone else's words stay as they wrote them
@@ -121,7 +127,8 @@ class SusTextBlock(context: Context) : View(context) {
     var h = top() + bottom()
     labelLayout?.let { h += it.height + Screen.dp(LABEL_GAP) }
     textLayout?.let { h += it.height }
-    noteLayout?.let { h += Screen.dp(NOTE_GAP) + it.height }
+    // a note alone (a reason, a warning) has no gap above it: the block's own top is its room
+    noteLayout?.let { h += (if (labelLayout != null || textLayout != null) Screen.dp(NOTE_GAP) else 0) + it.height }
     if (block?.step != null) h = h.coerceAtLeast(top() + Screen.dp(RING) + bottom())
     setMeasuredDimension(width, if (block == null) 0 else h)
   }
@@ -141,7 +148,7 @@ class SusTextBlock(context: Context) : View(context) {
       l ?: return
       paint.color = color
       c.save()
-      c.translate(if (rtl) (width - Screen.dp(TEXT_COLUMN) - l.width).toFloat() else Screen.dp(TEXT_COLUMN).toFloat(), y)
+      c.translate(if (rtl) (width - Screen.dp(column()) - l.width).toFloat() else Screen.dp(column()).toFloat(), y)
       l.draw(c)
       c.restore()
       y += l.height
@@ -150,7 +157,7 @@ class SusTextBlock(context: Context) : View(context) {
     if (labelLayout != null) y += Screen.dp(LABEL_GAP)
     val textTop = y
     draw(textLayout, textPaint, Theme.getColor(ColorId.text))
-    if (noteLayout != null) y += Screen.dp(NOTE_GAP)
+    if (noteLayout != null && (labelLayout != null || textLayout != null)) y += Screen.dp(NOTE_GAP)
     draw(noteLayout, notePaint, color(b.noteTone))
     b.step?.let { drawStep(c, it, b.number, textTop, rtl) }
     if (b.quoted) drawQuote(c, textTop, rtl)
@@ -217,6 +224,8 @@ class SusTextBlock(context: Context) : View(context) {
   companion object {
     /** Where text starts in a card: a tile row's title column (Telegram X's 73 dp with an icon). */
     const val TEXT_COLUMN = 73f
+    /** A card's own inset, where its chips start: the text of a card with no icon column ([Block.wide]). */
+    const val CARD_INSET = 16f
     /** The quote mark's size and centre (dp): where a tile row's icon stands. */
     private const val QUOTE = 20f
     private const val QUOTE_CENTRE = 30f

@@ -24,6 +24,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -161,6 +162,37 @@ public class AsksFlowTest {
     Object again = post("POST", Circles.DECISIONS, Circles.body(sign(Circles.decideOp(leaves), leaves, 100), null));
     assertTrue(again instanceof SusException);
     assertEquals(409, ((SusException) again).code);
+  }
+
+  // Decline is quiet (suslik#250): the card stays a while, declined, waiting for nothing; it takes only "Tell them no"
+  @Test public void aDeclineIsQuietAndTakesOnlyTellThemNo () throws Exception {
+    String ask = "ak_DANAAVAIL00000001";
+    int before = AsksCount.of(cards(), Collections.emptyList(), a -> false).waiting;
+    int grouped = DigestGroups.count(cards(), a -> false).values().stream().mapToInt(Integer::intValue).sum();
+    assertTrue(String.valueOf(post("POST", Circles.DISMISS, new JSONObject().put("asks", new JSONArray().put(ask)).toString())).contains(ask));
+    List<AskCard> cs = cards();
+    AskCard c = card(cs, ask);
+    assertTrue(c.ok());
+    long now = System.currentTimeMillis();
+    Map<String, Object> d = c.declined(now);
+    assertNotNull("declined just now", d);
+    for (String k : new String[] {"title", "line", "tell_no"}) assertFalse(k, String.valueOf(d.get(k)).isEmpty());
+    assertTrue(c.wasDeclined());
+    assertEquals("waits for nothing more from him", before - 1, AsksCount.of(cs, Collections.emptyList(), a -> false).waiting);
+    assertEquals("in no digest group", grouped - 1, DigestGroups.count(cs, a -> false).values().stream().mapToInt(Integer::intValue).sum());
+    // its time over: no "Tell them no" any more
+    assertNull(c.declined(((Number) d.get("until")).longValue()));
+    // the draft is not taken now
+    List<Map<String, Object>> send = c.leaves(new AskCard.Send(), log.heads().get("approvers"), now);
+    JSONObject r = new JSONObject((String) post("POST", Circles.DECISIONS, Circles.body(sign(Circles.decideOp(send), send, 200), null)));
+    assertEquals("declined", r.getJSONArray("results").getJSONObject(0).getString("code"));
+    // Tell them no: the card's polite no, one signed decision; then the card goes
+    AskCard.Send no = c.refusal();
+    assertNotNull(no);
+    List<Map<String, Object>> leaves = c.leaves(no, log.heads().get("approvers"), now);
+    r = new JSONObject((String) post("POST", Circles.DECISIONS, Circles.body(sign(Circles.decideOp(leaves), leaves, 201), null)));
+    assertEquals("queued", r.getJSONArray("results").getJSONObject(0).getString("state"));
+    for (AskCard o : cards()) assertNotEquals(ask, o.ask());
   }
 
   @Test public void rememberRidesOnOneCardAndAppendsAWidening () throws Exception {

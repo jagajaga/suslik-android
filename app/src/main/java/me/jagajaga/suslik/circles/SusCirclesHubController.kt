@@ -54,6 +54,9 @@ class SusCirclesHubController(context: Context, tdlib: Tdlib, private val start:
     return c.getValue() to c
   }
 
+  /** The Questions tab's page (the cards themselves, design 07): the demo's captures scroll it. */
+  fun questionsPage(): SusAsksController = made.getOrPut(Tab.QUESTIONS) { SusAsksController(context(), tdlib) } as SusAsksController
+
   /** The Questions tab's count: the side menu's, one number kept by the store ([SusCirclesStore.asksWaiting]). */
   private val waiting: Counter = Counter.Builder()
     .textSize(12f)
@@ -127,7 +130,8 @@ class SusCirclesHubController(context: Context, tdlib: Tdlib, private val start:
       val activity = c.context() as? BaseActivity ?: return
       if (c.isSuslikTopLevel) return me.jagajaga.suslik.ui.SusDrawer.openSection(activity, hub)
       val nav = activity.navigation()
-      nav.navigateTo(hub)
+      // navigation busy: the hub was never shown, so it lets go of what it listens to; the next focus tries again
+      if (!nav.navigateTo(hub)) return hub.destroy()
       hub.postOnAnimationExecute { nav.stack.indexOf(c).takeIf { it >= 0 }?.let { nav.stack.destroy(it) } }
     }
   }

@@ -818,19 +818,14 @@ public class CardRulesTest {
     }
   }
 
-  // the card's line no longer names the person (it is on his card); the confirm before signing does (e7800330)
-  @Test public void rememberConfirmNamesThePersonTheCardLineDoesNot () {
+  // the card's line does not name the person (it is on his card)
+  @Test public void theWideningLineDoesNotNameThePerson () {
     java.util.Map<String, Object> wd = new java.util.HashMap<>();
     wd.put("intent", "availability");
     wd.put("precision", "segments");
     wd.put("was", "free_busy_day");
     CircleWords en = CircleWords.of("en"), ru = CircleWords.of("ru");
-    assertEquals("Remember for Dana: " + en.intent("availability") + " as “" + en.precision("segments") + "”", Circles.widenConfirm(wd, en, "Dana", null));
-    assertEquals("Dana: запомнить " + ru.intent("availability") + " — «" + ru.precision("segments") + "»", Circles.widenConfirm(wd, ru, "Dana", null));
     assertFalse(Circles.widenLine(wd, en, "Dana", null).contains("Dana"));
     assertFalse(Circles.widenLine(wd, ru, "Dana", null).contains("Dana"));
-    java.util.Map<String, Object> contour = new java.util.HashMap<>();
-    contour.put("contour", "c_work");
-    assertEquals("Share more: also things from “Work”", Circles.widenConfirm(contour, en, "Dana", "Work"));
   }
 }

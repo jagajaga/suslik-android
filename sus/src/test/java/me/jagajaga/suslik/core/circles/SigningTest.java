@@ -244,6 +244,38 @@ public class SigningTest {
     assertEquals("deleting it needs no text", 1, s.change(Circles.tripConfirm(log, "tr_1", blank.getKey(), true)).lines.size());
   }
 
+  /** "Not right?" under a trip Suslik found (suslik#247): its days and country, deleted, and nothing else is signed. */
+  @Test public void aFoundTripIsOnlySaidNotRight () {
+    String tf = "tf_1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f";
+    Signing s = TestLog.signing(log);
+    Map<String, Object> leaf = Circles.notRight(log, tf, "2027-03-04", "2027-03-09", "PT");
+    assertEquals(DemoCircles.m("trip", tf, "sha", null, "contours", Collections.emptyList(), "deleted", true, "from", "2027-03-04", "to", "2027-03-09", "country", "PT"), leaf.get("body"));
+    assertEquals(Collections.singletonList("Portugal, 4 Mar 2027 – 9 Mar 2027: Not right: no one is told about this trip"),
+      texts(s.change(leaf)).stream().map(t -> t.replace('\u00a0', ' ')).collect(java.util.stream.Collectors.toList()));
+    // the card named its city: the sheet names it too, before the country that is signed (review of #65)
+    assertEquals(Collections.singletonList("Varmond, Portugal, 4 Mar 2027 – 9 Mar 2027: Not right: no one is told about this trip"),
+      texts(s.change("trip.confirm", Collections.singletonList(leaf), null, new Signing.Beside().foundTrip(tf, "Varmond"))).stream()
+        .map(t -> t.replace('\u00a0', ' ')).collect(java.util.stream.Collectors.toList()));
+    for (String[] bad : new String[][] {{"tr_1", "2027-03-04", "2027-03-09", "PT"}, {tf, "2027-03-09", "2027-03-04", "PT"}, {tf, "4 Mar", "2027-03-09", "PT"}, {tf, "2027-03-04", "2027-03-09", "Portugal"}}) {
+      try {
+        Circles.notRight(log, bad[0], bad[1], bad[2], bad[3]);
+        fail(Arrays.toString(bad));
+      } catch (ProtoException expected) {
+        // not a found trip, or not its days and country
+      }
+    }
+    Map<String, Object> body = DemoCircles.m("trip", tf, "sha", null, "contours", Collections.emptyList(), "deleted", true, "from", "2027-03-04", "to", "2027-03-09", "country", "PT");
+    Object[][] wrong = {{"deleted", false}, {"contours", Collections.singletonList("ct_x")}, {"sha", "ab".repeat(32)}};
+    for (Object[] w : wrong) {
+      Map<String, Object> b = new java.util.LinkedHashMap<>(body);
+      b.put((String) w[0], w[1]);
+      refused(Signing.WRONG_CHANGE, "a found trip " + w[0], () -> s.change(Circles.change(log, "release", "trip.confirm", "trip:" + tf, b)));
+    }
+    Map<String, Object> mine = new java.util.LinkedHashMap<>(body);
+    mine.put("trip", "tr_1");
+    refused(Signing.WRONG_CHANGE, "one of his own trips", () -> s.change(Circles.change(log, "release", "trip.confirm", "trip:tr_1", mine)));
+  }
+
   @Test public void aCalendarIsClassedOnlyUnderAVerifiedQuestionsName () {
     Map<String, Object> leaf = Circles.change(log, "changes", "calendar.classify", "calendar:" + DemoCircles.ROWING, DemoCircles.m("calendar", DemoCircles.ROWING, "class", "not_mine"));
     refused(Signing.UNSIGNED_NAME, "a calendar only the server named", () -> TestLog.signing(log).change(leaf));
@@ -296,25 +328,29 @@ public class SigningTest {
     } catch (ProtoException expected) { /* refused */ }
   }
 
-  @Test public void aRememberSaysWhatItGrants () throws Exception {
+  @Test public void aWideningIsForThisAnswerAlone () throws Exception {
     AskCard c = card("ak_DANAPLANS0000003");
     AskCard.Send s = new AskCard.Send();
     s.kind = "owner";
     s.ownerText = "Busy on Saturday.";
     s.check = "c0";
+    // nothing is remembered for them any more (suslik#250): a widening not for this answer alone is never signed
     s.widenLeaf = c.widenLeaf(log, false);
-    List<String> lines = texts(TestLog.signing(log).decision(c, s));
+    try {
+      TestLog.signing(log).decision(c, s);
+      fail("a Remember was signed");
+    } catch (Signing.Refused expected) {
+      assertEquals(Signing.NO_LINE, expected.code);
+    }
     CircleWords cw = CircleWords.of("en");
-    Map<String, Object> b = Dcbor.map(s.widenLeaf.get("body"), "body");
-    assertTrue(lines.toString(), lines.contains(cw.get("widen.confirm", "person", "Dana Kirsch", "intent", cw.intent((String) b.get("intent")), "precision", cw.precision((String) b.get("precision")))));
     // at this detail once: it says it is for this answer only, never that it is remembered
     s.widenLeaf = c.widenLeaf(log, true);
-    lines = texts(TestLog.signing(log).decision(c, s));
-    b = Dcbor.map(s.widenLeaf.get("body"), "body");
+    List<String> lines = texts(TestLog.signing(log).decision(c, s));
+    Map<String, Object> b = Dcbor.map(s.widenLeaf.get("body"), "body");
     assertEquals(true, b.get("once"));
     assertEquals(cw.get("widen.once", "intent", cw.intent((String) b.get("intent")), "precision", cw.precision((String) b.get("precision"))), lines.get(lines.size() - 1));
     // a contour: under its signed name or not at all
-    Map<String, Object> from = DemoCircles.m("person", DemoCircles.DANA, "intent", null, "contour", TRAVEL, "precision", null, "from_ask", c.ask(), "once", false, "void", false);
+    Map<String, Object> from = DemoCircles.m("person", DemoCircles.DANA, "intent", null, "contour", TRAVEL, "precision", null, "from_ask", c.ask(), "once", true, "void", false);
     s.widenLeaf = Proto.changeLeaf("release", "policy.widen", "widen:" + DemoCircles.DANA + ":" + TRAVEL, 0, from);
     lines = texts(TestLog.signing(log).decision(c, s));
     assertTrue(lines.toString(), lines.get(lines.size() - 1).contains("Travel") && lines.get(lines.size() - 1).contains("Dana Kirsch"));

@@ -332,6 +332,17 @@ public final class Signing {
       return this;
     }
 
+    /**
+     * The city a found trip's card named ("You're in Varmond"), for "Not right?": the change signs its country, so the
+     * sheet names both, as the card did and as signed.
+     */
+    public Beside foundTrip (String trip, String city) {
+      if (trip != null && city != null && !city.isEmpty()) foundCities.put(trip, city);
+      return this;
+    }
+
+    private final Map<String, String> foundCities = new HashMap<>();
+
     /** An ask's question, for Undo. */
     public Beside ask (String ask, String question) {
       asks.put(ask, question);
@@ -489,6 +500,18 @@ public final class Signing {
       case "settings.set":
         return setting(b);
       case "trip.confirm": {
+        if (b.containsKey("from") || b.get("sha") == null) {
+          // "Not right?" under a trip Suslik found: only ever deleted, with its days and country and nothing else
+          exact(b, "trip", "sha", "contours", "deleted", "from", "to", "country");
+          if (b.get("sha") != null || !Boolean.TRUE.equals(b.get("deleted")) || !Dcbor.list(b.get("contours"), "contours").isEmpty()
+            || !Circles.foundTrip(String.valueOf(b.get("trip")))) throw new Refused(WRONG_CHANGE, "a found trip is only ever said not right");
+          String place = foundPlace(cw, b.get("country") instanceof String ? (String) b.get("country") : null, null);
+          String days = b.get("from") instanceof String && b.get("to") instanceof String ? days((String) b.get("from"), (String) b.get("to")) : null;
+          if (place == null || days == null) throw new Refused(NO_LINE, "a found trip whose days and country are not here");
+          // the card named its city: so does the sheet, before the country that is signed
+          String city = beside == null ? null : AskText.line(String.valueOf(beside.foundCities.getOrDefault(String.valueOf(b.get("trip")), "")));
+          return one((city == null || city.isEmpty() ? "" : city + ", ") + place + ", " + days, cw.get("trip.notRight.sign"));
+        }
         exact(b, "trip", "sha", "contours", "deleted");
         boolean deleted = Boolean.TRUE.equals(b.get("deleted"));
         String text = textOf(b.get("sha"), rows, used);
@@ -667,6 +690,17 @@ public final class Signing {
     return p == null ? null : p[0] + ", " + p[1];
   }
 
+  /**
+   * Where a trip Suslik found is, as he reads it: the [city] it names, else its [country] (ISO 3166-1 alpha-2) by the
+   * country's name in his language; null when the code names no country.
+   */
+  public static String foundPlace (CircleWords cw, String country, String city) {
+    if (city != null && !AskText.line(city).isEmpty()) return AskText.line(city);
+    if (country == null || !country.matches("[A-Z]{2}")) return null;
+    String name = new java.util.Locale("", country).getDisplayCountry(new java.util.Locale(cw.lang));
+    return name.isEmpty() || name.equals(country) ? null : name;
+  }
+
   /** A trip's days ("21 Jan – 27 Jan 2027") and its place; null when the content is not a trip with both. */
   public static String[] tripParts (String content) {
     try {
@@ -809,9 +843,10 @@ public final class Signing {
     if (send.widenLeaf != null) {
       card.checkWiden(send.widenLeaf);
       Map<String, Object> b = Dcbor.map(send.widenLeaf.get("body"), "body");
-      boolean once = Boolean.TRUE.equals(b.get("once"));
+      // for this answer alone: nothing is remembered for them any more (suslik#250; desk-core refuses it as not_once)
+      if (!Boolean.TRUE.equals(b.get("once"))) throw new Refused(NO_LINE, "a widening remembered for them");
       if (b.get("contour") instanceof String) out.add(new Line(cw.get("widen.contour", "contour", contour(b.get("contour"), true)), who));
-      else out.add(new Line(cw.get(once ? "widen.once" : "widen.confirm", "person", who, "intent", cw.intent((String) b.get("intent")),
+      else out.add(new Line(cw.get("widen.once", "person", who, "intent", cw.intent((String) b.get("intent")),
         "precision", cw.precision((String) b.get("precision"))), null));
     }
     return out;

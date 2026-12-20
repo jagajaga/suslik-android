@@ -57,6 +57,8 @@ public final class AskCard {
   /** The app's ready code (words ready.&lt;code&gt;). */
   public String readyCode = "no_draft";
   public boolean receiptVerified, flagVerified, parseVerified, deviceConfirmed;
+  /** The drafter's reply ({@link #suggestion}), read and verified with the card; null where there is none to show. */
+  private Suggestion suggestion;
 
   private AskCard (Map<String, Object> item, Map<String, Object> card, String cardSha) {
     this.item = item;
@@ -66,6 +68,29 @@ public final class AskCard {
 
   public boolean ok () {
     return failure == Failure.NONE;
+  }
+
+  /**
+   * Not checked yet: refused only because this phone's log has not verified, while nothing says it will not
+   * ([logFailed] false: it is still loading, or the network is away). Such a card is "checking", never "failed": only a
+   * refusal of the card itself, or a log that did not verify, is a failure.
+   */
+  public boolean waitsForLog (boolean logFailed) {
+    return failure == Failure.NO_LOG && !logFailed;
+  }
+
+  /**
+   * The open list's "declined just now" (suslik#250: {until, person, title, line, tell_no}): he declined it, quietly,
+   * and until [until] the one thing it takes is "Tell {person} no". Null when it has none or its time is over.
+   */
+  public Map<String, Object> declined (long nowMs) {
+    Map<String, Object> d = map(item.get("declined"));
+    return d.get("until") instanceof Number && ((Number) d.get("until")).longValue() > nowMs ? d : null;
+  }
+
+  /** Declined, whether or not "Tell {person} no" is still open: it waits for nothing more from him. */
+  public boolean wasDeclined () {
+    return item.get("declined") instanceof Map;
   }
 
   // ------------------------------------------------------------------------------------------ fields
@@ -128,6 +153,70 @@ public final class AskCard {
     if (!(check.get("verdict") instanceof Map)) return false;
     Map<String, Object> v = map(check.get("verdict"));
     return v.get("obj") instanceof Map && "held".equals(map(v.get("obj")).get("class"));
+  }
+
+  /** Ready codes that hold a whole card, not a part (PROTOCOL.md 8.4): the card says why in a reason row. */
+  public static final Set<String> HELD_WHOLE = Proto.set("suspended", "no_approval");
+
+  /**
+   * Whether the card shows what Suslik wrote (its ready suggestion) as its answer: whenever there is one, also on a card
+   * waiting for its first standard answer (no_approval). The card has one text, Suslik's (the owner's decision on
+   * automatic answers, 2026-12-19: what goes is Suslik's answer, never the template).
+   */
+  public boolean showsSuggestion (long nowMs) {
+    return suggestion != null && suggestion.isReady();
+  }
+
+  /**
+   * What the card's Send signs, or null when it has no Send: the answer the card shows is the answer signed, never
+   * another. A card that shows a ready suggestion ({@link #showsSuggestion}) sends exactly its text as his own words
+   * (kind owner, draft-checked before it is signed: {@link Send#check} is added then), or nothing while it is held, on
+   * hold or its days are not checked; never the template underneath it. Any other card sends the template it shows
+   * ({@link #sendableInOneTap}).
+   */
+  public Send cardSend (long nowMs) {
+    if (showsSuggestion(nowMs)) {
+      if (!ok() || !open() || !daysChecked(nowMs) || "suspended".equals(readyCode) || "hold".equals(readyCode)) return null;
+      Send s = new Send();
+      s.kind = "owner";
+      s.ownerText = suggestion.text;
+      return s;
+    }
+    return sendableInOneTap(nowMs) ? new Send() : null;
+  }
+
+  /** What Edit's field starts with: the answer the card shows (what Suslik wrote, else the template's text), never an empty field while there is one. */
+  public String editStart (long nowMs) {
+    if (showsSuggestion(nowMs)) return suggestion.text;
+    return hasBody() ? bodyText() : "";
+  }
+
+  /**
+   * Whether this card may still go out automatically (phase 3) unless he answers first: open with a template body, not on
+   * hold or waiting for its first standard answer (no_approval), every part a template intent whose automatic answers
+   * its circle switched on ([log]'s autoOn). What goes is Suslik's draft, and only desk-core knows whether and when
+   * ({@link #autoReleaseAt}); "may" is this app's own, wider reckoning, so a card that can not go is never said safe.
+   * A held draft check is not this card's to judge: desk-core blocks a held check itself.
+   */
+  public boolean mayGoAutomatically (CircleLog log) {
+    if (log == null || !ok() || !open() || !hasBody() || HELD_WHOLE.contains(readyCode) || "hold".equals(readyCode)) return false;
+    String circle = log.circleOf(person());
+    if (circle == null || parts().isEmpty()) return false;
+    for (Map<String, Object> p : parts()) {
+      String intent = str(p, "intent");
+      if (intent == null || !DAY_INTENTS.contains(intent) || !log.autoOn(circle, intent)) return false;
+    }
+    return true;
+  }
+
+  /**
+   * When Suslik's draft goes by itself unless he answers first (ms), as desk-core says it (the item's `auto`, API.md:
+   * `goes` true with its `release_at`), or null: nothing goes without him, or desk-core does not say.
+   */
+  public Long autoReleaseAt () {
+    if (!ok() || !open() || !(item.get("auto") instanceof Map)) return null;
+    Map<String, Object> a = map(item.get("auto"));
+    return Boolean.TRUE.equals(a.get("goes")) && a.get("release_at") instanceof Long && (Long) a.get("release_at") > 0 ? (Long) a.get("release_at") : null;
   }
 
   /** The Send chip: an open, verified card whose body answers every part, its days checked, and not held (nor its asker suspended). */
@@ -419,6 +508,7 @@ public final class AskCard {
       }
       parseVerified = true;
     }
+    suggestion = Suggestion.read(card.get("suggestion"), key(st, "desk-llm-proxy"), askSha, asker());
     if (card.get("flag") instanceof Map) {
       Map<String, Object> f = map(card.get("flag"));
       String signer = key(st, "day-signer");
@@ -597,6 +687,135 @@ public final class AskCard {
     to.put("asker", asker());
     to.put("person", person());
     return to;
+  }
+
+  /**
+   * The drafter's written reply for this question (PROTOCOL.md §10 `suggestion`, §9 Draft), or null: none written, or
+   * one this app could not verify. A ready one is shown only when desk-llm-proxy's key signed it for this very ask and
+   * asker, and its text and preview are canonical (§11) and within 1200 characters, as desk-core checks it again; it
+   * leaves only as his own words ({@link Send#kind} owner, its draft check first), never as a draft.
+   */
+  public Suggestion suggestion () {
+    return suggestion;
+  }
+
+  /**
+   * Where a ready suggestion's facts come from, by the card's parts whose rows it tells (its `used`): one entry per
+   * data part, in the order of the parts, each [part (calendar, free_busy, travel, own_parts), from, to] with the days the parts
+   * cover (null for own words, or a part without days). A desk that lists no rows on its parts names the drafted
+   * ones. Empty when it tells none: "Suslik wrote this".
+   */
+  public List<String[]> suggestionFrom () {
+    List<String[]> out = new ArrayList<>();
+    if (suggestion == null || !suggestion.isReady() || suggestion.used.isEmpty()) return out;
+    boolean rowsListed = false;
+    for (Map<String, Object> p : parts()) if (p.get("rows") instanceof List && !((List<?>) p.get("rows")).isEmpty()) rowsListed = true;
+    Map<String, String[]> by = new LinkedHashMap<>();
+    for (Map<String, Object> p : parts()) {
+      boolean tells;
+      if (rowsListed) {
+        tells = false;
+        if (p.get("rows") instanceof List) for (Object r : (List<?>) p.get("rows")) tells |= suggestion.used.contains(r);
+      } else {
+        tells = "draft".equals(p.get("status"));
+      }
+      String intent = str(p, "intent");
+      // a calendar part at a free/busy precision tells only free or busy: said so ("your calendar, as free/busy")
+      String precision = p.get("precision") instanceof String ? (String) p.get("precision") : "";
+      String part = "whereabouts".equals(intent) ? "travel" : DAY_INTENTS.contains(intent) ? (precision.startsWith("free_busy") ? "free_busy" : "calendar")
+        : QUOTE_INTENTS.contains(intent) ? "own_parts" : null;
+      if (!tells || part == null) continue;
+      Map<String, Object> r = map(p.get("range"));
+      String from = r.isEmpty() || "own_parts".equals(part) ? null : str(r, "from"), to = from == null ? null : str(r, "to");
+      String[] was = by.get(part);
+      if (was == null) {
+        by.put(part, new String[] {part, from, to});
+      } else if (from != null) {
+        if (was[1] == null || from.compareTo(was[1]) < 0) was[1] = from;
+        if (was[2] == null || to.compareTo(was[2]) > 0) was[2] = to;
+      }
+    }
+    out.addAll(by.values());
+    return out;
+  }
+
+  /** Whether a new card shows the same reply as this one: an Edit begun from it still stands. */
+  public boolean sameSuggestion (AskCard other) {
+    Suggestion a = suggestion, b = other.suggestion;
+    if (a == null || b == null) return a == b;
+    return a.state.equals(b.state) && a.why.equals(b.why) && String.valueOf(a.text).equals(String.valueOf(b.text)) && String.valueOf(a.preview).equals(String.valueOf(b.preview));
+  }
+
+  /**
+   * A suggestion as the card carries it: [state] drafting, ready or failed; [why] the failure's code (paused, no_ai,
+   * changed, model, unsafe_text; "" otherwise). A ready one has its [kind] (answer, holding, decline), [text] in [lang],
+   * [preview] in the owner's language or null, [used] the row ids it tells and [missing] the data parts (calendar,
+   * travel, own_parts) it needed and this circle does not share.
+   */
+  public static final class Suggestion {
+    public static final int MAX_TEXT = 1200;
+    static final Set<String> STATES = Proto.set("drafting", "ready", "failed");
+    static final Set<String> WHY = Proto.set("paused", "no_ai", "changed", "model", "unsafe_text");
+    static final Set<String> KINDS = Proto.set("answer", "holding", "decline");
+    public static final List<String> MISSING = Collections.unmodifiableList(Arrays.asList("calendar", "travel", "own_parts"));
+
+    public final String state, why, kind, text, preview, lang;
+    public final List<String> used, missing;
+
+    private Suggestion (String state, String why, String kind, String text, String preview, String lang, List<String> used, List<String> missing) {
+      this.state = state;
+      this.why = why;
+      this.kind = kind;
+      this.text = text;
+      this.preview = preview;
+      this.lang = lang;
+      this.used = used;
+      this.missing = missing;
+    }
+
+    public boolean isReady () {
+      return "ready".equals(state);
+    }
+
+    /** What the owner reads in his own language: the preview when the reply is in the asker's, else the text. */
+    public String own () {
+      return preview != null ? preview : text;
+    }
+
+    private static Suggestion failed (String why) {
+      return new Suggestion("failed", why, null, null, null, null, Collections.emptyList(), Collections.emptyList());
+    }
+
+    /**
+     * [o] read against desk-llm-proxy's key [proxy], the card's [askSha] and [asker]: null when it is not there or
+     * does not read as one; a ready draft that does not verify is "failed" with why "model" (the card never shows
+     * text the drafter did not sign for this ask).
+     */
+    static Suggestion read (Object o, String proxy, String askSha, String asker) {
+      if (!(o instanceof Map)) return null;
+      Map<String, Object> s = map(o);
+      String state = str(s, "state");
+      if (!STATES.contains(state)) return null;
+      if ("drafting".equals(state)) return new Suggestion(state, "", null, null, null, null, Collections.emptyList(), Collections.emptyList());
+      if ("failed".equals(state)) return failed(WHY.contains(str(s, "why")) ? str(s, "why") : "model");
+      Map<String, Object> signed = map(s.get("signed"));
+      Map<String, Object> d = map(signed.get("obj"));
+      try {
+        if (proxy == null || !"desk-llm-proxy".equals(signed.get("by")) || !Proto.componentVerify(proxy, "desk-llm-proxy", "draft", d, str(signed, "sig"))
+          || !"draft".equals(d.get("k")) || !askSha.equals(d.get("ask_sha256")) || !asker.equals(d.get("asker"))) return failed("model");
+      } catch (ProtoException e) {
+        return failed("model");
+      }
+      if (d.get("kind") == null) return failed("unsafe_text".equals(d.get("why")) ? "unsafe_text" : "model");
+      String kind = str(d, "kind"), text = str(d, "text"), lang = str(d, "lang");
+      Object preview = d.get("preview");
+      if (!KINDS.contains(kind) || !(d.get("lang") instanceof String) || text.isEmpty() || text.length() > MAX_TEXT || !Canonical.form(text).equals(text)
+        || preview != null && (!(preview instanceof String) || ((String) preview).length() > MAX_TEXT || !Canonical.form((String) preview).equals(preview))) return failed("unsafe_text");
+      List<String> used = new ArrayList<>(), missing = new ArrayList<>();
+      if (d.get("used") instanceof List) for (Object u : (List<?>) d.get("used")) if (u instanceof String) used.add((String) u);
+      if (d.get("missing") instanceof List) for (Object m : (List<?>) d.get("missing")) if (MISSING.contains(m)) missing.add((String) m);
+      return new Suggestion(state, "", kind, text, (String) preview, lang, Collections.unmodifiableList(used), Collections.unmodifiableList(missing));
+    }
   }
 
   /** What a send decides: the template as shown, or an owner-written body with its verdict, or a narrowing of parts. */
