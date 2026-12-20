@@ -130,6 +130,10 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
     }
   }
 
+  override fun bind(item: ListItem, view: org.thunderdog.challegram.component.base.SettingView, isUpdate: Boolean) {
+    if (item.data is Tap) view.contentDescription = item.string
+  }
+
   private class Tap(val fire: () -> Unit)
   override fun onClick(v: View) {
     ((v.tag as? ListItem)?.data as? Tap)?.fire?.invoke()
@@ -147,9 +151,18 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
   private fun JSONObject.time(name: String) = rowTime(context(), optLong(name) * 1000)
   private fun JSONObject.heading() = (str("emoji") + " " + str("title")).trim()
   private fun JSONObject.summary(): String {
-    val minutes = optJSONObject("schedule")?.str("everyMinutes")
+    val minutes = optJSONObject("schedule")?.optInt("everyMinutes")?.takeIf { it > 0 }
+    val frequency = when {
+      minutes == null -> null
+      minutes == 10080 -> "Weekly"
+      minutes == 1440 -> "Daily"
+      minutes == 60 -> "Hourly"
+      minutes % 1440 == 0 -> "Every " + (minutes / 1440) + " days"
+      minutes % 60 == 0 -> "Every " + (minutes / 60) + " hours"
+      else -> "Every $minutes min"
+    }
     val budget = optJSONObject("budget")
-    return listOfNotNull(str("state"), minutes?.let { "Every $it min" },
+    return listOfNotNull(str("state").replaceFirstChar { it.uppercase() }, frequency,
       optJSONObject("counts")?.let { it.str("new") + " new" },
       budget?.let { it.str("spentTotal") + " " + it.str("currency") }).joinToString(" · ")
   }
