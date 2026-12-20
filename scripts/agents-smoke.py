@@ -83,20 +83,37 @@ def check_editor():
     find("Edit task", tap=True)
     find("Find a two-room flat")
     shot("task")
-    shell("input", "text", "Tested")
     shell("input", "keyevent", "ENTER")
-    find("Tested")
+    for i in range(1, 13):
+        shell("input", "text", f"Check%slisting%s{i}%sfor%sa%sbalcony%sand%sa%sgarden.")
+        shell("input", "keyevent", "ENTER")
+    shell("input", "text", "Check%severy%sphoto.")
+    find("Check every photo.")
+    shot("long-task")
+    shell("input", "keyevent", "BACK")  # Keyboard.
+    time.sleep(.8)
+    shell("input", "keyevent", "BACK")  # Dismiss without discarding the draft.
+    find("Edit task", tap=True)
+    find("Check every photo.")
     find("Save", tap=True, exact=True)
     find("Edit task", tap=True)
-    find("Tested")
+    find("Check every photo.")
     shot("saved-task")
     find("Cancel", tap=True, exact=True)
-    find("Delete agent", tap=True)
-    find("The chat stays")
-    shot("confirmation")
-    find("Cancel", tap=True, exact=True)
-    find("Delete agent", tap=True)
-    find("Delete", tap=True, exact=True)
+    for confirm in (False, True):
+        find("Delete agent", tap=True)
+        time.sleep(2)
+        shot("confirmation")
+        # Telegram X draws the sheet in another window. Check its red bin at 320 dpi
+        # before tapping either option, then check the list after the confirmation.
+        pixels = adb("exec-out", "screencap")
+        header = len(pixels) - width * height * 4
+        assert header in (12, 16)
+        offset = header + ((height - 224) * width + 74) * 4
+        red, green, blue = pixels[offset:offset + 3]
+        assert red > max(green, blue) + 35, "Missing Delete confirmation"
+        shell("input", "tap", 170, height - (224 if confirm else 116))
+        time.sleep(1)
     find("Fare watch")
     assert "Flat to rent" not in (OUT / f"{width}-latest.xml").read_text()
     shot("after-delete")

@@ -38,7 +38,7 @@ import org.thunderdog.challegram.ui.ListItem
 // feature: agents
 class SusAgentsController(context: Context, tdlib: Tdlib, private val key: String? = null,
                           private val itemId: String? = null, private val section: String = "",
-                          private val historical: Boolean = false) :
+                          private var historical: Boolean = false) :
   SusList(context, tdlib), SusSection, Menu {
   override val sectionId get() = R.id.btn_suslikAgents
   override fun getId() = R.id.controller_suslikAgents
@@ -163,11 +163,17 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
           fresh == null -> "Could not read the agent response."
           else -> null
         }
+        // The agent can be superseded on another device while this page is open.
+        val currentId = fresh?.optString("currentId")
+        if (key != null && !currentId.isNullOrBlank() && currentId != key) {
+          historical = true
+          taskEditor.complete("This version is now read-only. Copy your draft before opening the current agent.")
+        }
         if (command == "edit" && result is TdApi.Error && result.code == 409) {
           load(retryOf = "edit")
           return@post
         }
-        if (retryOf == "edit") {
+        if (retryOf == "edit" && !historical) {
           val current = fresh?.optJSONObject("agent")
           if (current == null || current.optString("id") != key) {
             problem = problem ?: "Could not reload the current task. Save to retry."
@@ -395,7 +401,8 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
     if (a.str("state") in listOf("draft", "running", "paused")) {
       add(AgentButton("Edit task", R.drawable.baseline_edit_24) {
         if (!writing) taskEditor.show(a.optString("goal")) { goal, original ->
-          load("edit", JSONObject().put("goal", goal).put("expectedGoal", original))
+          if (historical) taskEditor.complete("Only the current version can be edited.")
+          else load("edit", JSONObject().put("goal", goal).put("expectedGoal", original))
         }
       })
     }

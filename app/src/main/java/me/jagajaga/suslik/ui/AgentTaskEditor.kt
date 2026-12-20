@@ -35,7 +35,7 @@ internal class AgentTaskEditor(private val owner: SusAgentsController) {
   }
 
   fun complete(error: String?) {
-    finish?.invoke(error)
+    if (dialog?.isShowing == true) finish?.invoke(error)
   }
 
   fun reloaded(current: String) {
@@ -57,6 +57,7 @@ internal class AgentTaskEditor(private val owner: SusAgentsController) {
       setTextColor(Theme.textAccentColor())
       setHintTextColor(agentSecondaryColor())
       textSize = 16f
+      setLineSpacing(Screen.dp(2f).toFloat(), 1f)
       setText(draft ?: original)
       setSelection(0)
     }
@@ -156,6 +157,15 @@ internal class AgentTaskEditor(private val owner: SusAgentsController) {
       }
     }
     field.requestFocus()
-    field.post { if (alert.isShowing) Keyboard.show(field) }
+    field.post {
+      if (alert.isShowing) {
+        // Focus initially moves the cursor to the end. Show long tasks from the first line.
+        if (draft == null && field.lineCount > field.maxLines) {
+          field.setSelection(0)
+          field.scrollTo(0, 0)
+        }
+        Keyboard.show(field)
+      }
+    }
   }
 }

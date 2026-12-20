@@ -151,6 +151,7 @@ public class AgentActionGuardTest {
     String screen = Files.readString(ui.resolve("SusAgentsController.kt"));
     String editor = Files.readString(ui.resolve("AgentTaskEditor.kt"));
     assertTrue(screen.contains("if (!historical) buttons(management(a)"));
+    assertTrue(screen.contains("currentId != key"));
     assertTrue(screen.contains("listOf(\"draft\", \"running\", \"paused\")"));
     assertTrue(screen.contains("put(\"expectedGoal\", original)"));
     int delete = screen.indexOf("AgentButton(\"Delete agent\"");
