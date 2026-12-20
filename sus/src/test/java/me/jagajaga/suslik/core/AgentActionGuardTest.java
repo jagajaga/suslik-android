@@ -43,6 +43,11 @@ public class AgentActionGuardTest {
     String screen = Files.readString(ui.resolve("SusAgentsController.kt"));
     int bar = screen.indexOf("private fun MutableList<ListItem>.actionBar");
     assertTrue(bar > 0);
+    String handlers = screen.substring(bar);
+    assertTrue(handlers.contains("action.optJSONObject(\"payload\") ?: JSONObject()"));
+    assertTrue(handlers.contains("payload.optBoolean(\"compare\")"));
+    assertTrue(handlers.contains("if (!compared.add(id)) compared.remove(id)"));
+    assertTrue(handlers.contains("openDraft = true"));
     assertTrue(screen.substring(0, bar).contains("actionBar(a, item, fields)"));
     assertFalse(screen.substring(0, bar).contains("load(\"action\""));
     assertFalse(screen.substring(0, bar).contains("objects(\"actions\")"));
