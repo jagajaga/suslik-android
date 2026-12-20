@@ -323,8 +323,8 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   }
 
   /** A note in a card: the text block's quieter line alone (a reason, a warning in [tone]), nothing to tap. */
-  protected fun note(id: Int, text: String, tone: SusTextBlock.Tone = SusTextBlock.Tone.PLAIN, payload: Any? = null): ListItem =
-    textBlock(id, null, "", text, noteTone = tone, payload = payload)
+  protected fun note(id: Int, text: String, tone: SusTextBlock.Tone = SusTextBlock.Tone.PLAIN, payload: Any? = null, wide: Boolean = false): ListItem =
+    textBlock(id, null, "", text, noteTone = tone, payload = payload, wide = wide)
 
   /**
    * Every asked part [c]'s own text leaves out, or [signed] when he signed less of it, and why: one row for each kind of

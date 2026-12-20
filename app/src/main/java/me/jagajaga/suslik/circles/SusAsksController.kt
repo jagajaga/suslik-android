@@ -210,24 +210,25 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   /**
    * Today's automatic answers, one row each so every entry reads on its own: the title with the count, each answer that
    * went (who · what: the answer), then the ones that came back to him under their own count, each with its reason.
+   * A card of text alone, with no icon on any row: its text starts at the card's inset, as the calendar changes' does.
    */
   private fun summaryRows(sum: me.jagajaga.suslik.core.circles.AutoSummary): List<ListItem> {
     val title = w("dailySummary") ?: return emptyList()
     val rows = ArrayList<ListItem>()
-    rows += textBlock(R.id.btn_suslikAsksSummary, null, title, wn("summary.line", sum.sentCount))
+    rows += textBlock(R.id.btn_suslikAsksSummary, null, title, wn("summary.line", sum.sentCount), wide = true)
     for (x in sum.sent) {
       val who = personName(x["person"] as String)
       val body = x["body"] as String
       // who · what over the answer that went, and the same answer in his own language (desk-core's preview) when it differs
       val preview = (x["preview"] as? String)?.takeIf { it.isNotBlank() && it != body }?.let { p -> w("label.inYourLanguage")?.let { "$it: $p" } ?: p }
-      rows += textBlock(R.id.btn_suslikAsksSummaryLine, who + " · " + cw.intents(x["intent"] as String), me.jagajaga.suslik.core.circles.AskText.foreign(body), preview)
+      rows += textBlock(R.id.btn_suslikAsksSummaryLine, who + " · " + cw.intents(x["intent"] as String), me.jagajaga.suslik.core.circles.AskText.foreign(body), preview, wide = true)
     }
     // the ones that came back to him are not automatic answers: their own count and label, or not listed at all
     if (sum.fellBack.isNotEmpty()) wn("summary.fell_back", sum.fellBackCount)?.let { label ->
-      rows += note(R.id.btn_suslikAsksSummaryLine, label)
+      rows += note(R.id.btn_suslikAsksSummaryLine, label, wide = true)
       for (x in sum.fellBack) {
         val who = personName(x["person"] as String)
-        rows += textBlock(R.id.btn_suslikAsksSummaryLine, who, cw.reason(x["reason"] as String, who).orEmpty())
+        rows += textBlock(R.id.btn_suslikAsksSummaryLine, who, cw.reason(x["reason"] as String, who).orEmpty(), wide = true)
       }
     }
     return rows
