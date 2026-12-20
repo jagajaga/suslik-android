@@ -458,6 +458,7 @@ public class SigningTest {
     refused("stale", "the log is not read again yet: nothing newer", () -> Signing.again(w, phone));
     phone.merge(AsksFlowTest.get(Circles.LOGS));
     assertTrue("on there", phone.autoOn(DemoCircles.CLOSE, "availability"));
+    assertTrue("so a circle answers automatically (no Questions intro)", phone.anyAutoOn());
     assertFalse(w.alreadyIn(phone));
     Signing.Approved a = Signing.again(w, phone);
     assertEquals("the same line", "When I'm free: off", a.text());
@@ -467,6 +468,7 @@ public class SigningTest {
     assertNull("and it is taken", send(again));
     phone.merge(AsksFlowTest.get(Circles.LOGS));
     assertFalse(phone.autoOn(DemoCircles.CLOSE, "availability"));
+    assertFalse("switched off again: no circle answers automatically", phone.anyAutoOn());
     assertTrue("the log has it now: nothing to sign", w.alreadyIn(phone));
     assertFalse("the on is not what the log has", on.alreadyIn(phone));
     assertFalse("nor anything without a log", w.alreadyIn(new CircleLog(log.pinned)));

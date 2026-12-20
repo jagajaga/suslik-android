@@ -409,6 +409,15 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     return true
   }
 
+  /** The demo captures (demo-circles-open-seenCard): the digest's first question on the tab ("Calendar changes…") at the top. */
+  fun demoScrollToQuestion(): Boolean {
+    if (!ready) return false
+    val i = adapter.items.indexOfFirst { item -> item.id == R.id.btn_suslikAsksQuestion }
+    if (i < 0) return false
+    (getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.scrollToPositionWithOffset(i, org.thunderdog.challegram.tool.Screen.dp(12f))
+    return true
+  }
+
   /** The demo captures (demo-circles-open-heldMore-in-hold): there is no More now, so the first card held with its person, at the top. */
   fun demoMoreHeld(): Boolean = demoScrollToHeld()
 

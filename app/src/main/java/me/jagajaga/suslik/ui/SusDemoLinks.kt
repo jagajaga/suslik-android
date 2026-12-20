@@ -232,6 +232,15 @@ object SusDemoLinks {
           }
           org.thunderdog.challegram.tool.UI.post({ scroll() }, 1000)
         }
+        // Asks scrolled to the digest's "Calendar changes since you last looked" card, with "Seen all"
+        "seenCard" -> (questionsTab(activity, tdlib) ?: return false).also { c ->
+          var tries = 0
+          fun scroll() {
+            if (c.isDestroyed || gen != circlesGen) return
+            if (!c.demoScrollToQuestion() && ++tries < 20) org.thunderdog.challegram.tool.UI.post({ scroll() }, 300)
+          }
+          org.thunderdog.challegram.tool.UI.post({ scroll() }, 1000)
+        }
         // Dana's dinner question declined just now (suslik#250): quiet, kept a while for "Tell Dana no", at the top
         "declined" -> {
           me.jagajaga.suslik.core.circles.DemoCircles.answer("POST", me.jagajaga.suslik.core.circles.Circles.DISMISS, "{\"asks\":[\"ak_DANAAVAIL00000001\"]}")
