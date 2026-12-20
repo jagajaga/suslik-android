@@ -11,12 +11,13 @@ import me.jagajaga.suslik.core.circles.CircleLog
 import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.OwnerHome
 import me.jagajaga.suslik.memory.SusMemoryRows
+import me.jagajaga.suslik.settings.addHeader
+import me.jagajaga.suslik.ui.SusChipsView
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.navigation.HeaderView
 import org.thunderdog.challegram.navigation.Menu
 import org.thunderdog.challegram.telegram.Tdlib
-import org.thunderdog.challegram.theme.ColorId
 import org.thunderdog.challegram.ui.ListItem
 
 /** A page where he signs his name for askers or his home time zone. */
@@ -35,9 +36,13 @@ abstract class SusOwnerPage(context: Context, tdlib: Tdlib) : SusCirclesBase(con
  * The two things no answer is drafted without: the name a friend sees and his home time zone. The last step of setting
  * circles up, and where the prompts over Asks lead. One Save signs what is asked here in one envelope and is grey until
  * all of it is filled in; nothing is filled in for him, the phone's own time zone is a row to tap.
+ *
+ * [setUp]: the one-tap set-up's step 3 (design 06), where both are filled in for him and each says where it came from:
+ * the name he has in Suslik, or the card he picked in Contacts (the system's picker; the app reads no contacts of its
+ * own), and the phone's own time zone. He can change either; one Finish signs both.
  */
 // feature: circles.settings
-class SusOwnerHomeController(context: Context, tdlib: Tdlib, private val ask: Ask) : SusOwnerPage(context, tdlib) {
+class SusOwnerHomeController(context: Context, tdlib: Tdlib, private val ask: Ask, private val setUp: Boolean = false) : SusOwnerPage(context, tdlib) {
   /** What the page asks for; [BOTH] leaves out what is signed already, and may be put off. */
   enum class Ask { NAME, ZONE, BOTH }
 
@@ -57,6 +62,43 @@ class SusOwnerHomeController(context: Context, tdlib: Tdlib, private val ask: As
 
   private val named: Boolean get() = OwnerHome.name(name.stringValue).isNotEmpty()
 
+  /** Where the name in the field came from, while it is that (the set-up's step 3): his Suslik name, a contact's card, or none. */
+  private enum class From { SUSLIK, CONTACTS }
+  private var from: From? = null
+  private var filledFrom: String? = null
+
+  /** The name as it came, and where from; an edit makes it his own, and the line under it says nothing of where. */
+  private fun prefill(value: String, source: From) {
+    val n = OwnerHome.name(value)
+    if (n.isEmpty()) return
+    from = source
+    filledFrom = n
+    setField(name, n)
+    saveOn = filled()
+    rebuild()
+  }
+
+  /** The line under the name: where it came from while it is that, else how to fill it (always a line: it changes in place). */
+  private fun nameLine(): String? = when {
+    from == From.SUSLIK && name.stringValue == filledFrom -> said("you.fromSuslik")
+    from == From.CONTACTS && name.stringValue == filledFrom -> said("you.fromContacts")
+    else -> said("you.typeIt")
+  }
+
+  private fun nameLineRow(line: String): ListItem = textBlock(R.id.btn_suslikOwnerNameLine, line, "", wide = true)
+
+  // ---------------------------------------------------------------- the set-up's header: step 3 of 3
+
+  private var headerCell: org.thunderdog.challegram.navigation.DoubleHeaderView? = null
+
+  override fun getCustomHeaderCell(): View? = if (!setUp) null else headerCell ?: org.thunderdog.challegram.navigation.DoubleHeaderView(context()).also {
+    it.setThemedTextColor(this)
+    it.initWithMargin(org.thunderdog.challegram.tool.Screen.dp(16f), true)
+    it.setTitle(said("setup.title").orEmpty())
+    it.setSubtitle(said("setup.step", "n" to "3", "total" to "3").orEmpty())
+    headerCell = it
+  }
+
   /** Everything asked here is filled in. */
   private fun filled(): Boolean = when (asked) {
     null -> false
@@ -68,7 +110,8 @@ class SusOwnerHomeController(context: Context, tdlib: Tdlib, private val ask: As
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     if (answer == null) return@buildList
-    val what = asked ?: (if (ask == Ask.BOTH) missing(context()) else ask).also { asked = it } ?: return@buildList
+    val what = asked ?: (if (ask == Ask.BOTH) missing(context()) else ask).also { asked = it; if (setUp) filledIn() } ?: return@buildList
+    if (setUp) return@buildList setUpRows(what)
     if (what != Ask.ZONE) {
       // the field stays the same row, its label follows the words: the phone's copy may be in the language he had before
       name.setString(w("displayName").orEmpty())
@@ -94,10 +137,68 @@ class SusOwnerHomeController(context: Context, tdlib: Tdlib, private val ask: As
     ))
   }
 
-  private fun saveRow(): ListItem? = w("save")?.let { save ->
+  /**
+   * Design 06: "How people see you", the name (from where it came, and Pick from contacts) and the time zone in one card,
+   * what the zone is for, and Finish.
+   */
+  private fun MutableList<ListItem>.setUpRows(what: Ask) {
+    said("you.title")?.let { addHeader(it) }
+    val card = ArrayList<ListItem>()
+    if (what != Ask.ZONE) {
+      name.setString(said("you.name").orEmpty())
+      card += name
+      nameLine()?.let { card += nameLineRow(it) }
+      said("you.pick")?.let { card += chipsRow(R.id.btn_suslikOwnerPick, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_perm_contact_calendar_24, it) to { pickContact() }))) }
+    }
+    if (what != Ask.NAME) said("you.zone")?.let { label ->
+      val z = zone
+      val line = when {
+        z == null -> w("homeTimeZone.unset")
+        z == phone -> said("you.zone.phone", "city" to Zones.city(z, cw.lang), "offset" to Zones.offset(z, cw.lang))
+        else -> Zones.line(z, cw.lang)
+      }
+      card += row(R.id.btn_suslikOwnerZone, R.drawable.baseline_public_24, label, line, if (z == null) SusMemoryRows.AMBER else SusMemoryRows.BLUE)
+    }
+    addCard(card)
+    if (what != Ask.NAME) text(said("you.zone.text"))
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    addCard(listOfNotNull(saveRow()))
+  }
+
+  /** The set-up fills both in, once: the name he has in Suslik, and the phone's own time zone. */
+  private fun filledIn() {
+    if (zone == null) zone = phone
+    tdlib.myUser()?.let { u -> listOf(u.firstName, u.lastName).filter { it.isNotBlank() }.joinToString(" ") }?.takeIf { it.isNotBlank() }?.let { n ->
+      if (name.stringValue.isNullOrEmpty()) {
+        from = From.SUSLIK
+        filledFrom = OwnerHome.name(n)
+        name.setStringValue(filledFrom)
+      }
+    }
+    saveOn = filled()
+  }
+
+  /** The system's own contact picker: he picks his card, and its name comes back (no contacts permission: the picker grants that one card). */
+  private fun pickContact() {
+    val activity = context() as? org.thunderdog.challegram.BaseActivity ?: return
+    activity.putActivityResultHandler(REQUEST_CONTACT) { _, resultCode, data ->
+      val uri = data?.data
+      if (resultCode != android.app.Activity.RESULT_OK || uri == null || isDestroyed) return@putActivityResultHandler
+      val picked = runCatching {
+        activity.contentResolver.query(uri, arrayOf(android.provider.ContactsContract.Contacts.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+      }.getOrNull()
+      picked?.let { prefill(it, From.CONTACTS) }
+    }
+    try {
+      activity.startActivityForResult(android.content.Intent(android.content.Intent.ACTION_PICK, android.provider.ContactsContract.Contacts.CONTENT_URI), REQUEST_CONTACT)
+    } catch (e: android.content.ActivityNotFoundException) {
+      activity.putActivityResultHandler(REQUEST_CONTACT, null)
+    }
+  }
+
+  private fun saveRow(): ListItem? = (if (setUp) said("you.finish") else w("save"))?.let { save ->
     val on = filled()
-    button(R.id.btn_suslikOwnerSave, R.drawable.baseline_check_24, save, if (on) SusMemoryRows.GREEN else SusMemoryRows.GREY)
-      .apply { if (!on) setTextColorId(ColorId.textLight) }
+    button(R.id.btn_suslikOwnerSave, R.drawable.baseline_check_24, save, SusMemoryRows.GREEN, enabled = on)
   }
 
   override fun editRow(item: ListItem, edit: org.thunderdog.challegram.widget.MaterialEditTextGroup) {
@@ -112,6 +213,13 @@ class SusOwnerHomeController(context: Context, tdlib: Tdlib, private val ask: As
     super.onText(id, item, text)
     // called also while the list binds the field: the row changes after that layout, not inside it
     getRecyclerView().post {
+      // the line under the name says where it came from only while it is that; his edit makes it his own
+      // (in place, as Save: a rebuild would take the field's focus and the keyboard)
+      if (ready && setUp) {
+        val i = adapter.indexOfViewById(R.id.btn_suslikOwnerNameLine)
+        val now = nameLine()
+        if (i >= 0 && now != null && (adapter.items[i].data as? Text)?.block?.label != now) adapter.setItem(i, nameLineRow(now))
+      }
       if (!ready || filled() == saveOn) return@post
       saveOn = filled()
       val i = adapter.indexOfViewById(R.id.btn_suslikOwnerSave)
@@ -142,6 +250,8 @@ class SusOwnerHomeController(context: Context, tdlib: Tdlib, private val ask: As
   }
 
   companion object {
+    private const val REQUEST_CONTACT = 0x5A72
+
     /** Whether something is missing that no answer is drafted without, and this phone may sign it. */
     fun needed(c: Context): Boolean = missing(c) != null
 

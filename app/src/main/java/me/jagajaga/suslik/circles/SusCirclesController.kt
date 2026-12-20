@@ -10,13 +10,16 @@ import android.widget.Toast
 import me.jagajaga.suslik.core.circles.CircleLog
 import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.OwnerHome
+import me.jagajaga.suslik.core.circles.Proto
 import me.jagajaga.suslik.core.circles.Save
+import me.jagajaga.suslik.core.circles.SetUp
 import me.jagajaga.suslik.core.circles.SignIns
 import me.jagajaga.suslik.core.circles.Signing
 import me.jagajaga.suslik.memory.SusMemoryRows
 import me.jagajaga.suslik.settings.SusDevicesController
 import me.jagajaga.suslik.settings.addHeader
 import me.jagajaga.suslik.ui.SusChipsView
+import me.jagajaga.suslik.ui.SusTextBlock
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.telegram.Tdlib
@@ -45,10 +48,16 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
    */
   override fun onFocus() {
     super.onFocus()
-    if (part == Part.CIRCLES && parentOrSelf === this && SusCirclesStore.joined(context())) SusCirclesHubController.replace(this)
+    // after the navigation that focused it has finished: onFocus runs inside it, which clears its views after (a
+    // navigation started from here crashed in its first frame, coming back from the set-up's last step)
+    if (part == Part.CIRCLES && parentOrSelf === this && SusCirclesStore.joined(context())) UI.post {
+      if (!isDestroyed && SusCirclesStore.joined(context())) SusCirclesHubController.replace(this)
+    }
   }
 
   private var state: JSONObject? = null
+  /** Before circles is set up: the genesis answer, which says whether the one tap is open ([oneTap]). */
+  private var genesis: JSONObject? = null
   private var settings: JSONObject? = null
   private var circles: JSONObject? = null
 
@@ -57,8 +66,10 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     val st = state ?: return@buildList
     val log = SusCirclesStore.log(context())
     if (!setUp() || log == null) {
-      text(line(st, "text"))
-      w("enrol")?.let { addCard(listOf(button(R.id.btn_suslikCirclesEnrol, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.GREEN))) }
+      if (oneTap()) start() else {
+        text(line(st, "text"))
+        w("enrol")?.let { addCard(listOf(button(R.id.btn_suslikCirclesEnrol, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.GREEN))) }
+      }
       return@buildList
     }
     banners()
@@ -91,6 +102,13 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       w("approvers")?.let { row(R.id.btn_suslikCirclesApprovers, R.drawable.baseline_fingerprint_24, it, log.state().validKeys().keys.mapNotNull { k -> log.approverName(k) }.joinToString(", "), SusMemoryRows.BLUE) },
       w("recoveryCode")?.let { button(R.id.btn_suslikCirclesRecovery, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.AMBER) },
     ))
+    // the set-up number, his own pin's (API.md: Settings shows it, the server's status prints the same): on the app path
+    // what the terminal's number was at set-up, to compare whenever he likes
+    SusCirclesStore.pinned(context())?.let { Proto.shortFingerprint(it) }?.let { n ->
+      add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+      addCard(listOfNotNull(textBlock(R.id.btn_suslikCirclesSetUpNumber, said("setupNumber"), n, said("setupNumber.note"), wide = true, style = SusTextBlock.Style.CODE),
+        copyRow(n, secret = false)))
+    }
     // Stop all release: a narrowing, so it also goes straight to the asker page; while one holds, the card on top lifts it
     val stopRow = if (SusCirclesStore.stopHolds(context())) null
       else w("stopAll")?.let { button(R.id.btn_suslikCirclesStopAll, R.drawable.baseline_block_24, it, SusMemoryRows.RED) }
@@ -147,6 +165,26 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     addCard(prefs)
   }
 
+  /**
+   * Before circles is set up, on a server that takes the one-tap set-up (suslik#248: the genesis answer's `path` is
+   * "app" and it waits, in the form this app makes): design 02. What circles are, as three paragraphs in one card, the
+   * server's own line on what turning it on trusts (API.md: shown before anything else), and the one tap.
+   */
+  private fun MutableList<ListItem>.start() {
+    val g = genesis ?: return
+    said("start.title")?.let { addHeader(it) }
+    text(said("start.text"))
+    addCard(listOf("start.circles" to "start.circles.text", "start.levels" to "start.levels.text", "start.send" to "start.send.text").mapNotNull { (k, note) ->
+      said(k)?.let { textBlock(R.id.btn_suslikCirclesStart, null, it, said(note), wide = true, style = SusTextBlock.Style.HEADING) }
+    })
+    text(said("start.oneTap"))
+    text(line(g, "text"))
+    said("start.turnOn")?.let { addCard(listOf(button(R.id.btn_suslikCirclesTurnOn, R.drawable.baseline_forum_24, it, SusMemoryRows.GREEN))) }
+  }
+
+  /** The genesis answer says the one tap is open now (the start page's own [start]); else the set-up goes by the terminal. */
+  private fun oneTap(): Boolean = genesis?.let { g -> SetUp.oneTap(g) } == true
+
   /** This phone is no approver (no key, the old one stopped working, or it was removed): it can be added from here. */
   private fun MutableList<ListItem>.addDevice() {
     if (SusCirclesStore.deviceState(context()) in setOf(CircleLog.DeviceState.NOT_APPROVER, CircleLog.DeviceState.REVOKED)) w("addDevice")?.let { addCard(listOf(button(R.id.btn_suslikCirclesEnrol, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.GREEN))) }
@@ -192,6 +230,8 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     val log = SusCirclesStore.log(context())
     when (v.id) {
       R.id.btn_suslikCirclesEnrol -> navigateTo(SusCirclesEnrolController(context(), tdlib))
+      // the tap is his trust: the set-up starts on it, with the server's line about it on the page he tapped on
+      R.id.btn_suslikCirclesTurnOn -> navigateTo(SusCirclesEnrolController(context(), tdlib, oneTap = true))
       R.id.btn_suslikCirclesCircle -> (payload(item) as? String)?.let { navigateTo(SusCircleController(context(), tdlib, it)) }
       R.id.btn_suslikCirclesNew -> ask(w("newCircle") ?: return, "", needed = true) { name ->
         if (name.isEmpty() || log == null) return@ask false
@@ -275,7 +315,8 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     (0 until (trips?.length() ?: 0)).mapNotNull { trips?.optJSONObject(it) }.firstOrNull { it.optString("state") == "candidate" && !isFoundTrip(it) }
 
   /** The demo's captures (SusDemoLinks), once: the candidate trip's sheet ("trip"), a new trip's page with its first-day
-   *  picker ("addTrip"), the candidate's page ("editTrip"), or this page down at his name and zone ("settingsHome"). */
+   *  picker ("addTrip"), the candidate's page ("editTrip"), or this page down at his name and zone ("settingsHome") or
+   *  at the set-up number ("setUpNumber"). */
   private fun demoSheet() {
     val open = demoOpen ?: return
     demoOpen = null
@@ -285,18 +326,19 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       when (open) {
         "trip" -> candidate(trips)?.let { trip(it) }
         "addTrip" -> navigateTo(SusTripController(context(), tdlib, Circles.newId("tr_"), null, answer))
-        "settingsHome" -> showHome(0)
+        "settingsHome" -> showRow(R.id.btn_suslikCirclesName, 0)
+        "setUpNumber" -> showRow(R.id.btn_suslikCirclesSetUpNumber, 0)
         "editTrip" -> candidate(trips)?.let { navigateTo(SusTripController(context(), tdlib, it.optString("id"), it.optString("sha"), answer)) }
       }
     }, 800)
   }
 
-  /** His name and home time zone, far down the page, brought to its top once their rows are there. */
-  private fun showHome(tries: Int) {
+  /** A row far down the page (his name and home time zone, the set-up number), brought to its top once it is there. */
+  private fun showRow(id: Int, tries: Int) {
     if (isDestroyed) return
-    val i = if (ready) adapter.indexOfViewById(R.id.btn_suslikCirclesName) else -1
+    val i = if (ready) adapter.indexOfViewById(id) else -1
     if (i >= 0) (getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.scrollToPositionWithOffset(i, org.thunderdog.challegram.tool.Screen.dp(12f))
-    else if (tries < 20) UI.post({ showHome(tries + 1) }, 500)
+    else if (tries < 20) UI.post({ showRow(id, tries + 1) }, 500)
   }
 
   private fun change(leaf: Map<String, Any?>, beside: Signing.Beside? = null) {
@@ -317,7 +359,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     else (if (state != null && !setUp()) w("title.state") else null) ?: SusCirclesHubController.settingsTitle()).orEmpty()
 
   /** Before circles is set up only its state is on the page. The phone's copy may say it was set up on an earlier run. */
-  override fun wanted(path: String): Boolean = path == Circles.STATE || state?.optString("genesis") == "done"
+  override fun wanted(path: String): Boolean = path == Circles.STATE || path == Circles.GENESIS || state?.optString("genesis") == "done"
 
   override fun load() {
     var asked = false
@@ -333,6 +375,9 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       if (!asked && o.optString("genesis") == "done") {
         asked = true
         loadSettings()
+      } else if (o.optString("genesis") != "done") api("GET", Circles.GENESIS, cache = false) { g ->
+        genesis = g
+        rebuild()
       }
     }
     SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) logCame() }

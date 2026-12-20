@@ -51,7 +51,7 @@ public final class SetUp {
     MAKING,
     /** He has a recovery code on paper from before the app was closed: {@link #fromPaper}, or {@link #makeNew}. */
     PAPER,
-    /** The recovery code is shown, and typed back: {@link #typedBack}. */
+    /** The recovery code is shown, until he says he saved it: {@link #saved}. */
     CODE,
     /** Everything is here: a fresh answer ({@link #answered}), then {@link #post}. */
     READY,
@@ -192,6 +192,15 @@ public final class SetUp {
 
   // ------------------------------------------------------------------------------------------ the server's state
 
+  /**
+   * Whether the genesis answer [g] offers the one-tap set-up now (suslik#248, API.md "The app path"): the app path, waiting,
+   * with its fresh secret, in the form this app makes. Else the set-up goes by the terminal, or says what needs an update.
+   */
+  public static boolean oneTap (JSONObject g) {
+    return g != null && "app".equals(g.opt("path")) && "waiting".equals(g.opt("state")) && g.opt("tofu_secret") instanceof String
+      && g.optInt("form", 1) == FORM;
+  }
+
   /** The server's state as it is now: on opening the page, before a bundle goes out, and every 2 s after. */
   public Step answered (JSONObject g) {
     genesis = g;
@@ -331,9 +340,12 @@ public final class SetUp {
     step = Step.CODE;
   }
 
-  /** Whether [typed] is the code shown. */
-  public boolean typedBack (String typed) {
-    if (step != Step.CODE || !Enrolment.typedBack(material.recoveryCode, typed)) return false;
+  /**
+   * He saved the code shown, somewhere safe (his tick; design 05, decision D3: it is never typed back). Only now can the
+   * bundle go: the genesis it sends holds the blob this code opens.
+   */
+  public boolean saved () {
+    if (step != Step.CODE) return false;
     writtenDown = true;
     step = Step.READY;
     return true;

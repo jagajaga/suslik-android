@@ -99,10 +99,10 @@ object SusDemoLinks {
     // from the side menu, on Questions), hubCircles (on its Circles tab), menu (Circles under the open side menu, its
     // badge), circle, auto,
     // people, person, tomas (Tomas' page: his passkey flagged as copied), tomasCopied (its row tapped), invite, approvers,
-    // approversOffline (Remove device refused offline), approversOpenedOffline (the page with no network), enrol, batch (Send N ready), edit (Dana's card), settings (Circles settings, the hub's gear),
+    // approversNewCode (a new recovery code made, not yet saved), approversOffline (Remove device refused offline), approversOpenedOffline (the page with no network), enrol, batch (Send N ready), edit (Dana's card), settings (Circles settings, the hub's gear),
     // trip (the candidate trip's sheet), addTrip (a new trip: its page under the first-day
     // picker), editTrip (the candidate trip's page), reinvited (People who can ask after Re-invite
-    // everyone), settingsHome (Settings ▸ Circles down at his name and zone; -in-unnamed: neither signed yet), ownerHome (the set-up's last step), timeZone (its list), history (Dana's asks and answers), declined (Dana's first card declined just now: Tell Dana no), preview (What would Dana get?), held (Edit's held check, its second step).
+    // everyone), settingsHome (Settings ▸ Circles down at his name and zone; -in-unnamed: neither signed yet), setUpNumber (Settings ▸ Circles down at the set-up number), ownerHome (the set-up's last step), timeZone (its list), history (Dana's asks and answers), declined (Dana's first card declined just now: Tell Dana no), preview (What would Dana get?), held (Edit's held check, its second step).
     // members (the circle's list to tick), editChanged (his text, and the draft that changed under it), heldUnreadable (a
     // check whose reason this device can't read), stuck (a change the server keeps failing on). With -in-<state> a screen
     // opens in that state: demo-circles-open-circle-in-nonames.
@@ -168,6 +168,15 @@ object SusDemoLinks {
           me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, dana, links[dana] ?: links.values.firstOrNull())
         }
         "approvers" -> me.jagajaga.suslik.circles.SusApproversController(activity, tdlib)
+        // New recovery code made (design 05's card, tick and Continue, as at set-up): the code shown, not yet saved
+        "approversNewCode" -> me.jagajaga.suslik.circles.SusApproversController(activity, tdlib).also { c ->
+          var tries = 0
+          fun show() {
+            if (c.isDestroyed || gen != circlesGen) return
+            if (!c.demoNewCode() && ++tries < 20) org.thunderdog.challegram.tool.UI.post({ show() }, 300)
+          }
+          org.thunderdog.challegram.tool.UI.post({ show() }, 1000)
+        }
         // an enrolled phone that had the page online opens it again with no network: its kept list under the app's
         // "Offline · updated …", then Remove device tapped there (its toast with the bar); back online later
         "approversOpenedOffline" -> {
@@ -254,6 +263,10 @@ object SusDemoLinks {
           org.thunderdog.challegram.tool.UI.post({ open() }, 1000)
         }
         "enrol" -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
+        // the one-tap set-up (in enrolApp: the server takes it), Turn on circles tapped: the recovery code (design 05);
+        // turnOnSaving (in enrolAppSlow): the code saved, the set-up still saving on the server (design 03)
+        "turnOn" -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib, oneTap = true)
+        "turnOnSaving" -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib, oneTap = true, demo = "saving")
         "settings" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
         // the set-up's last step: his name and home time zone, neither signed yet; and the zones' list
         "ownerHome" -> {
@@ -261,8 +274,14 @@ object SusDemoLinks {
           me.jagajaga.suslik.circles.SusCirclesStore.demoReset(activity)
           me.jagajaga.suslik.circles.SusOwnerHomeController(activity, tdlib, me.jagajaga.suslik.circles.SusOwnerHomeController.Ask.BOTH)
         }
+        // the same last step as the one-tap set-up shows it (design 06): step 3 of 3, his name prefilled and labelled
+        "ownerHomeSetUp" -> {
+          me.jagajaga.suslik.core.circles.DemoCircles.setState("unnamed")
+          me.jagajaga.suslik.circles.SusCirclesStore.demoReset(activity)
+          me.jagajaga.suslik.circles.SusOwnerHomeController(activity, tdlib, me.jagajaga.suslik.circles.SusOwnerHomeController.Ask.BOTH, setUp = true)
+        }
         "timeZone" -> me.jagajaga.suslik.circles.SusTimeZoneController(activity, tdlib, me.jagajaga.suslik.core.circles.DemoCircles.asksAnswer(), "Europe/Lisbon")
-        "trip", "addTrip", "editTrip", "settingsHome" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib, screen)
+        "trip", "addTrip", "editTrip", "settingsHome", "setUpNumber" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib, screen)
         "history" -> me.jagajaga.suslik.circles.SusAskerHistoryController(activity, tdlib, dana)
         "reinvited" -> me.jagajaga.suslik.circles.SusAskersController(activity, tdlib, me.jagajaga.suslik.core.circles.DemoCircles.reinviteLinks())
         "batch", "edit", "editChanged", "preview", "held", "heldUnreadable" -> {
