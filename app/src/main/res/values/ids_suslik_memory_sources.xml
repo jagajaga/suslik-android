@@ -9,6 +9,7 @@
   <item name="btn_suslikSourceSince" type="id"/>
   <item name="btn_suslikSourcePriority" type="id"/>
   <item name="btn_suslikSourceFeedNow" type="id"/>
+  <item name="btn_suslikSourceAccount" type="id"/>
   <item name="btn_suslikSourceBackup" type="id"/>
   <item name="btn_suslikSourceRunNow" type="id"/>
   <item name="btn_suslikSourceInfo" type="id"/>

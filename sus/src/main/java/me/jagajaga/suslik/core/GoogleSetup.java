@@ -310,6 +310,15 @@ public final class GoogleSetup {
     return b;
   }
 
+  /** A reused nickname follows its stored permissions. New-account defaults never change an existing grant. */
+  public static JSONObject wizardBody (List<Account> accounts, String label, String via, String redirectUri,
+                                       List<String> parts, boolean actions, boolean triage, boolean drive) throws JSONException {
+    for (Account account : accounts) {
+      if (account.label.equals(label)) return relinkBody(account, "again", true, via, redirectUri);
+    }
+    return linkBody(label, via, redirectUri, parts, actions, triage).put("drive", drive);
+  }
+
   /** A nickname not taken yet: personal, then work, then account2, account3… */
   public static String freeLabel (List<Account> accounts) {
     List<String> taken = new ArrayList<>();
@@ -330,8 +339,8 @@ public final class GoogleSetup {
   }
 
   /** The accesses one account shows, in this order. */
-  public static final String CALENDAR = "calendar", CONTACTS = "contacts", GMAIL = "gmail", ACTIONS = "actions", DRIVE = "drive";
-  public static final List<String> ACCESSES = Collections.unmodifiableList(java.util.Arrays.asList(CALENDAR, CONTACTS, GMAIL, ACTIONS, DRIVE));
+  public static final String CALENDAR = "calendar", CONTACTS = "contacts", GMAIL = "gmail", ACTIONS = "actions", TRIAGE = "triage", DRIVE = "drive";
+  public static final List<String> ACCESSES = Collections.unmodifiableList(java.util.Arrays.asList(CALENDAR, CONTACTS, GMAIL, ACTIONS, TRIAGE, DRIVE));
 
   /** One access of one account: on, off or unknown, and whether it may be removed (and why not). */
   public static final class Access {
@@ -358,6 +367,7 @@ public final class GoogleSetup {
       case CONTACTS: return "Contacts";
       case GMAIL: return "Gmail read";
       case ACTIONS: return "Gmail drafts and events";
+      case TRIAGE: return "Archive and mark read";
       case DRIVE: return "Google Drive";
       default: return key;
     }
@@ -371,6 +381,8 @@ public final class GoogleSetup {
         out.add(new Access(key, !a.drive.isEmpty(), DRIVE_READ.equals(a.drive), null));
       } else if (a.unknown()) {
         out.add(new Access(key, null, false, null));
+      } else if (TRIAGE.equals(key)) {
+        out.add(new Access(key, a.triage && a.parts.contains(GMAIL), false, null));
       } else if (ACTIONS.equals(key)) {
         out.add(new Access(key, a.actions, false, null));
       } else {
@@ -394,7 +406,10 @@ public final class GoogleSetup {
     List<String> parts = new ArrayList<>(a.unknown() ? PARTS : a.parts);
     boolean actions = a.actions, triage = a.triage;
     if (ACTIONS.equals(key)) actions = add;
-    else if (PARTS.contains(key)) {
+    else if (TRIAGE.equals(key)) {
+      triage = add;
+      if (add && !parts.contains(GMAIL)) parts.add(GMAIL);
+    } else if (PARTS.contains(key)) {
       if (add) { if (!parts.contains(key)) parts.add(key); }
       else {
         parts.remove(key);

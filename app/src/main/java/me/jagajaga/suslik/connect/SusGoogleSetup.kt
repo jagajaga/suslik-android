@@ -96,8 +96,9 @@ class SusGoogleSetupController(context: Context, tdlib: Tdlib) : SusConnectPage(
   private var linkingSince = 0L
   private var linkExpired = false
   private val parts = linkedSetOf("gmail", "calendar", "contacts")
-  private var actions = false
-  private var triage = false
+  private var actions = true
+  private var triage = true
+  private var drive = true
   private var pickJson: ActivityResultLauncher<Array<String>>? = null
 
   private val label = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikGoogleLabel, 0, "Nickname: personal, work")
@@ -140,6 +141,12 @@ class SusGoogleSetupController(context: Context, tdlib: Tdlib) : SusConnectPage(
       if (linkingSince > 0 && l != null && l.isFinal) {
         linkingSince = 0
         if (l.state == "done") {
+          label.setStringValue(GoogleSetup.freeLabel(s.accounts))
+          parts.clear()
+          parts.addAll(GoogleSetup.PARTS)
+          actions = true
+          triage = true
+          drive = true
           UI.showToast(l.message.ifEmpty { "Linked." }, Toast.LENGTH_SHORT)
           if (step == "link") step = "check"
         }
@@ -160,7 +167,7 @@ class SusGoogleSetupController(context: Context, tdlib: Tdlib) : SusConnectPage(
 
   private fun show() {
     val s = state
-    render(listOf(offline, step, way, saving, replacing, checking, redirecting, linkingSince > 0, linkExpired, parts, actions, triage,
+    render(listOf(offline, step, way, saving, replacing, checking, redirecting, linkingSince > 0, linkExpired, parts, actions, triage, drive,
       s?.clientSet, s?.redirects?.joinToString { it.state }, s?.accounts?.joinToString { it.label + it.email + it.parts },
       s?.login?.state, s?.check?.at, s?.done).joinToString("|"))
     schedule(linkingSince > 0 || s?.login?.isRunning == true)
@@ -366,11 +373,13 @@ class SusGoogleSetupController(context: Context, tdlib: Tdlib) : SusConnectPage(
     Connect.failure(s.login)?.let { why -> card(multi(0, R.drawable.baseline_error_24, "Last try", why, red = true)) }
     add(header(if (s.accounts.isEmpty()) "Account" else "Another account"))
     card(label)
+    if (s.accounts.isNotEmpty()) add(note("Reusing a nickname keeps that account’s current permissions. Change them in Connections."))
     add(note("A short nickname (a–z, 0–9, _), not the email: you choose the account on Google's page."))
     add(header("Suslik may"))
     card(toggle(R.id.btn_suslikGoogleGmail, partIcon("gmail"), "Read Gmail", "Search and read your mail"),
       toggle(R.id.btn_suslikGoogleCalendar, partIcon("calendar"), "Read Calendar", "Your events, hourly"),
       toggle(R.id.btn_suslikGoogleContacts, partIcon("contacts"), "Read Contacts", "Names for your people"),
+      toggle(R.id.btn_suslikGoogleDrive, R.drawable.baseline_insert_drive_file_24, "Google Drive", "Read and edit your files"),
       toggle(R.id.btn_suslikGoogleActions, R.drawable.baseline_edit_24, "Drafts and events",
         "Never sends mail"),
       toggle(R.id.btn_suslikGoogleTriage, R.drawable.baseline_archive_24, "Archive and mark read",
@@ -479,6 +488,7 @@ class SusGoogleSetupController(context: Context, tdlib: Tdlib) : SusConnectPage(
       R.id.btn_suslikGoogleGmail -> "gmail" in parts
       R.id.btn_suslikGoogleCalendar -> "calendar" in parts
       R.id.btn_suslikGoogleContacts -> "contacts" in parts
+      R.id.btn_suslikGoogleDrive -> drive
       R.id.btn_suslikGoogleActions -> actions
       else -> triage && "gmail" in parts
     }, isUpdate)
@@ -514,6 +524,7 @@ class SusGoogleSetupController(context: Context, tdlib: Tdlib) : SusConnectPage(
       R.id.btn_suslikGoogleGmail -> flip("gmail")
       R.id.btn_suslikGoogleCalendar -> flip("calendar")
       R.id.btn_suslikGoogleContacts -> flip("contacts")
+      R.id.btn_suslikGoogleDrive -> { drive = !drive; show() }
       R.id.btn_suslikGoogleActions -> { actions = !actions; show() }
       R.id.btn_suslikGoogleTriage -> { triage = !triage; if (triage) parts.add("gmail"); show() }
       R.id.btn_suslikGoogleLink -> linkAccount()
@@ -648,7 +659,9 @@ class SusGoogleSetupController(context: Context, tdlib: Tdlib) : SusConnectPage(
     }
     loopback?.close()
     loopback = lb
-    SusConnect.call("POST", GoogleSetup.LOGIN, GoogleSetup.linkBody(nick, s.via, lb?.redirectUri.orEmpty(), parts.toList(), actions, triage)) { r ->
+    val body = GoogleSetup.wizardBody(s.accounts, nick, s.via, lb?.redirectUri.orEmpty(),
+      parts.toList(), actions, triage, drive)
+    SusConnect.call("POST", GoogleSetup.LOGIN, body) { r ->
       if (isDestroyed) return@call
       val l = if (r.ok()) Connect.login(r.json()) else null
       if (l == null || l.state != "open_url" || l.url.isEmpty()) {
