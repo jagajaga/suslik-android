@@ -89,6 +89,31 @@ public class DigestKindsTest {
     assertEquals("a kind a newer server asks: nothing is wrong with it", "[] 0", shown(o) + " " + o.failed);
   }
 
+  /**
+   * The Questions tab asks the digest's "Calendar changes since you last looked" (an automatic answer falls back while
+   * any is unseen) and the lapsed quote, which no other screen shows; "Is this your calendar?" stays off it (design 07)
+   * but is still opened, so Settings may sort that calendar under the name it was asked about (review of #65).
+   */
+  @Test public void theQuestionsTabAsksOfCalendarChangesAndLapsedQuotes () throws Exception {
+    Digest.Memory memory = new Digest.Memory();
+    Digest.Opened o = open(memory, question("day-signer", "calendar", 1, calendar(CAL, "Rowing")), question("day-signer", "seen", 2, seen()), question("desk-export", "lapsed", 1, lapsed()));
+    List<String> tab = new ArrayList<>();
+    for (Digest.Question q : Digest.onTheTab(o)) tab.add(q.kind + " " + q.seq);
+    assertEquals(Arrays.asList("seen 2", "lapsed 1"), tab);
+    assertEquals("the calendar's name is kept for Settings", "Rowing", memory.calendar(CAL));
+    // the demo's own: its changes, each with its line, and the one answer, "Seen all"
+    DemoCircles.setState("ready");
+    CircleLog demo = new CircleLog(DemoCircles.fingerprint());
+    demo.merge(AsksFlowTest.get(Circles.LOGS));
+    List<Digest.Question> shown = Digest.onTheTab(Digest.openAll(demo, AsksFlowTest.get(Circles.DIGEST).getJSONArray("questions"), seed, new Digest.Memory()));
+    assertEquals(1, shown.size());
+    Digest.Question q = shown.get(0);
+    assertEquals("seen", q.kind);
+    assertEquals(3, q.entries.size());
+    assertEquals("one answer, which signs that he saw them", 1, q.answers.size());
+    assertEquals("calendar.seen", q.answers.get(0).op);
+  }
+
   @Test public void anOldQuestionNeverComesBack () throws Exception {
     Digest.Memory memory = new Digest.Memory();
     JSONObject old = question("day-signer", "calendar", 4, calendar(CAL, "Rowing")), now = question("day-signer", "calendar", 6, calendar(CAL, "Rowing")),

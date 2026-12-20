@@ -66,16 +66,13 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     val a = answer ?: return@buildList
     val log = SusCirclesStore.log(context())
     banners()
-    text(line(a, "text"))
     newCode?.let { r ->
-      w("recoveryShown")?.let { text(it, true) }
-      // the same code card, tick and Continue as at set-up (design 05): Copy copies it, nothing is typed back
-      addCodeCard(R.id.btn_suslikApproversCode, said("recovery.label"), Proto.groupedCode(r.made.material.typedCode()), said = cw.get("recoveryCopied"))
-      text(said("recovery.clipboard"))
-      for (d in r.left) w("audit_key.left_out", "device" to deviceName(log, d))?.let { text(it, true) }
-      addSavedRows(R.id.btn_suslikApproversSaved, R.id.btn_suslikApproversContinue, r.saved)
+      // the set-up's own page for a code (design 05): Copy copies it, his tick, nothing typed back, and no old red line
+      addRecoveryCode(R.id.btn_suslikApproversCode, R.id.btn_suslikApproversSaved, R.id.btn_suslikApproversContinue, Proto.groupedCode(r.made.material.typedCode()), r.saved,
+        r.left.mapNotNull { d -> w("audit_key.left_out", "device" to deviceName(log, d)) })
       return@buildList
     }
+    text(line(a, "text"))
     val me = SusApproverKey.keyId()
     if (log?.verified() == true) {
       val listed = log.state().approvers.values.filter { !it.revoked() }

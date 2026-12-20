@@ -450,6 +450,21 @@ public final class CircleLog {
     return out;
   }
 
+  /**
+   * Whether any circle × intent has its phase-3 switch on (the newest auto_switch.set of each says on): then a question
+   * from that circle, also one not asked yet, may go out without a tap.
+   */
+  public boolean anyAutoOn () {
+    if (state == null) return false;
+    Set<String> objs = new java.util.LinkedHashSet<>();
+    for (Chains.Record r : state.records.get("release")) if ("auto_switch.set".equals(r.op())) objs.add(r.obj());
+    for (String obj : objs) {
+      Chains.Record r = latest("release", obj);
+      if (r != null && Boolean.TRUE.equals(r.body().get("on"))) return true;
+    }
+    return false;
+  }
+
   /** Whether the phase-3 switch is on for a circle × intent. */
   public boolean autoOn (String circle, String intent) {
     Chains.Record r = latest("release", "auto:" + circle + ":" + intent);

@@ -153,6 +153,116 @@ public class CardSendTest {
     for (long[] c : cases) assertEquals(new Date(c[0]).toString(), c[1], DemoCircles.nextRelease(c[0]));
   }
 
+  /** Every card the demo front desk lists in [state], verified against its log (kept in [log]); [auto] replaces Dana's `auto`. */
+  private java.util.List<AskCard> cards (String state, Object danaAuto) throws Exception {
+    DemoCircles.setState(state);
+    log = new CircleLog(DemoCircles.fingerprint());
+    log.merge(AsksFlowTest.get(Circles.LOGS));
+    JSONArray a = AsksFlowTest.get(Circles.ASKS + "?state=open").getJSONArray("cards");
+    java.util.List<AskCard> out = new java.util.ArrayList<>();
+    for (int i = 0; i < a.length(); i++) {
+      JSONObject o = a.getJSONObject(i);
+      if (danaAuto != null && o.getJSONObject("card").getJSONObject("obj").getString("ask").equals(DANA)) o = new JSONObject(o.toString()).put("auto", danaAuto);
+      out.add(AskCard.verify(o, log, new AsksFlowTest().keys(), System.currentTimeMillis(), today));
+    }
+    return out;
+  }
+
+  private static java.util.List<AskCard> only (java.util.List<AskCard> cards, String ask) {
+    java.util.List<AskCard> out = new java.util.ArrayList<>();
+    for (AskCard c : cards) if (c.ask().equals(ask)) out.add(c);
+    return out;
+  }
+
+  /**
+   * "Suslik wrote an answer to each question. Nothing goes out until you tap Send." only while every word is true
+   * (review of suslik-mac #115, shared by Android): never beside a circle that answers automatically, also when no card
+   * on the tab says it goes and when the questions from that circle are not on the tab; never when desk-core says a card
+   * goes; never on a day something went automatically.
+   */
+  @Test public void theIntroIsSaidOnlyWhileEveryWordIsTrue () throws Exception {
+    long now = System.currentTimeMillis();
+    java.util.List<AskCard> ready = cards("ready", null);
+    CircleLog off = log;
+    assertFalse("no switch on", off.anyAutoOn());
+    for (AskCard c : ready) assertTrue(c.ask() + " checked out", c.ok());
+    assertTrue("every question shows Suslik's answer, nothing switched on, nothing went", AskCard.showsIntro(ready, off, 0, now));
+    assertFalse("the summary under the cards says an answer went automatically today", AskCard.showsIntro(ready, off, 1, now));
+    assertFalse("no verified log: the switches are not known", AskCard.showsIntro(ready, null, 0, now));
+    assertFalse("no open question: nothing to say it of", AskCard.showsIntro(java.util.Collections.<AskCard>emptyList(), off, 0, now));
+
+    // Close friends answers availability automatically; desk-core says nothing of Dana's card (auto null)
+    java.util.List<AskCard> automatic = cards("automatic", JSONObject.NULL);
+    CircleLog on = log;
+    assertTrue(on.anyAutoOn());
+    AskCard dana = only(automatic, DANA).get(0);
+    assertTrue("Dana's card may go automatically", dana.mayGoAutomatically(on));
+    assertNull("though desk-core does not say when", dana.autoReleaseAt());
+    assertTrue("the same cards with no switch on would say it", AskCard.showsIntro(automatic, off, 0, now));
+    assertFalse("a card that may go by itself: not said", AskCard.showsIntro(automatic, on, 0, now));
+    // only Tomas's question (Work answers by hand) on the tab: Close friends' next question still goes by itself
+    java.util.List<AskCard> tomas = only(automatic, TOMAS);
+    assertFalse(tomas.get(0).mayGoAutomatically(on));
+    assertTrue("with no switch on it would be said", AskCard.showsIntro(tomas, off, 0, now));
+    assertFalse("a switch on anywhere: not said, though no card on the tab may go", AskCard.showsIntro(tomas, on, 0, now));
+
+    // desk-core says Dana's card goes, whatever this phone's log says of the switches
+    java.util.List<AskCard> goes = cards("ready", new JSONObject().put("goes", true).put("release_at", now + 3_600_000L).put("why", JSONObject.NULL));
+    assertNotNull(only(goes, DANA).get(0).autoReleaseAt());
+    assertFalse("desk-core says one goes: not said", AskCard.showsIntro(goes, off, 0, now));
+  }
+
+  /** The automatic line never stands on a card he answered: on the server (not open), or on this phone (it waits to go). */
+  @Test public void theAutomaticLineIsNeverOnAnAnsweredCard () throws Exception {
+    AskCard dana = only(cards("automatic", null), DANA).get(0);
+    Long at = dana.autoReleaseAt();
+    assertNotNull(at);
+    assertEquals("unanswered: desk-core's time", at, dana.autoLineAt(false));
+    assertNull("his Send waits on this phone: no line", dana.autoLineAt(true));
+    for (String state : new String[] {"queued", "sent", "undoing"}) {
+      AskCard c = AskCard.verify(reverify(state, at), log, new AsksFlowTest().keys(), System.currentTimeMillis(), today);
+      assertTrue(state + ": verified", c.ok());
+      assertTrue(state + ": answered", c.answered());
+      assertNull(state + ": answered on the server, no line", c.autoLineAt(false));
+    }
+  }
+
+  /** Dana's card in the automatic world, as desk-core lists it, with `auto` saying it goes at [at] and `decided` [state]. */
+  private JSONObject reverify (String state, long at) throws Exception {
+    DemoCircles.setState("automatic");
+    JSONArray a = AsksFlowTest.get(Circles.ASKS + "?state=open").getJSONArray("cards");
+    for (int i = 0; i < a.length(); i++) {
+      JSONObject o = a.getJSONObject(i);
+      if (o.getJSONObject("card").getJSONObject("obj").getString("ask").equals(DANA))
+        return new JSONObject(o.toString()).put("auto", new JSONObject().put("goes", true).put("release_at", at).put("why", JSONObject.NULL))
+          .put("decided", new JSONObject().put("state", state));
+    }
+    throw new AssertionError(DANA);
+  }
+
+  /**
+   * "Filled in from your 3 most recent answers" and the parts the template leaves out are about the template: they stand
+   * under it, never under the draft Suslik wrote that the card shows and Send signs (review of suslik-mac #115).
+   */
+  @Test public void theTemplatesLinesStandOnlyUnderTheTemplate () throws Exception {
+    long now = System.currentTimeMillis();
+    AskCard dana = card("ready", DANA);
+    assertTrue(dana.showsSuggestion(now));
+    assertTrue("there is a template under the draft", dana.hasBody());
+    assertFalse("the card shows the draft: no template lines", dana.showsTemplate(false, false, now));
+    assertTrue("he sent the template: its lines", dana.showsTemplate(true, true, now));
+    assertFalse("he sent the draft or his own words: none", dana.showsTemplate(true, false, now));
+    boolean sawTemplate = false;
+    for (String state : new String[] {"ready", "days", "parts", "held", "unread", "hold", "suspended", "no_approval", "automatic"}) {
+      for (AskCard c : cards(state, null)) {
+        if (!c.ok() || !c.open()) continue;
+        assertEquals(state + " " + c.ask() + ": template lines only under the template", !c.showsSuggestion(now), c.showsTemplate(false, false, now));
+        sawTemplate |= !c.showsSuggestion(now);
+      }
+    }
+    assertTrue("some demo card shows no draft", sawTemplate);
+  }
+
   @Test public void aFoundTripSaysWhereItWasFoundOnlyAsItsRowDoes () {
     assertEquals("calendar", Circles.foundTripSource(Arrays.asList("calendar")));
     assertEquals("notes", Circles.foundTripSource(Arrays.asList("notes")));

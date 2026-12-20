@@ -1712,7 +1712,7 @@ public final class DemoCircles {
       }
       String sha = item.optString("card_sha256");
       if (!sha.equals(leaf.get("card_sha256"))) {
-        results.put(r.put("state", "changed").put("code", "stale_card").put("slot_at", JSONObject.NULL).put("line", "This ask changed. Decide again."));
+        results.put(r.put("state", "changed").put("code", "stale_card").put("slot_at", JSONObject.NULL).put("line", "This question changed. Decide again."));
         continue;
       }
       item.put("decided", new JSONObject().put("state", "queued").put("slot_at", JSONObject.NULL).put("line", words().getString("decided.queued.untimed")));

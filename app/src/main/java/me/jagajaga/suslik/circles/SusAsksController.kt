@@ -10,6 +10,7 @@ import me.jagajaga.suslik.core.When
 import me.jagajaga.suslik.core.circles.AskCard
 import me.jagajaga.suslik.core.circles.Canonical
 import me.jagajaga.suslik.core.circles.Circles
+import me.jagajaga.suslik.core.circles.Digest
 import me.jagajaga.suslik.core.circles.DigestGroups
 import me.jagajaga.suslik.core.circles.OwnTexts
 import me.jagajaga.suslik.core.circles.Readers
@@ -48,10 +49,10 @@ private val WRITTEN_SAYS_NOTHING = setOf("ready", "needs_answer")
  * Asks (docs/CIRCLES.md §8.1, §8.3–§8.5, §15.1; design 07, 07b): the Questions tab of the Circles hub
  * ([SusCirclesHubController]); push kind `asks` and suslik://asks open the hub on it.
  * The tab is the cards (design 07): on top one line, "Suslik wrote an answer to each question. Nothing goes out until
- * you tap Send." (while every question has one), and what Suslik worked out (a trip it found, who is told, and "Not
- * right?"). There is no digest block here: no counts, no "Send N ready", and none of the digest's calendar questions
- * (the day signer's "Is this your calendar?" and "Calendar changes since you last looked"); only today's automatic
- * answers, opened from its sealed summary, stand in a card under the questions.
+ * you tap Send." (only while every word is true: [AskCard.showsIntro]), and what Suslik worked out (a trip it found,
+ * who is told, and "Not right?"). There is no digest block here: no counts and no "Send N ready". Under the questions,
+ * the digest's "Calendar changes since you last looked" and lapsed quotes, each in a card of its own ("Is this your
+ * calendar?" is Settings'), then today's automatic answers, opened from its sealed summary.
  * Then one card per ask, each verified before it is shown ([AskCard]): the person and circle from the verified log
  * (their row opens their page), "Dana asks" over the question in the fixed "someone else's words" component (with a
  * machine translation inside it, labelled), then the answer Suslik wrote, verified as the drafter signed it for this
@@ -66,6 +67,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   override fun getId(): Int = R.id.controller_suslikAsks
 
   private var digest: JSONObject? = null
+  /** The digest's questions that checked out, and how many did not. */
+  private var opened: Digest.Opened? = null
   private var cards: List<AskCard> = emptyList()
   /** The settings answer, for the trips Suslik found (suslik#247). */
   private var settings: JSONObject? = null
@@ -82,12 +85,11 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     val a = answer ?: return@buildList
     a.optJSONObject("banner")?.let { text(line(it, "text"), it.optString("tone") == "warning") }
     unset()
-    // design 07: one line on what this tab is, only while it is true of every card on it: each shows an answer Suslik
-    // wrote, none failed its check (it shows none), and none may go out automatically (it would go without a tap)
-    val log = SusCirclesStore.log(context())
+    // design 07: one line on what this tab is, only while every word of it is true ([AskCard.showsIntro]): each card
+    // shows an answer Suslik wrote, none failed its check, no circle answers automatically and nothing went so today
+    val summary = summary()
     val shown = cards.filter { !it.waitsForLog(SusCirclesStore.logFailure != null) && !(it.ok() && it.wasDeclined()) }
-    val open = shown.filter { it.ok() && it.open() }
-    if (open.isNotEmpty() && shown.all { it.ok() } && open.all { it.showsSuggestion(now()) && !it.mayGoAutomatically(log) && it.autoReleaseAt() == null }) text(said("asks.intro"))
+    if (AskCard.showsIntro(shown, SusCirclesStore.log(context()), summary?.sentCount ?: 0, now())) text(said("asks.intro"))
     found()
     val declined = SusAsksCards.declined.values.filter { d -> cards.none { it.ask() == d.ask() } }
     if (cards.isEmpty() && declined.isEmpty()) text(line(a, "empty"))
@@ -114,9 +116,60 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
         row(R.id.btn_suslikAsksCollapsed, R.drawable.baseline_group_24, line(o, "line", "person" to personName(o.optString("person"))).orEmpty(), null, SusMemoryRows.AMBER, o)
       })
     }
+    // the day signer's "Calendar changes since you last looked" and desk-export's lapsed quote, each a card of its own:
+    // an automatic answer falls back while calendar changes are unseen, and nowhere else can he see them (review of #65)
+    digestQuestions()
     // phase 3: what went out automatically today and what fell back to him, opened from the digest's sealed parts
-    // (§6), a card of its own under the questions; nothing else of the digest is on this tab (design 07)
-    digest?.optJSONObject("summary")?.let { s -> summaryRows(s).takeIf { it.isNotEmpty() }?.let { add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL)); addCard(it) } }
+    // (§6), a card of its own under the questions
+    summary?.let { s -> summaryRows(s).takeIf { it.isNotEmpty() }?.let { add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL)); addCard(it) } }
+  }
+
+  /**
+   * The digest's questions this tab asks ([Digest.ON_THE_TAB]), verified and opened with the audit key: each in a card,
+   * its text, every change its answer signs ("Seen all": each calendar change), and its answer worded by what it signs
+   * ([Signing.answerLabel]). One that did not check out is never shown as one, and its absence is said. "Is this your
+   * calendar?" is not asked here (design 07): Settings sorts calendars, under the names these questions gave them.
+   */
+  private fun MutableList<ListItem>.digestQuestions() {
+    val o = opened ?: return
+    if (o.failed > 0) w("digest.unverified")?.let { add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL)); addCard(listOf(note(R.id.btn_suslikAsksQuestion, it, SusTextBlock.Tone.BAD))) }
+    for (q in Digest.onTheTab(o)) {
+      add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+      addCard(questionRows(q))
+    }
+  }
+
+  /**
+   * One question: its text, then everything its answer would sign, a row each ("Seen all": every calendar change), and
+   * its answers, each chip worded by what it signs ([Signing.answerLabel]), never by the question.
+   */
+  private fun questionRows(q: Digest.Question): List<ListItem> {
+    val rows = ArrayList<ListItem>()
+    val lines = (if (q.entries.isEmpty()) q.detail else "").takeIf { it.isNotEmpty() && it !in q.text }
+    // every text on a card is a text block; only its chip acts
+    rows += textBlock(R.id.btn_suslikAsksQuestion, null, q.text, lines, wide = true)
+    val event = said("digest.removed_title") ?: return rows
+    for (e in q.entries) Signing.entryLine(e, event).let { rows += textBlock(R.id.btn_suslikAsksQuestion, null, it.title, it.detail, wide = true) }
+    if (mayApprove()) q.answers.mapNotNull { a -> Signing.answerLabel(a) { key -> w(key) }?.let { SusChipsView.Chip(R.drawable.baseline_check_24, it) to { answerQuestion(q, a, it) } } }
+      .takeIf { it.isNotEmpty() }?.let { rows += chipsRow(R.id.btn_suslikAsksQuestionChips, Chips(it, wide = true)) }
+    return rows
+  }
+
+  /** One tap on an answer: its change, whose every line is on the question's card; the question is answered from then on. */
+  private fun answerQuestion(q: Digest.Question, a: Digest.Answer, label: String) =
+    signed(label, "POST", Circles.CHANGES, Digest.about(q), read = SusCirclesStore.Read.ON_PAGE, done = {
+      SusCirclesStore.digestMemory(context()).answer(q.topic, q.seq)
+      SusCirclesStore.keepDigestMemory(context())
+      digest?.let { openQuestions(it) }
+      load()
+    }) { it.answer(q, a) }
+
+  /** Today's automatic answers, opened from the digest's sealed summary, or null when there is none. */
+  private fun summary(): me.jagajaga.suslik.core.circles.AutoSummary? {
+    val s = digest?.optJSONObject("summary") ?: return null
+    @Suppress("UNCHECKED_CAST")
+    val map = me.jagajaga.suslik.core.circles.Dcbor.fromJson(s.toString()) as? Map<String, Any> ?: return null
+    return me.jagajaga.suslik.core.circles.AutoSummary.open(map, SusCirclesStore.auditSeeds(context()))
   }
 
   /** His name or his home time zone is not signed: nothing is drafted until it is, so each is said here with the page that asks for it. */
@@ -158,11 +211,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
    * Today's automatic answers, one row each so every entry reads on its own: the title with the count, each answer that
    * went (who · what: the answer), then the ones that came back to him under their own count, each with its reason.
    */
-  private fun summaryRows(s: JSONObject): List<ListItem> {
+  private fun summaryRows(sum: me.jagajaga.suslik.core.circles.AutoSummary): List<ListItem> {
     val title = w("dailySummary") ?: return emptyList()
-    @Suppress("UNCHECKED_CAST")
-    val map = me.jagajaga.suslik.core.circles.Dcbor.fromJson(s.toString()) as? Map<String, Any> ?: return emptyList()
-    val sum = me.jagajaga.suslik.core.circles.AutoSummary.open(map, SusCirclesStore.auditSeeds(context()))
     val rows = ArrayList<ListItem>()
     rows += textBlock(R.id.btn_suslikAsksSummary, null, title, wn("summary.line", sum.sentCount))
     for (x in sum.sent) {
@@ -225,10 +275,13 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     if (!answered) rows += draftRows(c, person)
     else if (mine != null) rows += answerRows(mine, person, c)
     else cw.get("answer.notHere", "device", cw.get(if (UI.isTablet()) "answer.onTablet" else "answer.onPhone"))?.let { rows += note(R.id.btn_suslikAsksBody, it, payload = c) }
-    // what Suslik wrote is the answer: the parts the template leaves out are said only under the template's text
-    if (drafted && (answered || !c.showsSuggestion(now()))) rows += leftOutRows(c, mine)
-    // Suslik's draft goes by itself at desk-core's release time unless he answers first: said plainly, at the phone's time
-    if (!answered && !queued) c.autoReleaseAt()?.let { at -> said("auto.goes", "time" to clock(at))?.let { rows += note(R.id.btn_suslikAsksPart, it) } }
+    // what Suslik wrote is the answer: what the template leaves out, and where it was learned, are said only under the
+    // template's text ([AskCard.showsTemplate]), never under the draft that goes
+    val template = c.showsTemplate(answered, mine?.drafted == true, now())
+    if (template) rows += leftOutRows(c, mine)
+    // Suslik's draft goes by itself at desk-core's release time unless he answers first: said plainly, at the phone's
+    // time; never once he answered, here or on the server ([AskCard.autoLineAt])
+    c.autoLineAt(answered || queued)?.let { at -> said("auto.goes", "time" to clock(at))?.let { rows += note(R.id.btn_suslikAsksPart, it) } }
     if (c.open() && !queued && SusCirclesStore.ownTexts(context()).has(c.ask(), now())) said("own.notSent")?.let { rows += note(R.id.btn_suslikAsksOwn, it) }
     // a card held as a whole (suspended, no_approval) says why once, the way a hold is said, unless a part already
     // does or the status line above already reads the same
@@ -247,7 +300,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     if (drafted) c.widen()?.let { wd ->
       Circles.widenLine(wd, cw, person, null)?.let { rows += note(R.id.btn_suslikAsksWiden, it) }
     }
-    if (drafted) (c.item["learned"] as? Map<*, *>)?.let { l -> Circles.filled(l["line"] as? String)?.let { rows += textBlock(R.id.btn_suslikAsksLearned, w("learnedFrom"), it) } }
+    if (template) (c.item["learned"] as? Map<*, *>)?.let { l -> Circles.filled(l["line"] as? String)?.let { rows += textBlock(R.id.btn_suslikAsksLearned, w("learnedFrom"), it) } }
     (c.item["previous"] as? Map<*, *>)?.let { p ->
       val q = me.jagajaga.suslik.core.circles.AskText.foreign(p["question"] as? String ?: "")
       val when_ = (p["at"] as? Long)?.let { When.day(it / 1000) }
@@ -351,6 +404,15 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   fun demoScrollToFirstCard(): Boolean {
     if (!ready) return false
     val i = adapter.items.indexOfFirst { item -> payload(item) is AskCard }
+    if (i < 0) return false
+    (getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.scrollToPositionWithOffset(i, org.thunderdog.challegram.tool.Screen.dp(12f))
+    return true
+  }
+
+  /** The demo captures (demo-circles-open-seenCard): the digest's first question on the tab ("Calendar changes…") at the top. */
+  fun demoScrollToQuestion(): Boolean {
+    if (!ready) return false
+    val i = adapter.items.indexOfFirst { item -> item.id == R.id.btn_suslikAsksQuestion }
     if (i < 0) return false
     (getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.scrollToPositionWithOffset(i, org.thunderdog.challegram.tool.Screen.dp(12f))
     return true
@@ -461,11 +523,14 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
 
   override fun load() {
     SusCirclesStore.refresh(context(), tdlib) {
-      if (!isDestroyed) verify()
+      if (!isDestroyed) {
+        digest?.let { openQuestions(it) }   // checked against the log as it is now
+        verify()
+      }
     }
     api("GET", Circles.ASKERS) { o -> SusCirclesStore.keepAskers(context(), o); verify() }
-    // the digest only for today's automatic answers (its questions are not asked here: design 07)
-    api("GET", Circles.DIGEST) { o -> digest = o; rebuild() }
+    // the digest for today's automatic answers and its questions (all opened, so Settings knows the calendars' names)
+    api("GET", Circles.DIGEST) { o -> digest = o; openQuestions(o); rebuild() }
     // the trips Suslik found, shown as what it worked out
     api("GET", Circles.SETTINGS) { o -> settings = o; rebuild() }
     api("GET", Circles.ASKS + "?state=open") { o ->
@@ -480,6 +545,13 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   override fun destroy() {
     super.destroy()
     UI.removePendingRunnable(ranOut)
+  }
+
+  /** The digest's questions, each verified and opened ([Digest.openAll]: only the kinds each signer asks); this device remembers them. */
+  private fun openQuestions(d: JSONObject) {
+    opened = Digest.openAll(SusCirclesStore.log(context()), d.optJSONArray("questions"), SusCirclesStore.auditSeeds(context()),
+      SusCirclesStore.digestMemory(context()))
+    SusCirclesStore.keepDigestMemory(context())
   }
 
   /** Every card verified against the log and the askers' keys, its ready worked out here. */

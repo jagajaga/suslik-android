@@ -16,7 +16,6 @@ import me.jagajaga.suslik.core.circles.Proto
 import me.jagajaga.suslik.core.circles.SetUp
 import me.jagajaga.suslik.memory.SusMemoryRows
 import me.jagajaga.suslik.settings.SusDemo
-import me.jagajaga.suslik.settings.addHeader
 import me.jagajaga.suslik.ui.SusTextBlock
 import org.json.JSONObject
 import org.thunderdog.challegram.R
@@ -164,11 +163,7 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib, private val oneT
   private fun MutableList<ListItem>.codeRows() {
     val code = Proto.groupedCode(setUp.code().orEmpty())
     if (code.isEmpty()) return
-    said("recovery.title")?.let { addHeader(it) }
-    text(said("recovery.text"))
-    addCodeCard(R.id.btn_suslikEnrolCode, said("recovery.label"), code, said = cw.get("recoveryCopied"))
-    text(said("recovery.clipboard"))
-    addSavedRows(R.id.btn_suslikEnrolSaved, R.id.btn_suslikEnrolContinue, savedIt)
+    addRecoveryCode(R.id.btn_suslikEnrolCode, R.id.btn_suslikEnrolSaved, R.id.btn_suslikEnrolContinue, code, savedIt)
   }
 
   /**
