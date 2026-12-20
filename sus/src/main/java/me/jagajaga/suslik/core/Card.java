@@ -55,6 +55,7 @@ public final class Card {
   public boolean danger;
   /** -1 when not given. */
   public int minSelect = -1, maxSelect = -1;
+  public final List<CardMedia> media = new ArrayList<>();
   public final List<Option> options = new ArrayList<>();
   public final List<Item> items = new ArrayList<>();
   public final List<Field> fields = new ArrayList<>();
@@ -164,6 +165,7 @@ public final class Card {
     if (j == null) return null;
     Card c = new Card();
     c.json = j.toString();
+    c.media.addAll(CardMedia.parse(j.optJSONArray("media"), false));
     c.id = j.optString("id", "");
     c.kind = j.optString("kind", "");
     if (c.id.isEmpty() || !(BUTTONS.equals(c.kind) || CHOICE.equals(c.kind) || CHECKLIST.equals(c.kind) || FORM.equals(c.kind) || CONFIRM.equals(c.kind))) {

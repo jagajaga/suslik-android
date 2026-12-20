@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import me.jagajaga.suslik.core.CardMedia
 import me.jagajaga.suslik.core.PlainReason
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.graphs.askInNewChat
@@ -277,16 +278,53 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
     if (url.startsWith("https://")) addCard(listOf(row(label) { open(url) }))
   }
 
+  override fun createRow(): View = android.widget.LinearLayout(context()).apply {
+    gravity = android.view.Gravity.CENTER
+    layoutParams = androidx.recyclerview.widget.RecyclerView.LayoutParams(-1, -2)
+  }
+
+  override fun bindRow(item: ListItem, view: View) {
+    val gallery = item.data as? SusGallery ?: return
+    val strip = view as android.widget.LinearLayout
+    strip.removeAllViews()
+    val size = org.thunderdog.challegram.tool.Screen.dp(76f)
+    val canvasWidth = size * gallery.count
+    val bitmap = android.graphics.Bitmap.createBitmap(canvasWidth, gallery.height, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    fun render() {
+      gallery.draw(canvas, canvasWidth, 0, context().cacheDir) {
+        if (!isDestroyed && (strip.tag as? ListItem)?.data === gallery) render()
+      }
+      for (i in 0 until strip.childCount) strip.getChildAt(i).invalidate()
+    }
+    strip.tag = item
+    repeat(gallery.count) { i ->
+      strip.addView(android.widget.ImageView(context()).apply {
+        scaleType = android.widget.ImageView.ScaleType.MATRIX
+        setImageBitmap(bitmap)
+        imageMatrix = android.graphics.Matrix().apply { setTranslate((-i * size).toFloat(), 0f) }
+        contentDescription = "Open media " + (i + 1)
+        setOnClickListener { gallery.open(this@SusAgentsController, i) }
+      }, size, gallery.height)
+    }
+    render()
+  }
+
   private fun MutableList<ListItem>.detail(a: JSONObject, item: JSONObject) {
     val fields = item.optJSONObject("fields") ?: return
+    val media = CardMedia.parse(item.optJSONArray("media"), false).toMutableList()
+    for (field in a.objects("fields")) {
+      val value = fields.optJSONObject(field.str("key")) ?: continue
+      if (value.str("type") == "image") media.addAll(CardMedia.parse(value.optJSONArray("urls"), true))
+    }
+    if (media.isNotEmpty()) add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikAgentRow)
+      .setData(SusGallery(media.distinctBy { it.url }.take(20))))
     for (field in a.objects("fields")) {
       val value = fields.optJSONObject(field.str("key")) ?: continue
       val label = field.str("label")
       when (value.str("type")) {
         "link" -> link(label, value.str("url"))
-        "image" -> value.optJSONArray("urls")?.let { urls ->
-          for (i in 0 until urls.length()) link("$label " + (i + 1), urls.optString(i))
-        }
+        "image" -> Unit
         else -> addNote(label + "   " + value.display())
       }
     }
