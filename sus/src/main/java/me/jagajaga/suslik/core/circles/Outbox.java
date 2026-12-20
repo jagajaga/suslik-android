@@ -365,7 +365,7 @@ public final class Outbox {
 
   /**
    * {@link #narrowings} as a page lists them: of several stops only the newest, and none once both ways have it or [log]
-   * has its lift. "All answers are stopped" stands on top then.
+   * has its lift. "All answers are paused" stands on top then.
    */
   public List<Narrowing> rows (CircleLog log) {
     List<Narrowing> out = new ArrayList<>(narrowings());

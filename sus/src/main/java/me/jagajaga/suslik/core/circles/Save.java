@@ -86,7 +86,7 @@ public final class Save {
   }
 
   /**
-   * "Release again": every stop that holds, the asker page's own too ([direct], {@link Outbox#pageStops}), in one save.
+   * "Resume answers": every stop that holds, the asker page's own too ([direct], {@link Outbox#pageStops}), in one save.
    * Null when none does.
    */
   public static Save liftStops (CircleLog log, java.util.Collection<String> direct) {
