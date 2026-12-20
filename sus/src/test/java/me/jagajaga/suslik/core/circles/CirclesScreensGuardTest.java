@@ -215,7 +215,7 @@ public class CirclesScreensGuardTest {
     assertEquals("the digest is read for its summary alone", 1, tab.split("digest\\?\\.", -1).length - 1);
     String flat = tab.replaceAll("\\s+", " ");
     assertTrue("one line on top only while it is true: every card shows an answer Suslik wrote, none failed, none may go automatically",
-      flat.contains("if (open.isNotEmpty() && shown.all { it.ok() } && open.all { it.showsSuggestion(now()) && !it.mayGoAutomatically(log) }) text(said(\"asks.intro\")) found()"));
+      flat.contains("if (open.isNotEmpty() && shown.all { it.ok() } && open.all { it.showsSuggestion(now()) && !it.mayGoAutomatically(log) && it.autoReleaseAt() == null }) text(said(\"asks.intro\")) found()"));
     for (String lang : new String[] {"en", "ru"}) assertNotNull(lang, CircleWords.of(lang).said("asks.intro"));
   }
 
@@ -265,8 +265,8 @@ public class CirclesScreensGuardTest {
    * What a card shows is what its Send signs (review of #65: a no_approval card showed Suslik's draft and Send signed
    * the template, with no sheet). Every Send comes from AskCard.cardSend (CardSendTest pins what it signs): what Suslik
    * wrote as his own words, the template only where the card shows the template; Tell them no, read on its sheet; Edit
-   * starts with what the card shows, under who will see it; and a card that may go automatically says when, and with
-   * what text.
+   * starts with what the card shows, under who will see it; and a card desk-core says goes automatically says when (it
+   * is the same draft).
    */
   @Test public void whatACardShowsIsWhatItsSendSigns () throws IOException {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
@@ -289,9 +289,16 @@ public class CirclesScreensGuardTest {
     assertTrue("Edit starts with what the card shows", edit.contains("?: if (addSentence) \"\" else card.editStart(System.currentTimeMillis())"));
     assertTrue("under who will see it, never Write my own", edit.contains("field.setString(w(\"askerWillSee\", \"person\" to firstName(person)).orEmpty()) addCard(listOf(field))")
       && !edit.contains("writeOwn"));
-    assertTrue("a card that may go automatically says when and with what", tab.contains("if (!answered && !queued && c.mayGoAutomatically(SusCirclesStore.log(context()))) autoAt(c)?.let {")
-      && tab.contains("return said(\"card.autoAt\", \"time\" to time, \"text\" to c.bodyText())"));
-    for (String lang : new String[] {"en", "ru"}) assertNotNull(lang, CircleWords.of(lang).said("card.autoAt", "time", "x", "text", "y"));
+    // automatic answers are Suslik's draft (the owner's decision, 2026-12-19): the card's one text, and when desk-core says
+    // it goes by itself, a plain line with its release time on the phone's clock; never the template, never red
+    assertTrue("a card that goes automatically says when, plainly", tab.contains(
+      "if (!answered && !queued) c.autoReleaseAt()?.let { at -> said(\"auto.goes\", \"time\" to clock(at))?.let { rows += note(R.id.btn_suslikAsksPart, it) } }")
+      && tab.contains("private fun clock(ms: Long): String = android.text.format.DateFormat.getTimeFormat(context()).format(java.util.Date(ms))"));
+    assertFalse("no template line", tab.contains("card.autoAt") || tab.contains("autoAt(c)"));
+    String askCard = code(read(Paths.get("src/main/java/me/jagajaga/suslik/core/circles/AskCard.java")));
+    String may = askCard.substring(askCard.indexOf("public boolean mayGoAutomatically ("), askCard.indexOf("public Long autoReleaseAt ()"));
+    assertFalse("a held check is desk-core's to block", may.contains("held()"));
+    for (String lang : new String[] {"en", "ru"}) assertNotNull(lang, CircleWords.of(lang).said("auto.goes", "time", "x"));
   }
 
   /** desk-core sends only the id of an earlier question that is over: no row with an icon and no words. */

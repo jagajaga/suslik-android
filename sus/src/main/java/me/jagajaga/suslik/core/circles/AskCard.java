@@ -159,13 +159,12 @@ public final class AskCard {
   public static final Set<String> HELD_WHOLE = Proto.set("suspended", "no_approval");
 
   /**
-   * Whether the card shows what Suslik wrote (its ready suggestion) as its answer. A no_approval card whose template can
-   * go in one tap shows the template instead: one standard answer, a template send with no words of his, is what starts
-   * automatic answers for that person (PROTOCOL.md, `approved`), and his own words never count as one.
+   * Whether the card shows what Suslik wrote (its ready suggestion) as its answer: whenever there is one, also on a card
+   * waiting for its first standard answer (no_approval). The card has one text, Suslik's (the owner's decision on
+   * automatic answers, 2026-12-19: what goes is Suslik's answer, never the template).
    */
   public boolean showsSuggestion (long nowMs) {
-    if (suggestion == null || !suggestion.isReady()) return false;
-    return !("no_approval".equals(readyCode) && sendableInOneTap(nowMs));
+    return suggestion != null && suggestion.isReady();
   }
 
   /**
@@ -177,7 +176,7 @@ public final class AskCard {
    */
   public Send cardSend (long nowMs) {
     if (showsSuggestion(nowMs)) {
-      if (!ok() || !open() || !daysChecked(nowMs) || HELD_WHOLE.contains(readyCode) || "hold".equals(readyCode)) return null;
+      if (!ok() || !open() || !daysChecked(nowMs) || "suspended".equals(readyCode) || "hold".equals(readyCode)) return null;
       Send s = new Send();
       s.kind = "owner";
       s.ownerText = suggestion.text;
@@ -193,13 +192,14 @@ public final class AskCard {
   }
 
   /**
-   * Whether this card may still go out automatically (phase 3) unless he answers first: open with a template body, not
-   * held, on hold or waiting for its first standard answer (no_approval), every part a template intent whose automatic
-   * answers its circle switched on ([log]'s autoOn). It goes with the template's text, whatever the card shows. "May":
-   * the sender checks more (the flag, the precision, a confirmed device), so a card that can not go is never said safe.
+   * Whether this card may still go out automatically (phase 3) unless he answers first: open with a template body, not on
+   * hold or waiting for its first standard answer (no_approval), every part a template intent whose automatic answers
+   * its circle switched on ([log]'s autoOn). What goes is Suslik's draft, and only desk-core knows whether and when
+   * ({@link #autoReleaseAt}); "may" is this app's own, wider reckoning, so a card that can not go is never said safe.
+   * A held draft check is not this card's to judge: desk-core blocks a held check itself.
    */
   public boolean mayGoAutomatically (CircleLog log) {
-    if (log == null || !ok() || !open() || !hasBody() || HELD_WHOLE.contains(readyCode) || "hold".equals(readyCode) || held()) return false;
+    if (log == null || !ok() || !open() || !hasBody() || HELD_WHOLE.contains(readyCode) || "hold".equals(readyCode)) return false;
     String circle = log.circleOf(person());
     if (circle == null || parts().isEmpty()) return false;
     for (Map<String, Object> p : parts()) {
@@ -207,6 +207,16 @@ public final class AskCard {
       if (intent == null || !DAY_INTENTS.contains(intent) || !log.autoOn(circle, intent)) return false;
     }
     return true;
+  }
+
+  /**
+   * When Suslik's draft goes by itself unless he answers first (ms), as desk-core says it (the item's `auto`, API.md:
+   * `goes` true with its `release_at`), or null: nothing goes without him, or desk-core does not say.
+   */
+  public Long autoReleaseAt () {
+    if (!ok() || !open() || !(item.get("auto") instanceof Map)) return null;
+    Map<String, Object> a = map(item.get("auto"));
+    return Boolean.TRUE.equals(a.get("goes")) && a.get("release_at") instanceof Long && (Long) a.get("release_at") > 0 ? (Long) a.get("release_at") : null;
   }
 
   /** The Send chip: an open, verified card whose body answers every part, its days checked, and not held (nor its asker suspended). */

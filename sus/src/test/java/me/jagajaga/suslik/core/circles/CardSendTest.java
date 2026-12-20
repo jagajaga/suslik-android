@@ -57,19 +57,20 @@ public class CardSendTest {
     assertEquals("Edit starts with it", c.suggestion().text, c.editStart(now));
   }
 
-  /** The reviewer's probe: no_approval showed "Yes, I'm free…" and signed "Alex's evening…". Now the card shows the template it sends. */
-  @Test public void aCardWaitingForItsFirstStandardAnswerShowsAndSendsTheTemplate () throws Exception {
+  /** Every card has one text, Suslik's: also one waiting for its first standard answer, which shows and sends the draft. */
+  @Test public void aCardWaitingForItsFirstStandardAnswerShowsAndSendsTheDraft () throws Exception {
     long now = System.currentTimeMillis();
     AskCard c = card("no_approval", DANA);
     assertEquals("no_approval", c.readyCode);
     assertTrue("Suslik did write one", c.suggestion().isReady());
-    assertFalse("but the card shows the standard answer that starts automatic answers", c.showsSuggestion(now));
+    assertTrue("the card shows it", c.showsSuggestion(now));
     AskCard.Send s = c.cardSend(now);
     assertNotNull(s);
-    assertEquals("template", s.kind);
-    assertEquals("the template's text, as shown", c.bodyText(), c.texts(s)[0]);
-    assertEquals("Edit starts with what the card shows", c.bodyText(), c.editStart(now));
+    assertEquals("his own words, draft-checked", "owner", s.kind);
+    assertEquals("the draft's text, as shown", c.suggestion().text, c.texts(s)[0]);
+    assertEquals("Edit starts with what the card shows", c.suggestion().text, c.editStart(now));
     assertFalse("with no proof yet it never goes automatically", c.mayGoAutomatically(log));
+    assertNull(c.autoReleaseAt());
   }
 
   @Test public void aHeldCardShowingADraftHasNoSend () throws Exception {
@@ -101,10 +102,55 @@ public class CardSendTest {
     AskCard c = card("automatic", DANA);
     assertTrue("Close friends answers availability automatically", c.mayGoAutomatically(log));
     assertFalse("Work does not", card("automatic", TOMAS).mayGoAutomatically(log));
-    assertEquals("19:00", Circles.nextDigest(Arrays.asList("09:00", "19:00"), "12:30"));
-    assertEquals("the first of tomorrow's", "09:00", Circles.nextDigest(Arrays.asList("19:00", "09:00"), "20:00"));
-    assertNull(Circles.nextDigest(Arrays.asList("9", "later"), "12:00"));
-    assertEquals("If you don’t answer first, this may go automatically at 19:00, as: “x”", CircleWords.of("en").said("card.autoAt", "time", "19:00", "text", "x"));
+    // when, as desk-core says it: the next digest's release, on a whole minute, and only where it says it goes
+    Long at = c.autoReleaseAt();
+    assertNotNull(at);
+    assertEquals(0, at % 60_000);
+    assertTrue(at > System.currentTimeMillis() && at <= System.currentTimeMillis() + 86_400_000L);
+    assertNull("Work's question waits for him", card("automatic", TOMAS).autoReleaseAt());
+    assertNull("nothing switched on", card("ready", DANA).autoReleaseAt());
+    assertEquals("Goes automatically at 19:45 unless you answer first", CircleWords.of("en").said("auto.goes", "time", "19:45"));
+    assertEquals("Уйдёт автоматически в 19:45, если вы не ответите раньше", CircleWords.of("ru").said("auto.goes", "time", "19:45"));
+  }
+
+  /** The time is desk-core's alone: said only where it says the draft goes, with a real time, on a card still open. */
+  @Test public void aReleaseTimeIsSaidOnlyWhereDeskCoreSaysTheDraftGoes () throws Exception {
+    DemoCircles.setState("automatic");
+    log = new CircleLog(DemoCircles.fingerprint());
+    log.merge(AsksFlowTest.get(Circles.LOGS));
+    JSONArray a = AsksFlowTest.get(Circles.ASKS + "?state=open").getJSONArray("cards");
+    JSONObject dana = null;
+    for (int i = 0; i < a.length(); i++)
+      if (a.getJSONObject(i).getJSONObject("card").getJSONObject("obj").getString("ask").equals(DANA)) dana = a.getJSONObject(i);
+    assertNotNull(dana);
+    long at = 1_800_000_000_000L;
+    Object[][] cases = {
+      {new JSONObject().put("goes", true).put("release_at", at).put("why", JSONObject.NULL), null, at},
+      {new JSONObject().put("goes", false).put("release_at", at).put("why", "check_held"), null, null},
+      {new JSONObject().put("goes", true).put("release_at", 0L).put("why", JSONObject.NULL), null, null},
+      {new JSONObject().put("goes", true).put("why", JSONObject.NULL), null, null},
+      {JSONObject.NULL, null, null},
+      {new JSONObject().put("goes", true).put("release_at", at).put("why", JSONObject.NULL), new JSONObject().put("state", "queued"), null},
+    };
+    for (Object[] x : cases) {
+      JSONObject o = new JSONObject(dana.toString()).put("auto", x[0]);
+      if (x[1] != null) o.put("decided", x[1]);
+      AskCard c = AskCard.verify(o, log, new AsksFlowTest().keys(), System.currentTimeMillis(), today);
+      assertTrue(o.get("auto") + " " + x[1] + ": verified", c.ok());
+      assertEquals(o.get("auto") + " " + x[1], x[2], c.autoReleaseAt());
+    }
+  }
+
+  /** The demo's release: 45 minutes after the next of its 09:00 and 19:00 digests, never one already past. */
+  @Test public void theDemosReleaseIsTheNextOneStillAhead () {
+    java.time.ZoneId z = java.time.ZoneId.systemDefault();
+    java.time.LocalDate d = java.time.LocalDate.of(2027, 1, 12);
+    long[][] cases = {
+      {d.atTime(9, 44, 30).atZone(z).toInstant().toEpochMilli(), d.atTime(9, 45).atZone(z).toInstant().toEpochMilli()},
+      {d.atTime(10, 0).atZone(z).toInstant().toEpochMilli(), d.atTime(19, 45).atZone(z).toInstant().toEpochMilli()},
+      {d.atTime(20, 0).atZone(z).toInstant().toEpochMilli(), d.plusDays(1).atTime(9, 45).atZone(z).toInstant().toEpochMilli()},
+    };
+    for (long[] c : cases) assertEquals(new Date(c[0]).toString(), c[1], DemoCircles.nextRelease(c[0]));
   }
 
   @Test public void aFoundTripSaysWhereItWasFoundOnlyAsItsRowDoes () {

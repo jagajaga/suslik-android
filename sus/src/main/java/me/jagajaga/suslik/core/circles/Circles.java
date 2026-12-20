@@ -580,21 +580,6 @@ public final class Circles {
   }
 
   /**
-   * When an answer that goes automatically goes: the first of the digest's times (the settings answer's `digest.times`,
-   * "HH:MM") after [now] ("HH:MM"), else the first of tomorrow's. Null when there is none to say.
-   */
-  public static String nextDigest (java.util.List<String> times, String now) {
-    String next = null, first = null;
-    if (times == null || now == null) return null;
-    for (String t : times) {
-      if (t == null || !t.matches("([01][0-9]|2[0-3]):[0-5][0-9]")) continue;
-      if (first == null || t.compareTo(first) < 0) first = t;
-      if (t.compareTo(now) > 0 && (next == null || t.compareTo(next) < 0)) next = t;
-    }
-    return next != null ? next : first;
-  }
-
-  /**
    * Where a found trip was found, as its row says (`sources`: "calendar", "notes"): "calendar", "notes" or
    * "calendar_notes" for found.from.*; null when the row does not say, and then the card does not either.
    */

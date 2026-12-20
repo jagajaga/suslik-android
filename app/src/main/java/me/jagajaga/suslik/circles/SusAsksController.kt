@@ -87,7 +87,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     val log = SusCirclesStore.log(context())
     val shown = cards.filter { !it.waitsForLog(SusCirclesStore.logFailure != null) && !(it.ok() && it.wasDeclined()) }
     val open = shown.filter { it.ok() && it.open() }
-    if (open.isNotEmpty() && shown.all { it.ok() } && open.all { it.showsSuggestion(now()) && !it.mayGoAutomatically(log) }) text(said("asks.intro"))
+    if (open.isNotEmpty() && shown.all { it.ok() } && open.all { it.showsSuggestion(now()) && !it.mayGoAutomatically(log) && it.autoReleaseAt() == null }) text(said("asks.intro"))
     found()
     val declined = SusAsksCards.declined.values.filter { d -> cards.none { it.ask() == d.ask() } }
     if (cards.isEmpty() && declined.isEmpty()) text(line(a, "empty"))
@@ -227,8 +227,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     else cw.get("answer.notHere", "device", cw.get(if (UI.isTablet()) "answer.onTablet" else "answer.onPhone"))?.let { rows += note(R.id.btn_suslikAsksBody, it, payload = c) }
     // what Suslik wrote is the answer: the parts the template leaves out are said only under the template's text
     if (drafted && (answered || !c.showsSuggestion(now()))) rows += leftOutRows(c, mine)
-    // it may still go out automatically, with the template's text whatever the card shows: said, with that text
-    if (!answered && !queued && c.mayGoAutomatically(SusCirclesStore.log(context()))) autoAt(c)?.let { rows += note(R.id.btn_suslikAsksPart, it, SusTextBlock.Tone.BAD) }
+    // Suslik's draft goes by itself at desk-core's release time unless he answers first: said plainly, at the phone's time
+    if (!answered && !queued) c.autoReleaseAt()?.let { at -> said("auto.goes", "time" to clock(at))?.let { rows += note(R.id.btn_suslikAsksPart, it) } }
     if (c.open() && !queued && SusCirclesStore.ownTexts(context()).has(c.ask(), now())) said("own.notSent")?.let { rows += note(R.id.btn_suslikAsksOwn, it) }
     // a card held as a whole (suspended, no_approval) says why once, the way a hold is said, unless a part already
     // does or the status line above already reads the same
@@ -409,11 +409,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   }
 
   /** When and with what text a card that may go automatically goes: the next digest time, the template's text. */
-  private fun autoAt(c: AskCard): String? {
-    val times = settings?.optJSONObject("digest")?.optJSONArray("times")?.let { a -> (0 until a.length()).map { a.optString(it) } }
-    val time = Circles.nextDigest(times, java.time.LocalTime.now().let { "%02d:%02d".format(it.hour, it.minute) }) ?: return null
-    return said("card.autoAt", "time" to time, "text" to c.bodyText())
-  }
+  /** [ms] as the phone shows a time of day: its own zone, its own 12 or 24 hours. */
+  private fun clock(ms: Long): String = android.text.format.DateFormat.getTimeFormat(context()).format(java.util.Date(ms))
 
   /**
    * Decline is quiet (the owner's decision D1): unsigned, it sends nothing and only dismisses, so they see "No answer"

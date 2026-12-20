@@ -266,6 +266,9 @@ public final class DemoCircles {
         reset("ready");
         try {
           sign(l3(Circles.autoSwitch(log(), CLOSE, "availability", true)), null);
+          // desk-core's word on it (API.md `auto`): Dana's draft goes at the release of the next digest (its time plus 45
+          // minutes) unless he answers first; Tomas's circle answers nothing by itself
+          cards.get("ak_DANAAVAIL00000001").put("auto", new JSONObject().put("goes", true).put("release_at", nextRelease(System.currentTimeMillis())).put("why", JSONObject.NULL));
         } catch (Exception e) {
           throw new IllegalStateException(e);
         }
@@ -1079,7 +1082,18 @@ public final class DemoCircles {
     item.put("refusal", new JSONObject().put("text", tIn("en", "refusal", "owner", OWNER)).put("preview", t("refusal", "owner", OWNER)));
     item.put("names", new JSONObject().put("person", "").put("circle", ""));
     item.put("decided", JSONObject.NULL);
+    item.put("auto", JSONObject.NULL);
     cards.put(ask, item);
+  }
+
+  /** The demo's digests are at 09:00 and 19:00 here; an automatic answer leaves 45 minutes after the next one, on a whole minute. */
+  static long nextRelease (long nowMs) {
+    java.time.ZonedDateTime now = java.time.Instant.ofEpochMilli(nowMs).atZone(java.time.ZoneId.systemDefault());
+    for (int day = 0; day < 2; day++) for (int hour : new int[] {9, 19}) {
+      java.time.ZonedDateTime at = now.toLocalDate().plusDays(day).atTime(hour, 45).atZone(now.getZone());
+      if (at.isAfter(now)) return at.toInstant().toEpochMilli();
+    }
+    return nowMs + 3_600_000L - nowMs % 60_000L;
   }
 
   static Map<String, Object> signedObj (String by, String kind, Map<String, Object> obj) {
