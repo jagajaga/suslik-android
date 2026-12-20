@@ -10,6 +10,7 @@ import me.jagajaga.suslik.core.When
 import me.jagajaga.suslik.core.circles.AskCard
 import me.jagajaga.suslik.core.circles.Canonical
 import me.jagajaga.suslik.core.circles.Circles
+import me.jagajaga.suslik.core.circles.ConfirmNumber
 import me.jagajaga.suslik.core.circles.Digest
 import me.jagajaga.suslik.core.circles.DigestGroups
 import me.jagajaga.suslik.core.circles.OwnTexts
@@ -89,10 +90,16 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     // shows an answer Suslik wrote, none failed its check, no circle answers automatically and nothing went so today
     val summary = summary()
     val shown = cards.filter { !it.waitsForLog(SusCirclesStore.logFailure != null) && !(it.ok() && it.wasDeclined()) }
-    if (AskCard.showsIntro(shown, SusCirclesStore.log(context()), summary?.sentCount ?: 0, now())) text(said("asks.intro"))
+    // the phones to confirm go on top; "an answer to each question" is not true while one holds a question back
+    val phones = toConfirm()
+    if (phones.none { it.second } && AskCard.showsIntro(shown, SusCirclesStore.log(context()), summary?.sentCount ?: 0, now())) text(said("asks.intro"))
+    for ((rows, _) in phones) {
+      add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+      addCard(rows)
+    }
     found()
     val declined = SusAsksCards.declined.values.filter { d -> cards.none { it.ask() == d.ask() } }
-    if (cards.isEmpty() && declined.isEmpty()) text(line(a, "empty"))
+    if (cards.isEmpty() && declined.isEmpty() && phones.isEmpty()) text(line(a, "empty"))
     // cards not checked yet (the log still loading) say so once, with none of their words; only a real refusal says failed
     val unchecked = cards.filter { it.waitsForLog(SusCirclesStore.logFailure != null) }
     if (unchecked.isNotEmpty()) {
@@ -370,7 +377,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     // own words, draft-checked first; the template only on a card that shows the template
     val one = c.cardSend(now())
     when {
-      c.readyCode == "unconfirmed" -> said("card.confirmPhone", "person" to firstName(person))?.let { add(SusChipsView.Chip(R.drawable.baseline_check_24, it, primary = true) to { openPerson(c) }) }
+      c.readyCode == "unconfirmed" -> said("confirm.button", "person" to firstName(person))?.let { add(SusChipsView.Chip(R.drawable.baseline_check_24, it, primary = true) to { confirmPhone(c) }) }
       one?.kind == "owner" -> send?.let { add(SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off, primary = true) to { sendSuggestion(c) }) }
       one != null -> send?.let { add(SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off, primary = true) to { sendOne(c) }) }
     }
@@ -387,6 +394,43 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
 
   private fun openPerson(c: AskCard) {
     navigateTo(SusAskerController(context(), tdlib, c.person()))
+  }
+
+  /** A card from a phone not confirmed yet: "Confirm it's {person}" for the phone that asked it, or their page when the card does not say which. */
+  private fun confirmPhone(c: AskCard) {
+    val cred = c.credSha ?: return openPerson(c)
+    confirmPhone(c.asker(), cred, null)
+  }
+
+  /** "Confirm it's {person}" ([SusConfirmPhoneController]): it sends that phone its number first, one fingerprint. */
+  private fun confirmPhone(asker: String, credSha: String, credPub: String?) {
+    navigateTo(SusConfirmPhoneController(context(), tdlib, asker, credSha, credPub, sendFirst = true))
+  }
+
+  /**
+   * The phones to confirm (`to_confirm`, suslik#259), each a card on top (design 07), with whether it holds a question
+   * back: a phone that opened someone's invite, not confirmed yet, and what it asked waits until it is. Who (their row
+   * opens their page) and when it opened the invite, the server's line on what waits, and "Confirm it's {person}". Only
+   * a phone the verified log names for that very person, whose key hashes to the one named ([ConfirmNumber.phone]).
+   */
+  private fun toConfirm(): List<Pair<List<ListItem>, Boolean>> {
+    val list = answer?.optJSONArray("to_confirm") ?: return emptyList()
+    val log = SusCirclesStore.log(context()) ?: return emptyList()
+    val missed = SusCirclesStore.missed(context())
+    return (0 until list.length()).mapNotNull { list.optJSONObject(it) }.mapNotNull { t ->
+      val p = ConfirmNumber.phone(log, t.optString("asker"), t.optString("cred_sha256"), t.opt("cred_pub") as? String) ?: return@mapNotNull null
+      if (p.person != t.optString("person") || ConfirmNumber.step(log, p, missed) in setOf(ConfirmNumber.Step.CONFIRMED, ConfirmNumber.Step.REMOVED)) return@mapNotNull null
+      val person = personName(p.person)
+      val first = firstName(person)
+      val opened = (t.opt("opened_at") as? Number)?.let { ago(it.toLong()) }
+      val rows = arrayListOf(row(R.id.btn_suslikAsksConfirm, R.drawable.baseline_person_24, listOfNotNull(person, circleName(log.circleOf(p.person))).joinToString(" · "),
+        listOfNotNull(said("confirm.title"), opened).joinToString(" · ").ifEmpty { null }, SusMemoryRows.AMBER, p.person))
+      line(t, "line", "person" to first)?.let { rows += textBlock(R.id.btn_suslikAsksConfirmText, null, it) }
+      if (mayApprove()) said("confirm.button", "person" to first)?.let {
+        rows += chipsRow(R.id.btn_suslikAsksConfirmChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_check_24, it, primary = true) to { confirmPhone(p.asker, p.credSha, p.credPub) })))
+      }
+      rows to (t.optInt("held") > 0)
+    }
   }
 
   /** The demo captures (suslik://settings/demo-scroll-held): the first card held as a whole at the top of the list. */
@@ -514,6 +558,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   override fun onClick(v: View) {
     when (v.id) {
       R.id.btn_suslikAsksCard -> (payload(v.tag as? ListItem) as? AskCard)?.let { openPerson(it) }
+      R.id.btn_suslikAsksConfirm -> (payload(v.tag as? ListItem) as? String)?.let { navigateTo(SusAskerController(context(), tdlib, it)) }
       R.id.btn_suslikAsksUnset -> SusOwnerHomeController.missing(context())?.let { navigateTo(SusOwnerHomeController(context(), tdlib, it)) }
       // the server sends no card for them; their history has each question as it came
       R.id.btn_suslikAsksCollapsed -> ((payload(v.tag as? ListItem) as? JSONObject)?.opt("person") as? String)?.let { navigateTo(SusAskerHistoryController(context(), tdlib, it)) }

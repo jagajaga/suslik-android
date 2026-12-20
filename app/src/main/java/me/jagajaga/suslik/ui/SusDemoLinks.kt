@@ -98,7 +98,8 @@ object SusDemoLinks {
     // demo-circles-open-<screen>: one circles screen straight away, in the ready world (the captures): asks, hub (Circles
     // from the side menu, on Questions), hubCircles (on its Circles tab), menu (Circles under the open side menu, its
     // badge), circle, auto,
-    // people, person, tomas (Tomas' page: his passkey flagged as copied), tomasCopied (its row tapped), invite, approvers,
+    // people, person, tomas (Tomas' page: his passkey flagged as copied), tomasCopied (its row tapped), confirm,
+    // confirmSend, confirmWrong, confirmRight (Confirm it's Ines: the numbers, before any is sent, a wrong tap, the right one), invite, approvers,
     // approversNewCode (a new recovery code made, not yet saved), approversOffline (Remove device refused offline), approversOpenedOffline (the page with no network), enrol, batch (Send N ready), edit (Dana's card), settings (Circles settings, the hub's gear),
     // travel (Memory ▸ Travel), trip (its candidate trip's sheet), addTrip (a new trip: its page under the first-day
     // picker), editTrip (the candidate trip's page), reinvited (People who can ask after Re-invite
@@ -163,6 +164,22 @@ object SusDemoLinks {
             else if (++tries < 20) org.thunderdog.challegram.tool.UI.post({ tap() }, 500) else android.util.Log.i("Suslik", "tap copied: false")
           }
           org.thunderdog.challegram.tool.UI.post({ tap() }, 1500)
+        }
+        // feature: askers.confirm
+        // "Confirm it's Ines" (design 13) for the phone that opened her invite: confirm as his tap on the to-do opens it
+        // (its number sent, the three to choose from), confirmSend before any number, confirmWrong after a wrong tap,
+        // confirmRight once the right one is tapped
+        "confirm", "confirmSend", "confirmWrong", "confirmRight" -> me.jagajaga.suslik.core.circles.DemoCircles.inesPhone().let { (asker, cred) ->
+          me.jagajaga.suslik.circles.SusConfirmPhoneController(activity, tdlib, asker, cred, sendFirst = screen != "confirmSend").also { c ->
+            if (screen == "confirmWrong" || screen == "confirmRight") {
+              var tries = 0
+              fun tap() {
+                if (c.isDestroyed || gen != circlesGen) return
+                if (!c.demoTap(screen == "confirmRight") && ++tries < 20) org.thunderdog.challegram.tool.UI.post({ tap() }, 500)
+              }
+              org.thunderdog.challegram.tool.UI.post({ tap() }, 1500)
+            }
+          }
         }
         "invite" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, null)
         // the person page as "Can ask my Suslik" leaves it: the name field over the new link and its QR

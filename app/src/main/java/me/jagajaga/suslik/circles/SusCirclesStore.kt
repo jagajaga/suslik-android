@@ -296,7 +296,7 @@ object SusCirclesStore {
     SusCache.forget(LOG_KEY)
     if (SusDemo.isActive) {
       digestMemory = null
-      prefs(c).edit().remove("digest_demo").remove("keys_read_demo").remove("agree_pubs_demo").apply()
+      prefs(c).edit().remove("digest_demo").remove("keys_read_demo").remove("agree_pubs_demo").remove("confirm_missed_demo").apply()
       outbox?.takeIf { it.first == "demo" }?.let { outbox = null }
       outboxFile(c, "demo").delete()
       own = null
@@ -921,6 +921,17 @@ object SusCirclesStore {
   fun signOutAsked(c: Context, keys: List<String>) {
     val asked = prefs(c).getString("sign_out_asked", null).orEmpty().split(' ')
     prefs(c).edit().putString("sign_out_asked", (asked + keys).filter { it.isNotEmpty() }.distinct().joinToString(" ")).apply()
+  }
+
+  /** The numbers he tapped a wrong one for on this device ([ConfirmNumber.Missed]): never offered again. */
+  fun missed(c: Context): me.jagajaga.suslik.core.circles.ConfirmNumber.Missed =
+    me.jagajaga.suslik.core.circles.ConfirmNumber.Missed.parse(prefs(c).getString(keyed("confirm_missed"), null))
+
+  /** He tapped a wrong number for [nonce]: kept at once, so leaving the screen gives no second try at the same three. */
+  fun missedOne(c: Context, nonce: String) {
+    val m = missed(c)
+    m.add(nonce)
+    prefs(c).edit().putString(keyed("confirm_missed"), m.toString()).commit()
   }
 
   /**

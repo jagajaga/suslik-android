@@ -1210,8 +1210,8 @@ public final class DemoCircles {
     return w;
   }
 
-  /** desk-core's words for found trips (suslik#247) the demo's server says, as pending_words.json has them until they are vendored. */
-  static final String[] SERVER_PENDING = {"line.trip.found"};
+  /** desk-core's words for found trips (suslik#247) and phones to confirm (suslik#259) the demo's server says, as pending_words.json has them until they are vendored. */
+  static final String[] SERVER_PENDING = {"line.trip.found", "confirm.title", "confirm.line#one", "confirm.line#other", "confirm.line.none", "confirm.button"};
 
   private static JSONObject served () throws JSONException {
     // desk-core's own words (frontdesk/core_words.json, vendored byte for byte), so the demo words every screen as the
@@ -1554,7 +1554,34 @@ public final class DemoCircles {
     }
     o.put("cards", a).put("collapsed", closed ? new JSONArray() : collapsed()).put("cursor", JSONObject.NULL).put("updated", System.currentTimeMillis() / 1000);
     o.put("banner", JSONObject.NULL);
+    o.put("to_confirm", closed ? new JSONArray() : toConfirm());
     return o;
+  }
+
+  /** Ines' phone, {asker, its key hash}: the one the demo has to confirm (the captures open "Confirm it's Ines" on it). */
+  public static synchronized String[] inesPhone () {
+    seed();
+    return new String[] {AS_INES, Proto.credHash(askerPubs.get(AS_INES))};
+  }
+
+  /**
+   * desk-core's `to_confirm` (frontdesk/desk_todo.py): the phones that opened an invite and that he has not confirmed,
+   * each with what it asked that waits. The demo's is Ines' phone, with one question waiting (invented); Dana's laptop
+   * stays on her page only, so the tab has one to-do on top as design 07 does. Gone once the log confirms it.
+   */
+  static JSONArray toConfirm () throws JSONException {
+    JSONArray out = new JSONArray();
+    CircleLog.Asker a = log().askers().get(AS_INES);
+    String pub = askerPubs.get(AS_INES);
+    if (a == null || a.revoked || pub == null) return out;
+    String sha = Proto.credHash(pub);
+    if (!"pending".equals(a.creds.get(sha))) return out;
+    int held = 1;
+    String circle = log().circleOf(a.person);
+    return out.put(new JSONObject().put("asker", AS_INES).put("person", a.person).put("circle", circle == null ? JSONObject.NULL : circle)
+      .put("circles", circle == null ? new JSONArray() : new JSONArray().put(circle))
+      .put("cred_sha256", sha).put("cred_pub", pub).put("state", a.nonces.containsKey(sha) ? "nonce_sent" : "pending")
+      .put("opened_at", System.currentTimeMillis() - 3 * 86400000L).put("held", held).put("line", Plural.word(words(), "confirm.line", held)));
   }
 
   static JSONObject digest () throws JSONException {
