@@ -1565,6 +1565,21 @@ public final class DemoCircles {
   }
 
   /**
+   * Ines' phone as his fingerprint on "Confirm it's Ines" leaves it: a number sent (pending + nonce, Save.sendCode),
+   * and with [confirmed] the right one tapped too. The captures open the screen after it, past the signing sheet.
+   */
+  public static synchronized void inesNumberSent (boolean confirmed) {
+    seed();
+    String sha = Proto.credHash(askerPubs.get(AS_INES));
+    try {
+      if (log().askers().get(AS_INES).nonces.get(sha) == null) sign(Save.sendCode(log(), AS_INES, sha, System.currentTimeMillis()).leaves, null);
+      if (confirmed && !"confirmed".equals(log().askers().get(AS_INES).creds.get(sha))) sign(Save.confirmDevice(log(), AS_INES, sha).leaves, null);
+    } catch (Chains.ChainException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /**
    * desk-core's `to_confirm` (frontdesk/desk_todo.py): the phones that opened an invite and that he has not confirmed,
    * each with what it asked that waits. The demo's is Ines' phone, with one question waiting (invented); Dana's laptop
    * stays on her page only, so the tab has one to-do on top as design 07 does. Gone once the log confirms it.

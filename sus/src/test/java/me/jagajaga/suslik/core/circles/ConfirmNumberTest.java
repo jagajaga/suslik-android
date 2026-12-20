@@ -138,6 +138,33 @@ public class ConfirmNumberTest {
     assertEquals(0, AsksFlowTest.get(Circles.ASKS + "?state=open").getJSONArray("to_confirm").length());
   }
 
+  /** "Send the number" is one tap, so its sheet has one line, though it signs the phone recorded and its number. */
+  @Test public void sendingANumberIsOneLineToSign () throws Exception {
+    String[] ines = DemoCircles.inesPhone();
+    Save s = Save.sendCode(log, ines[0], ines[1], System.currentTimeMillis());
+    assertEquals(2, s.leaves.size());
+    List<String> lines = SigningTest.texts(TestLog.signing(log).change((String) s.leaves.get(0).get("op"), s.leaves, s.extra(), null));
+    assertEquals(String.valueOf(lines), 1, lines.size());
+    assertTrue(String.valueOf(lines), lines.get(0).contains(Circles.fingerprint(ines[1])));
+  }
+
+  /** The captures' Ines after his fingerprint: a number sent once (opening the page again sends none), then confirmed. */
+  @Test public void theDemoSignsWhatTheSheetWould () throws Exception {
+    String[] ines = DemoCircles.inesPhone();
+    JSONObject t = AsksFlowTest.get(Circles.ASKS + "?state=open").getJSONArray("to_confirm").getJSONObject(0);
+    ConfirmNumber.Phone p = ConfirmNumber.phone(log, ines[0], ines[1], t.getString("cred_pub"));
+    DemoCircles.inesNumberSent(false);
+    DemoCircles.inesNumberSent(false);
+    log.merge(AsksFlowTest.get(Circles.LOGS + "?since=" + log.since()));
+    assertEquals(ConfirmNumber.Step.CHOOSE, ConfirmNumber.step(log, p, ConfirmNumber.Missed.parse(null)));
+    assertEquals(1, ConfirmNumber.sent(log, p));
+    assertEquals(1, AsksFlowTest.get(Circles.ASKS + "?state=open").getJSONArray("to_confirm").length());
+    DemoCircles.inesNumberSent(true);
+    log.merge(AsksFlowTest.get(Circles.LOGS + "?since=" + log.since()));
+    assertEquals(ConfirmNumber.Step.CONFIRMED, ConfirmNumber.step(log, p, ConfirmNumber.Missed.parse(null)));
+    assertEquals(0, AsksFlowTest.get(Circles.ASKS + "?state=open").getJSONArray("to_confirm").length());
+  }
+
   @Test public void aRemovedPhoneHasNothingLeftToConfirm () throws Exception {
     String[] ines = DemoCircles.inesPhone();
     JSONObject t = AsksFlowTest.get(Circles.ASKS + "?state=open").getJSONArray("to_confirm").getJSONObject(0);

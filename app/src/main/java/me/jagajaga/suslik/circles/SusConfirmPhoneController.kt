@@ -224,13 +224,13 @@ class SusConfirmPhoneController(
     }
   }
 
-  /** The demo captures (demo-circles-open-confirmWrong / confirmRight): a wrong number tapped, or the right one; false until they are on screen. */
-  fun demoTap(right: Boolean): Boolean {
+  /** The demo capture demo-circles-open-confirmWrong: a wrong number tapped; false until the three are on screen. */
+  fun demoTapWrong(): Boolean {
     val log = SusCirclesStore.log(context()) ?: return false
     val p = phone() ?: return false
     if (busy || ConfirmNumber.step(log, p, SusCirclesStore.missed(context())) != ConfirmNumber.Step.CHOOSE) return false
     val nonce = ConfirmNumber.nonce(log, p) ?: return false
-    val n = ConfirmNumber.choices(p.credPub, p.asker, nonce).first { ConfirmNumber.right(p.credPub, p.asker, nonce, it) == right }
+    val n = ConfirmNumber.choices(p.credPub, p.asker, nonce).first { !ConfirmNumber.right(p.credPub, p.asker, nonce, it) }
     tapped(p, nonce, n)
     return true
   }

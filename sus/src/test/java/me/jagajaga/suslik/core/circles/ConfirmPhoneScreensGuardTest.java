@@ -47,7 +47,7 @@ public class ConfirmPhoneScreensGuardTest {
     String steps = fn(s, "steps");
     assertTrue("the three from core, shown as core groups them", steps.replaceAll("\\s+", " ").contains(
       "Chips(ConfirmNumber.choices(p.credPub, p.asker, nonce).map { n -> SusChipsView.Chip(0, ConfirmNumber.shown(n)) to { tapped(p, nonce, n) } }, columns = ConfirmNumber.CHOICES)"));
-    String shown = s.replace(fn(s, "demoTap"), "");
+    String shown = s.replace(fn(s, "demoTapWrong"), "");
     assertEquals("one place shows numbers (and the demo's tap picks from the same three)", 1, shown.split("ConfirmNumber\\.choices\\(", -1).length - 1);
     for (String own : new String[] {"shuffle", "Random", "random(", "sorted", "reversed", "Proto.random", "confirmationCode"})
       assertFalse("the screen makes or orders numbers itself: " + own, s.contains(own));

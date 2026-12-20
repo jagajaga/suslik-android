@@ -166,16 +166,17 @@ object SusDemoLinks {
           org.thunderdog.challegram.tool.UI.post({ tap() }, 1500)
         }
         // feature: askers.confirm
-        // "Confirm it's Ines" (design 13) for the phone that opened her invite: confirm as his tap on the to-do opens it
-        // (its number sent, the three to choose from), confirmSend before any number, confirmWrong after a wrong tap,
-        // confirmRight once the right one is tapped
+        // "Confirm it's Ines" (design 13) for the phone that opened her invite: confirm once his fingerprint sent its
+        // number (the three to choose from), confirmSend before any number, confirmWrong after a wrong tap, confirmRight
+        // once the right one is tapped and signed. The signing sheets are left out: the demo signs them as he would.
         "confirm", "confirmSend", "confirmWrong", "confirmRight" -> me.jagajaga.suslik.core.circles.DemoCircles.inesPhone().let { (asker, cred) ->
-          me.jagajaga.suslik.circles.SusConfirmPhoneController(activity, tdlib, asker, cred, sendFirst = screen != "confirmSend").also { c ->
-            if (screen == "confirmWrong" || screen == "confirmRight") {
+          if (screen != "confirmSend") me.jagajaga.suslik.core.circles.DemoCircles.inesNumberSent(screen == "confirmRight")
+          me.jagajaga.suslik.circles.SusConfirmPhoneController(activity, tdlib, asker, cred).also { c ->
+            if (screen == "confirmWrong") {
               var tries = 0
               fun tap() {
                 if (c.isDestroyed || gen != circlesGen) return
-                if (!c.demoTap(screen == "confirmRight") && ++tries < 20) org.thunderdog.challegram.tool.UI.post({ tap() }, 500)
+                if (!c.demoTapWrong() && ++tries < 20) org.thunderdog.challegram.tool.UI.post({ tap() }, 500)
               }
               org.thunderdog.challegram.tool.UI.post({ tap() }, 1500)
             }

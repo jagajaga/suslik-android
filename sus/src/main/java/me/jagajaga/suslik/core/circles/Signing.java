@@ -378,6 +378,8 @@ public final class Signing {
     if (approvers) lines.addAll(wraps(op, leaves, extra, b.devices));
     // however many stops hold, it is one thing he does
     if ("lift.stop".equals(op)) lines = new ArrayList<>(lines.subList(0, 1));
+    // the phone recorded and its number sent are one tap: "Send the number"
+    if ("asker.pending".equals(op)) lines = new ArrayList<>(lines.subList(0, 1));
     // desk-core takes an envelope's op from its first change
     if (!op.equals(leaves.get(0).get("op"))) throw new Refused(WRONG_CHANGE, op + " without its own change");
     if (!used.equals(rows.keySet())) throw new Refused(NO_LINE, "a text beside the change that nothing names");
