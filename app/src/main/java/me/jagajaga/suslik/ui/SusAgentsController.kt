@@ -38,6 +38,7 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
   private var problem: String? = null
   private var tab = "Results"
   private var generation = 0
+  private val compared = linkedSetOf<String>()
   private var writing = false
   private val handler = Handler(Looper.getMainLooper())
   private var scheduled = false
@@ -325,6 +326,7 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
 
   private fun MutableList<ListItem>.detail(a: JSONObject, item: JSONObject) {
     val fields = item.optJSONObject("fields") ?: return
+    if (compared.isNotEmpty()) comparison(a, item)
     val media = CardMedia.parse(item.optJSONArray("media"), false).toMutableList()
     for (field in a.objects("fields")) {
       val value = fields.optJSONObject(field.str("key")) ?: continue
@@ -349,14 +351,46 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
     for (event in item.objects("history")) addNote(event.time("ts") + "   " + event.str("text"))
   }
 
+  private fun alternatives() = answer?.objects("items").orEmpty().filter { it.str("id") != itemId }
+
+  private fun MutableList<ListItem>.comparison(a: JSONObject, item: JSONObject) {
+    val selected = listOf(item) + alternatives().filter { it.str("id") in compared }
+    addHeader("Compare results")
+    selected.forEachIndexed { index, result -> addNote("${index + 1}   " + result.str("key")) }
+    for (field in a.objects("fields")) {
+      val values = selected.map {
+        it.optJSONObject("fields")?.optJSONObject(field.str("key"))?.display().orEmpty()
+      }
+      if (values.all { it.isBlank() }) continue
+      addNote(field.str("label") + "\n" + values.mapIndexed { i, value ->
+        "${i + 1}   " + value.ifBlank { "—" }
+      }.joinToString("\n"))
+    }
+    addCard(listOf(row("Clear comparison") { compared.clear(); rebuild() }))
+  }
+
   private fun MutableList<ListItem>.actionBar(a: JSONObject, item: JSONObject, fields: JSONObject) {
     val buttons = (a.objects("actions") + item.objects("actions")).distinctBy { it.str("id") }.mapNotNull { action ->
       val label = action.str("label")
-      val payload = action.optJSONObject("payload") ?: return@mapNotNull null
+      val payload = action.optJSONObject("payload") ?: JSONObject()
       val body = JSONObject().put("item", itemId).put("action", action.str("id"))
       when (action.str("kind")) {
-        "look" -> fields.optJSONObject(payload.str("open"))?.str("url")?.takeIf { it.startsWith("https://") }?.let { url ->
-          row(label) { open(url) }
+        "look" -> when {
+          payload.optBoolean("compare") -> row(label) {
+            val others = alternatives()
+            if (others.isEmpty()) {
+              org.thunderdog.challegram.tool.UI.showToast("No other results yet", android.widget.Toast.LENGTH_SHORT)
+            } else pickOne("Add or remove a result", others.map { (if (it.str("id") in compared) "✓ " else "") + it.str("key") }, -1) { index ->
+              val id = others[index].str("id")
+              if (!compared.add(id)) compared.remove(id)
+              rebuild()
+              getRecyclerView().scrollToPosition(0)
+            }
+          }
+          payload.has("open") -> fields.optJSONObject(payload.str("open"))?.str("url")?.takeIf { it.startsWith("https://") }?.let { url ->
+            row(label) { open(url) }
+          }
+          else -> row(label) { load("action", body) }
         }
         "teach" -> row(label) {
           if (!payload.optBoolean("ask")) load("action", body)
