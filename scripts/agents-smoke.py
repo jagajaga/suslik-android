@@ -41,7 +41,7 @@ def find(label, tap=False):
             print(width, label, node.get("bounds"), flush=True)
             if tap:
                 shell("input", "tap", (x + right) // 2, (y + bottom) // 2)
-            return
+            return x, y, right, bottom
     shot("failed")
     raise AssertionError(f"Missing {label}")
 
@@ -78,6 +78,37 @@ def open_list():
     find("Flat to rent")
 
 
+def check_map():
+    for _ in range(2):
+        shell("input", "swipe", width // 2, height - 220, width // 2, 300, 360)
+        time.sleep(2)
+    find("North district · Approximate")
+    find("Zoom out")
+    left, top, right, bottom = find("MapLibre")
+    assert bottom - top >= 360
+    # Compare only the map interior. A clock tick should never pass the zoom check.
+    def samples(name):
+        time.sleep(3)
+        shot(name)
+        pixels = adb("exec-out", "screencap")
+        header = len(pixels) - width * height * 4
+        assert header in (12, 16)
+        offsets = (header + (y * width + x) * 4
+                   for y in range(top + 10, bottom - 10, 4)
+                   for x in range(left + 10, right - 10, 4))
+        colors = [pixels[i:i + 3] for i in offsets]
+        assert len(set(colors)) > 40, "Blank map"
+        return colors
+
+    before = samples("map")
+    find("Zoom in", tap=True)
+    after = samples("map-close")
+    find("Zoom out", tap=True)
+    xml = (OUT / f"{width}-latest.xml").read_text()
+    assert "Map unavailable" not in xml and "Loading map…" not in xml
+    assert sum(a != b for a, b in zip(before, after)) > len(before) * .05
+
+
 if not os.environ["ANDROID_SERIAL"].startswith("emulator-"):
     raise SystemExit("Use a dedicated emulator")
 shell("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
@@ -96,7 +127,10 @@ try:
         find("Bright two-room flat", tap=True)
         find("1,450")
         shot("detail")
+        check_map()
         shell("input", "keyevent", "BACK")
+        if "--map-only" in sys.argv:
+            continue
         find("Activity", tap=True)
         find("Review sources", tap=True)
         find("3 steps")
