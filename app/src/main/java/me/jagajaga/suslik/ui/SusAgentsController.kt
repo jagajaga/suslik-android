@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import me.jagajaga.suslik.core.AgentActions
 import me.jagajaga.suslik.core.CardMedia
 import me.jagajaga.suslik.core.PlainReason
 import me.jagajaga.suslik.core.SusFunctions
@@ -211,7 +212,10 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
           goal.isNotBlank()
         }, true)
       })
-      if (a.optLong("chatId") > 0) add(row("Ask this agent") { tdlib.ui().openChat(this@SusAgentsController, a.optLong("chatId"), null) })
+      val chatId = AgentActions.askChatId(a)
+      if (chatId > 0) add(row("Ask this agent") {
+        tdlib.ui().openChat(this@SusAgentsController, chatId, org.thunderdog.challegram.telegram.TdlibUi.ChatOpenParameters().keepStack())
+      })
       add(row("$tab  ▾") {
         val tabs = listOf("Results", "Stream", "Info")
         choose(tabs) {
@@ -370,7 +374,7 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
   }
 
   private fun MutableList<ListItem>.actionBar(a: JSONObject, item: JSONObject, fields: JSONObject) {
-    val buttons = (a.objects("actions") + item.objects("actions")).distinctBy { it.str("id") }.mapNotNull { action ->
+    val buttons = AgentActions.forItem(a, item).mapNotNull { action ->
       val label = action.str("label")
       val payload = action.optJSONObject("payload") ?: JSONObject()
       val body = JSONObject().put("item", itemId).put("action", action.str("id"))
@@ -383,13 +387,17 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
             } else pickOne("Add or remove a result", others.map { (if (it.str("id") in compared) "✓ " else "") + it.str("key") }, -1) { index ->
               val id = others[index].str("id")
               if (!compared.add(id)) compared.remove(id)
+              if (AgentActions.changesStatus(payload)) load("action", body)
               rebuild()
               getRecyclerView().scrollToPosition(0)
             }
           }
           payload.has("open") -> fields.optJSONObject(payload.str("open"))?.str("url")?.takeIf { it.startsWith("https://") }?.let { url ->
-            row(label) { open(url) }
-          }
+            row(label) {
+              if (AgentActions.changesStatus(payload)) load("action", body)
+              open(url)
+            }
+          } ?: if (AgentActions.changesStatus(payload)) row(label) { load("action", body) } else null
           else -> row(label) { load("action", body) }
         }
         "teach" -> row(label) {

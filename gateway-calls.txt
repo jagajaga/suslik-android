@@ -3,6 +3,10 @@
 # registry: each is a gateway route; none belongs only to features missing here; every feature done here calls one.
 # Add the route when the app starts calling it, remove it when it stops. The comment says where.
 POST /api/v1/addons/chat                                       # core/SusEngine.java:3674
+GET /api/v1/agents                                             # app/ui/SusAgentsController.kt
+GET /api/v1/agents/:id                                         # app/ui/SusAgentsController.kt
+POST /api/v1/agents/:id/:op                                    # app/ui/SusAgentsController.kt
+GET /api/v1/agents/:id/stream                                  # core/GatewayBackend.java
 POST /api/v1/auth/login                                        # core/GatewayBackend.java:261
 POST /api/v1/auth/logout                                       # core/GatewayBackend.java:1004
 POST /api/v1/auth/passkey/options                              # core/SusEngine.java:1636
