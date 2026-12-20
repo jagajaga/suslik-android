@@ -16,6 +16,27 @@ public class AgentActionGuardTest {
     for (int i = 0; i < actions.length(); i++) kinds.add(actions.getJSONObject(i).getString("kind"));
   }
 
+  @Test public void askWaitsForListedChat() throws Exception {
+    JSONObject agent = new JSONObject().put("state", "draft").put("chatId", 42);
+    assertEquals(0, AgentActions.askChatId(agent));
+    assertEquals(42, AgentActions.askChatId(agent.put("state", "running")));
+    assertEquals(42, AgentActions.askChatId(agent.put("state", "paused")));
+    assertEquals(0, AgentActions.askChatId(agent.put("chatId", JSONObject.NULL)));
+  }
+
+  @Test public void itemActionsRetainOrderAndStatusChanges() throws Exception {
+    JSONObject teach = new JSONObject().put("id", "learn").put("kind", "teach");
+    JSONObject status = new JSONObject().put("setStatus", "saved");
+    JSONObject look = new JSONObject().put("id", "save").put("kind", "look").put("payload", status);
+    JSONObject agent = new JSONObject().put("actions", new JSONArray().put(teach));
+    JSONObject item = new JSONObject().put("actions", new JSONArray().put(look));
+    assertEquals(java.util.List.of(teach, look), AgentActions.forItem(agent, item));
+    assertEquals(java.util.List.of(look), AgentActions.forItem(new JSONObject(), item));
+    assertTrue(AgentActions.changesStatus(status));
+    assertTrue(AgentActions.changesStatus(status.put("open", "source")));
+    assertFalse(AgentActions.changesStatus(new JSONObject().put("compare", true)));
+  }
+
   @Test public void demoLoadsTheThreeGoldens() throws Exception {
     JSONArray agents = new JSONObject(DemoAgents.read("/api/v1/agents")).getJSONArray("agents");
     assertEquals(3, agents.length());
@@ -44,6 +65,10 @@ public class AgentActionGuardTest {
     int bar = screen.indexOf("private fun MutableList<ListItem>.actionBar");
     assertTrue(bar > 0);
     String handlers = screen.substring(bar);
+    assertTrue(screen.contains("AgentActions.askChatId(a)"));
+    assertTrue(handlers.contains("AgentActions.forItem(a, item)"));
+    assertTrue(handlers.contains("if (AgentActions.changesStatus(payload)) load(\"action\", body)"));
+    assertTrue(handlers.contains("else -> row(label) { load(\"action\", body) }"));
     assertTrue(handlers.contains("action.optJSONObject(\"payload\") ?: JSONObject()"));
     assertTrue(handlers.contains("payload.optBoolean(\"compare\")"));
     assertTrue(handlers.contains("if (!compared.add(id)) compared.remove(id)"));
