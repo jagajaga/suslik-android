@@ -46,6 +46,8 @@ public final class Signing {
   public static final String NO_LINE = "no_line";
   /** The server's answer lacks the word for a line. */
   public static final String NO_WORDS = "no_words";
+  /** An answer for a card whose phone the log has not confirmed (AskCard.awaitsConfirm). */
+  public static final String UNCONFIRMED = "unconfirmed";
 
   /** One line he reads before he signs: what it is, and what becomes of it (or "" when the title says it all). */
   public static final class Line {
@@ -378,12 +380,21 @@ public final class Signing {
     if (approvers) lines.addAll(wraps(op, leaves, extra, b.devices));
     // however many stops hold, it is one thing he does
     if ("lift.stop".equals(op)) lines = new ArrayList<>(lines.subList(0, 1));
-    // the phone recorded and its number sent are one tap: "Send the number"
-    if ("asker.pending".equals(op)) lines = new ArrayList<>(lines.subList(0, 1));
+    // the phone recorded and its number sent are one tap, "Send the number": one line, but only for that very pair;
+    // any other asker.pending envelope lists every phone it names
+    if ("asker.pending".equals(op) && numberSent(leaves)) lines = new ArrayList<>(lines.subList(0, 1));
     // desk-core takes an envelope's op from its first change
     if (!op.equals(leaves.get(0).get("op"))) throw new Refused(WRONG_CHANGE, op + " without its own change");
     if (!used.equals(rows.keySet())) throw new Refused(NO_LINE, "a text beside the change that nothing names");
     return new Approved(op, leaves, extra, lines);
+  }
+
+  /** Whether [leaves] are exactly one phone recorded and its number sent: [asker.pending(a, c), asker.nonce(a, c)]. */
+  private static boolean numberSent (List<Map<String, Object>> leaves) {
+    if (leaves.size() != 2 || !"asker.pending".equals(leaves.get(0).get("op")) || !"asker.nonce".equals(leaves.get(1).get("op"))) return false;
+    Map<String, Object> a = Dcbor.map(leaves.get(0).get("body"), "body"), b = Dcbor.map(leaves.get(1).get("body"), "body");
+    return a.get("asker") instanceof String && a.get("asker").equals(b.get("asker"))
+      && a.get("cred_sha256") instanceof String && a.get("cred_sha256").equals(b.get("cred_sha256"));
   }
 
   /**
@@ -561,8 +572,10 @@ public final class Signing {
       case "asker.invite":
         if (!log.pinned.equals(b.get("fingerprint"))) throw new Refused(WRONG_CHANGE, "an invite names another genesis");
         return one(person(b.get("person"), true), word("invite"));
+      // recording a phone and sending it a number confirm nothing: their own word, never "Confirm device"
       case "asker.pending":
       case "asker.nonce":
+        return one(askerPerson(b.get("asker"), true), said("sendNumber") + " " + Circles.fingerprint((String) b.get("cred_sha256")));
       case "asker.confirm":
         return one(askerPerson(b.get("asker"), true), word("confirmDevice") + " " + Circles.fingerprint((String) b.get("cred_sha256")));
       case "asker.revoke":
@@ -824,6 +837,8 @@ public final class Signing {
    */
   public Approved decisions (List<AskCard> cards, List<AskCard.Send> sends) {
     if (cards.isEmpty() || cards.size() != sends.size()) throw new Refused(NO_LINE, "no card");
+    // nothing is signed to go to a phone the log has not confirmed, whatever the card's ready code (AskCard.awaitsConfirm)
+    for (AskCard c : cards) if (c.awaitsConfirm()) throw new Refused(UNCONFIRMED, c.ask());
     String heads = log.heads().get("approvers");
     List<Map<String, Object>> leaves = new ArrayList<>();
     List<Line> lines = new ArrayList<>();

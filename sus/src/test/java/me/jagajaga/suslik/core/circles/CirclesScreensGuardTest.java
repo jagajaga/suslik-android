@@ -1583,7 +1583,10 @@ public class CirclesScreensGuardTest {
     // a phone to confirm is a card of its own on top, with its own one primary chip (ConfirmPhoneScreensGuardTest)
     String cards = asks.substring(0, asks.indexOf("private fun toConfirm(")) + asks.substring(asks.indexOf("fun demoScrollToHeld("));
     assertEquals("all of them in the when", chooser.split("primary = true", -1).length, cards.split("primary = true", -1).length);
-    assertTrue(chooser.indexOf("when {") >= 0 && chooser.indexOf("when {") < chooser.indexOf("primary = true"));
+    // Confirm it's {person} alone on a card from a phone not confirmed (its branch returns), else one branch of the when
+    int back = chooser.indexOf("return@buildList");
+    assertEquals(2, chooser.substring(0, back).split("primary = true", -1).length);
+    assertTrue(chooser.indexOf("when {") > back && chooser.indexOf("when {") < chooser.indexOf("primary = true", back));
 
     // the components themselves: static text with no tap, and the chips filling only one primary chip
     String block = code(read(DIR.resolve("../ui/SusTextBlock.kt")));

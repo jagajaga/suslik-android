@@ -272,7 +272,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     }
     // the person's row opens their page: their circle, their phones, what they asked before
     val head = listOfNotNull(person, circle).joinToString(" · ")
-    rows += row(R.id.btn_suslikAsksCard, R.drawable.baseline_person_24, head, status, if (c.ready || c.showsSuggestion(now())) SusMemoryRows.GREEN else SusMemoryRows.AMBER, c)
+    rows += row(R.id.btn_suslikAsksCard, R.drawable.baseline_person_24, head, status, if (!c.awaitsConfirm() && (c.ready || c.showsSuggestion(now()))) SusMemoryRows.GREEN else SusMemoryRows.AMBER, c)
     rows += foreign(R.id.btn_suslikAsksQuestionText, person, c.questionText(), c.translations().firstOrNull()?.get("text") as? String, c)
     if (c.noAi()) cw.get("card.no_ai", "person", person)?.let { rows += note(R.id.btn_suslikAsksPart, it) }
     // once he answered, the card is about what he signed: the draft's text, reasons, warnings and proposals stay only when that is the draft
@@ -364,20 +364,25 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
 
   /**
    * Send, Edit, Decline (design 07): always these three, Send the card's one primary chip. Send is what Suslik wrote,
-   * checked by draft-check first (his own words, suslik#245), or the template's text in one tap; a phone not confirmed yet
-   * has "Confirm it's {person}" in its place. A hold, a suspension or the parts it can answer add their own chip, only
-   * when the card needs one. Later, More and "Add a sentence" are gone.
+   * checked by draft-check first (his own words, suslik#245), or the template's text in one tap. A card from a phone the
+   * verified log has not confirmed ([AskCard.awaitsConfirm], whatever its ready code: a first ask is one) has
+   * "Confirm it's {person}" and Decline, and nothing else that could send to that phone. A hold, a suspension or the
+   * parts it can answer add their own chip, only when the card needs one. Later, More and "Add a sentence" are gone.
    */
   private fun actions(c: AskCard): List<Pair<SusChipsView.Chip, () -> Unit>> = buildList {
+    val person = personName(c.person())
+    if (c.awaitsConfirm()) {
+      said("confirm.button", "person" to firstName(person))?.let { add(SusChipsView.Chip(R.drawable.baseline_check_24, it, primary = true) to { confirmPhone(c) }) }
+      decline()?.let { add(SusChipsView.Chip(R.drawable.baseline_close_24, it, off = c.ask() in checking) to { decline(c) }) }
+      return@buildList
+    }
     val off = SusCirclesStore.stopHolds(context()) || c.ask() in checking
     val s = c.suggestion()?.takeIf { c.showsSuggestion(now()) }
-    val person = personName(c.person())
     val send = said("suggestion.send") ?: w("send")
     // what Send signs is the answer the card shows, or there is no Send ([AskCard.cardSend]): what Suslik wrote as his
     // own words, draft-checked first; the template only on a card that shows the template
     val one = c.cardSend(now())
     when {
-      c.readyCode == "unconfirmed" -> said("confirm.button", "person" to firstName(person))?.let { add(SusChipsView.Chip(R.drawable.baseline_check_24, it, primary = true) to { confirmPhone(c) }) }
       one?.kind == "owner" -> send?.let { add(SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off, primary = true) to { sendSuggestion(c) }) }
       one != null -> send?.let { add(SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off, primary = true) to { sendOne(c) }) }
     }
@@ -419,7 +424,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     val missed = SusCirclesStore.missed(context())
     return (0 until list.length()).mapNotNull { list.optJSONObject(it) }.mapNotNull { t ->
       val p = ConfirmNumber.phone(log, t.optString("asker"), t.optString("cred_sha256"), t.opt("cred_pub") as? String) ?: return@mapNotNull null
-      if (p.person != t.optString("person") || ConfirmNumber.step(log, p, missed) in setOf(ConfirmNumber.Step.CONFIRMED, ConfirmNumber.Step.REMOVED)) return@mapNotNull null
+      if (p.person != t.optString("person") || ConfirmNumber.step(log, p, missed, SusApproverKey.keyId()) in setOf(ConfirmNumber.Step.CONFIRMED, ConfirmNumber.Step.REMOVED)) return@mapNotNull null
       val person = personName(p.person)
       val first = firstName(person)
       val opened = (t.opt("opened_at") as? Number)?.let { ago(it.toLong()) }
@@ -782,14 +787,15 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private var card: Ask
       addCard(listOf(textBlock(R.id.btn_suslikAsksBody, said("suggestion.used"), suggestionFrom(card).orEmpty(),
         suggestionMissing(s).joinToString("\n").ifEmpty { null })))
     }
-    w("send")?.let {
+    // nothing goes to a phone the log has not confirmed ([AskCard.awaitsConfirm]): no Send here either
+    if (!card.awaitsConfirm()) w("send")?.let {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(listOf(button(R.id.btn_suslikAskEditSend, R.drawable.baseline_send_24, it, SusMemoryRows.GREEN)))
     }
   }
 
   override fun onClick(v: View) {
-    if (v.id != R.id.btn_suslikAskEditSend || checking) return
+    if (v.id != R.id.btn_suslikAskEditSend || checking || card.awaitsConfirm()) return
     if (unread) {
       unread = false
       return

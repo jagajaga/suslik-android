@@ -175,6 +175,7 @@ public final class AskCard {
    * ({@link #sendableInOneTap}).
    */
   public Send cardSend (long nowMs) {
+    if (awaitsConfirm()) return null;
     if (showsSuggestion(nowMs)) {
       if (!ok() || !open() || !daysChecked(nowMs) || "suspended".equals(readyCode) || "hold".equals(readyCode)) return null;
       Send s = new Send();
@@ -258,9 +259,19 @@ public final class AskCard {
     return answered ? signedTemplate : !showsSuggestion(nowMs);
   }
 
-  /** The Send chip: an open, verified card whose body answers every part, its days checked, and not held (nor its asker suspended). */
+  /**
+   * Whether the phone that asked this is one the verified log has not confirmed ({@link #deviceConfirmed}), whatever
+   * the ready code says: a first ask stops at "first_ask" before the device is looked at, and is from such a phone as
+   * often as not. Nothing goes to it: no Send, no Edit, no parts, no polite no, no batch, and {@link #leaves} refuses
+   * to sign one. The card offers "Confirm it's {person}" and Decline only.
+   */
+  public boolean awaitsConfirm () {
+    return ok() && !"preview".equals(ask()) && !deviceConfirmed;
+  }
+
+  /** The Send chip: an open, verified card whose body answers every part, its days checked, and not held (nor its asker suspended, nor its phone unconfirmed). */
   public boolean sendableInOneTap (long nowMs) {
-    if (!ok() || !open() || !hasBody() || held() || "suspended".equals(readyCode) || !daysChecked(nowMs)) return false;
+    if (!ok() || !open() || !hasBody() || held() || "suspended".equals(readyCode) || !daysChecked(nowMs) || awaitsConfirm()) return false;
     for (Map<String, Object> p : parts()) if (!"draft".equals(p.get("status"))) return false;
     return true;
   }
@@ -350,7 +361,7 @@ public final class AskCard {
    * days carry a warning was never ready.
    */
   public boolean goesTogether (long nowMs) {
-    return ok() && open() && ready && !held() && daysChecked(nowMs);
+    return ok() && open() && ready && !held() && daysChecked(nowMs) && !awaitsConfirm();
   }
 
   /** Nobody read it: it came over budget or under a hold, and is read and drafted only once the owner lets it through. */
@@ -693,7 +704,7 @@ public final class AskCard {
    * reason and its template draft is unedited (§8.4).
    */
   public boolean mayTickFirst () {
-    return ok() && "first_ask".equals(readyCode);
+    return ok() && "first_ask".equals(readyCode) && !awaitsConfirm();
   }
 
   /** A card whose days carry a warning is always signed alone (§8.4). */
@@ -943,6 +954,7 @@ public final class AskCard {
    * when it does not read as one: the parts ride exactly as desk-core listed them.
    */
   public Send partial () {
+    if (awaitsConfirm()) return null;
     Map<String, Object> p = map(item.get("partial"));
     if (!(p.get("text") instanceof String) || !(p.get("parts") instanceof List)) return null;
     Send s = new Send();
@@ -959,6 +971,7 @@ public final class AskCard {
 
   /** "Polite no" from the item's `refusal` ({text, preview}), or null when there is none. */
   public Send refusal () {
+    if (awaitsConfirm()) return null;
     Map<String, Object> r = map(item.get("refusal"));
     if (!(r.get("text") instanceof String)) return null;
     Send s = new Send();
@@ -970,6 +983,8 @@ public final class AskCard {
 
   /** The page leaf and the sender leaf of this card's decision (two leaves per decision). */
   public List<Map<String, Object>> leaves (Send s, String headsApprovers, long nowMs) {
+    // nothing goes to a phone the log has not confirmed, by any path ({@link #awaitsConfirm})
+    if (awaitsConfirm()) throw new ProtoException("unconfirmed: the phone that asked is not confirmed");
     // his own words and a polite no tell nothing of the draft's days
     Days days = "template".equals(s.kind) ? days(nowMs) : Days.NONE;
     if (days == Days.CHECKING || days == Days.CHECKED_AGAIN) throw new ProtoException("days_unchecked: nothing signed says these days may be told");

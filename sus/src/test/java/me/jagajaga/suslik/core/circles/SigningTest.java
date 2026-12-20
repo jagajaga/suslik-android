@@ -293,7 +293,8 @@ public class SigningTest {
   }
 
   @Test public void aBatchShowsEveryTextAndPreviewItSigns () throws Exception {
-    List<AskCard> cs = Arrays.asList(card("ak_DANAAVAIL00000001"), card("ak_INESBOOK0000004"));
+    // two cards from confirmed phones (Ines' is not: nothing is signed for it, ConfirmNumberTest)
+    List<AskCard> cs = Arrays.asList(card("ak_DANAAVAIL00000001"), card("ak_TOMASWHERE000002"));
     Signing.Approved a = TestLog.signing(log).decisions(cs, Arrays.asList(new AskCard.Send(), new AskCard.Send()));
     List<String> signed = new ArrayList<>(), shown = new ArrayList<>();
     for (Map<String, Object> l : a.leaves) if ("decision.sender".equals(l.get("t"))) signed.addAll(Arrays.asList((String) l.get("body_sha256"), (String) l.get("preview_sha256")));
@@ -309,6 +310,7 @@ public class SigningTest {
     Map<String, Object> obj = new LinkedHashMap<>(whole.card);
     obj.put("parts", Arrays.asList(p0, p1));
     AskCard c = TestLog.card(obj);
+    c.deviceConfirmed = true;   // Dana's phone, as verify finds it (nothing is signed for a phone not confirmed)
     c.item.put("partial", DemoCircles.m("parts", Collections.singletonList(DemoCircles.m("n", 0L)), "text", "Free on Tuesday.", "preview", "You are free on Tuesday."));
     c.item.put("refusal", DemoCircles.m("text", "Alex can't answer this one.", "preview", "You can't answer this one."));
     AskCard.Send parts = c.partial();

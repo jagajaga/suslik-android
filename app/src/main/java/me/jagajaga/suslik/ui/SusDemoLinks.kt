@@ -98,8 +98,11 @@ object SusDemoLinks {
     // demo-circles-open-<screen>: one circles screen straight away, in the ready world (the captures): asks, hub (Circles
     // from the side menu, on Questions), hubCircles (on its Circles tab), menu (Circles under the open side menu, its
     // badge), circle, auto,
-    // people, person, tomas (Tomas' page: his passkey flagged as copied), tomasCopied (its row tapped), confirm,
-    // confirmSend, confirmWrong, confirmRight (Confirm it's Ines: the numbers, before any is sent, a wrong tap, the right one), invite, approvers,
+    // people, person, tomas (Tomas' page: his passkey flagged as copied), tomasCopied (its row tapped), ines (Ines' page:
+    // her phone not confirmed), confirm, confirmSend, confirmWrong, confirmRight (Confirm it's Ines: the numbers, before
+    // any is sent, a wrong tap, the right one), confirmSendSheet and confirmRightSheet (their signing sheets open),
+    // confirmElsewhere (a number another device sent), confirmRemoved, confirmTaken (Dana's key named under Ines'
+    // invite), confirmUnknown (a key that is not the one named), invite, approvers,
     // approversNewCode (a new recovery code made, not yet saved), approversOffline (Remove device refused offline), approversOpenedOffline (the page with no network), enrol, batch (Send N ready), edit (Dana's card), settings (Circles settings, the hub's gear),
     // travel (Memory ▸ Travel), trip (its candidate trip's sheet), addTrip (a new trip: its page under the first-day
     // picker), editTrip (the candidate trip's page), reinvited (People who can ask after Re-invite
@@ -168,20 +171,39 @@ object SusDemoLinks {
         // feature: askers.confirm
         // "Confirm it's Ines" (design 13) for the phone that opened her invite: confirm once his fingerprint sent its
         // number (the three to choose from), confirmSend before any number, confirmWrong after a wrong tap, confirmRight
-        // once the right one is tapped and signed. The signing sheets are left out: the demo signs them as he would.
-        "confirm", "confirmSend", "confirmWrong", "confirmRight" -> me.jagajaga.suslik.core.circles.DemoCircles.inesPhone().let { (asker, cred) ->
-          if (screen != "confirmSend") me.jagajaga.suslik.core.circles.DemoCircles.inesNumberSent(screen == "confirmRight")
+        // once the right one is tapped and signed; confirmSendSheet and confirmRightSheet stop at the signing sheet of
+        // "Send the number" and of the right number. confirmElsewhere: the number was signed by another of his devices.
+        "confirm", "confirmSend", "confirmWrong", "confirmRight", "confirmSendSheet", "confirmRightSheet", "confirmElsewhere", "confirmRemoved" ->
+          me.jagajaga.suslik.core.circles.DemoCircles.inesPhone().let { (asker, cred) ->
+          when (screen) {
+            "confirmSend", "confirmSendSheet" -> Unit
+            "confirmElsewhere" -> me.jagajaga.suslik.core.circles.DemoCircles.inesNumberSentElsewhere()
+            "confirmRemoved" -> me.jagajaga.suslik.core.circles.DemoCircles.inesPhoneRemoved()
+            else -> me.jagajaga.suslik.core.circles.DemoCircles.inesNumberSent(screen == "confirmRight")
+          }
           me.jagajaga.suslik.circles.SusConfirmPhoneController(activity, tdlib, asker, cred).also { c ->
-            if (screen == "confirmWrong") {
+            val act: (() -> Boolean)? = when (screen) {
+              "confirmWrong" -> { { c.demoTap(right = false) } }
+              "confirmRightSheet" -> { { c.demoTap(right = true) } }
+              "confirmSendSheet" -> { { c.demoSend() } }
+              else -> null
+            }
+            if (act != null) {
               var tries = 0
               fun tap() {
                 if (c.isDestroyed || gen != circlesGen) return
-                if (!c.demoTapWrong() && ++tries < 20) org.thunderdog.challegram.tool.UI.post({ tap() }, 500)
+                if (!act() && ++tries < 20) org.thunderdog.challegram.tool.UI.post({ tap() }, 500)
               }
               org.thunderdog.challegram.tool.UI.post({ tap() }, 1500)
             }
           }
         }
+        // the screen for a key it can't take: Dana's confirmed laptop named under Ines' invite, or a key that is not the one named
+        "confirmTaken", "confirmUnknown" -> me.jagajaga.suslik.core.circles.DemoCircles.inesPhone().let { (asker, cred) ->
+          if (screen == "confirmTaken") me.jagajaga.suslik.core.circles.DemoCircles.danaPhone().let { (sha, pub) -> me.jagajaga.suslik.circles.SusConfirmPhoneController(activity, tdlib, asker, sha, pub) }
+          else me.jagajaga.suslik.circles.SusConfirmPhoneController(activity, tdlib, asker, cred, me.jagajaga.suslik.core.circles.DemoCircles.devicePub())
+        }
+        "ines" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, "pe_ines4ort")
         "invite" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, null)
         // the person page as "Can ask my Suslik" leaves it: the name field over the new link and its QR
         "link" -> me.jagajaga.suslik.core.circles.DemoCircles.reinviteLinks().let { links ->

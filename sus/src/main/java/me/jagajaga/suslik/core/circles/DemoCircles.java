@@ -1210,8 +1210,13 @@ public final class DemoCircles {
     return w;
   }
 
-  /** desk-core's words for found trips (suslik#247) and phones to confirm (suslik#259) the demo's server says, as pending_words.json has them until they are vendored. */
-  static final String[] SERVER_PENDING = {"line.trip.found", "confirm.title", "confirm.line#one", "confirm.line#other", "confirm.line.none", "confirm.button"};
+  /**
+   * desk-core's words for found trips (suslik#247), phones to confirm (suslik#259) and the sheet that sends a phone its
+   * number (sendNumber) the demo's server says, as pending_words.json has them until they are vendored; every plural
+   * form either language has.
+   */
+  static final String[] SERVER_PENDING = {"line.trip.found", "confirm.title", "confirm.line#one", "confirm.line#few", "confirm.line#many", "confirm.line#other",
+    "confirm.line.none", "confirm.button", "sendNumber"};
 
   private static JSONObject served () throws JSONException {
     // desk-core's own words (frontdesk/core_words.json, vendored byte for byte), so the demo words every screen as the
@@ -1577,6 +1582,42 @@ public final class DemoCircles {
     } catch (Chains.ChainException e) {
       throw new IllegalStateException(e);
     }
+  }
+
+  /**
+   * Ines' phone with its number sent from his tablet (added as an approver for it): the captures' confirmElsewhere, where
+   * this phone offers no three of its own and asks for a new number.
+   */
+  public static synchronized void inesNumberSentElsewhere () {
+    seed();
+    String sha = Proto.credHash(askerPubs.get(AS_INES));
+    try {
+      String agree = Seal.pub(scalar("tablet-agree"));
+      sign(l3(AuditKeys.add(log(), pub("tablet"), agree, deviceSeeds).leaf), null);
+      agreeFiles.put(AuditKeys.agreeSha(agree), agree);
+      Save s = Save.sendCode(log(), AS_INES, sha, System.currentTimeMillis());
+      Proto.Prepared p = Circles.prepare(log(), (String) s.leaves.get(0).get("op"), Proto.keyId(pub("tablet")), ++ctr, s.leaves);
+      append(p.signed(Proto.unb64u(Proto.signRaw(key("tablet"), p.message))));
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** Ines' phone removed (asker.revoke of that phone): the captures' confirmRemoved. */
+  public static synchronized void inesPhoneRemoved () {
+    seed();
+    try {
+      sign(Save.removeDevice(log(), AS_INES, Proto.credHash(askerPubs.get(AS_INES))).leaves, null);
+    } catch (Chains.ChainException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** Dana's confirmed phone, {its key hash, its key}: the captures' confirmTaken names it under Ines' invite. */
+  public static synchronized String[] danaPhone () {
+    seed();
+    String pub = askerPubs.get(AS_DANA);
+    return new String[] {Proto.credHash(pub), pub};
   }
 
   /**

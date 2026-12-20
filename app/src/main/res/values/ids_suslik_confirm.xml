@@ -8,6 +8,7 @@
   <item name="btn_suslikConfirmChips" type="id"/>
   <item name="btn_suslikConfirmNumbers" type="id"/>
   <item name="btn_suslikConfirmNone" type="id"/>
+  <item name="btn_suslikConfirmReinvite" type="id"/>
   <item name="btn_suslikAsksConfirm" type="id"/>
   <item name="btn_suslikAsksConfirmText" type="id"/>
   <item name="btn_suslikAsksConfirmChips" type="id"/>
