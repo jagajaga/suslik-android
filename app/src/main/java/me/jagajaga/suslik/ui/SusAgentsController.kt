@@ -462,6 +462,15 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
       caption("History")
       for (event in history.asReversed()) fact(event.time("ts"), event.str("text"))
     }
+    for (field in fields.keys()) {
+      val geo = fields.optJSONObject(field) ?: continue
+      if (geo.str("type") != "geo") continue
+      val lat = geo.optDouble("lat")
+      val lon = geo.optDouble("lon")
+      if (lat !in -90.0..90.0 || lon !in -180.0..180.0) continue
+      val label = AgentPresentation.display(geo, null)
+      card { location(label, lat, lon) }
+    }
   }
 
   private fun alternatives() = answer?.objects("items").orEmpty().filter { it.str("id") != itemId }

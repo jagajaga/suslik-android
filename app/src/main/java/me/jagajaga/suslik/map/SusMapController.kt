@@ -260,7 +260,7 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
 
   private fun applyStyle() {
     val m = map ?: return
-    m.setStyle(if (Theme.isDark()) DARK_STYLE else LIGHT_STYLE) { style -> showPins(style) }
+    m.setStyle(mapStyle()) { style -> showPins(style) }
   }
 
   private fun showPins(style: Style) {
@@ -399,6 +399,8 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
   }
 
   companion object {
+    internal fun mapStyle() = if (Theme.isDark()) DARK_STYLE else LIGHT_STYLE
+
     private const val LIGHT_STYLE = "https://tiles.openfreemap.org/styles/positron"
     private const val DARK_STYLE = "https://tiles.openfreemap.org/styles/dark"
     private const val SOURCE = "meetings"

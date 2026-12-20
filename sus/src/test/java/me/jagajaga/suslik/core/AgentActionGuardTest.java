@@ -74,6 +74,18 @@ public class AgentActionGuardTest {
     assertTrue(rows.contains("false -> \"Unverified\""));
   }
 
+  @Test public void resultMapsFollowHistoryAndUseTheTypedCoordinates() throws Exception {
+    Path ui = Path.of("../app/src/main/java/me/jagajaga/suslik/ui");
+    String screen = Files.readString(ui.resolve("SusAgentsController.kt"));
+    String detail = screen.substring(screen.indexOf("private fun MutableList<ListItem>.detail"), screen.indexOf("private fun alternatives"));
+    assertTrue(detail.contains("!= \"geo\""));
+    assertTrue(detail.indexOf("caption(\"History\")") > detail.indexOf("actionBar("));
+    assertTrue(detail.indexOf("location(label, lat, lon)") > detail.indexOf("caption(\"History\")"));
+    String view = Files.readString(ui.resolve("AgentMapView.kt"));
+    assertTrue(view.contains("LatLng(lat, lon)") && view.contains("SusMapController.mapStyle()"));
+    assertTrue(view.contains("it.onDestroy()"));
+  }
+
   @Test public void fixtureActionsStayInOneBar() throws Exception {
     Set<String> kinds = new HashSet<>();
     try (var files = Files.list(Path.of("src/main/resources/demo/agents"))) {

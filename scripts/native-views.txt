@@ -21,3 +21,4 @@ webview app/src/main/java/org/thunderdog/challegram/ui/WebkitController.java Tel
 webview app/src/main/java/org/thunderdog/challegram/v/WebViewProxy.java Telegram X's own, from before the fork
 webview app/src/main/java/org/thunderdog/challegram/widget/PageBlockWrapView.java Telegram X's own, from before the fork
 AgentTile   individual accessible preview in the shared SusGallery, with adaptive crops and native media navigation
+AgentMapView   an embedded MapLibre texture with a pinned centre and a lifecycle tied to the recycled result row. Telegram X has no interactive map holder for SettingsAdapter

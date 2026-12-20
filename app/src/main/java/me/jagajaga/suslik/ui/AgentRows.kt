@@ -232,6 +232,17 @@ internal class AgentRows(private val box: LinearLayout, private val host: SusAge
     }
   }
 
+  fun location(label: String, lat: Double, lon: Double) {
+    caption("Map")
+    title(label, 17, 3)
+    val map = AgentMapView(ctx, lat, lon)
+    box.addView(map, LayoutParams(-1, dp(204)).apply { topMargin = dp(10) })
+    buttons(listOf(
+      AgentButton("Zoom out", R.drawable.baseline_zoom_out_map_24) { map.changeZoom(-1) },
+      AgentButton("Zoom in", R.drawable.baseline_zoom_in_24) { map.changeZoom(1) }
+    ))
+  }
+
   fun workflow(bundle: org.json.JSONObject, expanded: MutableSet<String>, go: (String) -> Unit) =
     add(buildAgentFlow(ctx, bundle, expanded, go))
 }
