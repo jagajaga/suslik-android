@@ -89,7 +89,7 @@ class SusConfirmPhoneController(
       if (mayApprove() && !busy && ConfirmNumber.logState(log, asker, credSha) != "revoked") removeCard(null)
       if (mayApprove() && !busy) w("asker.reinvite")?.let {
         add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-        addCard(listOf(row(R.id.btn_suslikConfirmReinvite, R.drawable.baseline_person_add_24, it, null, SusMemoryRows.BLUE, pe)))
+        addCard(listOf(row(R.id.btn_suslikConfirmReinvite, R.drawable.baseline_person_add_24, it, null, SusMemoryRows.GREEN, pe)))
       }
       return@buildList
     }

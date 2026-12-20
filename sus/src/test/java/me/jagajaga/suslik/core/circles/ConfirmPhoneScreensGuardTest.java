@@ -120,6 +120,16 @@ public class ConfirmPhoneScreensGuardTest {
     assertFalse("nothing typed on the screen", screen().contains("askCode(") || Pattern.compile("(?<![\\w.])ask\\(").matcher(screen()).find());
   }
 
+  // an invite row looks the same wherever it is: the person-add icon on a green tile, here as on Circles and a person's page
+  @Test public void reInviteIsTheInviteRow () throws IOException {
+    for (String f : new String[] {"SusConfirmPhoneController.kt", "SusAskersController.kt", "SusCirclesController.kt"}) {
+      Matcher m = Pattern.compile("R\\.drawable\\.baseline_person_add_24, [^\\n]*?SusMemoryRows\\.(\\w+)").matcher(code(read(DIR.resolve(f))));
+      int rows = 0;
+      while (m.find()) { rows++; assertEquals(f + ": " + m.group(), "GREEN", m.group(1)); }
+      assertTrue(f + " has an invite row", rows > 0);
+    }
+  }
+
   // "a number is now on that phone" is said only once it is: the number and the confirm are signed with the server
   // there (never kept to go later), and the first number is sent only once the log is fresh, and only once
   @Test public void aNumberIsSaidOnlyOnceItIsThere () throws IOException {
