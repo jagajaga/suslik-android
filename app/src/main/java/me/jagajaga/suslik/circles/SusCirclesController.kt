@@ -107,7 +107,8 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       said("settings.seeYou")?.let { addHeader(it) }
       addCard(seeYou)
     }
-    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    // who can ask you: every group of the page under its own heading (design 16)
+    said("settings.people")?.let { addHeader(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(listOfNotNull(
       w("people")?.let { row(R.id.btn_suslikCirclesPeople, R.drawable.baseline_group_24, it, log.people().joinToString(", ") { p -> personName(p) }, SusMemoryRows.PURPLE) },
       w("inviteNew")?.let { button(R.id.btn_suslikCirclesInvite, R.drawable.baseline_person_add_24, it, SusMemoryRows.GREEN) },
@@ -366,11 +367,16 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     }, 800)
   }
 
-  /** A row far down the page (his name and home time zone, the set-up number), brought to its top once it is there. */
+  /**
+   * A row far down the page (his name and home time zone, the set-up number), brought to its top once it is there, with
+   * its group's heading above it when it has one.
+   */
   private fun showRow(id: Int, tries: Int) {
     if (isDestroyed) return
     val i = if (ready) adapter.indexOfViewById(id) else -1
-    if (i >= 0) (getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.scrollToPositionWithOffset(i, org.thunderdog.challegram.tool.Screen.dp(12f))
+    // the heading stands just above the card (the card's top edge between): a group's first row shows with it
+    val top = if (i < 0) i else (i - 1 downTo maxOf(0, i - 2)).firstOrNull { adapter.items[it].viewType == ListItem.TYPE_HEADER } ?: i
+    if (top >= 0) (getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.scrollToPositionWithOffset(top, org.thunderdog.challegram.tool.Screen.dp(12f))
     else if (tries < 20) UI.post({ showRow(id, tries + 1) }, 500)
   }
 

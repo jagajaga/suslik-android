@@ -717,6 +717,14 @@ public class CirclesScreensGuardTest {
     // the recovery code is the devices' page's New recovery code, the set-up's own code page (one place makes a code)
     assertTrue(settings.contains("R.id.btn_suslikCirclesApprovers, R.id.btn_suslikCirclesRecovery -> navigateTo(SusApproversController(context(), tdlib))"));
     assertFalse("no recovery page of its own", code(read(DIR.resolve("SusApproversController.kt"))).contains("recovery: Boolean"));
+    // every group under its own heading, in the design's order (none of them a card standing untitled)
+    int at = -1;
+    for (String h : new String[] {"seeYou", "people", "tells", "calendars", "safety"}) {
+      int k = settings.indexOf("said(\"settings." + h + "\")?.let { addHeader(it) }");
+      assertTrue("a heading over " + h + ", after the one before it", k > at);
+      at = k;
+      for (String lang : new String[] {"en", "ru"}) assertNotNull(lang + " settings." + h, CircleWords.of(lang).get("settings." + h));
+    }
     // no intro line: the server's text.settings names the old page's rows; the group headers say what each part is
     assertFalse("no old intro", settings.contains("line(settings, \"text\")"));
     // the dead rows are gone
