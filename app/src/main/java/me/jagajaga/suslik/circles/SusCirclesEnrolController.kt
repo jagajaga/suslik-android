@@ -16,6 +16,8 @@ import me.jagajaga.suslik.core.circles.Proto
 import me.jagajaga.suslik.core.circles.SetUp
 import me.jagajaga.suslik.memory.SusMemoryRows
 import me.jagajaga.suslik.settings.SusDemo
+import me.jagajaga.suslik.settings.addHeader
+import me.jagajaga.suslik.ui.SusTextBlock
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.telegram.Tdlib
@@ -29,14 +31,49 @@ import org.thunderdog.challegram.ui.ListItem
  * shell): the trust-on-first-use warning first. Then this device makes its approver key (keystore, biometric on every
  * use), the audit key, the recovery code (shown once and typed back), the recovery approver key and the blob (Argon2id,
  * off the main thread), sends the bundle under one HMAC, shows the fingerprint to compare with the terminal's, and pins
- * the genesis once the server's fingerprint is its own. Which step it is at, and what a terminal code that ran out, a
+ * the genesis once the server's fingerprint is its own. The recovery code is never typed back: a Copy chip, then his
+ * tick that he saved it somewhere safe ([SetUp.saved]; design 05, decision D3).
+ *
+ * [oneTap]: "Turn on circles" (design 02, suslik#248's app path), where his tap on the start page was his trust and
+ * nothing is scanned, typed or compared. Three steps, each named in the header: 1 the recovery code (05), 2 his Suslik
+ * saving the set-up (03: its lines ticked only once they happened, "saving" only while that request or the wait for it
+ * is open), 3 how people see him (06, [SusOwnerHomeController]). The code comes before the save, not after it as the
+ * mockups drew it: the genesis holds the blob the code opens, and a code lost before he saved it could then only be
+ * replaced on the server's terminal. Which step it is at, and what a terminal code that ran out, a
  * refusal, a lost answer or a restart of the app changes, is core's [SetUp]; this page shows it. Also: this device as a
  * new approver of an enrolled server (its own QR, then the pins from the enrolled device), and recovery with the code.
  */
 // feature: approvers.manage, approvers.recovery
-class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase(context, tdlib) {
+class SusCirclesEnrolController(context: Context, tdlib: Tdlib, private val oneTap: Boolean = false, private val demo: String? = null) : SusCirclesBase(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikCirclesEnrol
   override fun codeShown(): Boolean = true
+
+  /** The one tap trusts the server's keys once, by itself; keys that change after that ask him again ([SetUp.Step.TOFU]). */
+  private var trustTaken = false
+  /** His tick: he saved the recovery code somewhere safe. Continue does nothing without it. */
+  private var savedIt = false
+  /** The account this phone is signed in as (GET /api/v1/me), for the first line of step 2. */
+  private var account: String? = null
+
+  // ---------------------------------------------------------------- the one tap's header: which of the three steps
+
+  private var headerCell: org.thunderdog.challegram.navigation.DoubleHeaderView? = null
+
+  override fun getCustomHeaderCell(): View? = if (!oneTap) null else headerCell ?: org.thunderdog.challegram.navigation.DoubleHeaderView(context()).also {
+    it.setThemedTextColor(this)
+    it.initWithMargin(org.thunderdog.challegram.tool.Screen.dp(16f), true)
+    headerCell = it
+    header()
+  }
+
+  /** Step 2 once the code is saved and his Suslik has (or is getting) the set-up; step 1 until then. */
+  private fun saving(): Boolean = setUp.step() in setOf(SetUp.Step.READY, SetUp.Step.SENT, SetUp.Step.DONE)
+
+  private fun header() {
+    val h = headerCell ?: return
+    h.setTitle(said(if (saving()) "setup.turning" else "setup.title").orEmpty())
+    h.setSubtitle(said("setup.step", "n" to (if (saving()) "2" else "1"), "total" to "3").orEmpty())
+  }
 
   /** The first set-up on this device: where it is, and what it needs next. */
   private val setUp = SetUp(object : SetUp.Keep {
@@ -59,8 +96,8 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
     deviceSecret?.let { secret ->
       val code = Proto.groupedCode(Proto.typedCode(secret))
       addCard(listOfNotNull(qrRow(R.id.btn_suslikEnrolQr, Enrolment.deviceQr(secret)),
-        row(R.id.btn_suslikEnrolCode, R.drawable.baseline_vpn_key_24, code,
-          SusApproverKey.publicKey()?.let { Proto.shortFingerprint(Proto.hx(Proto.unb64u(it))) }, SusMemoryRows.BLUE),
+        textBlock(R.id.btn_suslikEnrolDeviceCode, null, Proto.codeLines(code),
+          SusApproverKey.publicKey()?.let { Proto.shortFingerprint(Proto.hx(Proto.unb64u(it))) }, wide = true, style = SusTextBlock.Style.CODE),
         copyRow(code, secret = true)))
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(listOfNotNull(w("scan")?.let { button(R.id.btn_suslikEnrolScanPins, R.drawable.xt3000_baseline_qrcode_scan_24, it, SusMemoryRows.GREEN) }))
@@ -68,6 +105,8 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
     }
     val g = setUp.genesis()
     val state = g.optString("state")
+    header()
+    if (oneTap && oneTapRows()) return@buildList
     if (recovering || busy && setUp.step() in setOf(SetUp.Step.MAKING, SetUp.Step.PAPER, SetUp.Step.READY)) {
       add(ListItem(ListItem.TYPE_PROGRESS))
       return@buildList
@@ -91,7 +130,7 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
       SetUp.Step.UPDATE_SERVER -> text(cw.get("genesis.updateServer"), true)
       SetUp.Step.UPDATE_APP -> text(cw.get("genesis.updateApp"), true)
       SetUp.Step.TOFU -> {
-        addCard(listOf(row(R.id.btn_suslikEnrolTofu, R.drawable.baseline_warning_24, cw.get("tofu.title").orEmpty(), cw.get("tofu.text"), SusMemoryRows.RED)))
+        addCard(listOf(textBlock(R.id.btn_suslikEnrolTofu, null, cw.get("tofu.title").orEmpty(), cw.get("tofu.text"), wide = true, style = SusTextBlock.Style.HEADING)))
         add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
         addCard(listOfNotNull(
           cw.get("tofu.continue")?.let { button(R.id.btn_suslikEnrolTofuContinue, R.drawable.baseline_check_24, it, SusMemoryRows.AMBER) },
@@ -104,17 +143,12 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
           cw.get("genesis.makeNew")?.let { row(R.id.btn_suslikEnrolMakeNew, R.drawable.baseline_autorenew_24, it, cw.get("genesis.oldVoid"), SusMemoryRows.AMBER) },
         ))
       }
-      SetUp.Step.CODE -> {
-        w("recoveryShown")?.let { text(it, true) }
-        val code = Proto.groupedCode(setUp.code().orEmpty())
-        addCard(listOfNotNull(row(R.id.btn_suslikEnrolCode, R.drawable.baseline_vpn_key_24, code, w("recoveryTypeBack"), SusMemoryRows.AMBER),
-          copyRow(code, secret = true, said = cw.get("recoveryCopied"))))
-      }
+      SetUp.Step.CODE -> codeRows()
       // what he typed is right and the server has not got it yet: one tap sends it, with nothing to type again
       SetUp.Step.READY -> addCard(listOfNotNull(w("send")?.let { button(R.id.btn_suslikEnrolSend, R.drawable.baseline_send_24, it, SusMemoryRows.GREEN) }))
       SetUp.Step.SENT -> {
         val fp = Proto.shortFingerprint(setUp.fingerprint().orEmpty())
-        addCard(listOfNotNull(row(R.id.btn_suslikEnrolFingerprint, R.drawable.baseline_fingerprint_24, fp, cw.get("genesis.compare"), SusMemoryRows.BLUE),
+        addCard(listOfNotNull(textBlock(R.id.btn_suslikEnrolFingerprint, cw.get("genesis.compare"), fp, wide = true, style = SusTextBlock.Style.CODE),
           copyRow(fp, secret = false)))
         text(line(g, "text"))
       }
@@ -123,17 +157,84 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
     }
   }
 
+  /**
+   * Design 05: the recovery code, shown once, with its Copy chip, what a copy does, his tick and Continue, which acts
+   * only once he ticked. The code is drawn as it is copied (its groups of five, three to a line).
+   */
+  private fun MutableList<ListItem>.codeRows() {
+    val code = Proto.groupedCode(setUp.code().orEmpty())
+    if (code.isEmpty()) return
+    said("recovery.title")?.let { addHeader(it) }
+    text(said("recovery.text"))
+    addCodeCard(R.id.btn_suslikEnrolCode, said("recovery.label"), code, said = cw.get("recoveryCopied"))
+    text(said("recovery.clipboard"))
+    addSavedRows(R.id.btn_suslikEnrolSaved, R.id.btn_suslikEnrolContinue, savedIt)
+  }
+
+  /**
+   * The one tap's own pages, true when it drew one: the code (step 1), his Suslik saving it (step 2), and while the
+   * keys are made or his trust is taken, the app's progress row. Anything else (someone set circles up first, an update
+   * needed, keys that changed) is the set-up page's own.
+   */
+  private fun MutableList<ListItem>.oneTapRows(): Boolean {
+    when (setUp.step()) {
+      SetUp.Step.TOFU -> if (trustTaken && !busy) return false
+      // the keys and the code take a while (the code's key is costly on purpose): said, turning while it runs
+      SetUp.Step.MAKING -> if (busy) {
+        said("setup.key.making")?.let { addCard(listOf(textBlock(R.id.btn_suslikEnrolStep, null, it, said("setup.key.note"), step = SusTextBlock.Step.BUSY))) }
+        return true
+      }
+      SetUp.Step.PAPER -> if (!busy) {
+        // a code made before the app was closed and never sent: never typed back, so a new one, and the old one is void
+        addCard(listOfNotNull(cw.get("genesis.makeNew")?.let { row(R.id.btn_suslikEnrolMakeNew, R.drawable.baseline_autorenew_24, it, cw.get("genesis.oldVoid"), SusMemoryRows.AMBER) }))
+        return true
+      }
+      SetUp.Step.CODE -> return true.also { codeRows() }
+      SetUp.Step.READY, SetUp.Step.SENT, SetUp.Step.DONE -> return true.also { turningRows() }
+      else -> return false
+    }
+    add(ListItem(ListItem.TYPE_PROGRESS))
+    return true
+  }
+
+  /**
+   * Design 03: what has happened, ticked, and his Suslik saving the set-up, turning only while the request is open or
+   * the server says it is still being read ([SetUp.Step.SENT]); a save that did not go says so, with Try again.
+   */
+  private fun MutableList<ListItem>.turningRows() {
+    val going = busy || setUp.step() == SetUp.Step.SENT
+    val keyMade = SusApproverKey.keyId() != null
+    val done = SetUp.Step.DONE == setUp.step()
+    addCard(listOfNotNull(
+      (account?.let { said("setup.signedInAs", "account" to it) } ?: said("setup.signedIn"))?.let {
+        textBlock(R.id.btn_suslikEnrolStep, null, it, said("setup.signedIn.note"), step = SusTextBlock.Step.DONE, number = 1)
+      },
+      said(if (keyMade) "setup.key" else "setup.key.making")?.let {
+        textBlock(R.id.btn_suslikEnrolStep, null, it, said("setup.key.note"), step = if (keyMade) SusTextBlock.Step.DONE else SusTextBlock.Step.BUSY, number = 2)
+      },
+      when {
+        done -> said("setup.saved")?.let { textBlock(R.id.btn_suslikEnrolStep, null, it, step = SusTextBlock.Step.DONE, number = 3) }
+        going -> said("setup.saving")?.let { textBlock(R.id.btn_suslikEnrolStep, null, it, said("setup.saving.note"), step = SusTextBlock.Step.BUSY, number = 3) }
+        else -> said("setup.notSaved")?.let { textBlock(R.id.btn_suslikEnrolStep, null, it, said("setup.notSaved.note"), step = SusTextBlock.Step.NOW, number = 3) }
+      },
+    ))
+    if (!going && !done) said("setup.tryAgain")?.let { addCard(listOf(button(R.id.btn_suslikEnrolSend, R.drawable.baseline_autorenew_24, it, SusMemoryRows.GREEN))) }
+  }
+
   override fun onClick(v: View) {
     when (v.id) {
+      R.id.btn_suslikEnrolSaved -> {
+        savedIt = !savedIt
+        rebuild()
+      }
+      R.id.btn_suslikEnrolContinue -> if (savedIt && setUp.saved()) next()
       R.id.btn_suslikEnrolScan -> SusQr.scan(this, v) { text -> took(text) }
       R.id.btn_suslikEnrolType -> askCode(cw.get("genesis.typeCode") ?: return) { typed -> runCatching { Enrolment.parse(typed) }.isSuccess.also { ok -> if (ok) took(typed) } }
       R.id.btn_suslikEnrolTofuContinue -> fresh { setUp.trust() }
       R.id.btn_suslikEnrolTofuTerminal -> { setUp.decline(); rebuild() }
       R.id.btn_suslikEnrolPaper -> askCode(cw.get("genesis.typeWritten") ?: return) { typed -> runCatching { Proto.untypedCode(typed) }.isSuccess.also { ok -> if (ok) fromPaper(typed) } }
       R.id.btn_suslikEnrolMakeNew -> fresh { setUp.makeNew() }
-      R.id.btn_suslikEnrolCode -> if (setUp.step() == SetUp.Step.CODE) askCode(w("recoveryTypeBack") ?: return) { typed -> setUp.typedBack(typed).also { ok -> if (ok) next() } }
       R.id.btn_suslikEnrolSend -> next()
-      R.id.btn_suslikCirclesCopy -> copy(v)
       R.id.btn_suslikEnrolNewDevice -> newDevice()
       R.id.btn_suslikEnrolScanPins -> SusQr.scan(this, v) { text -> pins(text) }
       R.id.btn_suslikEnrolRecover -> askCode(w("recover") ?: return) { typed -> recover(typed); true }
@@ -147,6 +248,16 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
     if (setUp.takeMismatch()) UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
     UI.removePendingRunnable(poll)
     when (setUp.step()) {
+      // the one tap: his tap on the start page was his trust, once; keys that change after it ask him again
+      SetUp.Step.TOFU -> if (oneTap && !trustTaken) {
+        trustTaken = true
+        return fresh { setUp.trust() }
+      }
+      // the demo's capture of step 2 (demo-circles-open-turnOnSaving): the tick and Continue, as he would tap them
+      SetUp.Step.CODE -> if (demo == "saving") {
+        savedIt = true
+        if (setUp.saved()) return next()
+      }
       SetUp.Step.MAKING -> make()
       SetUp.Step.READY -> send()
       SetUp.Step.SENT -> UI.post(poll, 2000)
@@ -199,7 +310,7 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
     }
   }
 
-  private fun make() = keys({ Enrolment.material() }) { m -> setUp.made(m, System.currentTimeMillis()) }
+  private fun make() = keys({ if (SusDemo.isActive) me.jagajaga.suslik.core.circles.DemoCircles.setUpMaterial() else Enrolment.material() }) { m -> setUp.made(m, System.currentTimeMillis()) }
 
   private fun fromPaper(typed: String) = keys({ setUp.fromPaper(typed) }) { m ->
     if (m == null) UI.showToast(cw.get("genesis.wrongCode").orEmpty(), Toast.LENGTH_LONG) else setUp.written(m)
@@ -274,10 +385,11 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
     SusCirclesStore.pin(context(), fp)
     setUp.finished()
     SusCirclesStore.refresh(context(), tdlib) {
-      if (isDestroyed) return@refresh
+      // the page he is on goes on from here; one he left (another page over it) moves nothing under him
+      if (isDestroyed || navigationController()?.currentStackItem !== this) return@refresh
       if (SusCirclesStore.keyMissing(context())) w("audit_key.missing")?.let { UI.showToast(it, Toast.LENGTH_LONG) }
       // no answer is drafted before these two are signed: the set-up's last step, which takes this page's place
-      if (SusOwnerHomeController.needed(context())) navigateTo(SusOwnerHomeController(context(), tdlib, SusOwnerHomeController.Ask.BOTH))
+      if (SusOwnerHomeController.needed(context())) navigateTo(SusOwnerHomeController(context(), tdlib, SusOwnerHomeController.Ask.BOTH, setUp = oneTap))
       else navigateBack()
     }
   }
@@ -398,6 +510,10 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
 
   override fun load() {
     if (deviceSecret != null) return
+    if (oneTap && account == null) api("GET", "/api/v1/me") { me ->
+      account = me.optString("account").takeIf { it.isNotEmpty() }
+      rebuild()
+    }
     api("GET", Circles.GENESIS, cache = false) { o ->
       answer = o
       // an answer under way says where it is itself

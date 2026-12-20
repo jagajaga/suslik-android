@@ -87,10 +87,11 @@ Where this app stands (generated from `features.yml` by `scripts/docs_check.py -
 <!-- generated:features -->
 | App | done | partial | missing | not here on purpose |
 |---|---|---|---|---|
-| Android | 188 | 8 | 10 | 13 |
+| Android | 188 | 8 | 11 | 13 |
 
-**Android: 18 gaps**, each with its issue:
+**Android: 19 gaps**, each with its issue:
 
+- `asks.first_askers` missing (jagajaga/suslik-android#51)
 - `asks.outgoing` missing (jagajaga/suslik-android#52)
 - `auth.pair.show_code` missing (jagajaga/suslik-android#25)
 - `chats.auto_rename` missing (jagajaga/suslik-android#23)

@@ -14,6 +14,7 @@ import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.CircleWords
 import me.jagajaga.suslik.core.circles.ContourNames
 import me.jagajaga.suslik.core.circles.Outbox
+import me.jagajaga.suslik.core.circles.Proto
 import me.jagajaga.suslik.core.circles.Readers
 import me.jagajaga.suslik.core.circles.Save
 import me.jagajaga.suslik.core.circles.SignedAnswers
@@ -277,11 +278,16 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
       .apply { if (negative) setTextColorId(org.thunderdog.challegram.theme.ColorId.textNegative) }
     else SusMemoryRows.row(id, icon, SusMemoryRows.Info(title, lines, tile, negative = negative, payload = payload))
 
-  /** A tappable one-line row (Telegram X's setting row with the tile). */
-  protected fun button(id: Int, icon: Int, label: String, tile: Int = SusMemoryRows.BLUE, payload: Any? = null): ListItem =
-    ListItem(ListItem.TYPE_SETTING, id, icon, label, false).setData(Tile(tile, payload))
+  /**
+   * A tappable one-line row (Telegram X's setting row with the tile). Not [enabled] (Continue before its tick, Save
+   * before there is anything to save), it is plainly off: no icon on a dimmed tile, dimmed text, the same place.
+   */
+  protected fun button(id: Int, icon: Int, label: String, tile: Int = SusMemoryRows.BLUE, payload: Any? = null, enabled: Boolean = true): ListItem =
+    if (enabled) ListItem(ListItem.TYPE_SETTING, id, icon, label, false).setData(Tile(tile, payload))
+    else ListItem(ListItem.TYPE_SETTING, id, R.drawable.suslik_blank_24, label, false).setData(Tile(OFF_TILE, payload, off = true))
 
-  protected class Tile(val tile: Int, val payload: Any?)
+  /** A setting row's tile and payload; [off]: an off [button], drawn at [OFF_TEXT_ALPHA] and not tappable. */
+  protected class Tile(val tile: Int, val payload: Any?, val off: Boolean = false)
 
   protected fun payload(item: ListItem?): Any? = when (val d = item?.data) {
     is Tile -> d.payload
@@ -332,6 +338,12 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   protected class Toggle(val on: Boolean, val tile: Int, val payload: Any? = null)
 
   protected fun toggle(id: Int, icon: Int, label: String, t: Toggle): ListItem = ListItem(ListItem.TYPE_RADIO_SETTING, id, icon, label, false).setData(t)
+
+  /**
+   * A tick box row (Telegram X's checkbox option, the box at the row's end): his own word that he did something only
+   * he can do ("I saved it somewhere safe"). The whole row ticks it; the page keeps [on] and draws the row again.
+   */
+  protected fun tick(id: Int, label: String, on: Boolean): ListItem = ListItem(ListItem.TYPE_CHECKBOX_OPTION_MULTILINE, id, 0, label, on)
 
   /**
    * The fixed "someone else's words" component (§15.1): an asker's question, shown literally but with control, format
@@ -422,12 +434,12 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
    * Static text in a card ([SusTextBlock]): a grey [label] over the [text], a quieter [note] under it, at the card's text
    * column, with nothing to tap. The only way a circles screen shows text that does nothing: a tile row reads as a
    * button, so it is only ever drawn for an action (design rule R2; the guard tileRowsActAndTextIsAText). [step] makes
-   * it a numbered step.
+   * it a numbered step; [wide] a card with no icon column, [style] a heading or a code ([SusTextBlock.Style]).
    */
   protected fun textBlock(id: Int, label: String?, text: String, note: String? = null, labelTone: SusTextBlock.Tone = SusTextBlock.Tone.PLAIN,
                           noteTone: SusTextBlock.Tone = SusTextBlock.Tone.PLAIN, step: SusTextBlock.Step? = null, number: Int = 0, payload: Any? = null,
-                          quoted: Boolean = false, wide: Boolean = false): ListItem =
-    ListItem(ROW_TEXT, id).setData(Text(SusTextBlock.Block(label, text, note, labelTone, noteTone, step, number, quoted, wide), payload))
+                          quoted: Boolean = false, wide: Boolean = false, style: SusTextBlock.Style = SusTextBlock.Style.PLAIN): ListItem =
+    ListItem(ROW_TEXT, id).setData(Text(SusTextBlock.Block(label, text, note, labelTone, noteTone, step, number, quoted, wide, style), payload))
 
   protected class Text(val block: SusTextBlock.Block, val payload: Any?)
 
@@ -447,20 +459,35 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   protected class QrText(val text: String)
 
   /**
-   * The Copy row, in the card of a code or number shown to write down, compare or pass on: one row and one action for
-   * all of them ([copy]). [text] goes as it is shown; a [secret] (a recovery code, a device's one-time code) is copied
-   * as sensitive and taken off the clipboard a minute later ([SusCodeClip]); [said] is the toast once it is copied.
+   * The Copy chip, under a code or number shown to write down, compare or pass on (design 05): one chip in its own row
+   * of the card, the same component and the same action for all of them. [text] goes as it is shown; a [secret] (a
+   * recovery code, a device's one-time code) is copied as sensitive and taken off the clipboard a minute later
+   * ([SusCodeClip]); [said] is the toast once it is copied.
    */
   protected fun copyRow(text: String, secret: Boolean, said: String? = cw.get("copied")): ListItem? =
-    cw.get("copy")?.let { button(R.id.btn_suslikCirclesCopy, R.drawable.baseline_content_copy_24, it, SusMemoryRows.BLUE, Copied(text, secret, said)) }
+    cw.get("copy")?.let { label -> chipsRow(R.id.btn_suslikCirclesCopy, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_content_copy_24, label) to { copy(text, secret, said) }))) }
 
-  protected class Copied(val text: String, val secret: Boolean, val said: String?)
+  /**
+   * A code to write down (design 05) in its own card: drawn as [Proto.codeLines] (no group a lone character), with the
+   * Copy chip, which copies [code] exactly as the protocol writes it. The recovery code and a device's code are secrets.
+   */
+  protected fun MutableList<ListItem>.addCodeCard(id: Int, label: String?, code: String, note: String? = null, secret: Boolean = true,
+                                                  said: String? = cw.get("copied")) =
+    addCard(listOfNotNull(textBlock(id, label, Proto.codeLines(code), note, wide = true, style = SusTextBlock.Style.CODE), copyRow(code, secret, said)))
 
-  /** A tap on [copyRow]'s row: every circles screen that shows one sends its click here. */
-  protected fun copy(v: View) {
-    val c = payload(v.tag as? ListItem) as? Copied ?: return
-    if (!SusCodeClip.copy(context(), c.text, c.secret)) return
-    c.said?.let { UI.showToast(it, Toast.LENGTH_SHORT) }
+  /**
+   * Under a recovery code (design 05): his own tick, "I saved it somewhere safe", and Continue, off until it is ticked.
+   * The code is never typed back; the screen acts on [continueId] only while [saved].
+   */
+  protected fun MutableList<ListItem>.addSavedRows(tickId: Int, continueId: Int, saved: Boolean) {
+    said("recovery.saved")?.let { addCard(listOf(tick(tickId, it, saved))) }
+    said("recovery.continue")?.let { addCard(listOf(button(continueId, R.drawable.baseline_check_24, it, SusMemoryRows.GREEN, enabled = saved))) }
+  }
+
+  /** [copyRow]'s tap. */
+  private fun copy(text: String, secret: Boolean, said: String?) {
+    if (!SusCodeClip.copy(context(), text, secret)) return
+    said?.let { UI.showToast(it, Toast.LENGTH_SHORT) }
   }
 
   override fun createRow(type: Int): View = if (type == ListItem.TYPE_CUSTOM - ROW_QR) android.widget.ImageView(context()).also {
@@ -505,6 +532,9 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
 
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
     view.setSuslikIconTile(0)
+    // a recycled row is on again unless it is an off button (below)
+    view.setDisabledAlpha(-1f)
+    view.setEnabled(true)
     if (SusMemoryRows.bind(item, view)) return
     when (item.viewType) {
       ListItem.TYPE_RADIO_SETTING -> {
@@ -516,7 +546,12 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
         view.contentDescription = item.string.toString()
       }
       ListItem.TYPE_SETTING -> {
-        view.setSuslikIconTile((item.data as? Tile)?.tile ?: SusMemoryRows.BLUE)
+        val t = item.data as? Tile
+        view.setSuslikIconTile(t?.tile ?: SusMemoryRows.BLUE)
+        if (t?.off == true) {
+          view.setDisabledAlpha(OFF_TEXT_ALPHA)
+          view.setEnabled(false)
+        }
         view.setAllowMultiLineName(true)
         view.contentDescription = item.string
       }
@@ -792,6 +827,10 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     const val ROW_CHIPS = ListItem.TYPE_CUSTOM - 1
     const val ROW_QR = ListItem.TYPE_CUSTOM - 2
     const val ROW_TEXT = ListItem.TYPE_CUSTOM - 3
+    /** An off button's tile ([button] not enabled): the grey tile, dimmed. */
+    val OFF_TILE = SusMemoryRows.GREY and 0x00FFFFFF or 0x4D000000
+    /** An off button's text: the row's own text colour at this alpha. */
+    const val OFF_TEXT_ALPHA = .4f
 
     /** The widest a circles list gets (a tablet): its cards in the middle. */
     const val MAX_WIDTH_DP = 720f

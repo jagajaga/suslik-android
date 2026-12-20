@@ -726,6 +726,28 @@ public final class Proto {
     return sb.toString();
   }
 
+  /**
+   * A code as a screen draws it to write down: [groupedCode]'s characters in the same order, in rows of at most 15 as even
+   * as the code allows, each row in three groups as even as the row allows, so that no group is a lone character
+   * (26: "XXXXX XXXX XXXX" twice). Copy still copies [groupedCode]'s form; the characters are the same.
+   */
+  public static String codeLines (String code) {
+    String s = code.replace(" ", "");
+    int n = s.length(), rows = Math.max(1, (n + 14) / 15), at = 0;
+    StringBuilder sb = new StringBuilder();
+    for (int r = 0; r < rows; r++) {
+      int len = n / rows + (r < n % rows ? 1 : 0), groups = Math.max(1, Math.min(3, len / 2));
+      if (r > 0) sb.append('\n');
+      for (int g = 0; g < groups; g++) {
+        int k = len / groups + (g < len % groups ? 1 : 0);
+        if (g > 0) sb.append(' ');
+        sb.append(s, at, at + k);
+        at += k;
+      }
+    }
+    return sb.toString();
+  }
+
   // ------------------------------------------------------------------------------------------ askers
 
   /** The canonical ask {text, owner_only, lang, tz}: what the passkey assertion and every later check bind to. */

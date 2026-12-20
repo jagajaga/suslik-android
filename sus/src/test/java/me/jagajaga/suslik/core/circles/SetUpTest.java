@@ -204,9 +204,9 @@ public class SetUpTest {
     assertEquals(Step.START, s.answered(server.get()));
     assertEquals(Step.MAKING, scan(server.login()));
     String code = make();
-    assertFalse(s.typedBack("AAAAAAAAAAAAAAAAAAAAAAAAAA"));
     assertEquals(Step.CODE, s.step());
-    assertTrue(s.typedBack(Proto.groupedCode(code).toLowerCase(java.util.Locale.ROOT)));
+    assertTrue("his tick: nothing typed back", s.saved());
+    assertFalse("once", s.saved());
     assertNull("not shown any more", s.code());
     assertEquals(Step.SENT, send(false));
     finish(code);
@@ -221,7 +221,7 @@ public class SetUpTest {
       String code = make();
       server.now += pause;
       assertEquals("he is still writing it down", Step.CODE, s.answered(server.get()));
-      assertTrue(s.typedBack(code));
+      assertTrue(s.saved());
       assertEquals(Step.ENDED, send(false));
       assertTrue(s.codeEnded() && s.hasCode());
       assertEquals("nothing went to a run that is over", 0, server.posts);
@@ -237,7 +237,7 @@ public class SetUpTest {
     scan(server.login());
     String code = make();
     server.now += 16 * MIN;
-    s.typedBack(code);
+    s.saved();
     assertEquals(Step.ENDED, send(false));
     String second = server.login();
     server.now += 20 * MIN;
@@ -258,7 +258,7 @@ public class SetUpTest {
     String code = make();
     server.now += 16 * MIN;
     String second = server.login();
-    s.typedBack(code);
+    s.saved();
     assertEquals(Step.ENDED, send(false));
     assertFalse("the new run waits: the server's own line says to scan it", s.codeEnded());
     assertEquals(0, server.posts);
@@ -295,7 +295,7 @@ public class SetUpTest {
   @Test public void theTerminalRefuses () throws Exception {
     scan(server.login());
     String code = make();
-    s.typedBack(code);
+    s.saved();
     server.now += MIN;
     assertEquals(Step.SENT, send(false));
     server.secret = Proto.random(16);      // the terminal holds another secret: this HMAC is wrong
@@ -315,11 +315,11 @@ public class SetUpTest {
   @Test public void setUpAlready () throws Exception {
     scan(server.login());
     String code = make();
-    s.typedBack(code);
+    s.saved();
     SetUp other = new SetUp(new Phone(), server.now);
     other.took(Enrolment.parse(Enrolment.QR_PREFIX + Proto.typedCode(server.secret) + ":" + Enrolment.componentsHash(server.components)), server.get());
     other.made(Enrolment.material(T, M), server.now);
-    other.typedBack(other.code());
+    other.saved();
     server.post(other.post(PUB, AGREE, server.now, false));
     assertEquals("another bundle waits at the terminal: ours is not sent over it", Step.ENDED, send(false));
     server.terminal(true);
@@ -333,7 +333,8 @@ public class SetUpTest {
   /** A genesis that is not the bundle this phone sent is never pinned. */
   @Test public void anotherGenesisThanTheOneSent () throws Exception {
     scan(server.login());
-    s.typedBack(make());
+    make();
+    s.saved();
     send(false);
     server.genesis = Dcbor.encode(Enrolment.bundle(server.secret, PUB, AGREE, Enrolment.material(T, M), server.components, server.now));
     assertEquals(Step.START, s.answered(server.get()));
@@ -344,7 +345,7 @@ public class SetUpTest {
   @Test public void theAnswerIsLost () throws Exception {
     scan(server.login());
     String code = make();
-    s.typedBack(code);
+    s.saved();
     assertEquals(Step.READY, send(true));
     assertEquals("the state tells it arrived", Step.SENT, send(false));
     assertEquals("and it is not sent twice", 1, server.posts);
@@ -358,7 +359,7 @@ public class SetUpTest {
       s = new SetUp(phone, server.now);
       scan(server.login());
       String code = make();
-      s.typedBack(code);
+      s.saved();
       send(true);
       if (doneMeanwhile) {
         server.terminal(true);
@@ -395,7 +396,7 @@ public class SetUpTest {
     s.makeNew();
     String fresh = make();
     assertNotEquals(old, fresh);
-    s.typedBack(fresh);
+    s.saved();
     send(false);
     finish(fresh);
   }
@@ -404,7 +405,7 @@ public class SetUpTest {
   @Test public void refusedAfterTheAppWasClosed () throws Exception {
     scan(server.login());
     String code = make();
-    s.typedBack(code);
+    s.saved();
     send(false);
     assertEquals(Step.SENT, reopen());
     server.terminal(false);
@@ -439,7 +440,7 @@ public class SetUpTest {
   @Test public void confirmedAndOpenedAfterADay () throws Exception {
     scan(server.login());
     String code = make();
-    s.typedBack(code);
+    s.saved();
     send(true);
     server.now += 5 * MIN;
     server.terminal(true);
@@ -452,7 +453,7 @@ public class SetUpTest {
   @Test public void stillAtTheTerminalAfterADay () throws Exception {
     scan(server.login());
     String code = make();
-    s.typedBack(code);
+    s.saved();
     send(false);
     server.now += 2 * SetUp.KEPT_MS;
     assertEquals(Step.SENT, reopen());
@@ -463,7 +464,8 @@ public class SetUpTest {
   /** Sent and not taken: after a day nothing of it stays, and the paper is void. */
   @Test public void refusedAndOpenedAfterADay () throws Exception {
     scan(server.login());
-    s.typedBack(make());
+    make();
+    s.saved();
     send(false);
     server.terminal(false);
     server.now += 2 * SetUp.KEPT_MS;
@@ -479,7 +481,8 @@ public class SetUpTest {
       server.genesis = null;
       s = new SetUp(phone, server.now);
       scan(server.login());
-      s.typedBack(make());
+      make();
+      s.saved();
       send(true);
       server.genesis = Dcbor.encode(Enrolment.bundle(server.secret, PUB, AGREE, Enrolment.material(T, M), server.components, server.now));
       server.now += later;
@@ -494,7 +497,7 @@ public class SetUpTest {
   @Test public void thePhonesClockIsOff () throws Exception {
     scan(server.login());
     String code = make();
-    s.typedBack(code);
+    s.saved();
     s.answered(server.get());
     assertEquals("clock", server.post(s.post(PUB, AGREE, server.now - HOUR, false)));
     assertTrue(server.post(s.post(PUB, AGREE, server.now, true)) instanceof JSONObject);
@@ -505,7 +508,8 @@ public class SetUpTest {
   /** The same bundle goes again while it is fresh, and a new one after that. */
   @Test public void theSameBundleWhileItIsFresh () throws Exception {
     scan(server.login());
-    s.typedBack(make());
+    make();
+    s.saved();
     s.answered(server.get());
     String first = s.post(PUB, AGREE, server.now, false);
     assertEquals(new JSONObject(first).getJSONObject("bundle").toString(), new JSONObject(s.post(PUB, AGREE, server.now + 4 * MIN, false)).getJSONObject("bundle").toString());
@@ -515,7 +519,8 @@ public class SetUpTest {
   /** What an answer may be lost to is on the phone first, or the bundle does not go. */
   @Test public void nothingGoesOutThatIsNotKept () throws Exception {
     scan(server.login());
-    s.typedBack(make());
+    make();
+    s.saved();
     s.answered(server.get());
     phone.diskFull = true;
     assertNull(s.post(PUB, AGREE, server.now, false));
@@ -536,7 +541,7 @@ public class SetUpTest {
     s.trust();
     String code = make();
     server.now += 2 * HOUR;
-    s.typedBack(code);
+    s.saved();
     Map<String, Object> trusted = server.components;
     server.components = DemoCircles.components();
     server.components.put("desk-core", DemoCircles.devicePub());
@@ -549,6 +554,79 @@ public class SetUpTest {
     server.now += 20 * MIN;
     assertEquals(Step.DONE, send(false));
     done(code);
+  }
+
+  /**
+   * "Turn on circles" (design 02) is offered only where the server takes the app's own set-up now: the app path,
+   * waiting, its secret given, in this app's form. A terminal server, a set-up done, or another form: never the one tap.
+   */
+  @Test public void theOneTapOnlyWhereTheServerTakesIt () throws Exception {
+    assertFalse("no terminal run yet", SetUp.oneTap(server.get()));
+    server.login();
+    assertFalse("the terminal's path", SetUp.oneTap(server.get()));
+    Server app = new Server();
+    app.app = true;
+    assertTrue(SetUp.oneTap(app.get()));
+    assertFalse("no secret", SetUp.oneTap(app.get().put("tofu_secret", JSONObject.NULL)));
+    assertFalse("a terminal's answer, whatever else it carries", SetUp.oneTap(app.get().put("path", "terminal")));
+    assertFalse("not waiting", SetUp.oneTap(app.get().put("state", "confirmed")));
+    assertFalse("another form", SetUp.oneTap(app.get().put("form", SetUp.FORM + 1)));
+    assertFalse("a server that says no form", SetUp.oneTap(withoutForm(app.get())));
+    assertFalse(SetUp.oneTap(null));
+    // and the demo's server, in its one-tap state, is that server
+    try {
+      assertTrue(DemoCircles.setState("enrolApp"));
+      JSONObject demo = new JSONObject((String) DemoCircles.answer("GET", Circles.GENESIS, null));
+      assertTrue(demo.toString(), SetUp.oneTap(demo));
+      assertTrue("no terminal's mac on the app path", demo.isNull("components_mac") && demo.isNull("session"));
+      assertFalse("the server's line on what the tap trusts", demo.optString("text").isEmpty());
+      assertTrue(DemoCircles.setState("enrol"));
+      assertFalse(SetUp.oneTap(new JSONObject((String) DemoCircles.answer("GET", Circles.GENESIS, null))));
+    } finally {
+      DemoCircles.setState("ready");
+    }
+  }
+
+  private static JSONObject withoutForm (JSONObject g) {
+    g.remove("form");
+    return g;
+  }
+
+  /** The code is never typed back: his tick that he saved it moves the set-up on, once, and only while it is shown. */
+  @Test public void savedOnlyWhileTheCodeIsShown () throws Exception {
+    server.app = true;
+    assertFalse("nothing shown yet", s.saved());
+    s.answered(server.get());
+    assertFalse("not before he trusted the keys", s.saved());
+    s.trust();
+    make();
+    assertEquals(Step.CODE, s.step());
+    assertTrue(s.saved());
+    assertEquals(Step.READY, s.step());
+    assertFalse("once", s.saved());
+  }
+
+  /** No post without his tick: while the code is shown, nothing goes, whatever the server answers or the terminal shows. */
+  @Test public void noPostWithoutTheTick () throws Exception {
+    s.answered(server.get());
+    scan(server.login());
+    String code = make();
+    assertFalse("a code he has not ticked does not count", s.hasCode());
+    assertNull("the code shown, not ticked", s.post(PUB, AGREE, server.now, false));
+    assertEquals("a fresh answer leaves it shown", Step.CODE, s.answered(server.get()));
+    assertNull(s.post(PUB, AGREE, server.now, false));
+    String second = server.login();
+    assertEquals("a new terminal code leaves it shown", Step.CODE, scan(second));
+    assertFalse(s.hasCode());
+    assertNull(s.post(PUB, AGREE, server.now, false));
+    assertEquals("nothing went", 0, server.posts);
+    assertTrue(s.saved());
+    assertTrue(s.hasCode());
+    assertEquals("the run he scanned first is over", Step.ENDED, send(false));
+    assertEquals(0, server.posts);
+    assertEquals("the new code, scanned once he ticked", Step.READY, scan(second));
+    assertEquals(Step.SENT, send(false));
+    finish(code);
   }
 
   /** A server of before the key-agreement keys does not say its form: no code is made, whatever he does. */
@@ -592,7 +670,7 @@ public class SetUpTest {
     String code = make();
     server.form = SetUp.FORM + 1;
     assertEquals(Step.CODE, s.answered(server.get()));
-    s.typedBack(code);
+    s.saved();
     assertEquals(Step.UPDATE_APP, send(false));
     server.form = SetUp.FORM;
     assertEquals(Step.START, s.answered(server.get()));

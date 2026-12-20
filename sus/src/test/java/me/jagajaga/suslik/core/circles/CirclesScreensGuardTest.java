@@ -721,9 +721,12 @@ public class CirclesScreensGuardTest {
     // he has the new code before it is the one: nothing is signed while it is made and shown, only once he typed it back
     String rotate = approvers.substring(approvers.indexOf("fun rotate("), approvers.indexOf("private fun send("));
     assertTrue(rotate.contains("Enrolment.rotation(") && rotate.contains("newCode = result.getOrNull()") && !rotate.contains("sendAtOnce(") && !rotate.contains("signAt(") && !rotate.replace("SusCirclesStore.send(", "").contains("send("));
-    String back = approvers.substring(approvers.indexOf("R.id.btn_suslikApproversCode -> {"), approvers.indexOf("private fun newAuditSeed("));
-    assertTrue("only the code shown", back.contains("if (!Enrolment.typedBack(r.made.material.recoveryCode, typed)) return@askCode false") && back.indexOf("typedBack(") < back.indexOf("send(r)"));
-    assertEquals("nowhere else", approvers.indexOf("send(r)"), approvers.lastIndexOf("send(r)"));
+    // sent only once he ticked "I saved it somewhere safe" under the code (as at set-up), never on a typed-back code
+    assertTrue("only once he saved it", approvers.contains("R.id.btn_suslikApproversContinue -> newCode?.takeIf { it.saved }?.let { send(it) }")
+      && approvers.contains("R.id.btn_suslikApproversSaved -> {\n        val r = newCode ?: return\n        r.saved = !r.saved"));
+    assertTrue(approvers.contains("addSavedRows(R.id.btn_suslikApproversSaved, R.id.btn_suslikApproversContinue, r.saved)"));
+    assertEquals("nowhere else", approvers.indexOf("send(it)"), approvers.lastIndexOf("send(it)"));
+    assertFalse("nowhere else", approvers.contains("send(r)"));
     assertTrue("a recovered device's add goes through it", enrol.contains("SusCirclesStore.sendAtOnce(tdlib, \"POST\", Circles.APPROVERS, body, signAt, null, { null })"));
     for (String src : new String[] {approvers, enrol}) {
       assertFalse("no recovery-key change sent without its retry", src.contains("send(tdlib, \"POST\", Circles.RECOVERY + \"/rotate\", body,")
@@ -743,7 +746,7 @@ public class CirclesScreensGuardTest {
   // ("Couldn't update" stood under "not set up yet" when the phone still had the settings of an earlier run)
   @Test public void notSetUpIsNoFailedRefresh () throws IOException {
     String circles = code(read(DIR.resolve("SusCirclesController.kt")));
-    assertTrue(circles.contains("override fun wanted(path: String): Boolean = path == Circles.STATE || state?.optString(\"genesis\") == \"done\""));
+    assertTrue(circles.contains("override fun wanted(path: String): Boolean = path == Circles.STATE || path == Circles.GENESIS || state?.optString(\"genesis\") == \"done\""));
     String state = circles.substring(circles.indexOf("api(\"GET\", Circles.STATE)"), circles.indexOf("private fun loadSettings()"));
     assertTrue("what is shown already goes too", state.indexOf("state = o") >= 0 && state.indexOf("state = o") < state.indexOf("sync.dropUnwanted()"));
     String list = code(read(DIR.resolve("../settings/SusList.kt"))), sync = code(read(DIR.resolve("../cache/SusSync.kt")));
@@ -810,8 +813,9 @@ public class CirclesScreensGuardTest {
     // before the set-up the server refuses all but the state (409 no_genesis), and a refusal covers the page with its button
     String circles = code(read(DIR.resolve("SusCirclesController.kt")));
     String load = circles.substring(circles.indexOf("override fun load()"), circles.indexOf("private fun loadSettings()"));
-    assertEquals("only the state is asked for at once", 2, load.split("api\\(", -1).length);
+    assertEquals("the state, and the genesis (the one tap open or not) only once the state says it is not done", 3, load.split("api\\(", -1).length);
     assertTrue(load.contains("api(\"GET\", Circles.STATE)") && load.contains("o.optString(\"genesis\") == \"done\""));
+    assertTrue(load.contains("} else if (o.optString(\"genesis\") != \"done\") api(\"GET\", Circles.GENESIS, cache = false) { g ->"));
   }
 
   // a device GET /askers flags as copied (copied_at) is red and offers Revoke (red) and Re-invite, nothing to confirm,
@@ -902,7 +906,8 @@ public class CirclesScreensGuardTest {
     for (Path p : allKotlin()) if (!p.endsWith("SusCirclesHubController.kt"))
       assertFalse(p.getFileName() + " makes the hub itself, skipping the set-up choice (SusCirclesHubController.page)", code(read(p)).contains("SusCirclesHubController("));
     String setUp = code(read(DIR.resolve("SusCirclesController.kt")));
-    assertTrue("set-up done, he lands on the hub", setUp.contains("if (part == Part.CIRCLES && parentOrSelf === this && SusCirclesStore.joined(context())) SusCirclesHubController.replace(this)"));
+    // once the navigation that focused the page is over: one started inside onFocus crashed in its first frame
+    assertTrue("set-up done, he lands on the hub", setUp.contains("if (part == Part.CIRCLES && parentOrSelf === this && SusCirclesStore.joined(context())) UI.post {\n      if (!isDestroyed && SusCirclesStore.joined(context())) SusCirclesHubController.replace(this)"));
     assertTrue("the hub's title is the app's", hub.contains("override fun getName(): CharSequence = title().orEmpty()"));
     assertTrue("its tabs are Questions and Circles", hub.contains("Tab.QUESTIONS -> SusAsksController(") && hub.contains("Tab.CIRCLES -> SusCirclesController(context(), tdlib, part = SusCirclesController.Part.CIRCLES)"));
     assertTrue("the gear opens Circles settings", hub.contains("navigateTo(SusCirclesController(context(), tdlib, part = SusCirclesController.Part.SETTINGS))"));
@@ -1244,17 +1249,17 @@ public class CirclesScreensGuardTest {
   }
 
   /**
-   * Every code or number a circles screen shows to write down, compare or pass on has the one Copy row in its card
-   * (copyRow, its tap copy(v)): the recovery code and a device's one-time code as secrets (sensitive, off the clipboard
-   * after a minute), the set-up's number as it is. No screen builds a copy row or a clip of its own.
+   * Every code or number a circles screen shows to write down, compare or pass on is a text block with the one Copy
+   * chip in its card (copyRow, whose chip copies by itself): the recovery code and a device's one-time code as secrets
+   * (sensitive, off the clipboard after a minute), the set-up's number as it is, also in Settings. No screen builds a
+   * copy row or a clip of its own.
    */
   // feature: approvers.manage, approvers.recovery
   @Test public void eachShownCodeCanBeCopied () throws IOException {
     java.util.Map<String, String> rows = new java.util.LinkedHashMap<>();
-    rows.put("SusCirclesEnrolController.kt:row(R.id.btn_suslikEnrolCode, R.drawable.baseline_vpn_key_24, code, w(\"recoveryTypeBack\")", "copyRow(code, secret = true, said = cw.get(\"recoveryCopied\"))");
-    rows.put("SusCirclesEnrolController.kt:row(R.id.btn_suslikEnrolCode, R.drawable.baseline_vpn_key_24, code,\n", "copyRow(code, secret = true)");
-    rows.put("SusCirclesEnrolController.kt:row(R.id.btn_suslikEnrolFingerprint", "copyRow(fp, secret = false)");
-    rows.put("SusApproversController.kt:row(R.id.btn_suslikApproversCode", "copyRow(code, secret = true, said = cw.get(\"recoveryCopied\"))");
+    rows.put("SusCirclesEnrolController.kt:textBlock(R.id.btn_suslikEnrolDeviceCode, null, Proto.codeLines(code),", "copyRow(code, secret = true)");
+    rows.put("SusCirclesEnrolController.kt:textBlock(R.id.btn_suslikEnrolFingerprint", "copyRow(fp, secret = false)");
+    rows.put("SusCirclesController.kt:textBlock(R.id.btn_suslikCirclesSetUpNumber", "copyRow(n, secret = false)");
     for (java.util.Map.Entry<String, String> e : rows.entrySet()) {
       String file = e.getKey().substring(0, e.getKey().indexOf(':')), row = e.getKey().substring(file.length() + 1);
       String c = code(read(DIR.resolve(file)));
@@ -1262,16 +1267,25 @@ public class CirclesScreensGuardTest {
       assertTrue(file + " shows " + row, at >= 0);
       String card = calls(c.substring(c.lastIndexOf("addCard(", at)), "addCard(").get(0);
       assertTrue(file + ": the card of " + row.trim() + " has " + e.getValue() + ":\n" + card, card.contains(e.getValue()));
-      assertTrue(file + " sends the Copy row's tap to copy(v)", c.contains("R.id.btn_suslikCirclesCopy -> copy(v)"));
     }
+    // the chip copies by itself: one action for every Copy, and no screen's click handler of its own for it
+    String copyBase = code(read(DIR.resolve("SusCirclesBase.kt")));
+    assertTrue(copyBase.contains("chipsRow(R.id.btn_suslikCirclesCopy, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_content_copy_24, label) to { copy(text, secret, said) })))")
+      && copyBase.contains("if (!SusCodeClip.copy(context(), text, secret)) return"));
     // what is shown is what is copied: the row's title and the copy are the same value
     String enrol = code(read(DIR.resolve("SusCirclesEnrolController.kt")));
     assertTrue(enrol.contains("val code = Proto.groupedCode(setUp.code().orEmpty())") && enrol.contains("val fp = Proto.shortFingerprint(setUp.fingerprint().orEmpty())"));
+    // a recovery code (set-up's, a new one's) is the one code card: its characters as copied, drawn in rows with no lone
+    // character, the Copy chip in the same card; the set-up number is the pin's own
+    assertTrue(copyBase.contains("addCard(listOfNotNull(textBlock(id, label, Proto.codeLines(code), note, wide = true, style = SusTextBlock.Style.CODE), copyRow(code, secret, said)))"));
+    assertTrue(enrol.contains("addCodeCard(R.id.btn_suslikEnrolCode, said(\"recovery.label\"), code, said = cw.get(\"recoveryCopied\"))"));
+    assertTrue(code(read(DIR.resolve("SusApproversController.kt"))).contains("addCodeCard(R.id.btn_suslikApproversCode, said(\"recovery.label\"), Proto.groupedCode(r.made.material.typedCode()), said = cw.get(\"recoveryCopied\"))"));
+    assertTrue(code(read(DIR.resolve("SusCirclesController.kt"))).contains("SusCirclesStore.pinned(context())?.let { Proto.shortFingerprint(it) }?.let { n ->"));
     for (Path p : screens()) {
       String c = code(read(p)), f = p.getFileName().toString();
       if (!f.equals("SusCirclesBase.kt")) assertFalse(f + " builds a copy row of its own", c.contains("baseline_content_copy_24") || c.contains("btn_suslikCirclesCopy,"));
       if (!f.equals("SusCodeClip.kt")) assertFalse(f + " puts a clip of its own", c.contains("setPrimaryClip") || c.contains("ClipData"));
-      if (c.contains("copyRow(") && !f.equals("SusCirclesBase.kt")) assertTrue(f + " shows a Copy row and drops its tap", c.contains("R.id.btn_suslikCirclesCopy -> copy(v)"));
+      assertFalse(f + " acts on the Copy chip's row itself", c.contains("R.id.btn_suslikCirclesCopy ->"));
     }
     String clip = code(read(DIR.resolve("SusCodeClip.kt")));
     assertTrue("a secret is marked sensitive", clip.contains("ClipDescription.EXTRA_IS_SENSITIVE") && clip.contains("if (secret &&"));
@@ -1279,6 +1293,67 @@ public class CirclesScreensGuardTest {
     assertEquals(60_000, CodeClip.CLEAR_AFTER_MS);
     for (String lang : new String[] {"en", "ru"}) for (String k : new String[] {"copy", "copied", "recoveryCopied"}) assertTrue(lang + ":" + k, CircleWords.of(lang).has(k));
     assertEquals("Copied. Paste it into your password manager.", CircleWords.of("en").get("recoveryCopied"));
+  }
+
+  /**
+   * The one-tap set-up (designs 02, 05, 03, 06; the owner's decisions of 2026-12-17): offered only where the server takes
+   * it, his tap the only trust, the recovery code never typed back (Copy, his tick, then Continue), each line of the save
+   * true when it is drawn, and his name prefilled from where it came, said so, with no contacts permission.
+   */
+  // feature: approvers.manage, approvers.recovery
+  @Test public void theOneTapSetUp () throws IOException {
+    String circles = code(read(DIR.resolve("SusCirclesController.kt"))), enrol = code(read(DIR.resolve("SusCirclesEnrolController.kt")));
+    String setUp = code(read(Paths.get("src/main/java/me/jagajaga/suslik/core/circles/SetUp.java")));
+    // 02: only on SetUp.oneTap, with the server's own line on what the tap trusts before the tap
+    assertTrue(circles.contains("if (oneTap()) start() else {") && circles.contains("private fun oneTap(): Boolean = genesis?.let { g -> SetUp.oneTap(g) } == true"));
+    String start = circles.substring(circles.indexOf("private fun MutableList<ListItem>.start()"), circles.indexOf("private fun oneTap()"));
+    assertTrue("the server's line, then the tap", start.indexOf("text(line(g, \"text\"))") > 0 && start.indexOf("text(line(g, \"text\"))") < start.indexOf("R.id.btn_suslikCirclesTurnOn"));
+    assertTrue(circles.contains("R.id.btn_suslikCirclesTurnOn -> navigateTo(SusCirclesEnrolController(context(), tdlib, oneTap = true))"));
+    // the tap trusts the keys once; keys that change after it ask him again (SetUp's TOFU step, its own page)
+    assertTrue(enrol.contains("SetUp.Step.TOFU -> if (oneTap && !trustTaken) {\n        trustTaken = true\n        return fresh { setUp.trust() }"));
+    assertTrue(enrol.contains("SetUp.Step.TOFU -> if (trustTaken && !busy) return false"));
+    // the code's key at its real cost, but in the demo (whose emulator would take minutes over it)
+    assertTrue(enrol.contains("keys({ if (SusDemo.isActive) me.jagajaga.suslik.core.circles.DemoCircles.setUpMaterial() else Enrolment.material() })"));
+    for (Path p : screens()) if (!p.endsWith("SusCirclesEnrolController.kt")) assertFalse(p.getFileName() + " makes the demo's keys", code(read(p)).contains("setUpMaterial("));
+    // while they are made: said, turning only while it runs
+    assertTrue(enrol.contains("SetUp.Step.MAKING -> if (busy) {\n        said(\"setup.key.making\")"));
+    // 05: never typed back, anywhere; Continue acts only once he ticked, and is plainly off until then
+    assertFalse(setUp.contains("typedBack"));
+    for (Path p : screens()) assertFalse(p.getFileName() + " has a code typed back", code(read(p)).contains("typedBack") || code(read(p)).contains("recoveryTypeBack"));
+    assertTrue(enrol.contains("R.id.btn_suslikEnrolContinue -> if (savedIt && setUp.saved()) next()"));
+    assertTrue(enrol.contains("R.id.btn_suslikEnrolSaved -> {\n        savedIt = !savedIt"));
+    assertTrue(enrol.contains("addSavedRows(R.id.btn_suslikEnrolSaved, R.id.btn_suslikEnrolContinue, savedIt)"));
+    String base = code(read(DIR.resolve("SusCirclesBase.kt")));
+    assertTrue(base.contains("said(\"recovery.continue\")?.let { addCard(listOf(button(continueId, R.drawable.baseline_check_24, it, SusMemoryRows.GREEN, enabled = saved))) }"));
+    // an off button is the one component: no icon on a dimmed tile, dimmed text; no screen dims one its own way
+    assertTrue(base.contains("else ListItem(ListItem.TYPE_SETTING, id, R.drawable.suslik_blank_24, label, false).setData(Tile(OFF_TILE, payload, off = true))"));
+    assertTrue("drawn off, and on again when recycled", base.contains("if (t?.off == true) {\n          view.setDisabledAlpha(OFF_TEXT_ALPHA)\n          view.setEnabled(false)")
+      && base.contains("view.setDisabledAlpha(-1f)\n    view.setEnabled(true)"));
+    for (Path p : screens()) if (!p.endsWith("SusCirclesBase.kt")) {
+      String c = code(read(p));
+      assertFalse(p.getFileName() + " dims a button its own way", c.contains("ColorId.textLight") || c.contains("ColorId.textPlaceholder") || c.contains("OFF_TILE")
+        || c.contains("setDisabledAlpha(")
+        || c.contains("else SusMemoryRows.GREY)"));
+    }
+    assertTrue(code(read(DIR.resolve("SusOwnerHomeController.kt"))).contains("button(R.id.btn_suslikOwnerSave, R.drawable.baseline_check_24, save, SusMemoryRows.GREEN, enabled = on)"));
+    assertTrue("only the demo's capture ticks for him", enrol.contains("SetUp.Step.CODE -> if (demo == \"saving\") {\n        savedIt = true"));
+    // 03: a line ticked only once it happened, turning only while the request or the server's reading is open
+    String turning = enrol.substring(enrol.indexOf("private fun MutableList<ListItem>.turningRows()"), enrol.indexOf("override fun onClick("));
+    assertTrue(turning.contains("val going = busy || setUp.step() == SetUp.Step.SENT") && turning.contains("val keyMade = SusApproverKey.keyId() != null"));
+    assertTrue(turning.contains("step = if (keyMade) SusTextBlock.Step.DONE else SusTextBlock.Step.BUSY"));
+    assertTrue(turning.contains("done -> said(\"setup.saved\")?.let { textBlock(R.id.btn_suslikEnrolStep, null, it, step = SusTextBlock.Step.DONE, number = 3) }")
+      && turning.contains("going -> said(\"setup.saving\")?.let { textBlock(R.id.btn_suslikEnrolStep, null, it, said(\"setup.saving.note\"), step = SusTextBlock.Step.BUSY, number = 3) }")
+      && turning.contains("step = SusTextBlock.Step.NOW, number = 3)"));
+    assertTrue("Try again only when nothing is going", turning.contains("if (!going && !done) said(\"setup.tryAgain\")"));
+    // 06: the name says where it came from only while it is that
+    String home = code(read(DIR.resolve("SusOwnerHomeController.kt")));
+    assertTrue(home.contains("from == From.SUSLIK && name.stringValue == filledFrom -> said(\"you.fromSuslik\")")
+      && home.contains("from == From.CONTACTS && name.stringValue == filledFrom -> said(\"you.fromContacts\")") && home.contains("else -> said(\"you.typeIt\")"));
+    assertTrue("the system's picker, no permission", home.contains("android.content.Intent(android.content.Intent.ACTION_PICK, android.provider.ContactsContract.Contacts.CONTENT_URI)"));
+    String manifest = new String(java.nio.file.Files.readAllBytes(Paths.get("../app/src/main/AndroidManifest.xml")), java.nio.charset.StandardCharsets.UTF_8);
+    assertTrue("the app reads no contacts", manifest.contains("<uses-permission android:name=\"android.permission.READ_CONTACTS\" tools:node=\"remove\" />"));
+    // the set-up number in Settings, to compare with the server's whenever he likes
+    assertTrue(circles.contains("textBlock(R.id.btn_suslikCirclesSetUpNumber, said(\"setupNumber\"), n, said(\"setupNumber.note\"), wide = true, style = SusTextBlock.Style.CODE)"));
   }
 
   /**
@@ -1292,7 +1367,6 @@ public class CirclesScreensGuardTest {
     STATIC_TILE_ROWS_LEFT.put("btn_suslikSignLine", "A3");
     for (String id : new String[] {"btn_suslikAskerHeld", "btn_suslikAskerHistoryItem", "btn_suslikAskerInvite", "btn_suslikAskerPolicy", "btn_suslikAskerRefused",
       "btn_suslikCircleAutoLine", "btn_suslikContourName"}) STATIC_TILE_ROWS_LEFT.put(id, "A4");
-    for (String id : new String[] {"btn_suslikEnrolFingerprint", "btn_suslikEnrolTofu"}) STATIC_TILE_ROWS_LEFT.put(id, "A6");
     for (String id : new String[] {"btn_suslikCirclesCalendarsNone", "btn_suslikCirclesDelivery", "btn_suslikCirclesHost", "btn_suslikCirclesLate", "btn_suslikCirclesLost",
       "btn_suslikCirclesTripsNone", "btn_suslikCirclesNarrow", "btn_suslikCirclesStopped"}) STATIC_TILE_ROWS_LEFT.put(id, "A7");
   }
@@ -1406,9 +1480,9 @@ public class CirclesScreensGuardTest {
       assertFalse(f + " draws for itself", c.matches("(?s).*(\\bonDraw\\(|\\bCanvas\\b|drawRoundRect|drawText\\(|:\\s*(android\\.view\\.)?View\\().*"));
       assertFalse(f + " shows text in a description row inside a card", c.matches("(?s).*\\bTYPE_DESCRIPTION\\b.*"));
     }
-    assertTrue("the base's text block is the app's", base.contains("ListItem(ROW_TEXT, id).setData(Text(SusTextBlock.Block(label, text, note, labelTone, noteTone, step, number, quoted, wide), payload))")
+    assertTrue("the base's text block is the app's", base.contains("ListItem(ROW_TEXT, id).setData(Text(SusTextBlock.Block(label, text, note, labelTone, noteTone, step, number, quoted, wide, style), payload))")
       && base.contains("SusTextBlock(context()).also {"));
-    assertTrue("a block's text is at the card's text column, or its inset with no icon column", base.contains("SusTextBlock.Block(label, text, note, labelTone, noteTone, step, number, quoted, wide)"));
+    assertTrue("a block's text is at the card's text column, or its inset with no icon column", base.contains("SusTextBlock.Block(label, text, note, labelTone, noteTone, step, number, quoted, wide, style)"));
     // someone else's words never read as the app speaking (design 07, §15.1): "{person} asks" over them, and the quote mark beside them
     assertTrue("a question is text, not a row, under whose words it is, quoted",
       base.contains("return textBlock(id, said(if (asked) \"card.asked\" else \"card.asks\", \"person\" to firstName(asker)), shown, lines, payload = payload, quoted = true)"));
@@ -1430,8 +1504,9 @@ public class CirclesScreensGuardTest {
     String block = code(read(DIR.resolve("../ui/SusTextBlock.kt")));
     assertTrue("the text block is not tappable", block.contains("isClickable = false") && !block.contains("setOnClickListener") && !block.contains("onTouchEvent"));
     assertTrue("at the card's text column", block.contains("const val TEXT_COLUMN = 73f"));
+    // a code is drawn as written too: its groups are what he copies
     assertTrue("a quoted text has its quote mark, and is drawn as written", block.contains("if (b.quoted) drawQuote(c, textTop, rtl)")
-      && block.contains("R.drawable.baseline_format_quote_close_24") && block.contains("if (b.quoted) it else me.jagajaga.suslik.core.MemorySources.note(it)"));
+      && block.contains("R.drawable.baseline_format_quote_close_24") && block.contains("if (b.quoted || style == Style.CODE) it else me.jagajaga.suslik.core.MemorySources.note(it)"));
     String chips = code(read(DIR.resolve("../ui/SusChipsView.kt")));
     assertTrue("only a row's first primary chip is filled", chips.contains("val firstPrimary = chips.indexOfFirst { it.primary }") && chips.contains("val primary = i == firstPrimary"));
     // a chip is a 48 dp target for a finger, and a button of its own for TalkBack

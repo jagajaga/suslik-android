@@ -188,7 +188,9 @@ public final class DemoCircles {
   private static boolean forged;
 
   /**
-   * ready (an enrolled world with asks), enrol (no genesis yet), forged (one card's signature broken, and one
+   * ready (an enrolled world with asks), enrol (no genesis yet, the terminal's set-up), enrolApp (no genesis yet, on a
+   * server that takes the one-tap set-up: suslik#248's app path), enrolAppSlow (the same, its set-up written but not yet
+   * read, as on an experimental instance, for as long as the page is open), forged (one card's signature broken, and one
    * digest question not the one its signer sealed), empty (no asks),
    * stopped (ready, a confirmed trip, then Stop all release), held (ready, Dana's card with a held draft check),
    * suspended (ready, Tomas suspended: his card held with no body, as desk-core redrafts it), no_approval (ready, Dana's
@@ -218,7 +220,7 @@ public final class DemoCircles {
         return enrolRun("enrolAgain".equals(s));
       case "enrolOldServer": case "enrolNewServer":
         return enrolForm("enrolNewServer".equals(s) ? SetUp.FORM + 1 : SetUp.FORM - 1);
-      case "ready": case "enrol": case "forged": case "empty":
+      case "ready": case "enrol": case "enrolApp": case "enrolAppSlow": case "forged": case "empty":
         enabled = true;
         reset(s);
         return true;
@@ -545,7 +547,7 @@ public final class DemoCircles {
     madeAt = System.currentTimeMillis();
     for (String c : Proto.CHAINS) records.put(c, new ArrayList<>());
     if (onFresh != null) onFresh.run();
-    if ("enrol".equals(s)) {
+    if (s.startsWith("enrol")) {
       genesisState = "waiting";
       return;
     }
@@ -1500,19 +1502,23 @@ public final class DemoCircles {
         agreeFiles.put(AuditKeys.agreeSha(pub), pub);
       }
       pendingBundle = bundle;
-      genesisState = "received";
+      // the app path writes it at once (desk-core reads it a moment later); the terminal waits for the owner's Enter
+      genesisState = appPath() ? "confirmed" : "received";
       polls = 0;
-    } else if ("received".equals(genesisState) && ++polls >= 2) {
-      // the owner confirmed in the terminal: the anchor is written, and the world starts empty
+    } else if (("received".equals(genesisState) || "confirmed".equals(genesisState) && !"enrolAppSlow".equals(state)) && ++polls >= 2) {
+      // the owner confirmed in the terminal, or desk-core read the app's set-up: the anchor is there, and the world starts empty
       anchor(pendingBundle);
     }
-    JSONObject o = screen("state").put("text", words().optString("text.genesis." + (genesis != null ? "done" : genesisState)));
     String st = genesis != null ? "done" : genesisState;
-    o.put("form", "enrol".equals(state) ? enrolForm : SetUp.FORM).put("state", st).put("path", "terminal").put("session", "waiting".equals(st) || "received".equals(st) ? "es_demo" : JSONObject.NULL);
-    boolean comps = "waiting".equals(st) || "received".equals(st);
+    boolean app = appPath();
+    JSONObject o = screen("state").put("text", words().optString("text.genesis." + (app && "waiting".equals(st) ? "app" : st)));
+    o.put("form", state.startsWith("enrol") ? enrolForm : SetUp.FORM).put("state", st).put("path", app ? "app" : "terminal")
+      .put("session", !app && ("waiting".equals(st) || "received".equals(st)) ? "es_demo" : JSONObject.NULL);
+    boolean comps = "waiting".equals(st) || "received".equals(st) || "confirmed".equals(st);
     o.put("components", comps ? Dcbor.toJson(components()) : JSONObject.NULL);
-    o.put("components_mac", comps ? Enrolment.componentsMac(enrolSecret(), components()) : JSONObject.NULL);
-    o.put("tofu_secret", JSONObject.NULL);
+    // the app path: no code to check them against, a fresh secret for this attempt instead (API.md "The app path")
+    o.put("components_mac", comps && !app ? Enrolment.componentsMac(enrolSecret(), components()) : JSONObject.NULL);
+    o.put("tofu_secret", app && "waiting".equals(st) ? Proto.b64u(enrolSecret()) : JSONObject.NULL);
     String fp = genesis != null ? fingerprint() : pendingBundle != null ? Enrolment.fingerprint(pendingBundle) : null;
     o.put("fingerprint", fp == null ? JSONObject.NULL : fp).put("short_fingerprint", fp == null ? JSONObject.NULL : Proto.shortFingerprint(fp));
     o.put("expires_at", System.currentTimeMillis() / 1000 + 900);
@@ -1907,6 +1913,27 @@ public final class DemoCircles {
 
   /** The world being made has neither his name nor his home time zone. */
   private static boolean unnamed;
+
+  /** The enrol world's server takes the one-tap set-up (suslik#248's app path): enrolApp, enrolAppSlow. */
+  /**
+   * A new recovery code as Settings ▸ Approvers shows it once New recovery code made it (the demo's capture
+   * approversNewCode): signed by the demo's recovery key, made at {@link #setUpMaterial}'s light cost.
+   */
+  public static Enrolment.Rotation newCode (CircleLog log) {
+    return Enrolment.rotation(log, new java.util.ArrayList<>(), Proto.keyId(pub("recovery")), new java.util.HashMap<>(), System.currentTimeMillis(), setUpMaterial());
+  }
+
+  /**
+   * The demo's set-up keys (only while the demo runs): the same keys and code, the code's key derived at a small cost,
+   * so the emulator shows the code in a moment. A real set-up derives it at {@link Recovery}'s own cost.
+   */
+  public static Enrolment.Material setUpMaterial () {
+    return Enrolment.material(1, 1024);
+  }
+
+  private static boolean appPath () {
+    return state.startsWith("enrolApp");
+  }
 
   /** The genesis the enrol world's server takes ({@link SetUp#FORM}). */
   private static int enrolForm = SetUp.FORM;

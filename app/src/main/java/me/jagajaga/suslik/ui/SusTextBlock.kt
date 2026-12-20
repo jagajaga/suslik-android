@@ -32,12 +32,19 @@ import org.thunderdog.challegram.tool.Screen
  *
  * With a [Block.step] it is a numbered step instead (design 03, the set-up's progress): the number in a ring left of
  * the text column, ticked when done, grey while later, turning only while it runs ([Step.BUSY]).
+ *
+ * [Block.wide]: a card with no icon column at all (design 02's three paragraphs, 05's code), its text from the card's
+ * own inset ([CARD_INSET]). [Block.style]: [Style.HEADING] makes the text a short heading over its note (design 02),
+ * [Style.CODE] a code to copy or compare, in the monospace face and larger (design 05).
  */
 class SusTextBlock(context: Context) : View(context) {
   /** The label's or note's colour: the description's grey, the app's accent green, or red. */
   enum class Tone { PLAIN, GOOD, BAD }
 
   enum class Step { DONE, NOW, LATER, BUSY }
+
+  /** How the text itself is set: running text, a heading over its note, or a code. */
+  enum class Style { PLAIN, HEADING, CODE }
 
   /**
    * [label] over [text], then [note] (each but the text may be null). [step] with its [number]: a numbered step.
@@ -49,7 +56,7 @@ class SusTextBlock(context: Context) : View(context) {
     val label: String?, val text: String, val note: String? = null,
     val labelTone: Tone = Tone.PLAIN, val noteTone: Tone = Tone.PLAIN,
     val step: Step? = null, val number: Int = 0, val quoted: Boolean = false,
-    val wide: Boolean = false,
+    val wide: Boolean = false, val style: Style = Style.PLAIN,
   )
 
   /** Where this block's text starts: the card's text column, or its own inset when [Block.wide]. */
@@ -112,9 +119,18 @@ class SusTextBlock(context: Context) : View(context) {
     val b = block
     val w = (width - Screen.dp(column()) - Screen.dp(RIGHT)).coerceAtLeast(Screen.dp(48f))
     labelLayout = layout(b?.label, labelPaint, w, LABEL_LINE)
+    val style = b?.style ?: Style.PLAIN
+    textPaint.typeface = when (style) {
+      Style.PLAIN -> Fonts.getRobotoRegular()
+      Style.HEADING -> Fonts.getRobotoMedium()
+      Style.CODE -> Fonts.getRobotoMono()
+    }
+    textPaint.textSize = Screen.dp(when (style) { Style.PLAIN -> TEXT_SP; Style.HEADING -> HEADING_SP; Style.CODE -> CODE_SP }).toFloat()
+    val line = when (style) { Style.PLAIN -> TEXT_LINE; Style.HEADING -> HEADING_LINE; Style.CODE -> CODE_LINE }
     // its last word never alone on the last line, its dates whole (the Memory rows' rule)
     // someone else's words stay as they wrote them
-    textLayout = layout(b?.text?.let { if (b.quoted) it else me.jagajaga.suslik.core.MemorySources.note(it) }, textPaint, w, TEXT_LINE)
+    // a code is drawn as it is: its groups are where the code says
+    textLayout = layout(b?.text?.let { if (b.quoted || style == Style.CODE) it else me.jagajaga.suslik.core.MemorySources.note(it) }, textPaint, w, line)
     noteLayout = layout(b?.note?.let { me.jagajaga.suslik.core.MemorySources.note(it) }, notePaint, w, LABEL_LINE)
   }
 
@@ -125,7 +141,8 @@ class SusTextBlock(context: Context) : View(context) {
     val width = MeasureSpec.getSize(widthMeasureSpec)
     build(width)
     var h = top() + bottom()
-    labelLayout?.let { h += it.height + Screen.dp(LABEL_GAP) }
+    // a label alone (the line under a field, design 06) has no gap under it: there is nothing to keep it from
+    labelLayout?.let { h += it.height + if (textLayout != null) Screen.dp(LABEL_GAP) else 0 }
     textLayout?.let { h += it.height }
     // a note alone (a reason, a warning) has no gap above it: the block's own top is its room
     noteLayout?.let { h += (if (labelLayout != null || textLayout != null) Screen.dp(NOTE_GAP) else 0) + it.height }
@@ -154,7 +171,7 @@ class SusTextBlock(context: Context) : View(context) {
       y += l.height
     }
     draw(labelLayout, labelPaint, color(b.labelTone))
-    if (labelLayout != null) y += Screen.dp(LABEL_GAP)
+    if (labelLayout != null && textLayout != null) y += Screen.dp(LABEL_GAP)
     val textTop = y
     draw(textLayout, textPaint, Theme.getColor(ColorId.text))
     if (noteLayout != null && (labelLayout != null || textLayout != null)) y += Screen.dp(NOTE_GAP)
@@ -234,6 +251,10 @@ class SusTextBlock(context: Context) : View(context) {
     private const val TEXT_SP = 16f
     private const val LABEL_LINE = 17f
     private const val TEXT_LINE = 21f
+    private const val HEADING_SP = 17f
+    private const val HEADING_LINE = 22f
+    private const val CODE_SP = 20f
+    private const val CODE_LINE = 28f
     private const val LABEL_GAP = 4f
     private const val NOTE_GAP = 6f
     /** Half the gap between two blocks; a card's own inset above its first and under its last. */

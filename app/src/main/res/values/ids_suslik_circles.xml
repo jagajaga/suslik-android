@@ -5,10 +5,12 @@
   <item name="btn_suslikApproversAdd" type="id"/>
   <item name="btn_suslikApproversCancel" type="id"/>
   <item name="btn_suslikApproversCode" type="id"/>
+  <item name="btn_suslikApproversContinue" type="id"/>
   <item name="btn_suslikApproversKeep" type="id"/>
   <item name="btn_suslikApproversKey" type="id"/>
   <item name="btn_suslikApproversQr" type="id"/>
   <item name="btn_suslikApproversRotate" type="id"/>
+  <item name="btn_suslikApproversSaved" type="id"/>
   <item name="btn_suslikAskEditSend" type="id"/>
   <item name="btn_suslikAskHeldSend" type="id"/>
   <item name="btn_suslikTripDays" type="id"/>
@@ -100,6 +102,15 @@
   <item name="btn_suslikEnrolTofuContinue" type="id"/>
   <item name="btn_suslikEnrolTofuTerminal" type="id"/>
   <item name="btn_suslikEnrolType" type="id"/>
+  <item name="btn_suslikEnrolStep" type="id"/>
+  <item name="btn_suslikEnrolDeviceCode" type="id"/>
+  <item name="btn_suslikEnrolSaved" type="id"/>
+  <item name="btn_suslikEnrolContinue" type="id"/>
+  <item name="btn_suslikCirclesStart" type="id"/>
+  <item name="btn_suslikCirclesTurnOn" type="id"/>
+  <item name="btn_suslikCirclesSetUpNumber" type="id"/>
+  <item name="btn_suslikOwnerNameLine" type="id"/>
+  <item name="btn_suslikOwnerPick" type="id"/>
   <item name="controller_suslikApprovers" type="id"/>
   <item name="controller_suslikAskEdit" type="id"/>
   <item name="controller_suslikAskHeld" type="id"/>

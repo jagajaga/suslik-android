@@ -46,7 +46,7 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
 
   /** The pins QR shown after this device added a new one; or this device's own key QR while it waits to be added. */
   private var showing: String? = null
-  /** A new recovery code, shown until he has typed it back and the rotation that makes it the one is taken. */
+  /** A new recovery code, shown until he says he saved it (never typed back) and the rotation that makes it the one is taken. */
   private var newCode: Rotating? = null
   /** The devices the page shows now: one that came since is named before he signs a change of them. */
   private var shown: Set<String> = emptySet()
@@ -57,6 +57,8 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
    */
   private class Rotating(val made: Enrolment.Rotation, val left: List<String>, val signAt: (Long) -> String) {
     var sending = false
+    /** His own tick, "I saved it somewhere safe" (design 05, as at set-up). */
+    var saved = false
   }
 
   override fun items(): List<ListItem> = buildList {
@@ -67,10 +69,11 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     text(line(a, "text"))
     newCode?.let { r ->
       w("recoveryShown")?.let { text(it, true) }
-      val code = Proto.groupedCode(r.made.material.typedCode())
-      addCard(listOfNotNull(row(R.id.btn_suslikApproversCode, R.drawable.baseline_vpn_key_24, code, w("recoveryTypeBack"), SusMemoryRows.AMBER),
-        copyRow(code, secret = true, said = cw.get("recoveryCopied"))))
+      // the same code card, tick and Continue as at set-up (design 05): Copy copies it, nothing is typed back
+      addCodeCard(R.id.btn_suslikApproversCode, said("recovery.label"), Proto.groupedCode(r.made.material.typedCode()), said = cw.get("recoveryCopied"))
+      text(said("recovery.clipboard"))
       for (d in r.left) w("audit_key.left_out", "device" to deviceName(log, d))?.let { text(it, true) }
+      addSavedRows(R.id.btn_suslikApproversSaved, R.id.btn_suslikApproversContinue, r.saved)
       return@buildList
     }
     val me = SusApproverKey.keyId()
@@ -112,11 +115,19 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     ))
   }
 
+  /** The demo's capture (SusDemoLinks approversNewCode): the page as New recovery code leaves it, the code not yet saved. */
+  fun demoNewCode(): Boolean {
+    val log = SusCirclesStore.log(context()) ?: return false
+    if (answer == null) return false
+    newCode = Rotating(me.jagajaga.suslik.core.circles.DemoCircles.newCode(log), emptyList()) { throw IllegalStateException() } // the demo sends nothing
+    rebuild()
+    return true
+  }
+
   override fun onClick(v: View) {
     val log = SusCirclesStore.log(context())
     when (v.id) {
       R.id.btn_suslikApproversAdd -> addDevice(v)
-      R.id.btn_suslikCirclesCopy -> copy(v)
       R.id.btn_suslikApproversKey -> (payload(v.tag as? ListItem) as? Chains.Approver)?.takeIf { it.kind == "hardware" && mayApprove() }?.let { ap ->
         val l = log ?: return
         val seen = shown
@@ -130,14 +141,12 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
           AuditKeys.cancel(l, seq, agree, SusCirclesStore.auditSeeds(context()), seed, now)
         }
       }
-      R.id.btn_suslikApproversCode -> {
+      R.id.btn_suslikApproversSaved -> {
         val r = newCode ?: return
-        askCode(w("recoveryTypeBack") ?: return) { typed ->
-          if (!Enrolment.typedBack(r.made.material.recoveryCode, typed)) return@askCode false
-          send(r)
-          true
-        }
+        r.saved = !r.saved
+        rebuild()
       }
+      R.id.btn_suslikApproversContinue -> newCode?.takeIf { it.saved }?.let { send(it) }
     }
   }
 
