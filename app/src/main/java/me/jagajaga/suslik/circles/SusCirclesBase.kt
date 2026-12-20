@@ -22,6 +22,7 @@ import me.jagajaga.suslik.core.circles.Signing
 import me.jagajaga.suslik.memory.SusMemoryRows
 import me.jagajaga.suslik.settings.SusList
 import me.jagajaga.suslik.settings.addCard
+import me.jagajaga.suslik.settings.addHeader
 import me.jagajaga.suslik.settings.addNote
 import me.jagajaga.suslik.ui.SusChipsView
 import me.jagajaga.suslik.ui.SusTextBlock
@@ -280,11 +281,11 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
 
   /**
    * A tappable one-line row (Telegram X's setting row with the tile). Not [enabled] (Continue before its tick, Save
-   * before there is anything to save), it is plainly off: no icon on a dimmed tile, dimmed text, the same place.
+   * before there is anything to save), it is plainly off: the same icon and text, both in the dimmed text colour, on a
+   * dimmed grey tile, in the same place (never an empty tile).
    */
   protected fun button(id: Int, icon: Int, label: String, tile: Int = SusMemoryRows.BLUE, payload: Any? = null, enabled: Boolean = true): ListItem =
-    if (enabled) ListItem(ListItem.TYPE_SETTING, id, icon, label, false).setData(Tile(tile, payload))
-    else ListItem(ListItem.TYPE_SETTING, id, R.drawable.suslik_blank_24, label, false).setData(Tile(OFF_TILE, payload, off = true))
+    ListItem(ListItem.TYPE_SETTING, id, icon, label, false).setData(if (enabled) Tile(tile, payload) else Tile(OFF_TILE, payload, off = true))
 
   /** A setting row's tile and payload; [off]: an off [button], drawn at [OFF_TEXT_ALPHA] and not tappable. */
   protected class Tile(val tile: Int, val payload: Any?, val off: Boolean = false)
@@ -476,10 +477,24 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     addCard(listOfNotNull(textBlock(id, label, Proto.codeLines(code), note, wide = true, style = SusTextBlock.Style.CODE), copyRow(code, secret, said)))
 
   /**
+   * A new recovery code, as one component wherever one is made (design 05; set-up and Approvers ▸ New recovery code):
+   * "Save your recovery code", what it is for, the code card with Copy, what a copy does, any [notes] (devices left
+   * out), his tick and Continue. Shown once, never typed back.
+   */
+  protected fun MutableList<ListItem>.addRecoveryCode(codeId: Int, tickId: Int, continueId: Int, code: String, saved: Boolean, notes: List<String> = emptyList()) {
+    said("recovery.title")?.let { addHeader(it) }
+    text(said("recovery.text"))
+    addCodeCard(codeId, said("recovery.label"), code, said = cw.get("recoveryCopied"))
+    text(said("recovery.clipboard"))
+    for (n in notes) text(n, true)
+    addSavedRows(tickId, continueId, saved)
+  }
+
+  /**
    * Under a recovery code (design 05): his own tick, "I saved it somewhere safe", and Continue, off until it is ticked.
    * The code is never typed back; the screen acts on [continueId] only while [saved].
    */
-  protected fun MutableList<ListItem>.addSavedRows(tickId: Int, continueId: Int, saved: Boolean) {
+  private fun MutableList<ListItem>.addSavedRows(tickId: Int, continueId: Int, saved: Boolean) {
     said("recovery.saved")?.let { addCard(listOf(tick(tickId, it, saved))) }
     said("recovery.continue")?.let { addCard(listOf(button(continueId, R.drawable.baseline_check_24, it, SusMemoryRows.GREEN, enabled = saved))) }
   }

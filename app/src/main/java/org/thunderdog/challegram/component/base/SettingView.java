@@ -952,7 +952,9 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
         c.save();
         c.scale(.8f, .8f, cx, cy);
       }
-      Drawables.draw(c, icon, x, y, tile ? PorterDuffPaint.get(ColorId.white, iconAlpha) : lastIconResource == 0 ? Paints.getBitmapPaint() : iconColorId != 0 ? PorterDuffPaint.get(iconColorId, iconAlpha) : Paints.getIconGrayPorterDuffPaint());
+      // Suslik: an off row (setDisabledAlpha, not enabled) keeps its icon, drawn like its text: the text colour at that alpha
+      Paint tilePaint = disabledAlpha != -1f && isEnabled.getFloatValue() < .5f ? PorterDuffPaint.get(ColorId.text, disabledAlpha) : PorterDuffPaint.get(ColorId.white, iconAlpha);
+      Drawables.draw(c, icon, x, y, tile ? tilePaint : lastIconResource == 0 ? Paints.getBitmapPaint() : iconColorId != 0 ? PorterDuffPaint.get(iconColorId, iconAlpha) : Paints.getIconGrayPorterDuffPaint());
       if (tile) {
         c.restore();
       }

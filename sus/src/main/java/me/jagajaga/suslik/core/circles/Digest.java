@@ -308,6 +308,20 @@ public final class Digest {
     }
   }
 
+  /**
+   * The kinds the Questions tab asks (review of #65): the day signer's "Calendar changes since you last looked" (an
+   * automatic answer falls back while any is unseen) and desk-export's lapsed quote, which nothing else shows. "Is this
+   * your calendar?" is not on it (design 07): Settings sorts calendars, under the names verified questions gave them.
+   */
+  public static final Set<String> ON_THE_TAB = Proto.set("seen", "lapsed");
+
+  /** [o]'s questions the Questions tab shows ({@link #ON_THE_TAB}), in their order. */
+  public static List<Question> onTheTab (Opened o) {
+    List<Question> out = new ArrayList<>();
+    for (Question q : o.questions) if (ON_THE_TAB.contains(q.kind)) out.add(q);
+    return out;
+  }
+
   /** Whether a well signed question is of a kind this app does not know yet: left out, with nothing wrong about it. */
   private static boolean unknownKind (Map<String, Object> item) {
     Object kind = AskCard.map(item.get("obj")).get("kind");

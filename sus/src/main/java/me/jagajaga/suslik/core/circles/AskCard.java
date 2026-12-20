@@ -219,6 +219,45 @@ public final class AskCard {
     return Boolean.TRUE.equals(a.get("goes")) && a.get("release_at") instanceof Long && (Long) a.get("release_at") > 0 ? (Long) a.get("release_at") : null;
   }
 
+  /**
+   * The release time the card says ("Goes automatically at {time} unless you answer first"): desk-core's
+   * ({@link #autoReleaseAt}), never once he answered, on the server (the card is not open) or on this phone
+   * ([decidedHere]: a decision of his on it waits to go).
+   */
+  public Long autoLineAt (boolean decidedHere) {
+    return decidedHere ? null : autoReleaseAt();
+  }
+
+  /**
+   * Whether the Questions tab says "Suslik wrote an answer to each question. Nothing goes out until you tap Send.":
+   * only while every word is true (review of suslik-mac #115, which Android shared). There is an open question; every
+   * card [shown] checked out and every open one shows an answer Suslik wrote; no circle has automatic answers switched
+   * on (a question from it goes without a tap, also one that is not on the tab yet) and desk-core says of no card that it
+   * goes; and nothing went automatically today ([wentToday]: the summary under the cards would say it did). Without a
+   * verified log ([log] null) nothing is known of the switches, so it is not said.
+   */
+  public static boolean showsIntro (List<AskCard> shown, CircleLog log, long wentToday, long nowMs) {
+    if (log == null || log.anyAutoOn() || wentToday > 0) return false;
+    boolean anyOpen = false;
+    for (AskCard c : shown) {
+      if (!c.ok()) return false;
+      if (!c.open()) continue;
+      anyOpen = true;
+      if (!c.showsSuggestion(nowMs) || c.autoReleaseAt() != null) return false;
+    }
+    return anyOpen;
+  }
+
+  /**
+   * Whether the card's answer is the template's, so the lines about the template stand under it (the parts it leaves
+   * out, where it was learned from): once he [answered], only when what he signed was the template ([signedTemplate]);
+   * before, only while the card does not show what Suslik wrote. A shown draft is the one that goes, and those lines are
+   * not about it.
+   */
+  public boolean showsTemplate (boolean answered, boolean signedTemplate, long nowMs) {
+    return answered ? signedTemplate : !showsSuggestion(nowMs);
+  }
+
   /** The Send chip: an open, verified card whose body answers every part, its days checked, and not held (nor its asker suspended). */
   public boolean sendableInOneTap (long nowMs) {
     if (!ok() || !open() || !hasBody() || held() || "suspended".equals(readyCode) || !daysChecked(nowMs)) return false;
