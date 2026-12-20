@@ -66,7 +66,7 @@ internal class SusGallery(private val entries: List<CardMedia>) {
         }
       }
       paint.color = Color.DKGRAY
-      c.drawRoundRect(box, gap, gap, paint)
+      c.drawRect(box, paint)
       if (bitmap != null) {
         val crop = minOf(bitmap.width, bitmap.height)
         val dx = (bitmap.width - crop) / 2
@@ -104,14 +104,14 @@ internal class SusGallery(private val entries: List<CardMedia>) {
     if (opening || entries.isEmpty()) return
     opening = true
     val cache = host.context().cacheDir
-    Toast.makeText(host.context(), "Loading media…", Toast.LENGTH_SHORT).show()
+    org.thunderdog.challegram.tool.UI.showToast("Loading media…", Toast.LENGTH_SHORT)
     workers.execute {
       val first = runCatching { read(cache, entries[index]) }.getOrNull()
       main.post {
         opening = false
         if (host.isDestroyed || !host.isFocused) return@post
         if (first == null) {
-          Toast.makeText(host.context(), "Could not open this media", Toast.LENGTH_SHORT).show()
+          org.thunderdog.challegram.tool.UI.showToast("Could not open this media", Toast.LENGTH_SHORT)
           return@post
         }
         val stack = MediaStack(host.context(), host.tdlib())
@@ -188,7 +188,8 @@ internal class SusGallery(private val entries: List<CardMedia>) {
     }
 
     private fun fetch(cache: File, url: String, video: Boolean): File {
-      val dir = File(cache, "public-gallery").apply { mkdirs() }
+      val demo = me.jagajaga.suslik.settings.SusDemo.isActive
+      val dir = File(cache, if (demo) "demo-gallery" else "public-gallery").apply { mkdirs() }
       val digest = MessageDigest.getInstance("SHA-256").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
       val file = File(dir, digest + if (video) ".mp4" else ".jpg")
       if (file.exists() && file.lastModified() > System.currentTimeMillis() - 3600000L) return file
@@ -197,7 +198,12 @@ internal class SusGallery(private val entries: List<CardMedia>) {
       require(dir.usableSpace > 2 * max)
       val part = File.createTempFile("download", ".part", dir)
       try {
-        client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+        if (demo) {
+          val name = if (video) "sample.mp4" else "first.jpg"
+          org.thunderdog.challegram.tool.UI.getContext().assets.open("agents-demo/$name").use { input ->
+            part.outputStream().use { output -> input.copyTo(output) }
+          }
+        } else client.newCall(Request.Builder().url(url).build()).execute().use { response ->
           require(response.isSuccessful)
           val body = response.body
           require(body.contentLength() <= max)
