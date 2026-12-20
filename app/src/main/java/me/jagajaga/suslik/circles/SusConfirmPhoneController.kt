@@ -40,7 +40,9 @@ class SusConfirmPhoneController(
 ) : SusCirclesBase(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikConfirmPhone
 
-  override fun getName(): CharSequence = phone()?.let { said("confirm.button", "person" to firstName(personName(it.person))) }.orEmpty()
+  // whose invite it is comes from the log, also when the phone does not check out (the screen then says why)
+  override fun getName(): CharSequence = (phone()?.person ?: SusCirclesStore.log(context())?.askers()?.get(asker)?.person)
+    ?.let { said("confirm.button", "person" to firstName(personName(it))) }.orEmpty()
 
   /** The server's to-do for this phone (GET /v1/asks `to_confirm`): when it opened the invite, and what it asked that waits. */
   private var todo: JSONObject? = null
@@ -100,13 +102,18 @@ class SusConfirmPhoneController(
     val sub = listOfNotNull(said("confirm.title"), opened?.let { ago(it) }).joinToString(" · ").ifEmpty { null }
     val waits = todo?.takeIf { it.optInt("held") > 0 && step != ConfirmNumber.Step.CONFIRMED }?.let { line(it, "line", "person" to first) }
     addCard(listOfNotNull(
-      row(R.id.btn_suslikConfirmPerson, R.drawable.baseline_person_24, head, sub, if (step == ConfirmNumber.Step.CONFIRMED) SusMemoryRows.GREEN else SusMemoryRows.AMBER, p.person),
+      row(R.id.btn_suslikConfirmPerson, R.drawable.baseline_person_24, head, sub, when (step) {
+        ConfirmNumber.Step.CONFIRMED -> SusMemoryRows.GREEN
+        ConfirmNumber.Step.REMOVED -> SusMemoryRows.GREY
+        else -> SusMemoryRows.AMBER
+      }, p.person),
       waits?.let { textBlock(R.id.btn_suslikConfirmText, null, it) },
     ))
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     // a removed phone has nothing left to do: its own line, no steps
     if (step == ConfirmNumber.Step.REMOVED) {
-      said("confirm.removed")?.let { addCard(listOf(textBlock(R.id.btn_suslikConfirmStep, null, it, said("confirm.removed.note", "person" to first)))) }
+      // its tap opens their page, where the new invite its note speaks of is made
+      said("confirm.removed")?.let { addCard(listOf(row(R.id.btn_suslikConfirmPerson, R.drawable.baseline_close_24, it, said("confirm.removed.note", "person" to first), SusMemoryRows.GREY, p.person))) }
       return@buildList
     }
     addCard(steps(log, p, step, first))

@@ -101,7 +101,7 @@ object SusDemoLinks {
     // people, person, tomas (Tomas' page: his passkey flagged as copied), tomasCopied (its row tapped), ines (Ines' page:
     // her phone not confirmed), confirm, confirmSend, confirmWrong, confirmRight (Confirm it's Ines: the numbers, before
     // any is sent, a wrong tap, the right one), confirmSendSheet and confirmRightSheet (their signing sheets open),
-    // confirmElsewhere (a number another device sent), confirmRemoved, confirmTaken (Dana's key named under Ines'
+    // confirmElsewhere (a number another device sent), confirmRemoved, inesCard (Questions at Ines' card from that phone), confirmTaken (Dana's key named under Ines'
     // invite), confirmUnknown (a key that is not the one named), invite, approvers,
     // approversNewCode (a new recovery code made, not yet saved), approversOffline (Remove device refused offline), approversOpenedOffline (the page with no network), enrol, batch (Send N ready), edit (Dana's card), settings (Circles settings, the hub's gear),
     // travel (Memory ▸ Travel), trip (its candidate trip's sheet), addTrip (a new trip: its page under the first-day
@@ -271,6 +271,15 @@ object SusDemoLinks {
           fun scroll() {
             if (c.isDestroyed || gen != circlesGen) return
             if (!c.demoScrollToFirstCard() && ++tries < 20) org.thunderdog.challegram.tool.UI.post({ scroll() }, 300)
+          }
+          org.thunderdog.challegram.tool.UI.post({ scroll() }, 1000)
+        }
+        // Asks scrolled to Ines' card: a first ask from her phone, not confirmed yet ("Confirm it's Ines" and Decline only)
+        "inesCard" -> (questionsTab(activity, tdlib) ?: return false).also { c ->
+          var tries = 0
+          fun scroll() {
+            if (c.isDestroyed || gen != circlesGen) return
+            if (!c.demoScrollToAsk("ak_INESBOOK0000004") && ++tries < 20) org.thunderdog.challegram.tool.UI.post({ scroll() }, 300)
           }
           org.thunderdog.challegram.tool.UI.post({ scroll() }, 1000)
         }

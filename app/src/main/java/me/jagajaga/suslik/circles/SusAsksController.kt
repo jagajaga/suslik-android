@@ -459,6 +459,15 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     return true
   }
 
+  /** The demo captures (demo-circles-open-inesCard): the card of the ask [ask] at the top of the list. */
+  fun demoScrollToAsk(ask: String): Boolean {
+    if (!ready) return false
+    val i = adapter.items.indexOfFirst { item -> (payload(item) as? AskCard)?.ask() == ask }
+    if (i < 0) return false
+    (getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.scrollToPositionWithOffset(i, org.thunderdog.challegram.tool.Screen.dp(12f))
+    return true
+  }
+
   /** The demo captures (demo-circles-open-seenCard): the digest's first question on the tab ("Calendar changes…") at the top. */
   fun demoScrollToQuestion(): Boolean {
     if (!ready) return false
