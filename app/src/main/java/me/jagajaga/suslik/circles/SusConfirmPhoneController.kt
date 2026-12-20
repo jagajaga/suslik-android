@@ -126,7 +126,8 @@ class SusConfirmPhoneController(
         }, columns = ConfirmNumber.CHOICES))
       }
       ConfirmNumber.Step.MISSED -> {
-        said("confirm.missed.note")?.let { rows += textBlock(R.id.btn_suslikConfirmStep, said("confirm.missed"), it, labelTone = SusTextBlock.Tone.BAD, step = if (busy) SusTextBlock.Step.BUSY else SusTextBlock.Step.NOW, number = 3) }
+        // the ring stands by the text's first line: what went wrong is that line, what to do the note under it
+        said("confirm.missed")?.let { rows += textBlock(R.id.btn_suslikConfirmStep, null, it, said("confirm.missed.note"), step = if (busy) SusTextBlock.Step.BUSY else SusTextBlock.Step.NOW, number = 3) }
         if (act) rows += chipsRow(R.id.btn_suslikConfirmChips, Chips(listOfNotNull(
           said("confirm.again")?.let { SusChipsView.Chip(R.drawable.baseline_autorenew_24, it, primary = true) to { send(p) } },
           said("confirm.remove")?.let { SusChipsView.Chip(R.drawable.baseline_delete_24, it) to { remove(p) } },
