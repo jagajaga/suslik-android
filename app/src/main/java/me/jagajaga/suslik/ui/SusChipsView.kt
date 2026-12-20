@@ -274,7 +274,9 @@ class SusChipsView(context: Context) : View(context) {
       }
       val paint = if (on) Paints.getRegularTextPaint(textSp, onAccent(accent)) else textPaint()
       val iconed = icons.getOrNull(i) != null || chip.dot != null
-      val textLeft = r.left + if (iconed) Screen.dp(iconLeft + 18f + 8f).toFloat() else textPad
+      // a label alone in a grid's cell stands in its middle (the numbers to choose from); in a row it starts at the padding
+      val textLeft = if (!iconed && columns > 0) r.centerX() - paint.measureText(chip.label).coerceAtMost(r.width() - 2 * textPad) / 2f
+        else r.left + if (iconed) Screen.dp(iconLeft + 18f + 8f).toFloat() else textPad
       val room = r.right - (if (iconed) Screen.dp(if (columns > 0) RIGHT_GRID else 14f).toFloat() else textPad) - textLeft + 1f
       // The hint only whole, after the whole label; else the label alone (ellipsized as a last resort).
       val hintGap = Screen.dp(5f).toFloat()

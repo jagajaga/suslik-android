@@ -92,7 +92,7 @@ public class UnfilledWordsTest {
       }
     }
     // a line new here needs its screen to fill it (line(o, key, "date" to …)), then its place in this list
-    for (String f : filled) assertTrue("no screen fills " + f, Set.of(".collapsed.line", ".people.invites.line", ".cards.decided.line", ".people.devices.line").contains(f));
+    for (String f : filled) assertTrue("no screen fills " + f, Set.of(".collapsed.line", ".people.invites.line", ".cards.decided.line", ".people.devices.line", ".to_confirm.line").contains(f));
     assertTrue("the demo leaves them raw, as the server does: " + filled, filled.contains(".collapsed.line") || filled.contains(".people.invites.line"));
   }
 

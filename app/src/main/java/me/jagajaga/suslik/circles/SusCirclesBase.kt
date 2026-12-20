@@ -456,8 +456,11 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
 
   // ---------------------------------------------------------------- the chips under a card
 
-  /** [wide]: the chips of a card with no icon column, whose links start at its inset as its text does ([SusTextBlock.Block.wide]). */
-  protected class Chips(val chips: List<Pair<SusChipsView.Chip, () -> Unit>>, val wide: Boolean = false)
+  /**
+   * [wide]: the chips of a card with no icon column, whose links start at its inset as its text does ([SusTextBlock.Block.wide]).
+   * [columns]: equal cells side by side ([SusChipsView.columns]: the numbers to choose from on "Confirm it's {person}"), or 0.
+   */
+  protected class Chips(val chips: List<Pair<SusChipsView.Chip, () -> Unit>>, val wide: Boolean = false, val columns: Int = 0)
 
   protected fun chipsRow(id: Int, chips: Chips): ListItem = ListItem(ROW_CHIPS, id).setData(chips)
 
@@ -550,6 +553,7 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     val v = view as? SusChipsView ?: return
     val c = item.data as? Chips ?: return
     v.chips = c.chips.map { it.first }
+    v.columns = c.columns
     v.linkColumn = if (c.wide) SusTextBlock.CARD_INSET else SusTextBlock.TEXT_COLUMN
     v.marked = emptySet()
     v.onChip = { i -> c.chips.getOrNull(i)?.second?.invoke() }

@@ -9,6 +9,7 @@ import android.view.View
 import android.widget.Toast
 import me.jagajaga.suslik.core.When
 import me.jagajaga.suslik.core.circles.Circles
+import me.jagajaga.suslik.core.circles.ConfirmNumber
 import me.jagajaga.suslik.core.circles.Proto
 import me.jagajaga.suslik.core.circles.Save
 import me.jagajaga.suslik.memory.SusMemoryRows
@@ -20,6 +21,9 @@ import org.thunderdog.challegram.navigation.ViewController
 import org.thunderdog.challegram.telegram.Tdlib
 import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.ui.ListItem
+
+/** A phone's states ([ConfirmNumber.logState], from the verified log) that are not confirmed yet: its row opens "Confirm it's {person}". */
+private val UNCONFIRMED = setOf("registered", "pending", "nonce_sent")
 
 /**
  * Settings ▸ Circles ▸ People who can ask (§15.1, feature askers.list): everyone the front desk knows, people who exist
@@ -115,13 +119,16 @@ class SusAskersController(context: Context, tdlib: Tdlib, demoReinvited: Map<Str
 /**
  * People ▸ a person who can ask (§9.1, §15.1): their circle, their policy rendered by the app from the structured
  * fields with their widenings (each removable), "What would they get for…?", "Can ask my Suslik" with the link, a QR
- * and the invite's state, their devices with the commit-before-reveal confirmation (the code they read out, typed
- * here), Revoke, and their asks and answers. With no id it is "Invite someone new": name and circle first.
+ * and the invite's state, their devices (one not confirmed yet opens "Confirm it's {person}", [SusConfirmPhoneController]:
+ * the number on its screen tapped here, nothing typed), Revoke, and their asks and answers. With no id it is "Invite someone new": name and circle first.
  */
 // feature: askers.invite, askers.confirm, askers.revoke, circles.preview, people.asks_history
-class SusAskerController(context: Context, tdlib: Tdlib, private var person: String?, madeLink: String? = null) : SusCirclesBase(context, tdlib) {
+class SusAskerController(context: Context, tdlib: Tdlib, private var person: String?, madeLink: String? = null, reinvite: Boolean = false) : SusCirclesBase(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikAsker
   override fun getName(): CharSequence = person?.let { personName(it) } ?: w("inviteNew").orEmpty()
+
+  /** Opened to invite them again ("Confirm it's {person}" on a phone whose key can't be checked): once the page has its answer. */
+  private var reinviteOnce = reinvite
 
   /** The invite made on this screen: its link stays here while it is unused ("Send again"). */
   private var link: String? = madeLink
@@ -217,13 +224,16 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
       w("invite.name_note")?.let { addNote(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     }
     addCard(rows)
-    // devices: confirm by the code they read out; revoke
+    // devices: one not confirmed yet opens "Confirm it's {person}"; a confirmed one can be removed
     val devices = p?.optJSONArray("devices")
     if (devices != null && devices.length() > 0) {
       w("devices")?.let { addHeader(it) }
       addCard((0 until devices.length()).mapNotNull { devices.optJSONObject(it) }.map { d ->
-        val st = d.optString("state")
-        val (title, detail) = Circles.deviceRow(template("device.passkey"), line(d, "line").orEmpty(), d.optString("cred_sha256"), d.optLong("registered_at"),
+        // its state is the verified log's, never the server's unsigned one: a line of the server's that says otherwise
+        // gives way to the word for the log's state
+        val st = ConfirmNumber.logState(log, d.optString("asker"), d.optString("cred_sha256"))
+        val said = if (d.optString("state") == st) line(d, "line") else w("line.device.$st")
+        val (title, detail) = Circles.deviceRow(template("device.passkey"), said.orEmpty(), d.optString("cred_sha256"), d.optLong("registered_at"),
           When.nowSeconds(), When.local())
         // a passkey that may have been copied (copied_at; its line says so) is red whatever its state
         row(R.id.btn_suslikAskerDevice, R.drawable.baseline_fingerprint_24, title, detail.ifEmpty { null },
@@ -340,10 +350,6 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     }
   }
 
-  /**
-   * A device: registered (record its key hash first: asker.pending, then the nonce: asker.nonce), nonce sent (type the
-   * code they read out; it must be confirmation_code(cred_pub, asker, nonce)), or revoke.
-   */
   /** One action of a device's menu: its id, words, colour (Telegram X's OptionColor) and icon. */
   private class DeviceAction(val id: Int, val label: String, val color: Int, val icon: Int, val run: () -> Unit)
 
@@ -362,13 +368,8 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
       w("revoke")?.let { label -> options += DeviceAction(R.id.btn_suslikDeviceRevoke, label, ViewController.OptionColor.RED, R.drawable.baseline_delete_24) { revokeDevice(log, label, asker, credSha) } }
       w("asker.reinvite")?.let { label -> options += DeviceAction(R.id.btn_suslikDeviceReinvite, label, ViewController.OptionColor.NORMAL, R.drawable.baseline_person_add_24) { invite(log) } }
     } else {
-      when (d.optString("state")) {
-        "registered" -> w("confirmDevice")?.let { label -> options += DeviceAction(R.id.btn_suslikDeviceConfirm, label, ViewController.OptionColor.NORMAL, R.drawable.baseline_check_circle_24) {
-          if (credPub == null || Proto.credHash(credPub) != credSha) UI.showToast(w("cannotConfirm").orEmpty(), Toast.LENGTH_LONG)
-          else save(label, Save.sendCode(log, asker, credSha, System.currentTimeMillis()))
-        } }
-        "pending", "nonce_sent" -> w("typeCode")?.let { label -> options += DeviceAction(R.id.btn_suslikDeviceCode, label, ViewController.OptionColor.NORMAL, R.drawable.baseline_keyboard_24) { typeCode(log, asker, credSha, credPub) } }
-      }
+      // a phone the log has not confirmed: "Confirm it's {person}" by the number on its screen, with removing it there too
+      if (ConfirmNumber.logState(log, asker, credSha) in UNCONFIRMED) return confirmPhone(asker, credSha, credPub)
       w("removeDevice")?.let { label -> options += DeviceAction(R.id.btn_suslikDeviceRevoke, label, ViewController.OptionColor.RED, R.drawable.baseline_delete_24) { revokeDevice(log, label, asker, credSha) } }
     }
     if (options.isEmpty()) return
@@ -400,18 +401,9 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     save(label, Save.removeDevice(log, asker, credSha))
   }
 
-  private fun typeCode(log: me.jagajaga.suslik.core.circles.CircleLog, asker: String, credSha: String, credPub: String?) {
-    val nonce = log.askers()[asker]?.nonces?.get(credSha)
-    if (credPub == null || nonce == null || Proto.credHash(credPub) != credSha) {
-      UI.showToast(w("cannotConfirm").orEmpty(), Toast.LENGTH_LONG)
-      return
-    }
-    ask(w("typeCode") ?: return, "") { typed ->
-      val code = typed.filter { it.isDigit() }
-      if (code != Proto.confirmationCode(credPub, asker, nonce)) return@ask false
-      save(w("confirmDevice") ?: "", Save.confirmDevice(log, asker, credSha))
-      true
-    }
+  /** "Confirm it's {person}" ([SusConfirmPhoneController]): nothing typed; its screen sends that phone a number at his tap. */
+  private fun confirmPhone(asker: String, credSha: String, credPub: String?) {
+    navigateTo(SusConfirmPhoneController(context(), tdlib, asker, credSha, credPub))
   }
 
   /** "What would Dana get for…?": a question he types, signed as a preview text leaf; needs the server; nothing is sent. */
@@ -427,7 +419,13 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     }
   }
 
-  override fun load() = loadWithLog(Circles.ASKERS) { SusCirclesStore.keepAskers(context(), it) }
+  override fun load() = loadWithLog(Circles.ASKERS) {
+    SusCirclesStore.keepAskers(context(), it)
+    if (reinviteOnce) {
+      reinviteOnce = false
+      SusCirclesStore.log(context())?.let { log -> invite(log) }
+    }
+  }
 }
 
 /** A preview's draft: the card desk-core drafted for the question he typed, verified like any card; nothing was sent. */

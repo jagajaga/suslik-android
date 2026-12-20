@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Suslik: "Confirm it's {person}" (circles/SusConfirmPhoneController.kt) and its to-do card on the Questions tab. -->
+<resources>
+  <item name="controller_suslikConfirmPhone" type="id"/>
+  <item name="btn_suslikConfirmPerson" type="id"/>
+  <item name="btn_suslikConfirmText" type="id"/>
+  <item name="btn_suslikConfirmStep" type="id"/>
+  <item name="btn_suslikConfirmChips" type="id"/>
+  <item name="btn_suslikConfirmNumbers" type="id"/>
+  <item name="btn_suslikConfirmNone" type="id"/>
+  <item name="btn_suslikConfirmReinvite" type="id"/>
+  <item name="btn_suslikAsksConfirm" type="id"/>
+  <item name="btn_suslikAsksConfirmText" type="id"/>
+  <item name="btn_suslikAsksConfirmChips" type="id"/>
+</resources>

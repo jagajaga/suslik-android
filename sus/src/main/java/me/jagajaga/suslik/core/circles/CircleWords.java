@@ -161,6 +161,8 @@ public final class CircleWords {
    * was read it can be "Stop all release" too, so nothing more is said there.
    */
   public String ready (AskCard c, String person) {
+    // a phone not confirmed holds the card first, whatever its ready code (a first ask stops before the device)
+    if (c.awaitsConfirm()) return ready("unconfirmed", person);
     return "hold".equals(c.readyCode) && c.parts().isEmpty() ? get("hold.many") : ready(c.readyCode, person);
   }
 

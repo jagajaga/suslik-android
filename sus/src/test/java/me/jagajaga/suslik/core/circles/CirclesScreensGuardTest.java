@@ -222,7 +222,7 @@ public class CirclesScreensGuardTest {
     String flat = tab.replaceAll("\\s+", " ");
     // the intro only while every word of it is true: core's rule (CardSendTest.theIntroIsSaidOnlyWhileEveryWordIsTrue)
     assertTrue("one line on top only while it is true",
-      flat.contains("if (AskCard.showsIntro(shown, SusCirclesStore.log(context()), summary?.sentCount ?: 0, now())) text(said(\"asks.intro\")) found()"));
+      flat.contains("if (phones.none { it.second } && AskCard.showsIntro(shown, SusCirclesStore.log(context()), summary?.sentCount ?: 0, now())) text(said(\"asks.intro\"))"));
     assertEquals("the intro is core's to decide", 1, tab.split("asks\\.intro", -1).length - 1);
     for (String lang : new String[] {"en", "ru"}) assertNotNull(lang, CircleWords.of(lang).said("asks.intro"));
     // the digest's questions he can answer nowhere else (review of #65): only core's kinds for the tab, each its own card
@@ -250,7 +250,7 @@ public class CirclesScreensGuardTest {
     assertTrue("when it came, ago", flat.contains("val came = (c.card[\"received_at\"] as? Long)?.let { ago(it) }") && !asks.contains("When.`when`("));
     assertTrue("the declined card and Confirm speak of the first name", flat.contains("val first = firstName(person)")
       && flat.contains("(line(d, \"tell_no\", \"person\" to first) ?: w(\"tellNo\", \"person\" to first))")
-      && flat.contains("said(\"card.confirmPhone\", \"person\" to firstName(person))"));
+      && flat.contains("said(\"confirm.button\", \"person\" to firstName(person))"));
     String base = code(read(DIR.resolve("SusCirclesBase.kt")));
     assertTrue("a found trip's days are the app's short ones", base.contains("val days = cw.span(t.optString(\"from\"), t.optString(\"to\"), SusCirclesStore.today()) ?: return null"));
     assertTrue("who is told, and Not right? as a link", flat.contains("val told = if (t.optString(\"state\") == \"held\") line(t, \"line\") else said(\"found.told\", \"place\" to place)")
@@ -1580,8 +1580,13 @@ public class CirclesScreensGuardTest {
     // Confirm it's {person}, Send what Suslik wrote, Send the template: one branch of one when, so one on a card
     String chooser = asks.substring(asks.indexOf("private fun actions("), asks.indexOf("(said(\"suggestion.edit\")"));
     assertEquals("one primary chip on the asks card", 4, chooser.split("primary = true", -1).length);
-    assertEquals("all of them in the when", chooser.split("primary = true", -1).length, asks.split("primary = true", -1).length);
-    assertTrue(chooser.indexOf("when {") >= 0 && chooser.indexOf("when {") < chooser.indexOf("primary = true"));
+    // a phone to confirm is a card of its own on top, with its own one primary chip (ConfirmPhoneScreensGuardTest)
+    String cards = asks.substring(0, asks.indexOf("private fun toConfirm(")) + asks.substring(asks.indexOf("fun demoScrollToHeld("));
+    assertEquals("all of them in the when", chooser.split("primary = true", -1).length, cards.split("primary = true", -1).length);
+    // Confirm it's {person} alone on a card from a phone not confirmed (its branch returns), else one branch of the when
+    int back = chooser.indexOf("return@buildList");
+    assertEquals(2, chooser.substring(0, back).split("primary = true", -1).length);
+    assertTrue(chooser.indexOf("when {") > back && chooser.indexOf("when {") < chooser.indexOf("primary = true", back));
 
     // the components themselves: static text with no tap, and the chips filling only one primary chip
     String block = code(read(DIR.resolve("../ui/SusTextBlock.kt")));
