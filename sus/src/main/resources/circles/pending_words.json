@@ -43,10 +43,12 @@
    "own.changed": "This ask changed. Your text is still here: read the new draft, then check your text again.",
    "own.noDraft": "This ask changed and has no draft any more. Your text is still here, now as your whole answer.",
    "own.notSent": "Your answer wasn't sent. Your text is still here: choose Edit to send it.",
+   "quotesAuto": "Answers with quotes count as ready",
    "ready.none": "No answers can go together right now. Each draft says why: look at them one at a time.",
    "recoveryCopied": "Copied. Paste it into your password manager.",
    "stop.detail": "No answer goes out until you choose “Release again”.",
    "stop.on": "All answers are stopped",
+   "tripLeadDays": "Days before a trip shows",
    "write.stuck": "Your server keeps failing on this change. The ones after it are waiting."
   },
   "ru": {
@@ -91,10 +93,12 @@
    "own.changed": "Вопрос изменился. Ваш текст на месте: прочитайте новый черновик и проверьте текст ещё раз.",
    "own.noDraft": "Вопрос изменился, черновика больше нет. Ваш текст на месте, теперь это весь ответ.",
    "own.notSent": "Ваш ответ не отправлен. Текст на месте: нажмите «Изменить», чтобы отправить.",
+   "quotesAuto": "Ответы с цитатами считаются готовыми",
    "ready.none": "Сейчас отправить ответы вместе нельзя. На каждом черновике написано почему: просмотрите их по одному.",
    "recoveryCopied": "Скопировано. Вставьте его в менеджер паролей.",
    "stop.detail": "Ни один ответ не уйдёт, пока вы не нажмёте «Отвечать снова».",
    "stop.on": "Все ответы остановлены",
+   "tripLeadDays": "За сколько дней видна поездка",
    "write.stuck": "Сервер не может обработать это изменение. Следующие ждут."
   }
  }

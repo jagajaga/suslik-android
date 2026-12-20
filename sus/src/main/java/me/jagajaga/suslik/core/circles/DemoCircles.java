@@ -1655,12 +1655,6 @@ public final class DemoCircles {
       .put(new JSONObject().put("id", "recommendation").put("precisions", new JSONArray().put("none").put("quotable")))
       .put(new JSONObject().put("id", "preference").put("precisions", new JSONArray().put("none").put("quotable")))
       .put(new JSONObject().put("id", "status").put("precisions", new JSONArray().put("none").put("quotable"))));
-    // desk-core's presets: generated from the contours and the intents, with no line of their own
-    o.put("presets", new JSONArray()
-      .put(new JSONObject().put("id", "p1").put("line", "").put("policy", new JSONObject().put("contours", new JSONArray())
-        .put("intents", new JSONObject().put("availability", "free_busy_day").put("whereabouts", "country")).put("trip_lead_days", 3).put("quotes_auto", false)))
-      .put(new JSONObject().put("id", "p2").put("line", "").put("policy", new JSONObject().put("contours", new JSONArray().put("ct_tr6vp4jc").put("ct_fa2lk6xe"))
-        .put("intents", new JSONObject().put("availability", "free_busy_travel_day").put("whereabouts", "city")).put("trip_lead_days", 3).put("quotes_auto", false))));
     JSONArray contours = new JSONArray();
     for (String[] c : contours()) {
       Chains.Record named = log.state().latest("changes", "contour:" + c[0]);

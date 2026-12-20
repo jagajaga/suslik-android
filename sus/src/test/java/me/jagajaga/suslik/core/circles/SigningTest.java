@@ -74,7 +74,7 @@ public class SigningTest {
     Map<String, Object> leaf = Circles.policy(log, DemoCircles.CLOSE, Arrays.asList(TRAVEL, WORKS), intents("availability", "segments", "whereabouts", "country"), 5, true);
     CircleWords cw = CircleWords.of("en");
     assertEquals(Arrays.asList("Close friends: What they get", cw.intent("availability") + ": " + cw.precision("segments"), cw.intent("whereabouts") + ": " + cw.precision("country"),
-      "Travel: Where trips and quotes may come from", "Work: Where trips and quotes may come from", "Days before a trip shows: 5", "Answers with quotes count as ready: On"),
+      "Travel: Your data", "Work: Your data", "Days before a trip shows: 5", "Answers with quotes count as ready: On"),
       texts(TestLog.signing(log).change(leaf)));
     // another value, another line: nothing here is said from anywhere but the body
     assertTrue(texts(TestLog.signing(log).change(with(with(leaf, "trip_lead_days", 9L), "quotes_auto", false)))
@@ -94,11 +94,14 @@ public class SigningTest {
     Dcbor.map(short_.get("body"), "body").remove("quotes_auto");
     refused(Signing.WRONG_CHANGE, "quotes_auto left out", () -> TestLog.signing(log).change(short_));
     Map<String, String> words = TestLog.words();
-    for (String w : new String[] {"tripLeadDays", "quotesAuto", "on", "whereFrom", "policy"}) {
+    for (String w : new String[] {"on", "yourData", "policy"}) {
       Map<String, String> less = new HashMap<>(words);
       less.remove(w);
       refused(Signing.NO_WORDS, "without the word " + w, () -> new Signing(log, CircleWords.of("en"), less::get).change(with(leaf, "quotes_auto", true)));
     }
+    // desk-core no longer words the old form's two fields (#249): their lines are the app's own, never left out
+    assertFalse(words.containsKey("tripLeadDays") || words.containsKey("quotesAuto"));
+    assertTrue(texts(TestLog.signing(log).change(leaf)).containsAll(Arrays.asList("Days before a trip shows: 3", "Answers with quotes count as ready: Off")));
   }
 
   /** A contour nobody signed a name for: in a policy only while that policy lets nobody learn more, field by field. */
@@ -112,7 +115,7 @@ public class SigningTest {
       Circles.policy(log, DemoCircles.CLOSE, Collections.singletonList(TASTES), had, 3, false),
       Circles.policy(log, DemoCircles.CLOSE, Arrays.asList(TRAVEL, TASTES), intents("availability", "free_busy_day"), 3, false),
       Circles.policy(log, DemoCircles.CLOSE, Arrays.asList(TRAVEL, TASTES), had, 1, false))) {
-      assertTrue(texts(s.change(less)).toString(), texts(s.change(less)).contains("Tastes · " + mark + ": Where trips and quotes may come from"));
+      assertTrue(texts(s.change(less)).toString(), texts(s.change(less)).contains("Tastes · " + mark + ": Your data"));
     }
     for (Map<String, Object> more : Arrays.asList(
       Circles.policy(log, DemoCircles.CLOSE, Arrays.asList(TRAVEL, TASTES, FAMILY), had, 3, false),
@@ -127,7 +130,7 @@ public class SigningTest {
     // once he signed its name, it is granted under that name and no other
     TestLog.name(log, "contour", TASTES, "What I like");
     assertTrue(texts(TestLog.signing(log).contourHints(Collections.singletonMap(TASTES, "Tastes")).change(
-      Circles.policy(log, DemoCircles.CLOSE, Arrays.asList(TRAVEL, TASTES), had, 3, true))).contains("What I like: Where trips and quotes may come from"));
+      Circles.policy(log, DemoCircles.CLOSE, Arrays.asList(TRAVEL, TASTES), had, 3, true))).contains("What I like: Your data"));
   }
 
   // ------------------------------------------------------------------------------------------ one button, one kind of change
@@ -226,7 +229,7 @@ public class SigningTest {
   @Test public void aQuoteIsMarkedByItsOwnText () {
     String text = "Alex likes Ilse Varnholm.";
     Map<String, Object> leaf = Circles.quoteMark(log, "edge:1", text, Collections.singletonList(FAMILY), Collections.singletonList(DemoCircles.CLOSE), Collections.singletonList(DemoCircles.TOMAS));
-    assertEquals(Arrays.asList(text, "Close friends: Circle", "Tomas Vell: People", "Home: Where trips and quotes may come from"),
+    assertEquals(Arrays.asList(text, "Close friends: Circle", "Tomas Vell: People", "Home: Your data"),
       texts(TestLog.signing(log).change("quote.mark", Collections.singletonList(leaf), null, new Signing.Beside().text(text))));
     refused(Signing.UNSIGNED_NAME, "another text", () -> TestLog.signing(log).change("quote.mark", Collections.singletonList(leaf), null, new Signing.Beside().text("Alex likes lunch.")));
     Map<String, Object> from = Circles.quoteMark(log, "edge:1", text, Collections.singletonList(TASTES), Collections.singletonList(DemoCircles.CLOSE), Collections.emptyList());

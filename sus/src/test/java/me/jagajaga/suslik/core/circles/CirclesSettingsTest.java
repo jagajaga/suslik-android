@@ -160,17 +160,6 @@ public class CirclesSettingsTest {
     return "circle:" + Dcbor.map(s.leaves.get(i).get("body"), "body").get("circle");
   }
 
-  /** A preset on a server that takes no contour names yet: only what works without trips and quotes is left of it. */
-  @Test public void aPresetWithoutContoursFillsInOnlyWhatWorks () throws Exception {
-    JSONObject all = new JSONObject("{\"contours\": [], \"intents\": {\"availability\": \"free_busy_day\", \"whereabouts\": \"country\", \"recommendation\": \"quotable\", \"plans\": \"free_busy_travel_day\", \"meeting_request\": \"none\"}, \"trip_lead_days\": 3, \"quotes_auto\": true}");
-    JSONObject left = Circles.withoutContours(all);
-    assertEquals("{\"availability\":\"free_busy_day\"}", left.getJSONObject("intents").toString());
-    assertEquals(false, left.getBoolean("quotes_auto"));
-    assertEquals("the server's own stays as it was", 5, all.getJSONObject("intents").length());
-    org.junit.Assert.assertNull(Circles.withoutContours(new JSONObject("{\"contours\": [\"ct_a\"], \"intents\": {\"availability\": \"free_busy_day\"}}")));
-    org.junit.Assert.assertNull(Circles.withoutContours(new JSONObject("{\"contours\": [], \"intents\": {\"whereabouts\": \"city\"}}")));
-  }
-
   /** The trip page's fields: two days from the date pickers, a country, a city or none. */
   @Test public void aTripIsPickedOnItsPage () throws Exception {
     JSONObject o = new JSONObject(Circles.tripContent("2027-03-04", "2027-03-09", " Marvelia ", " "));

@@ -22,7 +22,7 @@ import org.thunderdog.challegram.ui.ListItem
 /**
  * One circle (docs/CIRCLES.md §6, §15.1): its name and whether it is urgent, its members, and its policy in two parts:
  * what its people can ask (each intent at a precision, in the app's own words for those ids) and which contours trips
- * and quotes may come from (a `never_out` contour can never be ticked). Server-generated presets fill the policy in.
+ * and quotes may come from (a `never_out` contour can never be ticked).
  * Each Save is one signed change. Phase 3: "Answer automatically" opens the per-intent switches.
  */
 // feature: circles.edit
@@ -50,7 +50,7 @@ class SusCircleController(context: Context, tdlib: Tdlib, private val circle: St
     addCard(members.map { p -> row(R.id.btn_suslikCircleMember, R.drawable.baseline_person_24, personName(p), null, SusMemoryRows.PURPLE, p) } +
       listOfNotNull(w("members")?.let { button(R.id.btn_suslikCircleMembers, R.drawable.baseline_person_add_24, it) }))
     // what they can ask: every intent at its precision, in the app's words
-    w("whatTheyCanAsk")?.let { addHeader(it) }
+    w("policy")?.let { addHeader(it) }
     val policy = log.policy(circle)
     val intents = Circles.intents(policy)
     val rows = ArrayList<ListItem>()
@@ -62,7 +62,7 @@ class SusCircleController(context: Context, tdlib: Tdlib, private val circle: St
     }
     addCard(rows)
     // where trips and quotes may come from
-    if (takesNames()) w("whereFrom")?.let { addHeader(it) }
+    if (takesNames()) w("yourData")?.let { addHeader(it) }
     val allowed = Circles.contours(policy)
     val cs = a.optJSONArray("contours") ?: JSONArray()
     if (takesNames()) addCard((0 until cs.length()).mapNotNull { cs.optJSONObject(it) }.map { c ->
@@ -71,18 +71,6 @@ class SusCircleController(context: Context, tdlib: Tdlib, private val circle: St
       toggle(R.id.btn_suslikCircleContour, if (never) R.drawable.baseline_lock_24 else R.drawable.baseline_label_24, contourName(id, contourHint(c)),
         Toggle(!never && id in allowed, if (never) SusMemoryRows.GREY else SusMemoryRows.GREEN, c))
     })
-    val presets = a.optJSONArray("presets")
-    val offered = if (presets == null) emptyList() else (0 until presets.length()).mapNotNull { presets.optJSONObject(it) }.mapNotNull { p ->
-      if (takesNames()) p else p.optJSONObject("policy")?.let { Circles.withoutContours(it) }?.let { JSONObject().put("policy", it) }
-    }
-    if (offered.isNotEmpty()) {
-      w("presets")?.let { addHeader(it) }
-      addCard(offered.map { p ->
-        // the server's name for it, else what it allows, from the policy itself; every row of it is read before it is signed
-        val says = p.optJSONObject("policy")?.let { o -> runCatching { Circles.policyLines(Dcbor.map(Dcbor.fromJsonValue(o), "policy"), cw) }.getOrNull() }.orEmpty()
-        row(R.id.btn_suslikCirclePreset, R.drawable.baseline_check_24, line(p, "line") ?: says.joinToString(", "), null, SusMemoryRows.BLUE, p)
-      })
-    }
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(listOfNotNull(
       w("autoSwitch")?.let { button(R.id.btn_suslikCircleAuto, R.drawable.baseline_flash_auto_24, it, SusMemoryRows.PURPLE) },
@@ -92,14 +80,13 @@ class SusCircleController(context: Context, tdlib: Tdlib, private val circle: St
 
   private fun intentsOf(a: JSONObject): List<JSONObject> = (a.optJSONArray("intents") ?: JSONArray()).let { arr -> (0 until arr.length()).mapNotNull { arr.optJSONObject(it) } }
 
-  /** The policy as signed, with one thing changed (or a preset's, read on a sheet first), as a new policy.set. */
-  private fun savePolicy(intents: Map<String, String>? = null, contours: List<String>? = null, tripLeadDays: Long? = null, quotesAuto: Boolean? = null,
-    read: SusCirclesStore.Read = SusCirclesStore.Read.FITS) {
+  /** The policy as signed, with one thing changed, as a new policy.set. */
+  private fun savePolicy(intents: Map<String, String>? = null, contours: List<String>? = null) {
     val log = SusCirclesStore.log(context()) ?: return
     val p = log.policy(circle)
     val leaf = Circles.policy(log, circle, contours ?: Circles.contours(p), intents ?: Circles.intents(p),
-      tripLeadDays ?: (p?.get("trip_lead_days") as? Long) ?: 3L, quotesAuto ?: (p?.get("quotes_auto") == true))
-    save(w("save") ?: "", Save.policy(circle, leaf), read = read)
+      (p?.get("trip_lead_days") as? Long) ?: 3L, p?.get("quotes_auto") == true)
+    save(w("save") ?: "", Save.policy(circle, leaf))
   }
 
   override fun onClick(v: View) {
@@ -130,12 +117,6 @@ class SusCircleController(context: Context, tdlib: Tdlib, private val circle: St
         if (id in now) now.remove(id) else if (contourSigned(id)) now.add(id)
         else return UI.showToast(w("name.unsigned") ?: cw.get("card.unverified_name").orEmpty(), Toast.LENGTH_LONG)
         savePolicy(contours = now)
-      }
-      R.id.btn_suslikCirclePreset -> (payload(item) as? JSONObject)?.optJSONObject("policy")?.let { p ->
-        val intents = LinkedHashMap<String, String>()
-        p.optJSONObject("intents")?.let { o -> o.keys().forEach { k -> intents[k] = o.optString(k) } }
-        val cs = p.optJSONArray("contours")?.let { arr -> (0 until arr.length()).map { arr.optString(it) } } ?: emptyList()
-        savePolicy(intents, cs, (p.opt("trip_lead_days") as? Number)?.toLong(), p.opt("quotes_auto") as? Boolean, SusCirclesStore.Read.SHEET)
       }
       R.id.btn_suslikCircleMembers -> members()
       R.id.btn_suslikCircleMember -> (payload(item) as? String)?.let { navigateTo(SusAskerController(context(), tdlib, it)) }

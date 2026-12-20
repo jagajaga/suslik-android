@@ -66,7 +66,6 @@
   <item name="btn_suslikCircleMember" type="id"/>
   <item name="btn_suslikCircleMembers" type="id"/>
   <item name="btn_suslikCircleName" type="id"/>
-  <item name="btn_suslikCirclePreset" type="id"/>
   <item name="btn_suslikCirclesApprovers" type="id"/>
   <item name="btn_suslikCirclesCalendars" type="id"/>
   <item name="btn_suslikCirclesCircle" type="id"/>

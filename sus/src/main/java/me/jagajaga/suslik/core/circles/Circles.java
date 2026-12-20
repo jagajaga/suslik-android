@@ -986,23 +986,6 @@ public final class Circles {
     return precision.contains("travel");
   }
 
-  /** What of a preset's [policy] works without any contour, or null when nothing does or it is about contours. */
-  public static JSONObject withoutContours (JSONObject policy) {
-    JSONArray cs = policy.optJSONArray("contours");
-    JSONObject intents = policy.optJSONObject("intents");
-    if (cs != null && cs.length() > 0 || intents == null) return null;
-    try {
-      JSONObject left = new JSONObject();
-      for (java.util.Iterator<String> i = intents.keys(); i.hasNext(); ) {
-        String id = i.next(), precision = intents.optString(id);
-        if (!needsContours(id) && !needsTrips(precision) && !"none".equals(precision)) left.put(id, precision);
-      }
-      return left.length() == 0 ? null : new JSONObject(policy.toString()).put("intents", left).put("quotes_auto", false);
-    } catch (JSONException e) {
-      return null;
-    }
-  }
-
   /**
    * What the server did not take of a decision it answered 200 ({results: [{ask, state, code}]}): each ask whose state is
    * anything but `queued`, with that state. Its card and his own text stay, and he is told.

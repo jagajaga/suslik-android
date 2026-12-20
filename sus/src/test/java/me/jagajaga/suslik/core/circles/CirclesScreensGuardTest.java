@@ -374,9 +374,9 @@ public class CirclesScreensGuardTest {
     requireVendored(List.of());
   }
 
-  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-audit-key-rotation,
+  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at experimental cb3052ae,
   // byte for byte: re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
-  static final String CORE_WORDS_SHA256 = "403fb72411c2c39459ba1aecf0b4ed1943dfd2df1c380ea37172efc542066825";
+  static final String CORE_WORDS_SHA256 = "6d87f72c653c66506b098b29208160323a2bc4d42fd97c5073b42d74910d74e7";
 
   // desk-core's language packs (the demo renders answers, previews, days and its own trip question with them) are
   // jagajaga/suslik frontdesk/lang/<lang>.json at fix/circles-core-decide-lock, byte for byte
@@ -874,8 +874,8 @@ public class CirclesScreensGuardTest {
     // no page shows these texts, so each is read on a sheet before the fingerprint
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
     String other = asks.substring(asks.indexOf("private fun sendOther("), asks.indexOf("private fun deny("));
-    assertTrue("the parts he can answer, and a polite no", other.contains("read = SusCirclesStore.Read.SHEET") && other.contains("sendOther(c, w(\"sendPartsICan\") ?: return, c.partial() ?: return)")
-      && other.contains("sendOther(c, w(\"politeNo\") ?: return, c.refusal() ?: return)") && !other.contains("ON_PAGE"));
+    assertTrue("the parts he can answer, and telling them no", other.contains("read = SusCirclesStore.Read.SHEET") && other.contains("sendOther(c, w(\"sendPartsICan\") ?: return, c.partial() ?: return)")
+      && other.contains("sendOther(c, title, c.refusal() ?: return)") && !other.contains("ON_PAGE"));
     assertTrue("his sentence under the draft", asks.contains("read = if (addSentence) SusCirclesStore.Read.SHEET else SusCirclesStore.Read.FITS"));
     for (Path p : screens()) if (!p.endsWith("SusAsksController.kt") && !p.endsWith("SusCirclesStore.kt"))
       assertFalse(p.getFileName() + " says its page shows every line", code(read(p)).contains("Read.ON_PAGE"));
@@ -1028,7 +1028,7 @@ public class CirclesScreensGuardTest {
     String buttons = asks.substring(asks.indexOf("private fun actions("), asks.indexOf("private fun more("));
     assertFalse(buttons.contains("readyCode") || buttons.contains("reason"));
     for (String b : new String[] {"edit", "deny", "more"}) assertTrue(b, buttons.contains("\n    w(\"" + b + "\")?.let { add("));
-    assertTrue("a polite no whenever the server has one", asks.contains("val no = if (on && c.refusal() != null) w(\"politeNo\")"));
+    assertTrue("telling them no whenever the server has one", asks.contains("val no = if (on && c.refusal() != null) w(\"tellNo\", \"person\" to personName(c.person()))"));
   }
 
   /** Several notices about questions fold into one line of ours, which opens Asks and goes with the last of them. */

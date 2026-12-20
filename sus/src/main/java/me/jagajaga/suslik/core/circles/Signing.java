@@ -262,14 +262,15 @@ public final class Signing {
       if (!cw.has("intent." + e.getKey()) || !cw.has("precision." + e.getValue())) throw new Refused(NO_WORDS, e.getKey() + " " + e.getValue());
       out.add(new Line(cw.intent(e.getKey()), cw.precision((String) e.getValue())));
     }
-    if (intents.isEmpty()) out.add(new Line(word("whatTheyCanAsk"), cw.precision("none")));
+    if (intents.isEmpty()) out.add(new Line(word("policy"), cw.precision("none")));
     Set<Object> seen = new HashSet<>();
     for (Object c : (List<?>) body.get("contours")) {
       if (!(c instanceof String) || !seen.add(c)) throw new Refused(WRONG_CHANGE, "a policy's contours are ids, each once");
-      out.add(new Line(contour(c, widens), word("whereFrom")));
+      out.add(new Line(contour(c, widens), word("yourData")));
     }
-    out.add(new Line(word("tripLeadDays"), String.valueOf(body.get("trip_lead_days"))));
-    out.add(new Line(word("quotesAuto"), word(Boolean.TRUE.equals(body.get("quotes_auto")) ? "on" : "off")));
+    // the old form's two fields: desk-core no longer words them (#249), so they are said in the app's own words
+    out.add(new Line(said("tripLeadDays"), String.valueOf(body.get("trip_lead_days"))));
+    out.add(new Line(said("quotesAuto"), word(Boolean.TRUE.equals(body.get("quotes_auto")) ? "on" : "off")));
     return out;
   }
 
@@ -496,7 +497,7 @@ public final class Signing {
         if (trip == null && !deleted) throw new Refused(NO_LINE, "a trip whose days and place are not here");
         List<Line> out = one(trip == null ? unverified(null) : trip, word(deleted ? "delete" : "confirm"));
         // a trip's contours only hold it back (§5.6), so an unsigned name is shown as one
-        for (Object c : Dcbor.list(b.get("contours"), "contours")) out.add(new Line(contour(c, false), word("whereFrom")));
+        for (Object c : Dcbor.list(b.get("contours"), "contours")) out.add(new Line(contour(c, false), word("yourData")));
         return out;
       }
       case "stop.all":
@@ -657,7 +658,7 @@ public final class Signing {
     for (Object p : Dcbor.list(to.get("people"), "people")) out.add(new Line(person(p, grants), word("people")));
     if (out.size() == 1) out.add(new Line(word("circle"), cw.precision("none")));
     boolean told = out.size() > 1 && !(Dcbor.list(to.get("circles"), "circles").isEmpty() && Dcbor.list(to.get("people"), "people").isEmpty());
-    for (Object c : Dcbor.list(b.get("contours"), "contours")) out.add(new Line(contour(c, grants && told), word("whereFrom")));
+    for (Object c : Dcbor.list(b.get("contours"), "contours")) out.add(new Line(contour(c, grants && told), word("yourData")));
     return out;
   }
 

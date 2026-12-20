@@ -279,7 +279,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   private fun more(c: AskCard) {
     val on = !SusCirclesStore.stopHolds(context())
     val held = c.holdToRelease()
-    val no = if (on && c.refusal() != null) w("politeNo")?.let { it to { politeNo(c) } } else null
+    // the server's "Tell {person} no" (#250): the card's refusal, signed after its sheet
+    val no = if (on && c.refusal() != null) w("tellNo", "person" to personName(c.person()))?.let { it to { tellNo(c, it) } } else null
     val options = buildList<Pair<String, () -> Unit>> {
       // on a held card the release is what he most often wants, and a no the least
       if (held) w("releaseHold")?.let { add(it to { releaseHold(c) }) }
@@ -342,7 +343,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   private fun sendOne(c: AskCard) =
     signed(w("send") ?: "", "POST", Circles.DECISIONS, c.ask(), read = SusCirclesStore.Read.ON_PAGE, done = { json -> decided(json, c, AskCard.Send()) }) { it.decision(c, AskCard.Send()) }
 
-  /** "Send the parts I can answer" and "Polite no": no page shows their text, so it stands on a sheet before the fingerprint. */
+  /** "Send the parts I can answer" and "Tell them no": no page shows their text, so it stands on a sheet before the fingerprint. */
   private fun sendOther(c: AskCard, title: String, send: AskCard.Send) =
     signed(title, "POST", Circles.DECISIONS, c.ask(), read = SusCirclesStore.Read.SHEET, done = { json -> decided(json, c, send) }) { it.decision(c, send) }
 
@@ -350,8 +351,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     sendOther(c, w("sendPartsICan") ?: return, c.partial() ?: return)
   }
 
-  private fun politeNo(c: AskCard) {
-    sendOther(c, w("politeNo") ?: return, c.refusal() ?: return)
+  private fun tellNo(c: AskCard, title: String) {
+    sendOther(c, title, c.refusal() ?: return)
   }
 
   private fun deny(c: AskCard) {
