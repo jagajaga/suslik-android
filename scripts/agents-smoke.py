@@ -24,7 +24,7 @@ def shot(name):
     (OUT / f"{width}-{name}.png").write_bytes(adb("exec-out", "screencap", "-p"))
 
 
-def find(label, tap=False):
+def find(label, tap=False, exact=False):
     for _ in range(5):
         time.sleep(1)
         if "dumped" not in shell("uiautomator", "dump", "/sdcard/agents.xml"):
@@ -34,7 +34,8 @@ def find(label, tap=False):
         nodes = ET.fromstring(xml).iter("node")
         for node in nodes:
             text = node.get("text") or node.get("content-desc", "")
-            if label not in text:
+            matches = label.casefold() == text.strip().casefold() if exact else label in text
+            if not matches:
                 continue
             x, y, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
             assert 0 <= x < right <= width and 0 <= y < bottom <= height
@@ -78,6 +79,46 @@ def open_list():
     find("Flat to rent")
 
 
+def check_editor():
+    find("Edit task", tap=True)
+    find("Find a two-room flat")
+    shot("task")
+    shell("input", "keyevent", "ENTER")
+    for i in range(1, 13):
+        shell("input", "text", f"Check%slisting%s{i}%sfor%sa%sbalcony%sand%sa%sgarden.")
+        shell("input", "keyevent", "ENTER")
+    shell("input", "text", "Check%severy%sphoto.")
+    find("Check every photo.")
+    shot("long-task")
+    shell("input", "keyevent", "BACK")  # Keyboard.
+    time.sleep(.8)
+    shell("input", "keyevent", "BACK")  # Dismiss without discarding the draft.
+    find("Edit task", tap=True)
+    find("Check every photo.")
+    find("Save", tap=True, exact=True)
+    find("Edit task", tap=True)
+    find("Check every photo.")
+    shot("saved-task")
+    find("Cancel", tap=True, exact=True)
+    for confirm in (False, True):
+        find("Delete agent", tap=True)
+        time.sleep(2)
+        shot("confirmation")
+        # Telegram X draws the sheet in another window. Check its red bin at 320 dpi
+        # before tapping either option, then check the list after the confirmation.
+        pixels = adb("exec-out", "screencap")
+        header = len(pixels) - width * height * 4
+        assert header in (12, 16)
+        offset = header + ((height - 224) * width + 74) * 4
+        red, green, blue = pixels[offset:offset + 3]
+        assert red > max(green, blue) + 35, "Missing Delete confirmation"
+        shell("input", "tap", 170, height - (224 if confirm else 116))
+        time.sleep(1)
+    find("Fare watch")
+    assert "Flat to rent" not in (OUT / f"{width}-latest.xml").read_text()
+    shot("after-delete")
+
+
 def check_map():
     for _ in range(2):
         shell("input", "swipe", width // 2, height - 220, width // 2, 300, 360)
@@ -117,11 +158,19 @@ try:
         shell("wm", "size", f"{width}x{height}")
         shell("wm", "density", 320)
         time.sleep(3)
+        if "--edit-only" in sys.argv:
+            shell("am", "force-stop", PKG)  # Reset the in-memory demo between widths.
         open_list()
         find("Renewal paperwork")
         shot("list")
         assert "Find a flat" not in (OUT / f"{width}-latest.xml").read_text()
         find("Flat to rent", tap=True)
+        if "--edit-only" in sys.argv:
+            find("Delete agent")
+            shot("management")
+            check_editor()
+            shell("am", "force-stop", PKG)
+            continue
         find("Bright two-room flat")
         shot("cards")
         find("Bright two-room flat", tap=True)

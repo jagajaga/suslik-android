@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit;
  * Used by the feasibility spike, UI tests and screenshots; never talks to the network.
  */
 public final class FakeBackend implements SusBackend {
+  private final DemoAgents demoAgents = new DemoAgents();
   public static final String DEMO_URL = "demo";
   public static final String DEMO_PASSWORD = "demo";
   /** The demo's setup codes (feature: auth.pair): one signs in, one is rate limited; any other is invalid. */
@@ -1140,10 +1141,13 @@ public final class FakeBackend implements SusBackend {
       later(() -> callback.onResult(null, graphFailure));
       return;
     }
-    if ("GET".equals(method) && path != null && path.startsWith("/api/v1/agents")) {
-      String agents = DemoAgents.read(path);
+    if (path != null && path.startsWith("/api/v1/agents")) {
+      Object agents = demoAgents.answer(method, path, json);
       if (agents != null) {
-        later(() -> callback.onResult(agents, null));
+        later(() -> {
+          if (agents instanceof SusException) callback.onResult(null, (SusException) agents);
+          else callback.onResult((String) agents, null);
+        });
         return;
       }
     }
