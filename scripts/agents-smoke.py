@@ -24,7 +24,7 @@ def shot(name):
     (OUT / f"{width}-{name}.png").write_bytes(adb("exec-out", "screencap", "-p"))
 
 
-def find(label, tap=False):
+def find(label, tap=False, exact=False):
     for _ in range(5):
         time.sleep(1)
         if "dumped" not in shell("uiautomator", "dump", "/sdcard/agents.xml"):
@@ -34,7 +34,8 @@ def find(label, tap=False):
         nodes = ET.fromstring(xml).iter("node")
         for node in nodes:
             text = node.get("text") or node.get("content-desc", "")
-            if label not in text:
+            matches = label.casefold() == text.strip().casefold() if exact else label in text
+            if not matches:
                 continue
             x, y, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
             assert 0 <= x < right <= width and 0 <= y < bottom <= height
@@ -78,6 +79,29 @@ def open_list():
     find("Flat to rent")
 
 
+def check_editor():
+    find("Edit task", tap=True)
+    find("Find a two-room flat")
+    shot("task")
+    shell("input", "text", "Tested")
+    shell("input", "keyevent", "ENTER")
+    find("Tested")
+    find("Save", tap=True, exact=True)
+    find("Edit task", tap=True)
+    find("Tested")
+    shot("saved-task")
+    find("Cancel", tap=True, exact=True)
+    find("Delete agent", tap=True)
+    find("The chat stays")
+    shot("confirmation")
+    find("Cancel", tap=True, exact=True)
+    find("Delete agent", tap=True)
+    find("Delete", tap=True, exact=True)
+    find("Fare watch")
+    assert "Flat to rent" not in (OUT / f"{width}-latest.xml").read_text()
+    shot("after-delete")
+
+
 def check_map():
     for _ in range(2):
         shell("input", "swipe", width // 2, height - 220, width // 2, 300, 360)
@@ -117,11 +141,19 @@ try:
         shell("wm", "size", f"{width}x{height}")
         shell("wm", "density", 320)
         time.sleep(3)
+        if "--edit-only" in sys.argv:
+            shell("am", "force-stop", PKG)  # Reset the in-memory demo between widths.
         open_list()
         find("Renewal paperwork")
         shot("list")
         assert "Find a flat" not in (OUT / f"{width}-latest.xml").read_text()
         find("Flat to rent", tap=True)
+        if "--edit-only" in sys.argv:
+            find("Delete agent")
+            shot("management")
+            check_editor()
+            shell("am", "force-stop", PKG)
+            continue
         find("Bright two-room flat")
         shot("cards")
         find("Bright two-room flat", tap=True)

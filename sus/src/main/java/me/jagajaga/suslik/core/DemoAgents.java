@@ -7,14 +7,46 @@ package me.jagajaga.suslik.core;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.HashSet;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Read-only agent examples from the same golden files as the gateway. */
+/** Golden examples with task edits and deletions isolated to this demo session. */
 final class DemoAgents {
-  private DemoAgents () { }
+  private final HashMap<String, String> goals = new HashMap<>();
+  private final HashSet<String> deleted = new HashSet<>();
+
+  synchronized Object answer (String method, String path, String json) {
+    if ("GET".equals(method)) return current(path);
+    if (!"POST".equals(method) || !(path.endsWith("/edit") || path.endsWith("/delete"))) return null;
+    String agentPath = path.substring(0, path.lastIndexOf('/'));
+    String source = current(agentPath);
+    if (source == null) return new SusException(404, "Agent not found");
+    try {
+      JSONObject body = new JSONObject(json == null ? "{}" : json);
+      JSONObject agent = new JSONObject(source).getJSONObject("agent");
+      String id = agent.getString("id");
+      if (path.endsWith("/delete")) {
+        if (!Boolean.TRUE.equals(body.opt("confirm"))) return new SusException(400, "Confirm deletion");
+        deleted.add(id);
+        return new JSONObject().put("ok", true).toString();
+      }
+      if (!agent.getString("goal").equals(body.opt("expectedGoal"))) return new SusException(409, "Task changed");
+      String goal = body.getString("goal").trim();
+      if (goal.isEmpty() || goal.codePointCount(0, goal.length()) > 4000) return new SusException(400, "Invalid task");
+      goals.put(id, goal);
+      return current(agentPath + "?includeRevisions=1");
+    } catch (Exception ignored) {
+      return new SusException(400, "Invalid request");
+    }
+  }
 
   static String read (String path) {
+    return new DemoAgents().current(path);
+  }
+
+  private String current (String path) {
     final String base = "/api/v1/agents";
     boolean expanded = path.endsWith("?includeRevisions=1");
     int query = path.indexOf('?');
@@ -29,6 +61,9 @@ final class DemoAgents {
           for (int n; (n = in.read(buffer)) != -1;) bytes.write(buffer, 0, n);
           JSONObject bundle = new JSONObject(new String(bytes.toByteArray(), StandardCharsets.UTF_8));
           JSONObject agent = bundle.getJSONObject("agent");
+          String id = agent.getString("id");
+          if (deleted.contains(id)) continue;
+          if (goals.containsKey(id)) agent.put("goal", goals.get(id));
           agent.remove("chatId");
           if (path.equals(base + "/" + agent.getString("id"))) {
             if ("cards-listings".equals(file)) {

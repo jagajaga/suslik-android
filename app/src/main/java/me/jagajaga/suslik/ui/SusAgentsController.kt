@@ -77,6 +77,8 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
   private var showRejected = false
   private val compared = linkedSetOf<String>()
   private var writing = false
+  private var deleted = false
+  private val taskEditor = AgentTaskEditor(this)
   private val handler = Handler(Looper.getMainLooper())
   private var scheduled = false
   private val poll = Runnable { scheduled = false; if (isFocused && tab == "Activity") load() }
@@ -122,6 +124,10 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
 
   override fun onFocus() {
     super.onFocus()
+    if (deleted) {
+      navigateBack()
+      return
+    }
     watchStream()
     if (!writing) load()
   }
@@ -131,14 +137,19 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
     super.onBlur()
   }
 
-  private fun load(command: String = "", body: JSONObject = JSONObject(), openDraft: Boolean = false) {
-    if (writing || (historical && command.isNotEmpty())) return
+  override fun destroy() {
+    taskEditor.dismiss()
+    super.destroy()
+  }
+
+  private fun load(command: String = "", body: JSONObject = JSONObject(), openDraft: Boolean = false, retryOf: String = "") {
+    if (deleted || writing || (historical && command.isNotEmpty())) return
     handler.removeCallbacks(poll)
     scheduled = false
-    writing = command.isNotEmpty()
+    writing = command.isNotEmpty() || retryOf.isNotEmpty()
     fetching = !writing
     val ticket = ++generation
-    val request = if (writing) SusFunctions.Api("POST", "$path/$command", body.toString())
+    val request = if (command.isNotEmpty()) SusFunctions.Api("POST", "$path/$command", body.toString())
                   else SusFunctions.Api("GET", if (key != null) "$path?includeRevisions=1" else path, null)
     tdlib.client().send(request) { result ->
       handler.post {
@@ -152,8 +163,45 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
           fresh == null -> "Could not read the agent response."
           else -> null
         }
+        if (command == "edit" && result is TdApi.Error && result.code == 409) {
+          load(retryOf = "edit")
+          return@post
+        }
+        if (retryOf == "edit") {
+          val current = fresh?.optJSONObject("agent")
+          if (current == null || current.optString("id") != key) {
+            problem = problem ?: "Could not reload the current task. Save to retry."
+            taskEditor.complete(problem)
+          } else {
+            taskEditor.reloaded(current.optString("goal"))
+          }
+        }
+        if (command == "delete" && result is TdApi.Error && result.code == 404) {
+          // Older servers can serve the agent but have no delete route.
+          load(retryOf = "delete")
+          return@post
+        }
+        if (command == "delete" || retryOf == "delete") {
+          if ((command == "delete" && fresh?.opt("ok") == true) ||
+              (retryOf == "delete" && result is TdApi.Error && result.code == 404)) {
+            deleted = true
+            stopStream()
+            if (isFocused) navigateBack()
+            return@post
+          }
+          problem = problem ?: "The server did not confirm deletion."
+        }
+        if (command == "edit") {
+          val updated = fresh?.optJSONObject("agent")
+          if (updated == null || updated.optString("id") != key || updated.optString("goal") != body.optString("goal")) {
+            problem = if (result is TdApi.Error && result.code == 404)
+              "This agent is no longer available. Copy your draft before closing."
+            else problem ?: "The server did not confirm the updated task."
+          }
+          taskEditor.complete(problem)
+        }
         val changed = fresh?.toString() != answer?.toString()
-        if (fresh != null) answer = fresh
+        if (fresh != null && problem == null) answer = fresh
         if (hadProblem || changed || problem != null || command.isNotEmpty()) rebuild()
         if (fresh != null && isFocused && openDraft) {
           fresh.optJSONObject("agent")?.optLong("chatId")?.takeIf { it > 0 }?.let {
@@ -256,6 +304,7 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
       if (summary.isNotBlank()) text(summary, 8, strong = true, lines = 3)
       if (a.optLong("nextRunAt") > 0) text("Next check " + a.time("nextRunAt"), 5)
       buttons(controls, columns = 3, top = 11)
+      if (!historical) buttons(management(a), top = 6)
     }
     card(5) {
       buttons(listOf("Results", "Activity", "Info").map { label ->
@@ -336,15 +385,25 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
       }
       "paused" -> add(AgentButton("Resume", R.drawable.baseline_fast_forward_24) { load("resume") })
     }
-    if (a.str("state") in listOf("draft", "paused")) add(AgentButton("Edit goal", R.drawable.baseline_edit_24) {
-      openInputAlert("Edit goal", "Goal", R.string.Save, R.string.Cancel, a.str("goal"), { _, goal ->
-        if (goal.isNotBlank()) load("edit", JSONObject().put("goal", goal.trim()))
-        goal.isNotBlank()
-      }, true)
-    })
     val chatId = AgentActions.askChatId(a)
     if (chatId > 0) add(AgentButton("Ask", R.drawable.baseline_chat_bubble_24) {
       tdlib.ui().openChat(this@SusAgentsController, chatId, org.thunderdog.challegram.telegram.TdlibUi.ChatOpenParameters().keepStack())
+    })
+  }
+
+  private fun management(a: JSONObject): List<AgentButton> = buildList {
+    if (a.str("state") in listOf("draft", "running", "paused")) {
+      add(AgentButton("Edit task", R.drawable.baseline_edit_24) {
+        if (!writing) taskEditor.show(a.optString("goal")) { goal, original ->
+          load("edit", JSONObject().put("goal", goal).put("expectedGoal", original))
+        }
+      })
+    }
+    add(AgentButton("Delete agent", R.drawable.baseline_delete_24, danger = true) {
+      if (!writing) confirm("Delete “${a.str("title")}”? This stops scheduled runs and removes the agent, all its versions and results. The chat stays. You can’t undo this.",
+        "Delete", R.drawable.baseline_delete_24) {
+        load("delete", JSONObject().put("confirm", true))
+      }
     })
   }
 
