@@ -42,11 +42,11 @@ public class DeviceRowTest {
   @Test public void theFingerprintIsNeverTheTitle () {
     String fp = Circles.fingerprint(SHA);
     for (String word : new String[] {WORD, null}) for (long added : new long[] {at(2026, 12, 11), 0}) {
-      String[] r = Circles.deviceRow(word, "Waiting for the code", SHA, added, NOW, UTC);
+      String[] r = Circles.deviceRow(word, "Waiting for the number", SHA, added, NOW, UTC);
       assertFalse(r[0], r[0].contains(fp) || r[0].contains(SHA.substring(0, 4)));
       assertTrue(r[1], r[1].contains(fp));
     }
     // without the word (fd-core has not sent it): the state is the title, no string of the app's own
-    assertEquals("Waiting for the code", Circles.deviceRow(null, "Waiting for the code", SHA, at(2026, 12, 11), NOW, UTC)[0]);
+    assertEquals("Waiting for the number", Circles.deviceRow(null, "Waiting for the number", SHA, at(2026, 12, 11), NOW, UTC)[0]);
   }
 }

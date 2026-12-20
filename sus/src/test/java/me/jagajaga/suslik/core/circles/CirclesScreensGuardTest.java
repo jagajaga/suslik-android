@@ -488,8 +488,9 @@ public class CirclesScreensGuardTest {
 
   // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-audit-key-rotation
   // with suslik#291's word changes (Questions, Pause all answers, Суслик), experimental's `urgent` (532528bc) and the
-  // words suslik#298 added or changed for the circle editor (experimental 20451e40), each as experimental has it: re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
-  static final String CORE_WORDS_SHA256 = "21a3e967d1d7574e16d3fa6db9e32aeba3715af86935e7f1d014b4a6071e1b1d";
+  // words suslik#298 added or changed for the circle editor (experimental 20451e40) and suslik#300's line.device.pending
+  // (experimental 1526fff7), each as experimental has it: re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
+  static final String CORE_WORDS_SHA256 = "030477734c8ff49ea62b529cc963446401cd92cf0fb40f3bbde503816eb866e3";
 
   // desk-core's language packs (the demo renders answers, previews, days and its own trip question with them) are
   // jagajaga/suslik frontdesk/lang/<lang>.json at fix/circles-core-decide-lock, byte for byte
