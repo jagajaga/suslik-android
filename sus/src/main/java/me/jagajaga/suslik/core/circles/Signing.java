@@ -285,6 +285,98 @@ public final class Signing {
     return out;
   }
 
+  /**
+   * A policy.set2's rows (the registry's form): who (the circle), each kind of data at its level, and each of his parts:
+   * on at its level, or off. Every word is the registry's, in his language; a body this app does not read exactly as
+   * signed ({@link Ticks#read}: an unknown kind or level, a part that is not one of his, a level the server does not
+   * keep to) is refused. A part he grants from needs its signed name, unless the policy only narrows.
+   */
+  private List<Line> policy2 (Map<String, Object> body, String newCircle) {
+    // the Blocked marker is `true` or absent (Ticks.read refuses any other value, and a marker beside a tick)
+    if (body.containsKey("blocked")) exact(body, "circle", "kinds", "parts", "registry", "blocked");
+    else exact(body, "circle", "kinds", "parts", "registry");
+    if (!(body.get("circle") instanceof String) || !Long.valueOf(Ticks.version()).equals(body.get("registry"))) throw new Refused(WRONG_CHANGE, "a policy of another registry");
+    Map<String, Map<String, Object>> contours = log.contours();
+    Ticks.Choice read = Ticks.read(body, contours);
+    boolean same;
+    try {
+      same = read != null && Ticks.set2Body((String) body.get("circle"), read, contours).equals(body);
+    } catch (Ticks.TickError e) {
+      same = false;
+    }
+    if (!same) throw new Refused(WRONG_CHANGE, "a policy.set2 the app does not read as signed");
+    String id = (String) body.get("circle");
+    Ticks.Derived now = Ticks.derive(body, contours);
+    // lifting a block (the marker switched off, or an old form that shared nothing saved unmarked) widens: its people get
+    // what their circles share again, so every name it grants under must be signed, theirs first
+    boolean lifts = !read.blocked && log.blocks(id);
+    boolean widens = widens2(id, read.blocked, now);
+    String lang = cw.lang;
+    List<Line> out = new ArrayList<>();
+    out.add(new Line(newCircle != null ? newCircle : circle(id, widens), word("policy")));
+    // marked Blocked: its own line, first, in the registry's words (what it does to everyone on it)
+    if (read.blocked) {
+      String b = Ticks.word(lang, "circle.blocked"), what = Ticks.word(lang, "circle.blocked.line");
+      if (b == null || what == null) throw new Refused(NO_WORDS, "circle.blocked");
+      out.add(new Line(b, what));
+    }
+    if (lifts) out.add(lifted(id));
+    for (String k : Ticks.kinds("kind")) {
+      String kind = Ticks.kindWord(lang, k), level = Ticks.levelWord(lang, k, read.levels.get(k));
+      if (kind == null || level == null) throw new Refused(NO_WORDS, k);
+      out.add(new Line(kind, level));
+    }
+    // every part of his that may be shared, on or off: what is not on goes to nobody in this circle
+    for (Map.Entry<String, Map<String, Object>> c : contours.entrySet()) {
+      String p = c.getKey();
+      Object v = read.parts.get(p);
+      boolean on = Ticks.on(v);
+      if (!on && !Ticks.shareable(p, contours)) continue;
+      String level = Ticks.levelWord(lang, Ticks.partKind(p, contours), on ? v : Ticks.OFF);
+      if (level == null) throw new Refused(NO_WORDS, "part " + p);
+      out.add(new Line(contour(p, on && widens), level));
+    }
+    return out;
+  }
+
+  /**
+   * The block lifted, said on a line of its own (it reads like any empty circle otherwise): who gets what their circles
+   * share again, each under their signed name (it grants to them), or that nobody is in it.
+   */
+  private Line lifted (String circle) {
+    List<String> people = log.members(circle);
+    String title = cw.get("circle.unblocked");
+    String what;
+    if (people.isEmpty()) what = cw.get("circle.unblocked.nobody");
+    else {
+      List<String> names = new ArrayList<>();
+      for (String p : people) names.add(person(p, true));
+      String line = cw.counted("circle.unblocked.line", people.size());
+      what = line == null ? null : line.replace("{people}", String.join(", ", names));
+    }
+    if (title == null || what == null) throw new Refused(NO_WORDS, "circle.unblocked");
+    return new Line(title, what);
+  }
+
+  /**
+   * Whether a policy.set2 lets anybody learn more than the circle's newest policy does (none yet: anything on widens).
+   * Lifting a block ([marked] false on a circle that blocks) does: its people get what their circles share again.
+   */
+  boolean widens2 (String circle, boolean marked, Ticks.Derived now) {
+    if (!marked && log.blocks(circle)) return true;
+    Map<String, Object> was = log.policyView(circle);
+    if (was == null) return !now.contours.isEmpty() || now.intents.values().stream().anyMatch(v -> !"none".equals(v));
+    Map<String, Object> asPolicy = now.asPolicy(circle);
+    if (!narrows(was, asPolicy)) return true;
+    // the same parts at a finer level tell more: compared with what the old record reads back as
+    Ticks.Choice before = log.ticks(circle);
+    for (Map.Entry<String, Object> e : now.parts.entrySet()) {
+      Object b = before.parts.get(e.getKey());
+      if (!Ticks.on(b) || ((Number) e.getValue()).longValue() > ((Number) b).longValue()) return true;
+    }
+    return false;
+  }
+
   /** The rows a circle's policy leaf signs (a preset's too: from the policy itself, never from the server's line). */
   public List<Line> policyLines (Map<String, Object> leaf) {
     return policy(Dcbor.map(leaf.get("body"), "body"), null);
@@ -300,7 +392,10 @@ public final class Signing {
     for (String op : new String[] {"policy.set", "circle.delete", "home.set", "settings.set", "trip.confirm", "stop.all", "lift.stop", "asks.undo",
       "hold.lift", "auto_switch.set", "asker.invite", "asker.confirm", "asker.revoke", "asker.suspend", "approver.add", "approver.revoke",
       "recovery.cancel", "contours.set", "statement.mark", "quote.mark", "policy.widen", "calendar.classify"}) m.put(op, Proto.set(op));
-    m.put("circle.name", Proto.set("circle.name", "policy.set"));             // a new circle comes with its empty policy
+    // a new circle comes with its policy (and the people of a circle Suslik proposed); the circle form's one Save
+    // carries the name, the policy, the people and the automatic switches its new policy no longer grants, turned off
+    m.put("circle.name", Proto.set("circle.name", "policy.set", "policy.set2", "circle.members", "auto_switch.set"));
+    m.put("policy.set2", Proto.set("policy.set2", "circle.members", "auto_switch.set"));
     m.put("circle.members", Proto.set("circle.members", "policy.widen"));     // moving a person voids what was remembered
     m.put("owner.name", Proto.set("owner.name", "home.set"));                 // the set-up's last step asks for both
     m.put("person.name", Proto.set("person.name", "circle.members"));         // a new person, put in a circle
@@ -486,6 +581,8 @@ public final class Signing {
       }
       case "policy.set":
         return policy(b, made.get("circle:" + b.get("circle")));
+      case "policy.set2":
+        return policy2(b, made.get("circle:" + b.get("circle")));
       case "circle.members":
         return members(b, made);
       case "circle.delete":
@@ -639,7 +736,8 @@ public final class Signing {
       String gone = words.get("removePerson");   // who leaves is said even without the word: taking someone out is never refused for it
       people.add(new Line(person(p, false), gone == null ? cw.precision("none") : gone));
     }
-    List<Line> out = one(circle(id, adds), people.isEmpty() ? cw.precision("none") : word("members"));
+    String named = made.get("circle:" + id);
+    List<Line> out = one(named != null ? named : circle(id, adds), people.isEmpty() ? cw.precision("none") : word("members"));
     out.addAll(people);
     return out;
   }
@@ -673,7 +771,13 @@ public final class Signing {
     List<Line> out = new ArrayList<>();
     for (Object o : Dcbor.list(b.get("contours"), "contours")) {
       Map<String, Object> c = Dcbor.map(o, "a contour"), was = had.get(c.get("id"));
-      exact(c, "id", "version", "never_out", "quotable_ok", "separate_storage", "deleted");
+      // a part's kind (a job, a hobby, personal life: which levels it has in a circle, what Suslik proposes for it), one
+      // the registry knows or none
+      Object kind = c.get("kind");
+      if (c.containsKey("kind")) {
+        if (!(kind instanceof String) || !Ticks.kinds("part").contains(kind)) throw new Refused(WRONG_CHANGE, "a contour's kind the registry does not have");
+        exact(c, "id", "version", "never_out", "quotable_ok", "separate_storage", "deleted", "kind");
+      } else exact(c, "id", "version", "never_out", "quotable_ok", "separate_storage", "deleted");
       // a contour nobody was granted yet tells nobody anything; one that is here may only become stricter unsigned
       boolean looser = was != null && (Boolean.TRUE.equals(was.get("never_out")) && !Boolean.TRUE.equals(c.get("never_out"))
         || !Boolean.TRUE.equals(was.get("quotable_ok")) && Boolean.TRUE.equals(c.get("quotable_ok"))
@@ -682,6 +786,14 @@ public final class Signing {
       for (String f : new String[] {"never_out", "quotable_ok", "separate_storage", "deleted"}) if (Boolean.TRUE.equals(c.get(f))) flags.add(word("contour." + f));
       String named = made.get("contour:" + c.get("id"));
       out.add(new Line(named != null ? named : contour(c.get("id"), looser), String.join(", ", flags)));
+      // a kind set, changed or taken away is a line of its own ("Rowing club: a hobby"), shown as a grant: a part's kind
+      // sets how much of its facts each level lets Suslik read, so it may tell more
+      Object had2 = was == null ? null : was.get("kind");
+      if (!java.util.Objects.equals(had2, kind) && (was != null || kind != null)) {
+        String said = cw.said(kind == null ? "part.kind.none" : "part.kind." + kind);
+        if (said == null) throw new Refused(NO_WORDS, "part.kind");
+        out.add(new Line(named != null ? named : contour(c.get("id"), true), said));
+      }
     }
     return out;
   }

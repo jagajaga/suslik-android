@@ -399,41 +399,117 @@ public final class CircleLog {
   }
 
   /**
-   * Each person's circle: one circle per person; a person listed in a newer circle.members record leaves every circle
-   * whose list was signed before it; deleting a circle moves its members to no circle.
+   * Each circle's people (jagajaga/suslik#265, ticks.members_of): its newest `circle.members` record, the whole list. A
+   * body that is not exactly {circle: the circle its obj names, people: person ids, each once} leaves the circle with
+   * nobody in it, never the list signed before; deleting a circle takes its people out. Circles are independent sets:
+   * one person may be on several lists, and gets what each of those circles allows.
    */
-  public Map<String, String> membership () {
-    Map<String, String> of = new LinkedHashMap<>();
+  public Map<String, List<String>> lists () {
+    Map<String, List<String>> of = new LinkedHashMap<>();
     if (state == null) return of;
     for (Chains.Record r : state.records.get("release")) {
       Map<String, Object> b = r.body();
       if ("circle.members".equals(r.op())) {
-        String circle = (String) b.get("circle");
-        for (Map.Entry<String, String> e : new ArrayList<>(of.entrySet())) if (circle.equals(e.getValue())) of.remove(e.getKey());
-        Object people = b.get("people");
-        if (people instanceof List) for (Object p : (List<?>) people) if (p instanceof String) of.put((String) p, circle);
-      } else if ("circle.delete".equals(r.op())) {
-        Object circle = b.get("circle");
-        for (Map.Entry<String, String> e : new ArrayList<>(of.entrySet())) if (e.getValue().equals(circle)) of.remove(e.getKey());
+        String obj = r.obj();
+        String circle = obj != null && obj.startsWith("members:") ? obj.substring("members:".length()) : "";
+        if (circle.isEmpty()) continue;
+        of.put(circle, membersOf(b, circle));
+      } else if ("circle.delete".equals(r.op()) && b.get("circle") instanceof String) {
+        of.remove(b.get("circle"));
       }
     }
     return of;
   }
 
-  public String circleOf (String person) {
-    return membership().get(person);
-  }
-
-  public List<String> members (String circle) {
+  /** A circle.members body as every reader takes it: its people, or nobody when it is not exactly its shape. */
+  static List<String> membersOf (Map<String, Object> b, String circle) {
+    List<String> none = new ArrayList<>();
+    if (b == null || !b.keySet().equals(Proto.set("circle", "people")) || !circle.equals(b.get("circle")) || !(b.get("people") instanceof List)) return none;
     List<String> out = new ArrayList<>();
-    for (Map.Entry<String, String> e : membership().entrySet()) if (e.getValue().equals(circle)) out.add(e.getKey());
+    for (Object p : (List<?>) b.get("people")) {
+      if (!(p instanceof String) || ((String) p).isEmpty() || out.contains(p)) return none;
+      out.add((String) p);
+    }
     return out;
   }
 
-  /** A circle's policy as signed (policy.set body), or null. */
+  /** Every circle [person] is in, in the order the circles were made. */
+  public List<String> circlesOf (String person) {
+    List<String> out = new ArrayList<>();
+    Map<String, List<String>> lists = lists();
+    for (String c : circles()) if (lists.containsKey(c) && lists.get(c).contains(person)) out.add(c);
+    return out;
+  }
+
+  /** The one circle [person] is in; null when they are in none, or in several ({@link #circlesOf} has them all). */
+  public String circleOf (String person) {
+    List<String> in = circlesOf(person);
+    return in.size() == 1 ? in.get(0) : null;
+  }
+
+  public List<String> members (String circle) {
+    List<String> l = lists().get(circle);
+    return l == null ? new ArrayList<>() : new ArrayList<>(l);
+  }
+
+  /** A circle's policy as signed (the body of its newest policy.set or policy.set2), or null. */
   public Map<String, Object> policy (String circle) {
     Chains.Record r = latest("release", "policy:" + circle);
     return r == null ? null : r.body();
+  }
+
+  /** Which op signed a circle's newest policy: "policy.set" (the old form), "policy.set2", or null for none yet. */
+  public String policyOp (String circle) {
+    Chains.Record r = latest("release", "policy:" + circle);
+    return r == null ? null : r.op();
+  }
+
+  /**
+   * A circle's policy as the app's readers of the old form take it (its intents and contours): a policy.set as signed,
+   * a policy.set2 as every reader derives it with the contours as they are now ({@link Ticks#derive}); null for none.
+   */
+  public Map<String, Object> policyView (String circle) {
+    Map<String, Object> p = policy(circle);
+    if (p == null || !"policy.set2".equals(policyOp(circle))) return p;
+    return Ticks.derive(p, contours()).asPolicy(circle);
+  }
+
+  /** A circle's choice read back from its newest policy record ({@link Ticks#ticksOf}). */
+  public Ticks.Choice ticks (String circle) {
+    return Ticks.ticksOf(policyOp(circle), policy(circle), contours());
+  }
+
+  /** Whether a circle's newest policy, as signed, blocks its people from every circle ({@link Ticks#blocks}). */
+  public boolean blocks (String circle) {
+    return Ticks.blocks(policyOp(circle), policy(circle));
+  }
+
+  /** The circles of [person] whose policy shares nothing: while any is, they get nothing from any circle (sender.blocked_by). */
+  public List<String> blockedBy (String person) {
+    List<String> out = new ArrayList<>();
+    for (String c : circlesOf(person)) if (blocks(c)) out.add(c);
+    return out;
+  }
+
+  /** A circle's automatic switches as signed, for the registry's automatic intents (intent → on). */
+  public Map<String, Boolean> autos (String circle) {
+    Map<String, Boolean> out = new LinkedHashMap<>();
+    for (String i : Ticks.automaticIntents()) out.put(i, autoOn(circle, i));
+    return out;
+  }
+
+  /** "old" when the circle's records are not what their read-back signs, so he checks and saves it ({@link Ticks#formOf}). */
+  public String form (String circle) {
+    return Ticks.formOf(policyOp(circle), policy(circle), autos(circle), contours());
+  }
+
+  /**
+   * A circle saved in the old form (policy.set) whose records are not what the registry's form would sign: the form
+   * says so and its Save signs policy.set2. A policy.set2 is never "old" here: a switch on beside it is the automatic
+   * answers page's to change.
+   */
+  public boolean oldForm (String circle) {
+    return "policy.set".equals(policyOp(circle)) && "old".equals(form(circle));
   }
 
   /** A person's standing widenings (policy.widen, neither once nor voided), newest per object. */

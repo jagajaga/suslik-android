@@ -90,16 +90,22 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     // shows an answer Suslik wrote, none failed its check, no circle answers automatically and nothing went so today
     val summary = summary()
     val shown = cards.filter { !it.waitsForLog(SusCirclesStore.logFailure != null) && !(it.ok() && it.wasDeclined()) }
-    // the phones to confirm go on top; "an answer to each question" is not true while one holds a question back
+    // the phones to confirm go on top; "an answer to each question" is not true while one holds a question back, or
+    // while someone's question waits for a circle
     val phones = toConfirm()
-    if (phones.none { it.second } && AskCard.showsIntro(shown, SusCirclesStore.log(context()), summary?.sentCount ?: 0, now())) text(said("asks.intro"))
+    val toPlace = firstAsks()
+    if (phones.none { it.second } && toPlace.isEmpty() && AskCard.showsIntro(shown, SusCirclesStore.log(context()), summary?.sentCount ?: 0, now())) text(said("asks.intro"))
     for ((rows, _) in phones) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(rows)
     }
     found()
+    for (rows in toPlace) {
+      add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+      addCard(rows)
+    }
     val declined = SusAsksCards.declined.values.filter { d -> cards.none { it.ask() == d.ask() } }
-    if (cards.isEmpty() && declined.isEmpty() && phones.isEmpty()) text(line(a, "empty"))
+    if (cards.isEmpty() && declined.isEmpty() && phones.isEmpty() && toPlace.isEmpty()) text(line(a, "empty"))
     // cards not checked yet (the log still loading) say so once, with none of their words; only a real refusal says failed
     val unchecked = cards.filter { it.waitsForLog(SusCirclesStore.logFailure != null) }
     if (unchecked.isNotEmpty()) {
@@ -250,7 +256,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
       if (mayApprove()) decline()?.let { d -> rows += chipsRow(R.id.btn_suslikAsksChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_close_24, d) to { decline(c) }))) }
       return rows
     }
-    val circle = circleName(SusCirclesStore.log(context())?.circleOf(c.person()))
+    val circle = circlesLine(c.person())
     val queued = SusCirclesStore.waiting(context(), c.ask())
     @Suppress("UNCHECKED_CAST")
     val decided = c.item["decided"] as? Map<String, Any?>
@@ -343,7 +349,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
    */
   private fun declinedRows(c: AskCard, declined: Map<String, Any?>?): List<ListItem> {
     val person = personName(c.person())
-    val circle = circleName(SusCirclesStore.log(context())?.circleOf(c.person()))
+    val circle = circlesLine(c.person())
     val d = declined?.let { JSONObject(it) }
     // the person by their first name, as the card's "Ana asks" ("Tell Ana no", design 07b)
     val first = firstName(person)
@@ -397,6 +403,59 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
 
   private fun decline(): String? = said("suggestion.decline") ?: w("deny")
 
+  /**
+   * Someone in no circle asked (`first_asks`, suslik#259): nothing is shared with them and their question waits, with
+   * no draft, until he puts them in one or more circles. Each is a card: who (their row opens their page) and whether
+   * this is their first question, "Put Nina in Friends and family?" when the server suggests a circle (with why) or
+   * "Which circle is Nina in?", that the question waits, then Yes (the suggested circle) and Choose a circle (one or
+   * more, [placeIn]). Placing signs each circle's list with them added (POST …/people/:id/place).
+   */
+  private fun firstAsks(): List<List<ListItem>> {
+    val list = answer?.optJSONArray("first_asks") ?: return emptyList()
+    val log = SusCirclesStore.log(context()) ?: return emptyList()
+    return (0 until list.length()).mapNotNull { list.optJSONObject(it) }.mapNotNull { f ->
+      val pe = f.optString("person").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+      val person = personName(pe)
+      val suggested = f.optJSONObject("suggested")?.optString("circle")?.takeIf { it in log.circles() && log.circlesOf(pe).isEmpty() }
+      val rows = ArrayList<ListItem>()
+      rows += row(R.id.btn_suslikAsksPlace, R.drawable.baseline_person_add_24, person,
+        said(if (f.optBoolean("first")) "first.title" else "first.title.again"), SusMemoryRows.AMBER, pe)
+      val question = if (suggested != null) said("first.question", "person" to person, "circle" to circleName(suggested).orEmpty())
+        else said("first.question.none", "person" to person)
+      // a suggested circle that blocks: said, so Yes is never taken for "they get what it shares"
+      val why = if (suggested != null) listOfNotNull(line(f.optJSONObject("suggested"), "line", "person" to person),
+        if (log.blocks(suggested)) said("circle.blocks.line") else null).joinToString("\n").ifEmpty { null } else null
+      val waits = line(f, "line") ?: said(if (f.optInt("count", 1) > 1) "first.waits.more" else "first.waits")
+      question?.let { rows += textBlock(R.id.btn_suslikAsksPlaceText, null, it, listOfNotNull(why, waits).joinToString("\n").ifEmpty { null }, payload = pe) }
+      if (mayApprove() && log.circles().isNotEmpty()) {
+        val chips = listOfNotNull(
+          suggested?.let { c -> said("first.yes")?.let { SusChipsView.Chip(R.drawable.baseline_check_24, it, primary = true) to { placeIn(pe, listOf(c)) } } },
+          said("first.choose")?.let { SusChipsView.Chip(R.drawable.baseline_group_24, it, primary = suggested == null) to { chooseCircles(pe) } },
+        )
+        if (chips.isNotEmpty()) rows += chipsRow(R.id.btn_suslikAsksPlaceChips, Chips(chips))
+      }
+      rows
+    }
+  }
+
+  /** Choose a circle: every circle, one or more ticked; Save with none ticked places nobody. */
+  private fun chooseCircles(pe: String) {
+    val log = SusCirclesStore.log(context()) ?: return
+    val ids = log.circles()
+    // a circle that blocks says so beside its name: in it, they get nothing from any circle
+    val labels = ids.map { c -> circleName(c).orEmpty().let { n -> if (log.blocks(c)) said("first.choose.blocked", "circle" to n) ?: n else n } }
+    pickMany(said("first.choose") ?: return, labels, ids.map { false }, atLeastOne = true) { chosen ->
+      placeIn(pe, chosen.map { ids[it] })
+    }
+  }
+
+  /** Puts [pe] in [circles], each list as it is with them added; their waiting questions are drafted then. */
+  private fun placeIn(pe: String, circles: List<String>) {
+    val log = SusCirclesStore.log(context()) ?: return
+    val s = try { Save.place(log, pe, circles) } catch (e: IllegalArgumentException) { return SusCirclesStore.sayRefused(context(), e) }
+    save(said("first.choose").orEmpty(), s, needsServer = true)
+  }
+
   private fun openPerson(c: AskCard) {
     navigateTo(SusAskerController(context(), tdlib, c.person()))
   }
@@ -447,6 +506,16 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     }
     if (i < 0) return false
     (getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.scrollToPositionWithOffset(i, org.thunderdog.challegram.tool.Screen.dp(12f))
+    return true
+  }
+
+  /** The demo captures (demo-circles-open-place-in-place): the first card to place someone at the top; [choose] opens Choose a circle. */
+  fun demoPlace(choose: Boolean): Boolean {
+    if (!ready) return false
+    val i = adapter.items.indexOfFirst { item -> item.id == R.id.btn_suslikAsksPlace }
+    if (i < 0) return false
+    (getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.scrollToPositionWithOffset(i, org.thunderdog.challegram.tool.Screen.dp(12f))
+    if (choose) (payload(adapter.items[i]) as? String)?.let { chooseCircles(it) }
     return true
   }
 
@@ -572,6 +641,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   override fun onClick(v: View) {
     when (v.id) {
       R.id.btn_suslikAsksCard -> (payload(v.tag as? ListItem) as? AskCard)?.let { openPerson(it) }
+      R.id.btn_suslikAsksPlace -> (payload(v.tag as? ListItem) as? String)?.let { navigateTo(SusAskerController(context(), tdlib, it)) }
       R.id.btn_suslikAsksConfirm -> (payload(v.tag as? ListItem) as? String)?.let { navigateTo(SusAskerController(context(), tdlib, it)) }
       R.id.btn_suslikAsksUnset -> SusOwnerHomeController.missing(context())?.let { navigateTo(SusOwnerHomeController(context(), tdlib, it)) }
       // the server sends no card for them; their history has each question as it came

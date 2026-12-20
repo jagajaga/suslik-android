@@ -222,7 +222,7 @@ public class CirclesScreensGuardTest {
     String flat = tab.replaceAll("\\s+", " ");
     // the intro only while every word of it is true: core's rule (CardSendTest.theIntroIsSaidOnlyWhileEveryWordIsTrue)
     assertTrue("one line on top only while it is true",
-      flat.contains("if (phones.none { it.second } && AskCard.showsIntro(shown, SusCirclesStore.log(context()), summary?.sentCount ?: 0, now())) text(said(\"asks.intro\"))"));
+      flat.contains("if (phones.none { it.second } && toPlace.isEmpty() && AskCard.showsIntro(shown, SusCirclesStore.log(context()), summary?.sentCount ?: 0, now())) text(said(\"asks.intro\"))"));
     assertEquals("the intro is core's to decide", 1, tab.split("asks\\.intro", -1).length - 1);
     for (String lang : new String[] {"en", "ru"}) assertNotNull(lang, CircleWords.of(lang).said("asks.intro"));
     // the digest's questions he can answer nowhere else (review of #65): only core's kinds for the tab, each its own card
@@ -487,9 +487,9 @@ public class CirclesScreensGuardTest {
   }
 
   // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-audit-key-rotation
-  // with suslik#291's word changes (Questions, Pause all answers, Суслик),
-  // byte for byte: re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
-  static final String CORE_WORDS_SHA256 = "abe4fa60ff70bddd50e2d971606282ca49a124b14203d5e2f1caf51ed77f020c";
+  // with suslik#291's word changes (Questions, Pause all answers, Суслик), experimental's `urgent` (532528bc) and the
+  // words suslik#298 added or changed for the circle editor (experimental 20451e40), each as experimental has it: re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
+  static final String CORE_WORDS_SHA256 = "21a3e967d1d7574e16d3fa6db9e32aeba3715af86935e7f1d014b4a6071e1b1d";
 
   // desk-core's language packs (the demo renders answers, previews, days and its own trip question with them) are
   // jagajaga/suslik frontdesk/lang/<lang>.json at fix/circles-core-decide-lock, byte for byte
@@ -1285,7 +1285,7 @@ public class CirclesScreensGuardTest {
   @Test public void whatHoldsAnswersBackIsSaid () throws IOException {
     String asks = code(read(DIR.resolve("SusAsksController.kt"))), person = code(read(DIR.resolve("SusAskersController.kt"))), page = code(read(DIR.resolve("SusCirclesController.kt")));
     assertTrue("their other questions open, as they came", asks.contains("R.id.btn_suslikAsksCollapsed -> ((payload(v.tag as? ListItem) as? JSONObject)?.opt(\"person\") as? String)?.let { navigateTo(SusAskerHistoryController(context(), tdlib, it)) }"));
-    assertTrue("on hold, first on their page", person.contains("addCard(listOfNotNull(\n      if (me()?.optBoolean(\"held\") == true) cw.get(\"hold.line\")?.let { row("));
+    assertTrue("on hold, first on their page", person.contains("addCard(listOfNotNull(\n      if (me()?.optBoolean(\"held\") == true) cw.get(\"hold.line\")?.let { note("));
     String late = page.substring(page.indexOf("private fun MutableList<ListItem>.lateJobs("), page.indexOf("private var othersSignedIn"));
     assertTrue("only a late one, in the server's words, as text", late.contains(".filter { it.optString(\"state\") == \"late\" }") && late.contains("if (late.isEmpty()) return") && late.contains("textBlock(R.id.btn_suslikCirclesLate, null, it.optString(\"name\"), line(it, \"line\")"));
     assertTrue(page.contains("    lateJobs(st.optJSONArray(\"jobs\"))\n"));
@@ -1448,8 +1448,7 @@ public class CirclesScreensGuardTest {
   static {
     // the sheet read before the fingerprint (SusSignSheet) is Telegram X's own option sheet: its rows go with it
     STATIC_TILE_ROWS_LEFT.put("btn_suslikSignLine", "A3");
-    for (String id : new String[] {"btn_suslikAskerHeld", "btn_suslikAskerHistoryItem", "btn_suslikAskerInvite", "btn_suslikAskerPolicy", "btn_suslikAskerRefused",
-      "btn_suslikCircleAutoLine", "btn_suslikContourName"}) STATIC_TILE_ROWS_LEFT.put(id, "A4");
+    for (String id : new String[] {"btn_suslikAskerHistoryItem", "btn_suslikContourName"}) STATIC_TILE_ROWS_LEFT.put(id, "A4");
     // the outbox's rows (what is on its way) stand on every circles page, with their chips: their own change
     STATIC_TILE_ROWS_LEFT.put("btn_suslikCirclesNarrow", "A7");
   }
@@ -1580,8 +1579,10 @@ public class CirclesScreensGuardTest {
     // Confirm it's {person}, Send what Suslik wrote, Send the template: one branch of one when, so one on a card
     String chooser = asks.substring(asks.indexOf("private fun actions("), asks.indexOf("(said(\"suggestion.edit\")"));
     assertEquals("one primary chip on the asks card", 4, chooser.split("primary = true", -1).length);
-    // a phone to confirm is a card of its own on top, with its own one primary chip (ConfirmPhoneScreensGuardTest)
-    String cards = asks.substring(0, asks.indexOf("private fun toConfirm(")) + asks.substring(asks.indexOf("fun demoScrollToHeld("));
+    // a phone to confirm is a card of its own on top, with its own one primary chip (ConfirmPhoneScreensGuardTest), and
+    // the cards that place someone in a circle have theirs (CircleSetsScreensGuardTest)
+    String cards = asks.substring(0, asks.indexOf("private fun firstAsks(")) + asks.substring(asks.indexOf("private fun chooseCircles("), asks.indexOf("private fun toConfirm("))
+      + asks.substring(asks.indexOf("fun demoScrollToHeld("));
     assertEquals("all of them in the when", chooser.split("primary = true", -1).length, cards.split("primary = true", -1).length);
     // Confirm it's {person} alone on a card from a phone not confirmed (its branch returns), else one branch of the when
     int back = chooser.indexOf("return@buildList");

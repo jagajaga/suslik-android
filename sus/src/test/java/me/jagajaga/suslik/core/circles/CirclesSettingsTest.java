@@ -182,22 +182,30 @@ public class CirclesSettingsTest {
     }
   }
 
-  /** One who is in another circle is named, and cannot be put in this list: the senders would count them in two. */
-  @Test public void aPersonOfAnotherCircleMovesOnTheirOwnPageOnly () throws Exception {
-    assertEquals(Collections.singletonMap(DemoCircles.TOMAS, DemoCircles.WORK), Save.elsewhere(log, DemoCircles.CLOSE));
+  /**
+   * Circles are independent sets (suslik#265): a person may be on several lists, each list is signed whole, and their
+   * page puts them in exactly the circles ticked there, each list that changes once.
+   */
+  @Test public void aPersonMayBeInSeveralCircles () throws Exception {
+    assertEquals(java.util.Arrays.asList(DemoCircles.CLOSE, DemoCircles.WORK), log.circlesOf(DemoCircles.INES));
+    assertNull("in two: no one circle", log.circleOf(DemoCircles.INES));
+    assertEquals(Collections.singletonMap(DemoCircles.INES, List.of(DemoCircles.WORK)), Save.alsoIn(log, DemoCircles.CLOSE, log.members(DemoCircles.CLOSE)));
     List<String> all = new ArrayList<>(log.members(DemoCircles.CLOSE));
-    assertEquals(all.size(), Dcbor.list(Dcbor.map(Save.members(log, DemoCircles.CLOSE, all).leaves.get(0).get("body"), "body").get("people"), "people").size());
     all.add(DemoCircles.TOMAS);
+    assertTrue("Tomas of Work may join Close friends too",
+      Dcbor.list(Dcbor.map(Save.members(log, DemoCircles.CLOSE, all).leaves.get(0).get("body"), "body").get("people"), "people").contains(DemoCircles.TOMAS));
+    Save both = Save.personCircles(log, DemoCircles.TOMAS, List.of(DemoCircles.CLOSE, DemoCircles.WORK));
+    assertEquals("only the list he joins changes", List.of("circle:" + DemoCircles.CLOSE), List.of(circleOf(both, 0)));
+    Save out = Save.personCircles(log, DemoCircles.INES, List.of(DemoCircles.WORK));
+    assertEquals(1, out.leaves.size());
+    assertFalse("out of Close friends", Dcbor.list(Dcbor.map(out.leaves.get(0).get("body"), "body").get("people"), "people").contains(DemoCircles.INES));
+    assertNull("as they are: nothing to sign", Save.personCircles(log, DemoCircles.INES, List.of(DemoCircles.CLOSE, DemoCircles.WORK)));
     try {
-      Save.members(log, DemoCircles.CLOSE, all);
-      org.junit.Assert.fail("in two circles");
+      Save.place(log, DemoCircles.INES, List.of(DemoCircles.WORK));
+      org.junit.Assert.fail("placed someone who is in a circle");
     } catch (IllegalArgumentException expected) {
-      // refused before anything is signed
+      // their page changes their circles (the place route takes only someone in none)
     }
-    Save move = Save.movePerson(log, DemoCircles.TOMAS, DemoCircles.CLOSE);
-    assertEquals("out of the old list first, then into the new one", java.util.Arrays.asList("circle:" + DemoCircles.WORK, "circle:" + DemoCircles.CLOSE),
-      java.util.Arrays.asList(circleOf(move, 0), circleOf(move, 1)));
-    assertFalse("and not left in it", Dcbor.list(Dcbor.map(move.leaves.get(0).get("body"), "body").get("people"), "people").contains(DemoCircles.TOMAS));
   }
 
   private static String circleOf (Save s, int i) throws Exception {

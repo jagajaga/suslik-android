@@ -89,6 +89,11 @@ public final class CircleWords {
     return w;
   }
 
+  /** A counted word ("<key>#<form>", the form by {@link Plural}), {n} filled, as {@link #said} finds it; null when none. */
+  public String counted (String key, long n) {
+    return Plural.word(k -> "lang".equals(k) ? lang : said(k), key, n);
+  }
+
   /**
    * The word for something only the app knows of (a change it could not send, a text it keeps): {@link #get}, else
    * desk-core's own word as it is vendored here, for a server that does not send that one.

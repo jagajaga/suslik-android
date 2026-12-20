@@ -201,13 +201,19 @@ public final class AskCard {
    */
   public boolean mayGoAutomatically (CircleLog log) {
     if (log == null || !ok() || !open() || !hasBody() || HELD_WHOLE.contains(readyCode) || "hold".equals(readyCode)) return false;
-    String circle = log.circleOf(person());
-    if (circle == null || parts().isEmpty()) return false;
-    for (Map<String, Object> p : parts()) {
-      String intent = str(p, "intent");
-      if (intent == null || !DAY_INTENTS.contains(intent) || !log.autoOn(circle, intent)) return false;
+    if (parts().isEmpty()) return false;
+    // on a list that shares nothing: nothing from any circle, so nothing goes by itself (sender.blocked_by)
+    if (!log.blockedBy(person()).isEmpty()) return false;
+    // circles are sets (suslik#265): an automatic answer goes through any one of their circles with every switch on
+    for (String circle : log.circlesOf(person())) {
+      boolean all = true;
+      for (Map<String, Object> p : parts()) {
+        String intent = str(p, "intent");
+        all &= intent != null && DAY_INTENTS.contains(intent) && log.autoOn(circle, intent);
+      }
+      if (all) return true;
     }
-    return true;
+    return false;
   }
 
   /**
@@ -669,8 +675,11 @@ public final class AskCard {
       readyCode = "unconfirmed";
       return;
     }
-    Map<String, Object> policy = log.policy(log.circleOf(person()));
-    boolean quotesAuto = policy != null && Boolean.TRUE.equals(policy.get("quotes_auto"));
+    boolean quotesAuto = false;
+    for (String circle : log.circlesOf(person())) {
+      Map<String, Object> policy = log.policyView(circle);
+      quotesAuto |= policy != null && Boolean.TRUE.equals(policy.get("quotes_auto"));
+    }
     for (Map<String, Object> p : parts) {
       if (QUOTE_INTENTS.contains(str(p, "intent")) && !quotesAuto) {
         readyCode = "quote";

@@ -67,6 +67,22 @@
   <item name="btn_suslikCircleContour" type="id"/>
   <item name="btn_suslikCircleDelete" type="id"/>
   <item name="btn_suslikCircleIntent" type="id"/>
+  <item name="btn_suslikCircleKind" type="id"/>
+  <item name="btn_suslikCirclePart" type="id"/>
+  <item name="btn_suslikCirclePartNote" type="id"/>
+  <item name="btn_suslikCircleNever" type="id"/>
+  <item name="btn_suslikCircleSave" type="id"/>
+  <item name="btn_suslikCirclesProposal" type="id"/>
+  <item name="btn_suslikCirclesProposalChips" type="id"/>
+  <item name="btn_suslikAsksPlace" type="id"/>
+  <item name="btn_suslikAsksPlaceChips" type="id"/>
+  <item name="btn_suslikAsksPlaceText" type="id"/>
+  <item name="btn_suslikAskerCircles" type="id"/>
+  <item name="btn_suslikAskerTogether" type="id"/>
+  <item name="btn_suslikAskerBlocked" type="id"/>
+  <item name="btn_suslikCircleBlocks" type="id"/>
+  <item name="btn_suslikCircleBlocked" type="id"/>
+  <item name="btn_suslikCirclesPart" type="id"/>
   <item name="btn_suslikCircleMember" type="id"/>
   <item name="btn_suslikCircleMembers" type="id"/>
   <item name="btn_suslikCircleName" type="id"/>
