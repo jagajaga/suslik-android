@@ -34,6 +34,11 @@ final class DemoCards {
     {"Notely", "Weekly digest\n3 pages were updated in Folder 1", "Fri", "1"},
   };
 
+  static JSONArray gallery () {
+    return arr(o("type", "image", "url", "https://media.example.com/photo.jpg", "caption", "Photo"),
+      o("type", "video", "url", "https://media.example.com/sample.mp4", "caption", "Video"));
+  }
+
   static void seed (FakeBackend fb, long now) {
     long day = 86400;
     SusModel.ChatInfo triage = fb.addChat(TRIAGE, now - day * 5,
@@ -60,7 +65,7 @@ final class DemoCards {
     SusModel.MessageInfo again = new SusModel.MessageInfo(3, followUp.id, true, "Want me to send him the file again with the invite?", at + 20);
     again.card = card(o("id", "c_file_again", "kind", Card.BUTTONS, "title", "Send the file again?", "options", arr(opt("yes", "Yes"), opt("no", "No"))));
     SusModel.MessageInfo which = new SusModel.MessageInfo(4, followUp.id, true, "Which file?", at + 40);
-    which.card = card(o("id", "c_file", "kind", Card.CHOICE, "title", "Which file?", "submit", "Send", "options", arr(
+    which.card = card(o("id", "c_file", "kind", Card.CHOICE, "media", gallery(), "title", "Which file?", "submit", "Send", "options", arr(
       opt("v7", "Option 1", "Updated Oct 30 · 18 pages"), opt("v6", "Option 2", "The one Blake already saw"), opt("one", "One-pager", "PDF, 2 pages"))));
     f.add(again);
     f.add(which);

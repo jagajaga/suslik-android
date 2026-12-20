@@ -1535,6 +1535,7 @@ public class MediaItem implements MessageSourceProvider, InvalidateContentProvid
   }
 
   public MediaItem setCaption (TdApi.FormattedText caption) {
+    captionEntities = null;
     if (isGalleryType(type)) {
       sourceGalleryFile.setCaption(caption);
     } else {
@@ -1555,7 +1556,8 @@ public class MediaItem implements MessageSourceProvider, InvalidateContentProvid
 
   public TextEntity[] getCaptionEntities () {
     if (captionEntities == null) {
-      captionEntities = TextEntity.valueOf(tdlib, caption, null);
+      TdApi.FormattedText currentCaption = getCaption();
+      if (currentCaption != null) captionEntities = TextEntity.valueOf(tdlib, currentCaption, null);
     }
     return captionEntities;
   }

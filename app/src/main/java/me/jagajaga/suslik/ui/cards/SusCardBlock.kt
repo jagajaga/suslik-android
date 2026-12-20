@@ -117,6 +117,7 @@ class SusCardBlock(private val msg: TGMessage) {
     val w = width
     var y = 0
     fun add(r: Row) { r.y = y; y += r.h; rows.add(r) }
+    if (card.media.isNotEmpty()) add(GalleryRow(card))
     laidUnfolded = CardFold.unfolded(card)
     val shown = CardFold.shownItems(card)
     if (d.frozen()) {
@@ -180,6 +181,21 @@ class SusCardBlock(private val msg: TGMessage) {
   private fun short(f: Card.Field) = f.type == Card.NUMBER || f.type == Card.DATE || f.type == Card.TIME || f.type == Card.DATETIME
 
   // ---------------------------------------------------------------- rows
+
+  private inner class GalleryRow(card: Card) : Row(12) {
+    private val strip = me.jagajaga.suslik.ui.SusGallery(card.media)
+    init {
+      h = strip.height
+      targets.addAll(strip.targets(width))
+    }
+    override fun tap(index: Int) {
+      msg.controller()?.let { strip.open(it, index) }
+    }
+    override fun draw(c: Canvas, d: CardDraft) {
+      val host = msg.controller() ?: return
+      strip.draw(c, width, y, host.context().cacheDir) { msg.invalidate() }
+    }
+  }
 
   private inner class Gap(size: Int) : Row(0) {
     init { h = size }
@@ -666,7 +682,7 @@ class SusCardBlock(private val msg: TGMessage) {
       MotionEvent.ACTION_DOWN -> {
         if (x < 0 || y < 0 || x > width || y > height) return false
         val row = rows.firstOrNull { y >= it.y && y < it.y + it.h } ?: return false
-        if (CardDraft.of(card).frozen() && row !is FoldRow) return false // answered: only "Show the list" still works
+        if (CardDraft.of(card).frozen() && row !is FoldRow && row !is GalleryRow) return false // answered: only "Show the list" still works
         val i = row.targets.indexOfFirst { t -> if (t.isEmpty) true else t.contains(x, y - row.y) }
         if (i < 0) return false
         pressed = row; pressedTarget = i; downX = e.x; downY = e.y
