@@ -34,7 +34,7 @@ internal fun buildAgentFlow(context: Context, bundle: JSONObject, expanded: Muta
 private class AgentFlow(val ctx: Context, val expanded: MutableSet<String>, val go: (String) -> Unit) {
   private val accent = Theme.getColor(ColorId.textLink)
   private val ink = Theme.textAccentColor()
-  private val muted = Theme.textDecentColor()
+  private val muted = agentSecondaryColor()
   private val warning = Theme.getColor(ColorId.textNegative)
   private val root = column()
   private fun dp(n: Int) = Screen.dp(n.toFloat())

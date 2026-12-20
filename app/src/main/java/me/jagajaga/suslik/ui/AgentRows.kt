@@ -19,6 +19,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import me.jagajaga.suslik.core.CardMedia
 import me.jagajaga.suslik.ui.glass.Glass
 import me.jagajaga.suslik.ui.glass.GlassDrawable
@@ -28,11 +29,24 @@ import org.thunderdog.challegram.theme.Theme
 import org.thunderdog.challegram.tool.Fonts
 import org.thunderdog.challegram.tool.Screen
 
+/** Keep secondary text legible on dark cards without changing already high-contrast themes. */
+internal fun agentSecondaryColor(): Int {
+  val muted = Theme.textDecentColor()
+  if (!Theme.isDark()) return muted
+  val surface = Theme.getColor(ColorId.filling) or 0xff000000.toInt()
+  val ink = Theme.textAccentColor()
+  for (step in 0..10) {
+    val color = ColorUtils.blendARGB(muted, ink, step / 10f)
+    if (ColorUtils.calculateContrast(color, surface) >= 7.0) return color
+  }
+  return ink
+}
+
 /** The surrounding inset and rounded surface come from the list's shared GlassCards. */
 internal class AgentRows(private val box: LinearLayout, private val host: SusAgentsController) {
   private val ctx = box.context
   private val ink = Theme.textAccentColor()
-  private val muted = Theme.textDecentColor()
+  private val muted = agentSecondaryColor()
   private val accent = Theme.getColor(ColorId.textLink)
   private fun dp(value: Int) = Screen.dp(value.toFloat())
   private fun vertical() = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
@@ -108,7 +122,7 @@ internal class AgentRows(private val box: LinearLayout, private val host: SusAge
     }
     row.addView(avatar, LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(12) })
     val labels = vertical()
-    labels.addView(word(name, 17, ink, true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
+    labels.addView(word(name, 17, ink, true).apply { maxLines = 3; ellipsize = TextUtils.TruncateAt.END })
     labels.addView(word(status, 13, muted).apply { setPadding(0, dp(2), 0, 0) })
     if (outcome.isNotBlank()) labels.addView(word(outcome, 13, muted).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
     row.addView(labels, fill())
@@ -141,10 +155,16 @@ internal class AgentRows(private val box: LinearLayout, private val host: SusAge
       false -> "Unverified"
       null -> ""
     }
-    val tags = listOf(label, status).filter { it.isNotBlank() }.distinctBy { it.lowercase() }.joinToString("  ·  ")
+    val tags = listOf(label, status.takeUnless { unread && it.equals("new", ignoreCase = true) }.orEmpty()).filter { it.isNotBlank() }.distinctBy { it.lowercase() }.joinToString("  ·  ")
     if (tags.isNotEmpty() || unread) {
       val row = line()
-      row.addView(word(tags, 13, if (matched == false) muted else accent, true), fill())
+      row.addView(word(tags, 13, accent, true).apply {
+        if (matched == false) {
+          gravity = Gravity.CENTER_VERTICAL
+          compoundDrawablePadding = dp(4)
+          setCompoundDrawablesRelative(icon(R.drawable.sus_info_outline_24, 17, accent), null, null, null)
+        }
+      }, fill())
       if (unread) row.addView(word("●  Unread", 12, accent, true).apply { setPadding(dp(6), 0, 0, 0) })
       add(row)
     }

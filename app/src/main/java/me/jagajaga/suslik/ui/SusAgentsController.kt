@@ -272,10 +272,16 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
         val (rejected, visible) = results.partition { it.str("status") == "rejected" }
         for (item in visible) resultCard(a, item)
         if (rejected.isNotEmpty()) {
+          val togglePosition = size
           card(6) {
             val label = (if (showRejected) "Hide rejected" else "Show rejected") + " (" + rejected.size + ")"
             val icon = if (showRejected) R.drawable.baseline_keyboard_arrow_up_24 else R.drawable.baseline_keyboard_arrow_down_24
-            buttons(listOf(AgentButton(label, icon) { showRejected = !showRejected; rebuild() }), top = 0)
+            buttons(listOf(AgentButton(label, icon) {
+              showRejected = !showRejected
+              rebuild()
+              val layout = getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager
+              layout?.scrollToPositionWithOffset(togglePosition, 0)
+            }), top = 0)
           }
           if (showRejected) for (item in rejected) resultCard(a, item)
         }
@@ -312,6 +318,7 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
       val counts = a.optJSONObject("counts")
       val total = counts?.optInt("items") ?: 0
       val status = if (revisions) joined(a.state(), a.time("createdAt"))
+        else if (context().resources.configuration.screenWidthDp < 420) joined(a.state(), a.frequency())
         else joined(a.state(), a.frequency(), if (total == 1) "1 result" else if (total > 0) "$total results" else "")
       index(a.str("title"), a.str("emoji"), status, a.optJSONObject("lastRun")?.str("summary").orEmpty(),
         counts?.optInt("new") ?: 0)
