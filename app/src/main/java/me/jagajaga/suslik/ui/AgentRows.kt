@@ -192,6 +192,10 @@ internal class AgentRows(private val box: LinearLayout, private val host: SusAge
             compoundDrawablePadding = dp(5)
             setCompoundDrawablesRelative(icon(action.icon, 18, color), null, null, null)
           }
+        }
+        val button = line().apply {
+          gravity = Gravity.CENTER
+          minimumHeight = dp(44)
           if (action.active || !tabs) background = GlassDrawable(GlassDrawable.SHAPE_ROUND,
             if (action.active) Glass.STYLE_TINT else Glass.STYLE_THUMB,
             if (action.active) ColorId.iconActive else ColorId.background, 0f, 14f).apply {
@@ -199,15 +203,17 @@ internal class AgentRows(private val box: LinearLayout, private val host: SusAge
               if (action.active) tintColorId = ColorId.iconActive
             }
           isSelected = action.active
+          addView(label, LayoutParams(-2, -2))
           tap(action.fire)
         }
-        row.addView(label, LayoutParams(0, -1, 1f).apply { if (i > 0) marginStart = dp(6) })
+        row.addView(button, LayoutParams(0, -1, 1f).apply { if (i > 0) marginStart = dp(6) })
       }
       add(row, if (index == 0) top else 6)
     }
   }
 
-  fun workflow(bundle: org.json.JSONObject, expanded: MutableSet<String>) = add(buildAgentFlow(ctx, bundle, expanded))
+  fun workflow(bundle: org.json.JSONObject, expanded: MutableSet<String>, go: (String) -> Unit) =
+    add(buildAgentFlow(ctx, bundle, expanded, go))
 }
 
 internal data class AgentButton(val label: String, val icon: Int = 0, val active: Boolean = false,

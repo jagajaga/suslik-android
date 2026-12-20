@@ -64,10 +64,13 @@ public class AgentActionGuardTest {
     assertTrue(index.contains("listOf(\"running\", \"paused\")"));
     assertFalse(screen.contains("ListItem.TYPE_SETTING"));
     assertTrue(screen.contains("includeRevisions=1"));
+    assertTrue(screen.contains("runs.drop(1)"));
+    assertTrue(screen.contains("if (showRejected) for (item in rejected)"));
+    assertTrue(screen.contains("any { it.str(\"id\") == target }"));
     assertTrue(screen.contains("gallery(model.media, false)"));
     assertTrue(screen.contains("gallery(model.media, true)"));
     assertTrue(rows.contains("gallery.open(host, i)"));
-    assertTrue(rows.contains("buildAgentFlow(ctx, bundle, expanded)"));
+    assertTrue(rows.contains("buildAgentFlow(ctx, bundle, expanded, go)"));
     assertTrue(rows.contains("false -> \"Unverified\""));
   }
 

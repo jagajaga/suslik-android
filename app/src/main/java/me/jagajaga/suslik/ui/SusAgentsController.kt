@@ -22,6 +22,7 @@ import me.jagajaga.suslik.core.PlainReason
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.graphs.askInNewChat
 import me.jagajaga.suslik.settings.SusList
+import me.jagajaga.suslik.settings.addHeader
 import me.jagajaga.suslik.settings.addCard
 import me.jagajaga.suslik.settings.addNote
 import me.jagajaga.suslik.settings.rowTime
@@ -69,6 +70,7 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
   private var tab = "Results"
   private var generation = 0
   private val expanded = mutableSetOf<String>()
+  private var showRejected = false
   private val compared = linkedSetOf<String>()
   private var writing = false
   private val handler = Handler(Looper.getMainLooper())
@@ -250,13 +252,7 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
     card(5) {
       buttons(listOf("Results", "Activity", "Info").map { label ->
         AgentButton(label, active = tab == label) {
-          if (tab != label) {
-            tab = label
-            watchStream()
-            rebuild()
-            getRecyclerView().scrollToPosition(0)
-            if (label == "Activity") load()
-          }
+          selectTab(label)
         }
       }, columns = 3, tabs = true, top = 0)
     }
@@ -265,15 +261,26 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
       "Info" -> info(a, data)
       else -> {
         if (results.isEmpty()) addNote("No results yet.")
-        for (item in results) card {
-          val model = AgentPresentation.result(a, item)
-          gallery(model.media, false)
-          result(model.title, model.primary, model.subtitle, model.meta, model.status, model.matched, model.unread, false)
-          tracker(a, item)
-          click { navigateTo(SusAgentsController(context(), tdlib, key, item.str("id"), historical = historical)) }
+        val (rejected, visible) = results.partition { it.str("status") == "rejected" }
+        for (item in visible) resultCard(a, item)
+        if (rejected.isNotEmpty()) {
+          card(6) {
+            val label = (if (showRejected) "Hide rejected" else "Show rejected") + " (" + rejected.size + ")"
+            val icon = if (showRejected) R.drawable.baseline_keyboard_arrow_up_24 else R.drawable.baseline_keyboard_arrow_down_24
+            buttons(listOf(AgentButton(label, icon) { showRejected = !showRejected; rebuild() }), top = 0)
+          }
+          if (showRejected) for (item in rejected) resultCard(a, item)
         }
       }
     }
+  }
+
+  private fun MutableList<ListItem>.resultCard(a: JSONObject, item: JSONObject) = card {
+    val model = AgentPresentation.result(a, item)
+    gallery(model.media, false)
+    result(model.title, model.primary, model.subtitle, model.meta, model.status, model.matched, model.unread, false)
+    tracker(a, item)
+    click { navigateTo(SusAgentsController(context(), tdlib, key, item.str("id"), historical = historical)) }
   }
 
   private fun joinedTitle(a: JSONObject) = (a.str("emoji") + " " + a.str("title")).trim()
@@ -326,11 +333,30 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
     })
   }
 
+  private fun selectTab(label: String) {
+    if (tab == label) return
+    tab = label
+    watchStream()
+    rebuild()
+    getRecyclerView().scrollToPosition(0)
+    if (label == "Activity") load()
+  }
+
   private fun MutableList<ListItem>.activity(data: JSONObject) {
-    card(10) { workflow(data, expanded) }
+    card(10) {
+      workflow(data, expanded) { target ->
+        when {
+          target == "results" -> selectTab("Results")
+          target.startsWith("https://") -> open(target)
+          answer?.objects("items")?.any { it.str("id") == target } == true ->
+            navigateTo(SusAgentsController(context(), tdlib, key, target, historical = historical))
+        }
+      }
+    }
     val runs = data.objects("runs").sortedByDescending { it.optLong("startedAt") }
     if (runs.isEmpty()) addNote("No runs yet.")
-    for (run in runs) {
+    if (runs.size > 1) addHeader("Earlier runs")
+    for (run in runs.drop(1)) {
       card {
         caption(joined(run.time("startedAt"), run.str("status").replaceFirstChar { it.uppercase() }))
         text(run.str("summary"), 5, strong = true)
@@ -347,6 +373,11 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
   }
 
   private fun MutableList<ListItem>.info(a: JSONObject, data: JSONObject) {
+    if (!historical) card(8) {
+      buttons(listOf(AgentButton("Previous versions", R.drawable.baseline_history_24) {
+        navigateTo(SusAgentsController(context(), tdlib, key, section = "Previous versions"))
+      }), top = 0)
+    }
     card {
       caption("Goal")
       text(a.str("goal"), 5, strong = true)
@@ -364,15 +395,10 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
         load("undo", JSONObject().put("rule", rule.str("id")))
       }))
     }
-    if (!historical) card(8) {
-      buttons(buildList {
-        add(AgentButton("Previous versions", R.drawable.baseline_history_24) {
-          navigateTo(SusAgentsController(context(), tdlib, key, section = "Previous versions"))
-        })
-        if (a.str("state") in listOf("running", "paused")) add(AgentButton("Stop agent", R.drawable.baseline_cancel_24, danger = true) {
-          confirm("Stop this agent permanently?", "Stop", R.drawable.baseline_cancel_24) { load("stop") }
-        })
-      }, top = 0)
+    if (!historical && a.str("state") in listOf("running", "paused")) card(8) {
+      buttons(listOf(AgentButton("Stop agent", R.drawable.baseline_cancel_24, danger = true) {
+        confirm("Stop this agent permanently?", "Stop", R.drawable.baseline_cancel_24) { load("stop") }
+      }), top = 0)
     }
   }
 
@@ -403,9 +429,10 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
       gallery(model.media, true)
       result(model.title, model.primary, model.subtitle, model.meta, model.status, model.matched, model.unread, true)
       tracker(a, item)
-      if (model.facts.isNotEmpty()) {
+      val facts = model.facts.filterNot { it.second == model.subtitle && it.second.isNotEmpty() }
+      if (facts.isNotEmpty()) {
         divider()
-        model.facts.forEach { (name, value) -> fact(name, value) }
+        facts.forEach { (name, value) -> fact(name, value) }
       }
     }
     actionBar(a, item, fields)
