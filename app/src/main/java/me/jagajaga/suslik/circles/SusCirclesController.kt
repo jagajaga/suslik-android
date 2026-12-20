@@ -17,6 +17,7 @@ import me.jagajaga.suslik.core.circles.SetUp
 import me.jagajaga.suslik.core.circles.SettingsTimes
 import me.jagajaga.suslik.core.circles.SignIns
 import me.jagajaga.suslik.core.circles.Signing
+import me.jagajaga.suslik.core.circles.Ticks
 import me.jagajaga.suslik.memory.SusMemoryRows
 import me.jagajaga.suslik.settings.SusDevicesController
 import me.jagajaga.suslik.settings.addHeader
@@ -78,16 +79,11 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     lostDevices(log)
     if (part == Part.CIRCLES) {
       addDevice()
-      // the circles, from the verified log
-      val rows = ArrayList<ListItem>()
-      for (c in log.circles()) {
-        val members = log.members(c).map { personName(it) }
-        val policy = Circles.policyLines(log.policy(c), cw)
-        rows += row(R.id.btn_suslikCirclesCircle, R.drawable.baseline_group_24, circleName(c).orEmpty(),
-          (listOf(members.joinToString(", ")) + policy).filter { it.isNotEmpty() }.joinToString("\n"), if (log.circleUrgent(c)) SusMemoryRows.AMBER else SusMemoryRows.BLUE, c)
-      }
-      w("newCircle")?.let { rows += button(R.id.btn_suslikCirclesNew, R.drawable.baseline_add_24, it) }
-      addCard(rows)
+      circlesList(log)
+      proposalCards(log)
+      partKinds(log)
+      // part names from Memory waiting for his confirmation: with his parts, not on each circle's form
+      contourNames(circles?.optJSONArray("contours"))
       return@buildList
     }
     lateJobs(st.optJSONArray("jobs"))
@@ -194,6 +190,186 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     said("settings.quiet.line", "from" to SettingsTimes.shown(from, When.local()), "to" to SettingsTimes.shown(to, When.local()))
   } ?: said("settings.quiet.off")
 
+  /**
+   * The circles (design 09, as sets): each by its signed name, what it shares (its kinds of data and its parts that are
+   * on, in the registry's words, or that it shares nothing) and how many people are in it, by name; one saved in the
+   * old form says so. Then New circle.
+   */
+  private fun MutableList<ListItem>.circlesList(log: CircleLog) {
+    text(line(circles, "text"))
+    val lang = cw.lang
+    val contours = log.contours()
+    val rows = ArrayList<ListItem>()
+    for (c in log.circles()) {
+      val tk = log.ticks(c)
+      val shares = Ticks.kinds("kind").filter { Ticks.on(tk.levels[it]) }.mapNotNull { Ticks.kindWord(lang, it) } +
+        tk.parts.filter { (p, v) -> Ticks.on(v) && Ticks.shareable(p, contours) }.keys.map { contourName(it, null) }
+      val members = log.members(c)
+      val who = cw.counted("circle.count", members.size.toLong())?.let { n -> if (members.isEmpty()) n else n + ": " + members.joinToString(", ") { personName(it) } }
+      val old = if (log.oldForm(c)) w("circle.oldForm") else null
+      // a circle marked Blocked (or an old-form one that shares nothing): its people get nothing from any circle, in red;
+      // one that only shares nothing yet says that, calmly
+      val blocks = log.blocks(c)
+      val what = if (blocks) said("circle.blocks.line") else shares.joinToString(", ").ifEmpty { said("circle.empty.line") }
+      // on a circle that shares: who of its people another circle blocks (they get none of it)
+      val stopped = if (blocks) null else Save.blocked(log, members).takeIf { it.isNotEmpty() }
+        ?.let { b -> said("circle.blockedPeople.line", "people" to b.joinToString(", ") { personName(it) }) }
+      rows += row(R.id.btn_suslikCirclesCircle, R.drawable.baseline_group_24, circleName(c).orEmpty(), listOfNotNull(what, who, stopped, old).joinToString("\n"),
+        if (blocks) SusMemoryRows.RED else if (old != null) SusMemoryRows.AMBER else SusMemoryRows.BLUE, c)
+    }
+    if (rows.isEmpty()) text(line(circles, "empty"))
+    w("newCircle")?.takeIf { mayApprove() }?.let { rows += button(R.id.btn_suslikCirclesNew, R.drawable.baseline_add_24, it) }
+    addCard(rows)
+  }
+
+  /** What GET …/trust-circles/proposals answered (suslik#273); null before it came, or from a server without it. */
+  private var proposals: JSONObject? = null
+
+  /**
+   * The circles Suslik proposes from his data (one per job, hobby and family group it found), under the registry's
+   * heading: each as a card with its name (his rename, else the part's), what it would share and why, in the registry's
+   * words, the people his facts in that part name, and Add this circle, Rename, Delete. Nothing is shared until he adds
+   * one, which signs exactly what the card says.
+   */
+  private fun MutableList<ListItem>.proposalCards(log: CircleLog) {
+    val list = proposals?.optJSONArray("proposals") ?: return
+    val lang = cw.lang
+    val cards = (0 until list.length()).mapNotNull { list.optJSONObject(it) }.mapNotNull { p ->
+      val part = p.optString("part")
+      val partName = contourName(part, null)
+      val name = proposalName(p, partName) ?: return@mapNotNull null
+      val (people, left) = proposalPeople(log, p)
+      // a row like the circles' own above it, what it shares under its name (a tap renames it, as a circle's Name row does)
+      val rows = arrayListOf(row(R.id.btn_suslikCirclesProposal, R.drawable.baseline_group_add_24, name,
+        (proposalLines(p, partName, people) + listOfNotNull(left.takeIf { it.isNotEmpty() }
+          ?.let { b -> said("proposal.leftOut", "people" to b.joinToString(", ") { personName(it) }) })).joinToString("\n").ifEmpty { null }, SusMemoryRows.GREEN, p))
+      if (mayApprove()) {
+        val chips = listOfNotNull(
+          Ticks.word(lang, "proposal.accept")?.let { SusChipsView.Chip(R.drawable.baseline_check_24, it, primary = true) to { accept(p, name, people) } },
+          Ticks.word(lang, "proposal.rename")?.let { SusChipsView.Chip(R.drawable.baseline_edit_24, it) to { renameProposal(p, name) } },
+          Ticks.word(lang, "proposal.delete")?.let { SusChipsView.Chip(R.drawable.baseline_delete_24, it) to { deleteProposal(p, name) } },
+        )
+        rows += chipsRow(R.id.btn_suslikCirclesProposalChips, Chips(chips))
+      }
+      rows
+    }
+    if (cards.isEmpty()) return
+    Ticks.word(lang, "proposal.title")?.let { addHeader(it) }
+    for ((i, c) in cards.withIndex()) {
+      if (i > 0) add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+      addCard(c)
+    }
+  }
+
+  /**
+   * His parts and what each is (a job, a hobby, personal life, or not set), signed in his contours.set: Suslik proposes
+   * a circle per job, hobby and family part, so a part that is not set gets none. A tap sets or changes it; the sheet
+   * says it as its own line ("Rowing club: A hobby"). Never-shared and deleted parts are in no circle and are left out.
+   */
+  private fun MutableList<ListItem>.partKinds(log: CircleLog) {
+    val contours = log.contours()
+    val rows = contours.filter { (id, c) -> c["deleted"] != true && c["never_out"] != true && id.startsWith(Ticks.PART_PREFIX) }.map { (id, _) ->
+      val kind = Ticks.partKind(id, contours)
+      row(R.id.btn_suslikCirclesPart, R.drawable.baseline_label_24, contourName(id, contourHint(circles, id)),
+        said(if (kind == null) "part.kind.none.line" else "part.kind.$kind"), if (kind == null) SusMemoryRows.GREY else SusMemoryRows.GREEN, id)
+    }
+    if (rows.isEmpty()) return
+    Ticks.word(cw.lang, "parts.title")?.let { addHeader(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    addCard(rows)
+  }
+
+  /** What a part is, picked from the registry's part kinds or Not set, and signed as contours.set ([Save.contourKind]). */
+  private fun pickKind(log: CircleLog, part: String) {
+    if (!contourSigned(part)) return UI.showToast(said("part.kind.unsigned").orEmpty(), android.widget.Toast.LENGTH_LONG)
+    val kinds: List<String?> = Ticks.kinds("part") + listOf(null)
+    val labels = kinds.map { said(if (it == null) "part.kind.none" else "part.kind.$it").orEmpty() }
+    val now = kinds.indexOf(Ticks.partKind(part, log.contours()))
+    pickOne(said("part.kind") ?: return, labels, now) { i ->
+      val s = try { Save.contourKind(log, part, kinds[i]) } catch (e: IllegalArgumentException) { return@pickOne SusCirclesStore.sayRefused(context(), e) } ?: return@pickOne
+      save(said("part.kind").orEmpty(), s) { load() }
+    }
+  }
+
+  /**
+   * A proposal in short lines, the registry's words filled from its ticks: what it shares (its parts, then each kind
+   * that is on at its level), what it asks him first (each kind at Ask me), and the people it suggests. A registry
+   * without those words (before suslik's proposal.shares) says it in its older sentence.
+   */
+  private fun proposalLines(p: JSONObject, partName: String, people: List<String>): List<String> {
+    val lang = cw.lang
+    val ticks = Ticks.choiceOf(p.optJSONObject("ticks"))
+    val names = people.joinToString(", ") { personName(it) }
+    if (ticks != null && Ticks.word(lang, "proposal.shares", "what", "") != null) {
+      val parts = ticks.parts.filter { Ticks.on(it.value) }.keys.map { contourName(it, contourHint(circles, it)) }
+      val kinds = Ticks.kinds("kind").filter { Ticks.on(ticks.levels[it]) }.mapNotNull { Ticks.levelWord(lang, it, ticks.levels[it]) }
+      val asks = Ticks.kinds("kind").filter { !Ticks.on(ticks.levels[it]) }.mapNotNull { Ticks.kindWord(lang, it) }
+      return listOfNotNull(
+        listOf(parts.joinToString(", "), kinds.joinToString("; ")).filter { it.isNotEmpty() }.joinToString("; ").takeIf { it.isNotEmpty() }
+          ?.let { Ticks.word(lang, "proposal.shares", "what", it) },
+        asks.takeIf { it.isNotEmpty() }?.let { Ticks.word(lang, "proposal.asksFirst", "what", it.joinToString(", ")) },
+        names.takeIf { it.isNotEmpty() }?.let { Ticks.word(lang, "proposal.people", "people", it) },
+      )
+    }
+    val why = p.optJSONObject("why")?.optString("key")?.let { Ticks.word(lang, it, "part", partName) }
+    val named = if (people.isEmpty()) null else Ticks.word(lang, "proposal.people.why", "part", partName)?.let { "$it: $names" }
+    return listOfNotNull(why, named)
+  }
+
+  /**
+   * The people a proposal names that he knows, and of them those a circle blocks: they are left out, and the card says
+   * so (desk-core refuses them, 409 blocked_member).
+   */
+  private fun proposalPeople(log: CircleLog, p: JSONObject): Pair<List<String>, List<String>> {
+    val named = p.optJSONArray("people")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("id") }.filter { it in log.people() } }.orEmpty()
+    val left = Save.blocked(log, named)
+    return (named - left.toSet()) to left
+  }
+
+  /** A proposal's name: his rename, else the registry's word for its kind with the part's name in it. */
+  private fun proposalName(p: JSONObject, partName: String): String? {
+    val n = p.optJSONObject("name") ?: return null
+    return (n.opt("text") as? String)?.takeIf { it.isNotBlank() } ?: Ticks.word(cw.lang, n.optString("key"), "part", partName)
+  }
+
+  /** "Add this circle": a new circle under the shown name, exactly the proposal's ticks, and the people it named. */
+  private fun accept(p: JSONObject, name: String, people: List<String>) {
+    val log = SusCirclesStore.log(context()) ?: return
+    val ticks = Ticks.choiceOf(p.optJSONObject("ticks")) ?: return
+    val s = try { Save.acceptProposal(log, p.optString("id"), Circles.newId("tc_"), name, ticks, people) } catch (e: RuntimeException) {
+      return SusCirclesStore.sayRefused(context(), e)
+    }
+    save(Ticks.word(cw.lang, "proposal.accept") ?: name, s, needsServer = true)
+  }
+
+  /** Rename and Delete sign nothing: nothing is shared by a proposal. */
+  private fun renameProposal(p: JSONObject, name: String) {
+    ask(Ticks.word(cw.lang, "proposal.rename") ?: return, name, needed = true) { typed ->
+      if (typed.isEmpty()) return@ask false
+      proposalPost(p, "rename", JSONObject().put("name", typed).toString())
+      true
+    }
+  }
+
+  private fun deleteProposal(p: JSONObject, name: String) {
+    confirm(name, Ticks.word(cw.lang, "proposal.delete") ?: return, R.drawable.baseline_delete_24) { proposalPost(p, "delete", "{}") }
+  }
+
+  private fun proposalPost(p: JSONObject, what: String, body: String) {
+    SusCirclesStore.send(tdlib, "POST", Circles.TRUST_CIRCLES + "/proposals/" + p.optString("id") + "/" + what, body, null) { _, e ->
+      if (isDestroyed) return@send
+      if (e != null) refusedWrite(e) else loadProposals()
+    }
+  }
+
+  private fun loadProposals() {
+    if (part != Part.CIRCLES) return
+    SusCirclesStore.send(tdlib, "GET", Circles.TRUST_CIRCLES + "/proposals", null, null) { json, _ ->
+      if (isDestroyed) return@send
+      proposals = json?.let { runCatching { JSONObject(it) }.getOrNull() }
+      rebuild()
+    }
+  }
+
   /** This phone is no approver (no key, the old one stopped working, or it was removed): it can be added from here. */
   private fun MutableList<ListItem>.addDevice() {
     if (SusCirclesStore.deviceState(context()) in setOf(CircleLog.DeviceState.NOT_APPROVER, CircleLog.DeviceState.REVOKED)) w("addDevice")?.let { addCard(listOf(button(R.id.btn_suslikCirclesEnrol, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.GREEN))) }
@@ -245,10 +421,14 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       // the tap is his trust: the set-up starts on it, with the server's line about it on the page he tapped on
       R.id.btn_suslikCirclesTurnOn -> navigateTo(SusCirclesEnrolController(context(), tdlib, oneTap = true))
       R.id.btn_suslikCirclesCircle -> (payload(item) as? String)?.let { navigateTo(SusCircleController(context(), tdlib, it)) }
+      R.id.btn_suslikCirclesPart -> (payload(item) as? String)?.let { p -> log?.let { pickKind(it, p) } }
+      R.id.btn_suslikCirclesProposal -> (payload(item) as? JSONObject)?.takeIf { mayApprove() }?.let { p ->
+        proposalName(p, contourName(p.optString("part"), null))?.let { renameProposal(p, it) }
+      }
+      // its name first; the form then makes it with its first Save
       R.id.btn_suslikCirclesNew -> ask(w("newCircle") ?: return, "", needed = true) { name ->
         if (name.isEmpty() || log == null) return@ask false
-        val id = Circles.newId("tc_")
-        save(w("save") ?: name, Save.newCircle(log, id, name))
+        navigateTo(SusCircleController(context(), tdlib, Circles.newId("tc_"), name))
         true
       }
       R.id.btn_suslikCirclesPeople -> navigateTo(SusAskersController(context(), tdlib))
@@ -363,8 +543,23 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
         "summary" -> summary()
         "quiet" -> quiet()
         "quietPicker" -> pickQuiet(SettingsTimes.quiet(settings?.optJSONObject("quiet")))
+        "acceptProposal" -> demoAccept(0)
       }
     }, 800)
+  }
+
+  /** The demo's capture of Add this circle's signing sheet, on the first proposal that leaves someone out. */
+  private fun demoAccept(tries: Int) {
+    if (isDestroyed) return
+    val log = SusCirclesStore.log(context())
+    val list = proposals?.optJSONArray("proposals")
+    val p = if (log == null || list == null) null else (0 until list.length()).mapNotNull { list.optJSONObject(it) }.firstOrNull { proposalPeople(log, it).second.isNotEmpty() }
+    if (log == null || p == null) {
+      if (tries < 30) UI.post({ demoAccept(tries + 1) }, 300)
+      return
+    }
+    val name = proposalName(p, contourName(p.optString("part"), null)) ?: return
+    accept(p, name, proposalPeople(log, p).first)
   }
 
   /**
@@ -441,6 +636,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       circles = o
       rebuild()
     }
+    loadProposals()
     loadContours()
   }
 }

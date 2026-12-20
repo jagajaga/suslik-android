@@ -373,16 +373,31 @@ public class ViewPagerTopView extends FrameLayoutFix implements RtlCheckListener
     }
   }
 
-  /** Suslik: spreads wrap-content items over [parentWidth] (padding shrunk on narrow screens, never below [minPadding]). */
+  private int suslikFitWidth, suslikFitMinPadding;
+
+  /**
+   * Suslik: spreads wrap-content items over [parentWidth] (padding shrunk on narrow screens, never below [minPadding]),
+   * and keeps them spread: a tab that grows later (its counter coming in) takes the room from the padding again, or the
+   * row ran past the strip and the selected pill was cut square at its edge (capture hubCircles of 2026-12-20).
+   */
   public void suslikFitPadding (int parentWidth, @Px int minPadding) {
-    if (items == null || items.isEmpty() || parentWidth <= 0) {
+    if (parentWidth <= 0) {
       return;
     }
+    suslikFitWidth = parentWidth;
+    suslikFitMinPadding = minPadding;
+    if (items == null || items.isEmpty()) {
+      return;
+    }
+    setItemPadding(suslikFittedPadding());
+  }
+
+  private int suslikFittedPadding () {
     int sum = 0;
     for (Item item : items) {
       sum += item.width;
     }
-    setItemPadding(Math.max(minPadding, (parentWidth - sum) / (items.size() * 2)));
+    return Math.max(suslikFitMinPadding, (suslikFitWidth - sum) / (items.size() * 2));
   }
 
   public void setItemSpacing (@Px int itemSpacing) {
@@ -727,6 +742,9 @@ public class ViewPagerTopView extends FrameLayoutFix implements RtlCheckListener
   }
 
   private void relayout () {
+    if (suslikFitWidth > 0 && items != null && !items.isEmpty()) {
+      this.itemPadding = suslikFittedPadding(); // Suslik: the items as they are now, spread again
+    }
     this.totalWidth = calculateTotalWidth();
     this.maxStableWidth = calculateMaxStableWidth(totalWidth);
     this.maxItemWidth = items == null || items.isEmpty() ? 0 : (totalWidth / items.size());

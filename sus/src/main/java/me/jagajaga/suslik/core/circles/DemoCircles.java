@@ -200,7 +200,9 @@ public final class DemoCircles {
    * them without a draft: "Send the parts I can answer"), unnamed (ready, with neither his name nor his home time zone
    * signed), hold (ready: Dana is on hold and Tomas over budget, and desk-core had neither question read), days (ready: Dana's answer tells days the day signer warns of, and Tomas' days are not checked yet), unread
    * (ready: nobody could read Dana's question yet), nonames (ready, on a server that takes no contour names yet), failing
-   * (ready, and desk-core fails on every change), removed (ready, this phone no approver any more), off (404; the world stays as it is).
+   * (ready, and desk-core fails on every change), removed (ready, this phone no approver any more), place (ready, and Nina, in no
+   * circle, asked for the first time), blocking (ready, and Tomas also on Blocked, a circle with nothing ticked), off (404; the
+   * world stays as it is).
    */
   public static synchronized boolean setState (String s) {
     if (!make(s)) return false;
@@ -353,6 +355,33 @@ public final class DemoCircles {
           throw new IllegalStateException(e);
         }
         return true;
+      case "place":
+        enabled = true;
+        reset("ready");
+        try {
+          seedFirstAsk();
+        } catch (Exception e) {
+          throw new IllegalStateException(e);
+        }
+        return true;
+      case "oldblock":
+        enabled = true;
+        reset("ready");
+        try {
+          seedOldBlock();
+        } catch (Exception e) {
+          throw new IllegalStateException(e);
+        }
+        return true;
+      case "blocking":
+        enabled = true;
+        reset("ready");
+        try {
+          seedBlocking();
+        } catch (Exception e) {
+          throw new IllegalStateException(e);
+        }
+        return true;
       case "stopped":
         enabled = true;
         reset("ready");
@@ -427,7 +456,8 @@ public final class DemoCircles {
         .put("askerPubs", new JSONObject(askerPubs)).put("counters", new JSONObject(counters)).put("ctr", ctr)
         .put("agreeFiles", new JSONObject(agreeFiles)).put("wrapFiles", pairs(wrapFiles)).put("seeds", new JSONArray(hex(deviceSeeds)))
         .put("device", pendingDevice == null ? JSONObject.NULL : pendingDevice).put("pins", pendingPins == null ? JSONObject.NULL : pendingPins)
-        .put("trip", candidateTrip == null ? JSONObject.NULL : candidateTrip).put("tripSha", candidateSha == null ? JSONObject.NULL : candidateSha);
+        .put("trip", candidateTrip == null ? JSONObject.NULL : candidateTrip).put("tripSha", candidateSha == null ? JSONObject.NULL : candidateSha)
+        .put("proposals", proposalsDone).put("firstAsks", firstAsks);
       java.io.File tmp = new java.io.File(storage.getPath() + ".tmp");
       try (java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
         out.write(o.toString().getBytes(StandardCharsets.UTF_8));
@@ -485,6 +515,8 @@ public final class DemoCircles {
       pendingPins = o.optJSONObject("pins");
       candidateTrip = o.isNull("trip") ? null : o.getString("trip");
       candidateSha = o.isNull("tripSha") ? null : o.getString("tripSha");
+      if (o.optJSONObject("proposals") != null) proposalsDone = o.getJSONObject("proposals");
+      if (o.optJSONArray("firstAsks") != null) firstAsks = o.getJSONArray("firstAsks");
       return true;
     } catch (Exception e) {
       return false;   // a broken copy: a new world
@@ -522,6 +554,8 @@ public final class DemoCircles {
     content.clear();
     candidateTrip = null;
     candidateSha = null;
+    proposalsDone = new JSONObject();
+    firstAsks = new JSONArray();
     cards.clear();
     askerPubs.clear();
     nonces.clear();
@@ -668,11 +702,11 @@ public final class DemoCircles {
     return c.getKey();
   }
 
-  /** The contours: {id, the name in Memory, the name he signed or null, its flag}. */
+  /** The contours: {id, the name in Memory, the name he signed or null, its flag, its kind in the registry or null}. */
   private static String[][] contours () {
     String work = own("Work", "Работа"), health = own("Health", "Здоровье"), travel = own("Travel", "Поездки");
-    return new String[][] {{"ct_tr6vp4jc", travel, travel, "quotable_ok"}, {"ct_fa2lk6xe", own("Family", "Семья"), own("Home", "Дом"), "quotable_ok"},
-      {"ct_wb5tq2ny", work, work, ""}, {"ct_ts3gu7ko", own("Tastes", "Вкусы"), null, "quotable_ok"}, {"ct_hq4mzk2a", health, health, "never_out"}};
+    return new String[][] {{"ct_tr6vp4jc", travel, travel, "quotable_ok", "interests"}, {"ct_fa2lk6xe", own("Family", "Семья"), own("Home", "Дом"), "quotable_ok", "personal_life"},
+      {"ct_wb5tq2ny", work, work, "", "work"}, {"ct_ts3gu7ko", own("Tastes", "Вкусы"), null, "quotable_ok", null}, {"ct_hq4mzk2a", health, health, "never_out", "personal_life"}};
   }
 
   private static void seedWorld () throws Chains.ChainException {
@@ -692,23 +726,28 @@ public final class DemoCircles {
     // the contours he signed, with the names he signed for them: one has none yet, one was renamed in Memory since
     List<Map<String, Object>> contours = new ArrayList<>();
     for (String[] c : contours()) {
-      contours.add(m("id", c[0], "version", 1L, "never_out", "never_out".equals(c[3]), "quotable_ok", "quotable_ok".equals(c[3]), "separate_storage", false, "deleted", false));
+      Map<String, Object> row = m("id", c[0], "version", 1L, "never_out", "never_out".equals(c[3]), "quotable_ok", "quotable_ok".equals(c[3]), "separate_storage", false, "deleted", false);
+      if (c[4] != null) row.put("kind", c[4]);
+      contours.add(row);
       if (c[2] != null) a.add(Circles.change(log, "changes", "contour.name", "contour:" + c[0], m("contour", c[0], "name_sha", row(rows, c[2]))));
     }
     a.add(Circles.contoursSet(log, contours));
+    sign(a, rows);
+    // Close friends was saved before the registry (policy.set, the old form); Work in the registry's form (policy.set2):
+    // availability as rough plans and the Work part, nothing of where he is. Ines is in both: circles are sets
+    log = log();
+    a = new ArrayList<>();
     Map<String, String> close = new LinkedHashMap<>();
     close.put("availability", "segments");
     close.put("whereabouts", "city");
     close.put("plans", "free_busy_day");
     close.put("recommendation", "quotable");
     a.add(Circles.policy(log, CLOSE, l2("ct_tr6vp4jc", "ct_fa2lk6xe"), close, 3, false));
-    Map<String, String> work = new LinkedHashMap<>();
-    work.put("availability", "free_busy_day");
-    work.put("whereabouts", "country");
-    a.add(Circles.policy(log, WORK, l2("ct_wb5tq2ny"), work, 3, false));
+    Map<String, Object> workKinds = m("availability", 2L), workParts = m("ct_wb5tq2ny", 2L);
+    a.add(Circles.policy2(log, WORK, new Ticks.Choice(workKinds, workParts)));
     a.add(Circles.members(log, CLOSE, l2(DANA, INES)));
-    a.add(Circles.members(log, WORK, l2(TOMAS)));
-    sign(a, rows);
+    a.add(Circles.members(log, WORK, l2(TOMAS, INES)));
+    sign(a, null);
     // askers: invites, their passkeys registered and confirmed (Ines' still pending)
     log = log();
     List<Map<String, Object>> b = new ArrayList<>();
@@ -1365,6 +1404,15 @@ public final class DemoCircles {
       SusException no = approverChange(b);
       return no != null ? no : approvers().toString();
     }
+    if (p.equals(Circles.TRUST_CIRCLES + "/proposals")) return proposalsAnswer().toString();
+    if (p.startsWith(Circles.TRUST_CIRCLES + "/proposals/")) {
+      Object r = proposal(p.substring((Circles.TRUST_CIRCLES + "/proposals/").length()), b);
+      return r instanceof JSONObject ? r.toString() : r;
+    }
+    if (p.startsWith(Circles.PEOPLE + "/") && p.endsWith("/place")) {
+      Object r = place(p.substring(Circles.PEOPLE.length() + 1, p.length() - "/place".length()), b);
+      return r instanceof JSONObject ? r.toString() : r;
+    }
     if (p.startsWith(Circles.TRUST_CIRCLES + "/")) {
       String rest = p.substring(Circles.TRUST_CIRCLES.length() + 1);
       if (rest.endsWith("/auto")) {
@@ -1558,6 +1606,7 @@ public final class DemoCircles {
       if (decided == closed) a.put(item);
     }
     o.put("cards", a).put("collapsed", closed ? new JSONArray() : collapsed()).put("cursor", JSONObject.NULL).put("updated", System.currentTimeMillis() / 1000);
+    o.put("first_asks", closed ? new JSONArray() : firstAsks).put("registry_circles", new JSONObject());
     o.put("banner", JSONObject.NULL);
     o.put("to_confirm", closed ? new JSONArray() : toConfirm());
     return o;
@@ -1825,8 +1874,11 @@ public final class DemoCircles {
     JSONArray cs = new JSONArray();
     CircleLog log = log();
     for (String c : log.circles()) {
-      cs.put(new JSONObject().put("id", c).put("members", new JSONArray(log.members(c))).put("policy", Dcbor.toJson(log.policy(c) == null ? m() : log.policy(c)))
-        .put("urgent", log.circleUrgent(c)).put("budgets", JSONObject.NULL).put("auto", new JSONArray()).put("names", new JSONObject().put("circle", "")));
+      Ticks.Choice tk = log.ticks(c);
+      cs.put(new JSONObject().put("id", c).put("members", new JSONArray(log.members(c))).put("policy", Dcbor.toJson(log.policyView(c) == null ? m() : log.policyView(c)))
+        .put("urgent", log.circleUrgent(c)).put("budgets", JSONObject.NULL).put("auto", new JSONArray()).put("names", new JSONObject().put("circle", ""))
+        .put("ticks", new JSONObject().put("levels", new JSONObject(tk.levels)).put("parts", new JSONObject(tk.parts)).put("automatic", false))
+        .put("form", log.form(c)));
     }
     o.put("circles", cs);
     o.put("intents", new JSONArray()
@@ -1846,15 +1898,215 @@ public final class DemoCircles {
     JSONArray contours = new JSONArray();
     for (String[] c : contours()) {
       Chains.Record named = log.state().latest("changes", "contour:" + c[0]);
-      contours.put(new JSONObject().put("id", c[0]).put("never_out", "never_out".equals(c[3])).put("quotable_ok", "quotable_ok".equals(c[3]))
+      contours.put(new JSONObject().put("id", c[0]).put("never_out", "never_out".equals(c[3])).put("quotable_ok", "quotable_ok".equals(c[3])).put("kind", c[4] == null ? JSONObject.NULL : c[4])
         .put("name_sha", named == null ? JSONObject.NULL : named.body().get("name_sha")).put("unsigned_name", c[1]));
     }
     // Memory's contour that is not in his list yet, under the name Memory has for it: in his language, as his would be
     contours.put(new JSONObject().put("id", MONEY).put("never_out", true).put("quotable_ok", false).put("name_sha", JSONObject.NULL)
       .put("unsigned_name", own("Money", "Деньги")));
     o.put("contours", contours);
+    JSONArray several = new JSONArray();
+    for (String pe : log.people()) if (log.circlesOf(pe).size() > 1) several.put(new JSONObject().put("person", pe).put("circles", new JSONArray(log.circlesOf(pe))));
+    o.put("several", several);
     o.put("versions", new JSONObject());
     return o;
+  }
+
+  // ------------------------------------------------------------------------------------------ proposed circles (suslik#273)
+
+  /** What he did with each proposal: {pp_…: {state: accepted | deleted, name, circle}}. */
+  private static JSONObject proposalsDone = new JSONObject();
+
+  /** The people the demo's facts name in each part (invented): who the graph would suggest for its circle. */
+  private static final Map<String, String[]> PART_PEOPLE = new LinkedHashMap<>();
+
+  static {
+    PART_PEOPLE.put("ct_fa2lk6xe", new String[] {DANA});
+    // Tomas too: in the blocking world a circle blocks him, so the card leaves him out
+    PART_PEOPLE.put("ct_tr6vp4jc", new String[] {DANA, INES, TOMAS});
+  }
+
+  /** The proposals offered now, as desk-core's _offered and the gateway's withPeople make them. */
+  private static List<Map<String, Object>> offered (CircleLog log) {
+    java.util.Set<String> alone = new java.util.HashSet<>(), dismissed = new java.util.HashSet<>();
+    for (String c : log.circles()) {
+      Map<String, Object> pv = log.policyView(c);
+      List<String> on = Circles.contours(pv);
+      if (on.size() == 1) alone.add(on.get(0));
+    }
+    for (java.util.Iterator<String> it = proposalsDone.keys(); it.hasNext(); ) {
+      String k = it.next();
+      String st = proposalsDone.optJSONObject(k).optString("state");
+      if ("accepted".equals(st) || "deleted".equals(st)) dismissed.add(k);
+    }
+    return Ticks.proposals(log.contours(), alone, dismissed);
+  }
+
+  static JSONObject proposalsAnswer () throws JSONException {
+    CircleLog log = log();
+    String lang = ownerLang();
+    JSONObject w = new JSONObject();
+    JSONObject reg = Ticks.table().getJSONObject("words");
+    JSONObject in = reg.has(lang) ? reg.getJSONObject(lang) : reg.getJSONObject("en");
+    for (java.util.Iterator<String> it = in.keys(); it.hasNext(); ) {
+      String k = it.next();
+      w.put(k, in.get(k));
+    }
+    JSONArray ps = new JSONArray();
+    for (Map<String, Object> pr : offered(log)) {
+      String part = (String) pr.get("part"), kind = (String) pr.get("kind");
+      Ticks.Choice tk = (Ticks.Choice) pr.get("ticks");
+      JSONObject done = proposalsDone.optJSONObject((String) pr.get("id"));
+      JSONArray people = new JSONArray();
+      String[] named = PART_PEOPLE.get(part);
+      if (named != null) for (int i = 0; i < named.length; i++) {
+        people.put(new JSONObject().put("id", named[i]).put("facts", 6 - 2 * i).put("why", new JSONObject().put("key", "proposal.people.why").put("part", part)));
+      }
+      ps.put(new JSONObject().put("id", pr.get("id")).put("part", part).put("kind", kind)
+        .put("ticks", new JSONObject().put("levels", new JSONObject(tk.levels)).put("parts", new JSONObject(tk.parts)).put("automatic", false))
+        .put("name", new JSONObject().put("key", "proposal." + kind).put("part", part).put("text", done == null || !done.has("name") ? JSONObject.NULL : done.get("name")))
+        .put("why", new JSONObject().put("key", "proposal." + kind + ".why").put("part", part))
+        .put("people", people));
+    }
+    return new JSONObject().put("title", w.optString("proposal.title")).put("empty", w.optString("proposal.none")).put("words", w)
+      .put("people_known", true).put("proposals", ps);
+  }
+
+  /** accept (signed), rename and delete (unsigned) of [rest] = "pp_…/accept", as desk-core's routes. */
+  private static Object proposal (String rest, JSONObject b) throws JSONException, Chains.ChainException {
+    int slash = rest.indexOf('/');
+    if (slash < 0) return error(404, "Not found", "not_found");
+    String pid = rest.substring(0, slash), what = rest.substring(slash + 1);
+    CircleLog log = log();
+    Map<String, Object> pr = null;
+    for (Map<String, Object> x : offered(log)) if (pid.equals(x.get("id"))) pr = x;
+    if (pr == null) return error(404, "No such proposal.", "no_proposal");
+    JSONObject done = proposalsDone.optJSONObject(pid) == null ? new JSONObject() : proposalsDone.getJSONObject(pid);
+    switch (what) {
+      case "rename": {
+        String name = b.optString("name").trim();
+        if (name.isEmpty() || name.length() > 80) return error(422, "A name of 1 to 80 characters.", "bad_name");
+        proposalsDone.put(pid, done.put("name", name));
+        return new JSONObject().put("renamed", pid);
+      }
+      case "delete":
+        proposalsDone.put(pid, done.put("state", "deleted"));
+        return new JSONObject().put("deleted", pid);
+      case "accept": {
+        // exactly the ticks offered, for one new circle (desk-core's proposal_accept), before anything is appended
+        List<Map<String, Object>> leaves = new ArrayList<>();
+        for (Object o : Dcbor.list(Dcbor.map(Dcbor.fromJsonValue(b), "a signed write").get("leaves"), "leaves")) leaves.add(Dcbor.map(Dcbor.map(o, "a leaf").get("leaf"), "leaf"));
+        String cid = null;
+        List<Object> set2 = new ArrayList<>();
+        for (Map<String, Object> l : leaves) {
+          Map<String, Object> body = Dcbor.map(l.get("body"), "body");
+          if ("circle.name".equals(l.get("op"))) cid = cid == null ? (String) body.get("circle") : "";
+          if ("policy.set2".equals(l.get("op"))) set2.add(body);
+        }
+        if (cid == null || cid.isEmpty() || log.circles().contains(cid)) return error(400, "A proposal becomes one new circle.", "bad_leaf");
+        if (!set2.equals(java.util.Collections.singletonList(Ticks.set2Body(cid, (Ticks.Choice) pr.get("ticks"), log.contours())))) {
+          return error(409, "This proposal changed. Look again.", "proposal_changed");
+        }
+        // nobody a circle blocks (desk-core's proposal_accept: 409 blocked_member)
+        for (Map<String, Object> l : leaves) if ("circle.members".equals(l.get("op"))) {
+          for (Object pe : Dcbor.list(Dcbor.map(l.get("body"), "body").get("people"), "people")) {
+            if (!log.blockedBy(String.valueOf(pe)).isEmpty()) return error(409, coreWords().getJSONObject(ownerLang()).optString("circle.member.blocked.accept"), "blocked_member");
+          }
+        }
+        appendJson(b);
+        proposalsDone.put(pid, done.put("state", "accepted").put("circle", cid));
+        return new JSONObject().put("applied", applied()).put("circle", cid);
+      }
+      default:
+        return error(404, "Not found", "not_found");
+    }
+  }
+
+  // ------------------------------------------------------------------------------------------ someone to place (suslik#259)
+
+  static final String NINA = "pe_nina6ber", AS_NINA = "as_nina6ber";
+  /** desk-core's first_asks: everyone in no circle whose question waits. */
+  private static JSONArray firstAsks = new JSONArray();
+
+  static final String BLOCKED = "tc_block9ed";
+
+  /**
+   * The circle he marked Blocked (its policy.set2 carries the marker, and nothing ticked): Tomas is on it and in Work,
+   * so he gets nothing from any circle (sender.blocked_by).
+   */
+  private static void seedBlocking () throws Exception {
+    Map<String, String> rows = new HashMap<>();
+    CircleLog log = log();
+    sign(l3(Circles.change(log, "changes", "circle.name", "circle:" + BLOCKED, m("circle", BLOCKED, "name_sha", row(rows, own("Blocked", "Заблокированные")), "urgent", false))), rows);
+    log = log();
+    List<Map<String, Object>> a = new ArrayList<>();
+    a.add(Circles.policy2(log, BLOCKED, new Ticks.Choice(null, null, true)));
+    a.add(Circles.members(log, BLOCKED, l2(TOMAS)));
+    sign(a, null);
+  }
+
+  static final String OLD_BLOCK = "tc_oldbk4ex";
+
+  /**
+   * A circle saved in the old form (policy.set) with nothing shared, before the marker: it still blocks, and reads back
+   * marked Blocked (suslik#296). Tomas is on it and in Work.
+   */
+  private static void seedOldBlock () throws Exception {
+    Map<String, String> rows = new HashMap<>();
+    CircleLog log = log();
+    sign(l3(Circles.change(log, "changes", "circle.name", "circle:" + OLD_BLOCK, m("circle", OLD_BLOCK, "name_sha", row(rows, own("Ex-colleagues", "Бывшие коллеги")), "urgent", false))), rows);
+    log = log();
+    List<Map<String, Object>> a = new ArrayList<>();
+    a.add(Circles.policy(log, OLD_BLOCK, new ArrayList<>(), new LinkedHashMap<>(), 3, false));
+    a.add(Circles.members(log, OLD_BLOCK, l2(TOMAS)));
+    sign(a, null);
+  }
+
+  /** Nina (invented) asked for the first time and is in no circle: her question waits until he places her. */
+  private static void seedFirstAsk () throws Exception {
+    Map<String, String> rows = new HashMap<>();
+    CircleLog log = log();
+    sign(l3(Circles.change(log, "changes", "person.name", "person:" + NINA, m("person", NINA, "name_sha", row(rows, "Nina Berg")))), rows);
+    log = log();
+    long exp = System.currentTimeMillis() + 5L * 86400000;
+    sign(l3(Circles.change(log, "askers", "asker.invite", AS_NINA, m("asker", AS_NINA, "person", NINA, "token_sha256", Proto.hx(AS_NINA.getBytes(StandardCharsets.UTF_8)), "expires_at", exp, "fingerprint", log.pinned))), null);
+    JSONObject w = served();
+    firstAsks = new JSONArray().put(new JSONObject().put("person", NINA).put("registry_id", JSONObject.NULL).put("circle", JSONObject.NULL)
+      .put("asks", new JSONArray().put("ak_NINAFIRST0000009")).put("count", 1).put("asked_at", System.currentTimeMillis() - 40 * 60000L)
+      .put("first", true)
+      // the gateway's suggestion from his chats (graph-tools' weekly): Close friends, named like the registry's circle
+      .put("suggested", new JSONObject().put("circle", CLOSE).put("kind", "family_friends").put("reason", "weekly")
+        .put("line", own("Suggested because you message {person} every week.", "Предложено: {person} — вы пишете каждую неделю.")))
+      .put("line", w.has("first.waits") ? w.optString("first.waits") : CircleWords.of(ownerLang()).get("first.waits")));
+  }
+
+  /** POST /api/v1/circles/people/:id/place: each circle's list as it is and this person, as desk_todo.place checks it. */
+  private static Object place (String person, JSONObject b) throws JSONException, Chains.ChainException {
+    CircleLog log = log();
+    if (!log.people().contains(person)) return error(404, "No such person.", "unknown_person");
+    if (!log.circlesOf(person).isEmpty()) return error(409, "Already in a circle.", "placed");
+    List<String> circles = new ArrayList<>();
+    for (Object o : Dcbor.list(Dcbor.map(Dcbor.fromJsonValue(b), "a signed write").get("leaves"), "leaves")) {
+      Map<String, Object> leaf = Dcbor.map(Dcbor.map(o, "a leaf").get("leaf"), "leaf");
+      if (!"circle.members".equals(leaf.get("op"))) return error(400, "Only circle lists here.", "op_not_here");
+      Map<String, Object> body = Dcbor.map(leaf.get("body"), "body");
+      String c = (String) body.get("circle");
+      if (!log.circles().contains(c)) return error(404, "No such circle.", "unknown_circle");
+      List<String> want = new ArrayList<>(log.members(c));
+      want.add(person);
+      if (!new java.util.HashSet<Object>(want).equals(new java.util.HashSet<Object>(Dcbor.list(body.get("people"), "people")))) return error(422, "A list that changes someone else.", "bad_members");
+      circles.add(c);
+    }
+    appendJson(b);
+    JSONArray released = new JSONArray();
+    JSONArray left = new JSONArray();
+    for (int i = 0; i < firstAsks.length(); i++) {
+      JSONObject f = firstAsks.getJSONObject(i);
+      if (person.equals(f.optString("person"))) released = f.optJSONArray("asks");
+      else left.put(f);
+    }
+    firstAsks = left;
+    return new JSONObject().put("applied", applied()).put("person", person).put("circles", new JSONArray(circles)).put("released", released).put("words", words());
   }
 
   static JSONObject askersAnswer () throws JSONException {

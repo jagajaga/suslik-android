@@ -92,6 +92,12 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   /** The server's own name for a contour of an answer ([unsigned_name], never signed); null when it has none. */
   protected fun contourHint(c: JSONObject): String? = (c.opt("unsigned_name") as? String ?: c.opt("name") as? String)?.takeIf { it.isNotEmpty() }
 
+  /** The server's own name for a part ([contourHint]) from an answer's contours, for one he has not named yet. */
+  protected fun contourHint(a: JSONObject?, id: String): String? {
+    val cs = a?.optJSONArray("contours") ?: return null
+    return (0 until cs.length()).mapNotNull { cs.optJSONObject(it) }.firstOrNull { it.optString("id") == id }?.let { contourHint(it) }
+  }
+
   /** A contour's signed name from the verified log, else [hint] (the server's own) marked "Unverified". */
   protected fun contourName(id: String, hint: String?): String =
     runCatching { SusCirclesStore.signing(context(), answer).contourHints(mapOf(id to hint.orEmpty())).contourLabel(id) }.getOrNull() ?: cw.get("card.unverified_name").orEmpty()
@@ -849,6 +855,29 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
       override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
       override fun afterTextChanged(s: android.text.Editable?) = allow()
     })
+  }
+
+  /**
+   * Several of [options] ticked in Telegram X's own sheet ([ticked] as they are now), Save and Cancel in the answer's
+   * words; [picked] gets the indexes ticked when he saves. [atLeastOne]: Save with nothing ticked does nothing.
+   */
+  protected fun pickMany(title: String, options: List<String>, ticked: List<Boolean>, atLeastOne: Boolean = false, picked: (List<Int>) -> Unit) {
+    val group = R.id.btn_suslikContourPick
+    val items = options.mapIndexed { i, n -> ListItem(ListItem.TYPE_CHECKBOX_OPTION, i + 1, 0, n, i + 1, ticked.getOrElse(i) { false }) }
+    val b = org.thunderdog.challegram.navigation.SettingsWrapBuilder(group).addHeaderItem(title).setRawItems(items)
+      .setAllowResize(items.size > 8).setIntDelegate { _, result ->
+        val chosen = options.indices.filter { result.get(it + 1) == it + 1 }
+        if (!atLeastOne || chosen.isNotEmpty()) picked(chosen)
+      }
+    w("save")?.let { b.setSaveStr(it) }
+    w("cancel")?.let { b.setCancelStr(it) }
+    showSettings(b)
+  }
+
+  /** The circles [person] is in, by their signed names ("Close friends, Work"); null in none. */
+  protected fun circlesLine(person: String?): String? {
+    val log = SusCirclesStore.log(context()) ?: return null
+    return person?.let { log.circlesOf(it) }?.takeIf { it.isNotEmpty() }?.joinToString(", ") { circleName(it).orEmpty() }
   }
 
   /** A recovery or device code to type: kept from the keyboard's memory, autofill and screenshots, its dialog's window too. */

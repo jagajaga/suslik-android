@@ -2035,6 +2035,9 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
           Views.setPaddingBottom(footerView, extraBottomInsetWithoutIme);
         }
         Views.applyBottomInset(recyclerView, footerView == null ? extraBottomInsetWithoutIme : 0);
+        // Suslik: the list stands on the footer as it grows too. A page without the stack's bottom inset (all of
+        // Suslik's) opens a sheet with none, and the inset coming later put its last row under Save and Cancel.
+        if (footerView != null) Views.setBottomMargin(recyclerView, Screen.dp(56f) + extraBottomInsetWithoutIme);
         Views.setBottomMargin(shadowView, Screen.dp(56f) + extraBottomInsetWithoutIme);
       }
     }

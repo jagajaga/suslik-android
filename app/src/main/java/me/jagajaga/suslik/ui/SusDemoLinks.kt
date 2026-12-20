@@ -144,6 +144,38 @@ object SusDemoLinks {
           return true
         }
         "circle" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_close3fr")
+        // Work, saved in the registry's form; a new circle with nothing ticked yet (it would block its people); Blocked
+        // (-in-blocking: a circle that shares nothing, Tomas on it)
+        "workCircle" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_work5col")
+        "newCircle" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_neigh4bo", if (java.util.Locale.getDefault().language == "ru") "Соседи" else "Neighbours")
+        "blockedCircle" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_block9ed")
+        // the old-form circle that shares nothing (-in-oldblock): its form, saying why it blocks
+        "oldBlock" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_oldbk4ex")
+        // the signing sheets: Blocked switched off (-in-blocking), Work marked Blocked, the old-form block switched off or
+        // saved as it reads (-in-oldblock); Tomas taken out of Blocked on its members sheet (-in-blocking); and Add this
+        // circle on a proposal that leaves Tomas out (-in-blocking)
+        "blockedOffSign", "workBlockedSign", "oldBlockOffSign", "oldBlockKeepSign", "blockedRemoveSign" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib,
+          when (screen) { "workBlockedSign" -> "tc_work5col"; "blockedOffSign", "blockedRemoveSign" -> "tc_block9ed"; else -> "tc_oldbk4ex" }).also { c ->
+          var tries = 0
+          fun sign() {
+            if (c.isDestroyed || gen != circlesGen) return
+            val blocked = when (screen) { "workBlockedSign" -> true; "oldBlockKeepSign", "blockedRemoveSign" -> null; else -> false }
+            if (!c.demoSign(blocked, if (screen == "blockedRemoveSign") emptyList() else null) && ++tries < 30) org.thunderdog.challegram.tool.UI.post({ sign() }, 300)
+          }
+          org.thunderdog.challegram.tool.UI.post({ sign() }, 1500)
+        }
+        "acceptProposal" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib, "acceptProposal", me.jagajaga.suslik.circles.SusCirclesController.Part.CIRCLES)
+        // the Questions tab with Nina's first question on top (-in-place), and its Choose a circle sheet open
+        "place", "placeChoose" -> (questionsTab(activity, tdlib) ?: return false).also { c ->
+          var tries = 0
+          fun open() {
+            if (c.isDestroyed || gen != circlesGen) return
+            if (!c.demoPlace(screen == "placeChoose") && ++tries < 20) org.thunderdog.challegram.tool.UI.post({ open() }, 300)
+          }
+          org.thunderdog.challegram.tool.UI.post({ open() }, 1000)
+        }
+        // Ines' page: in Close friends and Work, and what she gets from both together
+        "ines" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, "pe_ines4ort")
         "members" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_close3fr").also { c ->
           org.thunderdog.challegram.tool.UI.post({ if (!c.isDestroyed && gen == circlesGen) c.members() }, 2500)
         }

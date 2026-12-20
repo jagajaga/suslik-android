@@ -575,6 +575,14 @@ public final class Circles {
       m("circle", circle, "contours", new ArrayList<Object>(contours), "intents", in, "trip_lead_days", tripLeadDays, "quotes_auto", quotesAuto));
   }
 
+  /**
+   * A circle's policy in the registry's form (policy.set2, jagajaga/suslik#253): the levels he ticked, each capped to
+   * what the server enforces, and the parts that are on ({@link Ticks#set2Body}, against the contours of the log).
+   */
+  public static Map<String, Object> policy2 (CircleLog log, String circle, Ticks.Choice choice) {
+    return change(log, "release", "policy.set2", "policy:" + circle, Ticks.set2Body(circle, choice, log.contours()));
+  }
+
   public static Map<String, Object> circleDelete (CircleLog log, String circle) {
     return change(log, "release", "circle.delete", "circle:" + circle, m("circle", circle));
   }
@@ -733,13 +741,19 @@ public final class Circles {
     return change(log, "release", "heads.accept", "heads.accept", body);
   }
 
-  /** contours.set: every contour's flags as they are now (at the genesis and after every contour change). */
+  /**
+   * contours.set: every contour's flags as they are now (at the genesis and after every contour change), and its kind
+   * when it has one (a job, a hobby, personal life: ticks.part_kind; what Suslik proposes for it, and how much of its
+   * facts each level lets go). A contour without one is signed without the key.
+   */
   public static Map<String, Object> contoursSet (CircleLog log, List<Map<String, Object>> contours) {
     List<Object> l = new ArrayList<>();
     for (Map<String, Object> c : contours) {
-      l.add(m("id", c.get("id"), "version", c.get("version"), "never_out", Boolean.TRUE.equals(c.get("never_out")),
+      Map<String, Object> row = m("id", c.get("id"), "version", c.get("version"), "never_out", Boolean.TRUE.equals(c.get("never_out")),
         "quotable_ok", Boolean.TRUE.equals(c.get("quotable_ok")), "separate_storage", Boolean.TRUE.equals(c.get("separate_storage")),
-        "deleted", Boolean.TRUE.equals(c.get("deleted"))));
+        "deleted", Boolean.TRUE.equals(c.get("deleted")));
+      if (c.get("kind") instanceof String) row.put("kind", c.get("kind"));
+      l.add(row);
     }
     return change(log, "release", "contours.set", "contours", m("contours", l));
   }

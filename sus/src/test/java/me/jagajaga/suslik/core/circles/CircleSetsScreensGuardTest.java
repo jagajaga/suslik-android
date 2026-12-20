@@ -1,0 +1,161 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.core.circles;
+
+import static me.jagajaga.suslik.core.circles.CirclesScreensGuardTest.DIR;
+import static me.jagajaga.suslik.core.circles.CirclesScreensGuardTest.code;
+import static me.jagajaga.suslik.core.circles.CirclesScreensGuardTest.read;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.io.IOException;
+
+/**
+ * The circles screens say what the owner's circles model does (2026-12-19, the Blocked marker 2026-12-20), read from
+ * their code: only a circle marked Blocked says it blocks, on its form and in the list, and one with nothing ticked says
+ * calmly that it shares nothing yet; the form goes name, what it shares, people, Urgent; a person's page names every circle they are in and what they get
+ * from all of them, or that a list blocks them; someone in no circle is placed from the Questions tab; a part's kind is
+ * his to set.
+ */
+public class CircleSetsScreensGuardTest {
+  static String flat (String file) throws IOException {
+    return code(read(DIR.resolve(file))).replaceAll("\\s+", " ");
+  }
+
+  static String fun (String flat, String start) {
+    int i = flat.indexOf(start);
+    assertTrue("has " + start, i >= 0);
+    int next = flat.indexOf(" private fun ", i + start.length());
+    return flat.substring(i, next < 0 ? flat.length() : next);
+  }
+
+  @Test public void onlyACircleMarkedBlockedSaysItBlocks () throws IOException {
+    String form = flat("SusCircleController.kt");
+    assertTrue("the form says it plainly of a circle marked Blocked, from what is on screen",
+      form.contains("if (choice.blocked) said(if (oldBlock) \"circle.blocks.old\" else \"circle.blocks\")"));
+    assertFalse("nothing ticked is no block", form.contains("values.none { Ticks.on(it) }"));
+    assertTrue("nothing ticked yet: the calm line", form.contains("if (!choice.sharesAny()) said(\"circle.empty\")"));
+    assertTrue("as a warning", form.contains("note(R.id.btn_suslikCircleBlocks, it, SusTextBlock.Tone.BAD"));
+    assertTrue("the marker is his switch, in the registry's word",
+      form.contains("Ticks.word(lang, \"circle.blocked\")") && form.contains("toggle(R.id.btn_suslikCircleBlocked,") && form.contains("R.id.btn_suslikCircleBlocked -> { blockedEdit = !choice(log).blocked"));
+    String list = flat("SusCirclesController.kt");
+    assertTrue("the list says it of a circle signed so, and calmly of one that shares nothing yet",
+      list.contains("val blocks = log.blocks(c) val what = if (blocks) said(\"circle.blocks.line\") else shares.joinToString(\", \").ifEmpty { said(\"circle.empty.line\") }"));
+    assertFalse("never \"Nothing is shared. The question comes to you.\" alone: its people get nothing from any circle", list.contains("\"cell.ask.line\""));
+    assertTrue("a member blocked elsewhere is said so on the form", form.contains("log.blockedBy(p).filter { it != circle }"));
+  }
+
+  /**
+   * A Blocked circle's form offers no "Answer automatically": its people get nothing, so there is nothing to answer for
+   * them, and a switch still on as signed says nothing there either (nothing is signed for it). Every btn_suslikCircleAuto
+   * row on the form is behind that test.
+   */
+  @Test public void aBlockedCircleOffersNoAutomaticAnswers () throws IOException {
+    String form = flat("SusCircleController.kt");
+    String row = "button(R.id.btn_suslikCircleAuto,";
+    int rows = form.split(java.util.regex.Pattern.quote(row), -1).length - 1;
+    assertTrue("one automatic row", rows == 1);
+    assertTrue("left out when the circle on screen is Blocked",
+      form.contains("if (choice.blocked) null else w(\"autoSwitch\")?.let { " + row));
+  }
+
+  /** Nor "Tell me right away": desk-core never makes a blocked person's question urgent (PROTOCOL §4). */
+  @Test public void aBlockedCircleOffersNoUrgent () throws IOException {
+    String form = flat("SusCircleController.kt");
+    assertTrue("one urgent switch", form.split(java.util.regex.Pattern.quote("toggle(R.id.btn_suslikCircleUrgent,"), -1).length == 2);
+    assertTrue("left out when the circle on screen is Blocked", form.contains("if (!choice.blocked) w(\"urgent\")?.let {"));
+  }
+
+  /**
+   * The form's choice is Save.formChoice's (tested: blocking as signed stays Blocked), not its own; an old-form block
+   * says why it blocks.
+   */
+  @Test public void theFormShowsABlockAsSigned () throws IOException {
+    String form = flat("SusCircleController.kt");
+    assertTrue(form.contains("private fun choice(log: CircleLog): Ticks.Choice = Save.formChoice(log, circle, isNew(), blockedEdit, levelEdits, partEdits)"));
+    assertFalse("no choice of its own", form.contains("Ticks.Choice(signed.levels"));
+    assertTrue(form.contains("val oldBlock = blockedEdit == null && !isNew() && log.policyOp(circle) == \"policy.set\" && log.blocks(circle)")
+      && form.contains("said(if (oldBlock) \"circle.blocks.old\" else \"circle.blocks\")"));
+  }
+
+  /** Who a circle blocks is said where they are listed or offered: a proposal's card (left out), a circle's row, a first ask. */
+  @Test public void whoACircleBlocksIsSaidWhereTheyAreListed () throws IOException {
+    String list = flat("SusCirclesController.kt");
+    assertTrue("the card leaves them out", list.contains("val (people, left) = proposalPeople(log, p)") && list.contains("said(\"proposal.leftOut\"")
+      && list.contains("{ accept(p, name, people) }"));
+    assertTrue(fun(list, "private fun proposalPeople(").contains("val left = Save.blocked(log, named) return (named - left.toSet()) to left"));
+    assertTrue("a circle's row", list.contains("Save.blocked(log, members)") && list.contains("said(\"circle.blockedPeople.line\"")
+      && list.contains("listOfNotNull(what, who, stopped, old).joinToString("));
+    String asks = flat("SusAsksController.kt");
+    assertTrue("Choose a circle", asks.contains("if (log.blocks(c)) said(\"first.choose.blocked\", \"circle\" to n)") && asks.contains("pickMany(said(\"first.choose\") ?: return, labels,"));
+    assertTrue("a suggested circle that blocks", asks.contains("if (log.blocks(suggested)) said(\"circle.blocks.line\")"));
+  }
+
+  /** The row that changes a circle's people says what it does, not "Members" again under the "Members" heading. */
+  @Test public void theMembersRowSaysWhatItDoes () throws IOException {
+    String form = flat("SusCircleController.kt");
+    assertTrue(form.contains("said(\"members.edit\")?.let { button(R.id.btn_suslikCircleMembers,"));
+    assertFalse("not the heading's word", form.contains("w(\"members\")?.let { button(R.id.btn_suslikCircleMembers,"));
+  }
+
+  @Test public void aPersonPageHasAllTheirCirclesAndWhatTheyGetTogether () throws IOException {
+    String page = flat("SusAskersController.kt");
+    assertFalse("no one circle per person", page.contains("circleOf("));
+    assertTrue(page.contains("val circles = log.circlesOf(pe)") && page.contains("together(log, pe, circles)"));
+    String together = fun(page, "private fun MutableList<ListItem>.together(");
+    assertTrue("blocked first: nothing from any circle", together.contains("val blocked = log.blockedBy(pe) if (circles.isEmpty() || blocked.isNotEmpty())")
+      && together.contains("said(\"person.blocked\"") && together.contains("said(\"person.noCircle\")"));
+    assertTrue("else the union of their circles", together.contains("Ticks.together(circles.map { log.ticks(it) })"));
+    String pick = fun(page, "private fun pickCircles(");
+    assertTrue("several circles ticked at once", pick.contains("pickMany(") && pick.contains("Save.personCircles(log, pe, want)"));
+    assertTrue("someone in none is placed", pick.contains("if (now.isEmpty()) want.takeIf { it.isNotEmpty() }?.let { Save.place(log, pe, it) }"));
+  }
+
+  @Test public void someoneInNoCircleIsPlacedFromTheQuestionsTab () throws IOException {
+    String asks = flat("SusAsksController.kt");
+    assertTrue("their cards are on the tab", asks.contains("val toPlace = firstAsks()") && asks.contains("for (rows in toPlace) {"));
+    String cards = fun(asks, "private fun firstAsks(");
+    assertTrue(cards.contains("optJSONArray(\"first_asks\")"));
+    assertTrue("Yes takes only a circle of his that the server suggested", cards.contains("it in log.circles() && log.circlesOf(pe).isEmpty()"));
+    assertTrue("Choose a circle", cards.contains("said(\"first.choose\")") && cards.contains("chooseCircles(pe)"));
+    assertTrue("placed through the place route", flat("SusAsksController.kt").contains("Save.place(log, pe, circles)"));
+  }
+
+  @Test public void whatAPartIsIsHisToSet () throws IOException {
+    String list = flat("SusCirclesController.kt");
+    assertTrue(list.contains("partKinds(log)"));
+    String pick = fun(list, "private fun pickKind(");
+    assertTrue("every kind of the registry, and Not set", pick.contains("Ticks.kinds(\"part\") + listOf(null)"));
+    assertTrue("signed as contours.set", pick.contains("Save.contourKind(log, part, kinds[i])"));
+  }
+
+  @Test public void theFormGoesNameWhatItSharesPeopleUrgent () throws IOException {
+    String form = fun(flat("SusCircleController.kt"), "override fun items(");
+    int name = form.indexOf("R.id.btn_suslikCircleName"), shares = form.indexOf("shares(a, log, choice)"), blocked = form.indexOf("R.id.btn_suslikCircleBlocked"),
+      people = form.indexOf("R.id.btn_suslikCircleMembers"), urgent = form.indexOf("R.id.btn_suslikCircleUrgent");
+    assertTrue("name, what it shares, the marker, people, Urgent: " + name + " " + shares + " " + blocked + " " + people + " " + urgent,
+      name > 0 && name < shares && shares < blocked && blocked < people && people < urgent);
+    assertFalse("the names from Memory wait with his parts on the list, not on a circle's form", form.contains("contourNames("));
+    String list = flat("SusCirclesController.kt");
+    assertTrue(list.contains("partKinds(log) contourNames(circles?.optJSONArray(\"contours\"))"));
+  }
+
+  /**
+   * The hub's tabs stay inside their strip: a tab that grows after the padding was fitted (its counter coming in) is
+   * fitted again, or the selected pill ran past the strip and was cut square (capture hubCircles, 2026-12-20).
+   */
+  @Test public void tabsAreFittedAgainWhenATabGrows () throws IOException {
+    String top = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("../app/src/main/java/org/thunderdog/challegram/navigation/ViewPagerTopView.java")),
+      java.nio.charset.StandardCharsets.UTF_8).replaceAll("\\s+", " ");
+    int relayout = top.indexOf("private void relayout () {");
+    assertTrue(relayout > 0);
+    String body = top.substring(relayout, top.indexOf("}", top.indexOf("requestLayout();", relayout)));
+    assertTrue("relayout fits the padding to the items as they are now",
+      body.contains("if (suslikFitWidth > 0 && items != null && !items.isEmpty()) { this.itemPadding = suslikFittedPadding();"));
+    assertTrue("before the widths it lays out", body.indexOf("suslikFittedPadding()") < body.indexOf("calculateTotalWidth()"));
+  }
+}

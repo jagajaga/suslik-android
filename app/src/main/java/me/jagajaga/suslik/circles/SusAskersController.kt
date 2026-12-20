@@ -12,6 +12,8 @@ import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.ConfirmNumber
 import me.jagajaga.suslik.core.circles.Proto
 import me.jagajaga.suslik.core.circles.Save
+import me.jagajaga.suslik.core.circles.Ticks
+import me.jagajaga.suslik.ui.SusTextBlock
 import me.jagajaga.suslik.memory.SusMemoryRows
 import me.jagajaga.suslik.settings.addHeader
 import me.jagajaga.suslik.settings.addNote
@@ -43,9 +45,8 @@ class SusAskersController(context: Context, tdlib: Tdlib, demoReinvited: Map<Str
     if (people != null) for (i in 0 until people.length()) {
       val p = people.optJSONObject(i) ?: continue
       val id = p.optString("id")
-      val circle = SusCirclesStore.log(context())?.circleOf(id)
       rows += row(R.id.btn_suslikAskersPerson, R.drawable.baseline_person_24, personName(id),
-        listOfNotNull(circleName(circle) ?: w("noCircle"), line(p.optJSONObject("summary"), "line")).joinToString("\n"), SusMemoryRows.PURPLE, id)
+        listOfNotNull(circlesLine(id) ?: w("noCircle"), line(p.optJSONObject("summary"), "line")).joinToString("\n"), SusMemoryRows.PURPLE, id)
     }
     if (rows.isEmpty()) text(line(a, "empty"))
     w("inviteNew")?.let { rows += button(R.id.btn_suslikAskersInvite, R.drawable.baseline_person_add_24, it, SusMemoryRows.GREEN) }
@@ -170,20 +171,14 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
       addCard(listOfNotNull(w("name")?.let { button(R.id.btn_suslikAskerNew, R.drawable.baseline_person_24, it, SusMemoryRows.BLUE) }))
       return@buildList
     }
-    val circle = log.circleOf(pe)
+    // their circles, all of them (circles are sets: a person may be in several), and what they get from all of them
+    val circles = log.circlesOf(pe)
     addCard(listOfNotNull(
-      if (me()?.optBoolean("held") == true) cw.get("hold.line")?.let { row(R.id.btn_suslikAskerHeld, R.drawable.baseline_warning_24, it, null, SusMemoryRows.AMBER) } else null,
-      w("circle")?.let { row(R.id.btn_suslikAskerCircle, R.drawable.baseline_group_24, it, circleName(circle) ?: w("noCircle"), SusMemoryRows.BLUE) },
+      if (me()?.optBoolean("held") == true) cw.get("hold.line")?.let { note(R.id.btn_suslikAskerHeld, it, SusTextBlock.Tone.BAD) } else null,
+      (said("person.circles") ?: w("circle"))?.let { row(R.id.btn_suslikAskerCircle, R.drawable.baseline_group_24, it, circlesLine(pe) ?: w("noCircle"),
+        if (circles.isEmpty() || log.blockedBy(pe).isNotEmpty()) SusMemoryRows.AMBER else SusMemoryRows.BLUE) },
     ))
-    // the policy, in the app's own words, then the widenings he signed
-    // one row per allowed intent, its precision under it, as the circle's page shows them
-    val intents = Circles.intents(log.policy(circle)).filterValues { it != "none" }
-    if (intents.isNotEmpty()) {
-      w("policy")?.let { addHeader(it) }
-      addCard(intents.map { (id, precision) ->
-        row(R.id.btn_suslikAskerPolicy, R.drawable.baseline_help_outline_24, cw.intent(id).orEmpty(), cw.precision(precision), SusMemoryRows.GREEN, circle)
-      })
-    }
+    together(log, pe, circles)
     val widenings = log.widenings(pe)
     if (widenings.isNotEmpty()) {
       w("widenings")?.let { addHeader(it) }
@@ -204,8 +199,8 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     val rows = ArrayList<ListItem>()
     val invites = p?.optJSONArray("invites")
     if (invites != null) for (i in 0 until invites.length()) invites.optJSONObject(i)?.let { inv ->
-      rows += row(R.id.btn_suslikAskerInvite, R.drawable.baseline_link_24, inviteLine(inv), inv.optLong("expires_at").takeIf { it > 0 && inv.optString("state") == "not_opened" }?.let { When.day(it / 1000) },
-        if (inv.optString("state") == "used") SusMemoryRows.GREEN else SusMemoryRows.BLUE, inv)
+      // what became of the invite: text, nothing to tap (its link and QR are the rows that act)
+      rows += textBlock(R.id.btn_suslikAskerInvite, null, inviteLine(inv), inv.optLong("expires_at").takeIf { it > 0 && inv.optString("state") == "not_opened" }?.let { When.day(it / 1000) }, payload = inv)
     }
     link?.let { l ->
       rows += linkRow(l)
@@ -213,7 +208,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     }
     // a new link always signs a new asker.invite (the old token stops working): "Re-invite" once there was one
     w(Circles.inviteButtonWord(invites?.length() ?: 0))?.let { rows += button(R.id.btn_suslikAskerCanAsk, R.drawable.baseline_person_add_24, it, SusMemoryRows.GREEN) }
-    if (a.optBoolean("can_invite", true).not()) line(a, "invite_refused")?.let { rows += row(R.id.btn_suslikAskerRefused, R.drawable.baseline_info_24, it, null, SusMemoryRows.GREY) }
+    if (a.optBoolean("can_invite", true).not()) line(a, "invite_refused")?.let { rows += note(R.id.btn_suslikAskerRefused, it) }
     w("canAsk")?.let { addHeader(it) }
     // over the link and its QR, the name they carry: the field once its words are here (invite.name_label), its note
     // right under it; the link carries the name either way
@@ -262,11 +257,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
         pickCircle(log) { circle -> create(name, circle) }
         true
       }
-      R.id.btn_suslikAskerCircle -> pickCircle(log) { circle ->
-        val pe = person ?: return@pickCircle
-        // moving a person to another circle voids their widenings (listed on this page first)
-        Save.movePerson(log, pe, circle)?.let { save(w("save") ?: "", it) }
-      }
+      R.id.btn_suslikAskerCircle -> person?.let { pickCircles(log, it) }
       R.id.btn_suslikAskerWidening -> (payload(item) as? me.jagajaga.suslik.core.circles.Chains.Record)?.let { r ->
         save(w("revoke") ?: "", Save.change(Circles.unwiden(log, r), person.orEmpty()))
       }
@@ -314,6 +305,53 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     if (titles.size > 6) {
       pickOne(w("circle") ?: "", titles, -1) { i -> picked(ids.getOrNull(i)) }
     } else choose(titles) { i -> picked(ids.getOrNull(i)) }
+  }
+
+  /**
+   * What [pe] gets from all their circles together (the senders' union, [Ticks.together]): each kind of data and each
+   * of his parts that any of their circles has on, at the finest level any has it, in the registry's words. Said
+   * plainly instead when there is nothing: in no circle (their questions wait), or on a list that shares nothing, which
+   * blocks them from every circle ("In a circle that shares nothing (Blocked): gets nothing from any circle").
+   */
+  private fun MutableList<ListItem>.together(log: me.jagajaga.suslik.core.circles.CircleLog, pe: String, circles: List<String>) {
+    said("person.together")?.let { addHeader(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    val blocked = log.blockedBy(pe)
+    if (circles.isEmpty() || blocked.isNotEmpty()) {
+      val why = if (blocked.isNotEmpty()) said("person.blocked", "circles" to blocked.joinToString(", ") { circleName(it).orEmpty() }) else said("person.noCircle")
+      why?.let { addCard(listOf(note(R.id.btn_suslikAskerBlocked, it, if (blocked.isNotEmpty()) SusTextBlock.Tone.BAD else SusTextBlock.Tone.PLAIN, wide = true))) }
+      return
+    }
+    val lang = cw.lang
+    val contours = log.contours()
+    val t = Ticks.together(circles.map { log.ticks(it) })
+    val rows = Ticks.kinds("kind").mapNotNull { k ->
+      val v = t.levels[k]?.takeIf { Ticks.on(it) } ?: return@mapNotNull null
+      Ticks.levelWord(lang, k, v)?.let { level -> Ticks.kindWord(lang, k)?.let { textBlock(R.id.btn_suslikAskerTogether, it, level, wide = true) } }
+    } + t.parts.filter { (p, v) -> Ticks.on(v) && Ticks.shareable(p, contours) }.mapNotNull { (p, v) ->
+      Ticks.levelWord(lang, Ticks.partKind(p, contours), v)?.let { textBlock(R.id.btn_suslikAskerTogether, contourName(p, null), it, wide = true) }
+    }
+    if (rows.isEmpty()) said("person.nothingOn")?.let { addCard(listOf(note(R.id.btn_suslikAskerTogether, it, wide = true))) }
+    else addCard(rows)
+  }
+
+  /**
+   * Their circles, ticked in one sheet (none: they get nothing, and their questions wait). Someone in no circle yet is
+   * placed (their waiting questions are drafted then); anyone else's lists change together, and joining a circle voids
+   * what was remembered for them (listed on this page first).
+   */
+  private fun pickCircles(log: me.jagajaga.suslik.core.circles.CircleLog, pe: String) {
+    val ids = log.circles()
+    if (ids.isEmpty()) return
+    val now = log.circlesOf(pe)
+    pickMany(said("person.circles") ?: w("circle") ?: return, ids.map { circleName(it).orEmpty() }, ids.map { it in now }) { chosen ->
+      val want = chosen.map { ids[it] }
+      val s = try {
+        if (now.isEmpty()) want.takeIf { it.isNotEmpty() }?.let { Save.place(log, pe, it) } else Save.personCircles(log, pe, want)
+      } catch (e: IllegalArgumentException) {
+        return@pickMany SusCirclesStore.sayRefused(context(), e)
+      } ?: return@pickMany
+      save(w("save") ?: "", s, needsServer = now.isEmpty())
+    }
   }
 
   /** A new person in the front desk's own records: person.name (changes) and their circle (release), one Save. */
