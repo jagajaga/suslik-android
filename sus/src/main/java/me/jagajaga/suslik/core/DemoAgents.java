@@ -31,6 +31,15 @@ final class DemoAgents {
           JSONObject agent = bundle.getJSONObject("agent");
           agent.remove("chatId");
           if (path.equals(base + "/" + agent.getString("id"))) {
+            if ("cards-listings".equals(file)) {
+              // Golden coordinates are in the ocean. Use public park locations in the sample map.
+              JSONArray items = bundle.getJSONArray("items");
+              for (int i = 0; i < items.length(); i++) {
+                JSONObject place = items.getJSONObject(i).getJSONObject("fields").optJSONObject("where");
+                if (place != null) place.put("lat", 40.785 - i * .008).put("lon", -73.968 - i * .004)
+                  .put("label", i == 0 ? "North district · Approximate" : "Park district · Approximate");
+              }
+            }
             if (expanded) {
               JSONArray workers = new JSONArray();
               if ("cards-listings".equals(file)) workers.put(new JSONObject()
