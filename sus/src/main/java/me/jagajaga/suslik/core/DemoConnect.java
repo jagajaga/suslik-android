@@ -265,7 +265,8 @@ public final class DemoConnect implements SecretsClient.Transport {
         JSONObject ask = googleAsk != null ? googleAsk : new JSONObject().put("parts", new JSONArray().put("gmail").put("calendar").put("contacts"));
         googleNotes.put(googleLabel, new JSONObject().put("parts", ask.optJSONArray("parts")).put("actions", ask.optBoolean("actions"))
           .put("triage", ask.optBoolean("triage")).put("linkedAt", now() / 1000).put("expiresAt", 0)
-          .put("drive", was == null || ask.has("drive") && !ask.optBoolean("drive") ? JSONObject.NULL : was.opt("drive")));
+          .put("drive", ask.has("drive") ? (ask.optBoolean("drive") ? GoogleSetup.DRIVE_FULL : JSONObject.NULL)
+            : was == null ? JSONObject.NULL : was.opt("drive")));
         googleAsk = null;
         c.state = "connected";
         c.detail = "Connected: " + emails(c.accounts);
