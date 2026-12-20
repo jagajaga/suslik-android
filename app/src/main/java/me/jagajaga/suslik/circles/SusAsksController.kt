@@ -408,9 +408,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     }
   }
 
-  /** When and with what text a card that may go automatically goes: the next digest time, the template's text. */
-  /** [ms] as the phone shows a time of day: its own zone, its own 12 or 24 hours. */
-  private fun clock(ms: Long): String = android.text.format.DateFormat.getTimeFormat(context()).format(java.util.Date(ms))
+  /** [ms] as the phone shows a time of day (core When: its own zone, its own 12 or 24 hours, one unbreakable unit). */
+  private fun clock(ms: Long): String = me.jagajaga.suslik.core.When.time(ms / 1000L)
 
   /**
    * Decline is quiet (the owner's decision D1): unsigned, it sends nothing and only dismisses, so they see "No answer"

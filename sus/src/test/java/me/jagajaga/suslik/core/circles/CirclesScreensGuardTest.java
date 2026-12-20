@@ -293,7 +293,7 @@ public class CirclesScreensGuardTest {
     // it goes by itself, a plain line with its release time on the phone's clock; never the template, never red
     assertTrue("a card that goes automatically says when, plainly", tab.contains(
       "if (!answered && !queued) c.autoReleaseAt()?.let { at -> said(\"auto.goes\", \"time\" to clock(at))?.let { rows += note(R.id.btn_suslikAsksPart, it) } }")
-      && tab.contains("private fun clock(ms: Long): String = android.text.format.DateFormat.getTimeFormat(context()).format(java.util.Date(ms))"));
+      && tab.contains("private fun clock(ms: Long): String = me.jagajaga.suslik.core.When.time(ms / 1000L)"));
     assertFalse("no template line", tab.contains("card.autoAt") || tab.contains("autoAt(c)"));
     String askCard = code(read(Paths.get("src/main/java/me/jagajaga/suslik/core/circles/AskCard.java")));
     String may = askCard.substring(askCard.indexOf("public boolean mayGoAutomatically ("), askCard.indexOf("public Long autoReleaseAt ()"));
