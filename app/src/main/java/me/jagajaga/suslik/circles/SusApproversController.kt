@@ -43,6 +43,8 @@ import org.thunderdog.challegram.ui.ListItem
 class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikApprovers
   override fun codeShown(): Boolean = true
+  /** What the Safety row that opens it says (Circles settings, design 16), not the server's older title. */
+  override fun getName(): CharSequence = said("settings.devices") ?: super.getName()
 
   /** The pins QR shown after this device added a new one; or this device's own key QR while it waits to be added. */
   private var showing: String? = null

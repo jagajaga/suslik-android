@@ -7,12 +7,14 @@ package me.jagajaga.suslik.circles
 import android.content.Context
 import android.view.View
 import android.widget.Toast
+import me.jagajaga.suslik.core.When
 import me.jagajaga.suslik.core.circles.CircleLog
 import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.OwnerHome
 import me.jagajaga.suslik.core.circles.Proto
 import me.jagajaga.suslik.core.circles.Save
 import me.jagajaga.suslik.core.circles.SetUp
+import me.jagajaga.suslik.core.circles.SettingsTimes
 import me.jagajaga.suslik.core.circles.SignIns
 import me.jagajaga.suslik.core.circles.Signing
 import me.jagajaga.suslik.memory.SusMemoryRows
@@ -29,13 +31,13 @@ import org.thunderdog.challegram.ui.ListItem
 /**
  * Circles (docs/CIRCLES.md §15.1), in two parts ([Part]): before the genesis, either is the way to set circles up on
  * this device. Then [Part.CIRCLES], the Circles hub's Circles tab, is the circles (each with its members and its policy
- * in the app's own words) and New circle; [Part.SETTINGS], Circles settings behind the hub's gear, is the people who can
- * ask and "Invite someone new", the approving devices and the recovery code, and the front desk's settings: the name
- * askers see, digest times, quiet hours, delivery, calendars, and the lines the server writes for segments, trips,
- * wording and the asker host; trips (confirm, edit, add) and Stop all release. Each Save is one signed change
- * (POST /api/v1/circles/changes).
+ * in the app's own words) and New circle; [Part.SETTINGS], Circles settings behind the hub's gear (design 16), is how
+ * people see him (his name and home time zone), the people who can ask and "Invite someone", when Suslik tells him (the
+ * daily summary's times and the quiet hours, set with time pickers), his calendars, safety (the devices that approve
+ * answers, the recovery code, made new on the devices' page) and Pause all answers, asked first. Trips are in Memory ▸ Travel
+ * ([SusTravelController]). Each Save is one signed change (POST /api/v1/circles/changes).
  */
-// feature: circles.edit, circles.settings, circles.calendars, circles.trips, circles.stop_all, askers.list, approvers.manage
+// feature: circles.edit, circles.settings, circles.calendars, circles.stop_all, askers.list, approvers.manage
 class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen: String? = null, private val part: Part = Part.SETTINGS) : SusOwnerPage(context, tdlib) {
   /** Which half of circles the page is: the hub's Circles tab, or Circles settings. */
   enum class Part { CIRCLES, SETTINGS }
@@ -90,18 +92,62 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     }
     lateJobs(st.optJSONArray("jobs"))
     contourNames(circles?.optJSONArray("contours"))
-    text(line(settings, "text"))
+    // no intro line (design 16): the server's text.settings names the old page's rows ("the words answers use"); the
+    // group headers say what each part is
     addDevice()
-    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    val s = settings
+    // how people see you (design 16): the name and home zone every answer is written with; amber until he signed one
+    val name = log.ownerName()
+    val home = OwnerHome.zone(log)
+    val seeYou = listOfNotNull(
+      w("displayName")?.let { said("settings.name")?.let { label -> row(R.id.btn_suslikCirclesName, R.drawable.baseline_person_24, label, name ?: w("displayName.unset"), if (name == null) SusMemoryRows.AMBER else SusMemoryRows.BLUE) } },
+      w("homeTimeZone")?.let { said("settings.zone")?.let { label -> row(R.id.btn_suslikCirclesHome, R.drawable.baseline_public_24, label, home?.let { z -> Zones.line(z, cw.lang) } ?: w("homeTimeZone.unset"), if (home == null) SusMemoryRows.AMBER else SusMemoryRows.BLUE) } },
+    )
+    if (seeYou.isNotEmpty()) {
+      said("settings.seeYou")?.let { addHeader(it) }
+      addCard(seeYou)
+    }
+    // who can ask you: every group of the page under its own heading (design 16)
+    said("settings.people")?.let { addHeader(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(listOfNotNull(
       w("people")?.let { row(R.id.btn_suslikCirclesPeople, R.drawable.baseline_group_24, it, log.people().joinToString(", ") { p -> personName(p) }, SusMemoryRows.PURPLE) },
       w("inviteNew")?.let { button(R.id.btn_suslikCirclesInvite, R.drawable.baseline_person_add_24, it, SusMemoryRows.GREEN) },
     ))
-    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    addCard(listOfNotNull(
-      w("approvers")?.let { row(R.id.btn_suslikCirclesApprovers, R.drawable.baseline_fingerprint_24, it, log.state().validKeys().keys.mapNotNull { k -> log.approverName(k) }.joinToString(", "), SusMemoryRows.BLUE) },
-      w("recoveryCode")?.let { button(R.id.btn_suslikCirclesRecovery, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.AMBER) },
-    ))
+    if (s != null) {
+      // when Suslik tells you: the daily summary's times and the quiet hours, set with the time pickers, in his home zone
+      val tells = listOfNotNull(
+        w("digestTimes")?.let { said("settings.summary")?.let { label -> row(R.id.btn_suslikCirclesDigest, R.drawable.baseline_access_time_24, label, summaryLine(s), SusMemoryRows.GREEN) } },
+        w("quietHours")?.let { label -> row(R.id.btn_suslikCirclesQuiet, R.drawable.baseline_notifications_paused_24, label, quietLine(s), SusMemoryRows.GREEN) },
+      )
+      if (tells.isNotEmpty()) {
+        said("settings.tells")?.let { addHeader(it) }
+        addCard(tells)
+        // the times are kept in his home zone (API.md): said only when the phone is elsewhere, where they would read wrong
+        home?.takeIf { it != java.util.TimeZone.getDefault().id }?.let { z -> said("settings.timesZone", "zone" to Zones.line(z, cw.lang))?.let { text(it) } }
+      }
+      // the calendars he said are his; none read yet: said as text, nothing to tap
+      val cals = s.optJSONArray("calendars")
+      w("calendars")?.let { label ->
+        val lines = (0 until (cals?.length() ?: 0)).mapNotNull { line(cals?.optJSONObject(it), "line") }.joinToString("\n")
+        if (lines.isNotEmpty()) row(R.id.btn_suslikCirclesCalendars, R.drawable.baseline_today_24, label, lines, SusMemoryRows.GREEN)
+        else w("empty.calendars")?.let { textBlock(R.id.btn_suslikCirclesCalendarsNone, label, it) }
+      }?.let { calendars ->
+        said("settings.calendars")?.let { addHeader(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+        addCard(listOf(calendars))
+      }
+      // invite links can't be made: the only time the asker address is worth a word
+      s.optJSONObject("asker_host")?.takeIf { it.isNull("name") }?.let { h -> text(hostLine(h), true) }
+    }
+    // safety: the devices that approve answers, and the recovery code (New recovery code is on the devices' page, the
+    // set-up's own code page: one place makes a code)
+    val safety = listOfNotNull(
+      w("approvers")?.let { said("settings.devices")?.let { label -> row(R.id.btn_suslikCirclesApprovers, R.drawable.baseline_smartphone_24, label, log.state().validKeys().keys.mapNotNull { k -> log.approverName(k) }.joinToString(", "), SusMemoryRows.PURPLE) } },
+      w("recoveryCode")?.let { label -> row(R.id.btn_suslikCirclesRecovery, R.drawable.baseline_vpn_key_24, label, said("settings.recovery.line"), SusMemoryRows.AMBER) },
+    )
+    if (safety.isNotEmpty()) {
+      said("settings.safety")?.let { addHeader(it) }
+      addCard(safety)
+    }
     // the set-up number, his own pin's (API.md: Settings shows it, the server's status prints the same): on the app path
     // what the terminal's number was at set-up, to compare whenever he likes
     SusCirclesStore.pinned(context())?.let { Proto.shortFingerprint(it) }?.let { n ->
@@ -109,60 +155,15 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       addCard(listOfNotNull(textBlock(R.id.btn_suslikCirclesSetUpNumber, said("setupNumber"), n, said("setupNumber.note"), wide = true, style = SusTextBlock.Style.CODE),
         copyRow(n, secret = false)))
     }
-    // Stop all release: a narrowing, so it also goes straight to the asker page; while one holds, the card on top lifts it
-    val stopRow = if (SusCirclesStore.stopHolds(context())) null
-      else w("stopAll")?.let { button(R.id.btn_suslikCirclesStopAll, R.drawable.baseline_block_24, it, SusMemoryRows.RED) }
-    if (stopRow != null) {
+    // Pause all answers (stop.all): a narrowing, so it also goes straight to the asker page; asked first. While one
+    // holds, Resume answers here, as on the card every page has on top
+    val pause = if (!SusCirclesStore.stopHolds(context())) w("stopAll")?.let { t -> row(R.id.btn_suslikCirclesStopAll, R.drawable.baseline_pause_24, t, said("pause.line"), SusMemoryRows.RED) }
+      else w("liftStop")?.takeIf { mayApprove() && SusCirclesStore.outbox(context())?.stopping() != true }
+        ?.let { t -> row(R.id.btn_suslikCirclesResume, R.drawable.baseline_play_circle_filled_24_white, t, said("pause.resume.line"), SusMemoryRows.GREEN) }
+    if (pause != null) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-      addCard(listOf(stopRow))
+      addCard(listOf(pause))
     }
-    val s = settings ?: return@buildList
-    // trips: confirmed and candidate, each opening confirm / edit / delete; "Add a trip"
-    val tripRows = ArrayList<ListItem>()
-    val trips = s.optJSONArray("trips")
-    if (trips != null) for (i in 0 until trips.length()) {
-      val t = trips.optJSONObject(i) ?: continue
-      // a trip Suslik found (suslik#247): where and when, its line, and only "Not right?" behind it
-      if (isFoundTrip(t)) {
-        foundTripPlace(t)?.let { (place, days) ->
-          said("found.trip", "place" to place, "dates" to days)?.let { tripRows += row(R.id.btn_suslikCirclesTrip, R.drawable.baseline_flight_24, it, line(t, "line"), SusMemoryRows.AMBER, t) }
-        }
-        continue
-      }
-      val candidate = t.optString("state") == "candidate"
-      // the dates as days ("21 Jan – 27 Jan"), the place and the server's line ("Confirmed trip") under them; the line
-      // alone when the content is not here
-      val trip = log.text(t.optString("sha"))?.let { Signing.tripParts(it) }
-      val state = line(t, "line") ?: w(if (candidate) "isThisATrip" else "line.trip.confirmed")
-      val title = trip?.get(0) ?: state ?: ""
-      val lines = listOfNotNull(trip?.get(1), if (trip != null) state else null).joinToString("\n").ifEmpty { null }
-      tripRows += row(R.id.btn_suslikCirclesTrip, R.drawable.baseline_flight_24, title, lines, if (candidate) SusMemoryRows.AMBER else SusMemoryRows.GREEN, t)
-    }
-    if (tripRows.isEmpty()) w("empty.trips")?.let { tripRows += row(R.id.btn_suslikCirclesTripsNone, R.drawable.baseline_flight_24, it, null, SusMemoryRows.GREY) }
-    w("addTrip")?.let { tripRows += button(R.id.btn_suslikCirclesTripAdd, R.drawable.baseline_add_24, it) }
-    if (takesNames() && tripRows.isNotEmpty()) {
-      w("trips")?.let { addHeader(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-      addCard(tripRows)
-    }
-    val prefs = ArrayList<ListItem>()
-    // no answer is drafted without these two: amber, and what waits for them, until he signed one
-    val name = log.ownerName()
-    w("displayName")?.let { prefs += row(R.id.btn_suslikCirclesName, R.drawable.baseline_person_24, it, name ?: w("displayName.unset"), if (name == null) SusMemoryRows.AMBER else SusMemoryRows.BLUE) }
-    val home = OwnerHome.zone(log)
-    w("homeTimeZone")?.let { prefs += row(R.id.btn_suslikCirclesHome, R.drawable.baseline_public_24, it, home?.let { z -> Zones.line(z, cw.lang) } ?: w("homeTimeZone.unset"), if (home == null) SusMemoryRows.AMBER else SusMemoryRows.BLUE) }
-    w("digestTimes")?.let { prefs += row(R.id.btn_suslikCirclesDigest, R.drawable.baseline_access_time_24, it, s.optJSONObject("digest")?.optJSONArray("times")?.let { a -> (0 until a.length()).joinToString(", ") { i -> a.optString(i) } }, SusMemoryRows.BLUE) }
-    w("quietHours")?.let { prefs += row(R.id.btn_suslikCirclesQuiet, R.drawable.baseline_notifications_off_24, it, s.optJSONObject("quiet")?.let { q -> q.optString("from") + "–" + q.optString("to") }, SusMemoryRows.BLUE) }
-    w("delivery")?.let { prefs += row(R.id.btn_suslikCirclesDelivery, R.drawable.baseline_send_24, it, line(s, "send_now_line"), SusMemoryRows.BLUE) }
-    val cals = s.optJSONArray("calendars")
-    // none read yet: the row says so (empty.calendars) and opens nothing
-    w("calendars")?.let { label ->
-      val lines = (0 until (cals?.length() ?: 0)).mapNotNull { line(cals?.optJSONObject(it), "line") }.joinToString("\n")
-      prefs += if (lines.isNotEmpty()) row(R.id.btn_suslikCirclesCalendars, R.drawable.baseline_access_time_24, label, lines, SusMemoryRows.BLUE)
-        else row(R.id.btn_suslikCirclesCalendarsNone, R.drawable.baseline_access_time_24, label, w("empty.calendars"), SusMemoryRows.GREY)
-    }
-    s.optJSONObject("asker_host")?.let { h -> w("askerHost")?.let { prefs += row(R.id.btn_suslikCirclesHost, R.drawable.baseline_link_24, it, hostLine(h), SusMemoryRows.GREY) } }
-    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    addCard(prefs)
   }
 
   /**
@@ -184,18 +185,29 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
 
   /** The genesis answer says the one tap is open now (the start page's own [start]); else the set-up goes by the terminal. */
   private fun oneTap(): Boolean = genesis?.let { g -> SetUp.oneTap(g) } == true
+  /** The daily summary's times as one line ("9:00 and 19:00"), in the phone's 12/24-hour clock. */
+  private fun summaryLine(s: JSONObject): String? =
+    SettingsTimes.line(SettingsTimes.summary(s.optJSONObject("digest")), When.local(), said("list.and") ?: return null)
+
+  /** "22:00–8:00: notifications wait until 8:00", or that there are none. */
+  private fun quietLine(s: JSONObject): String? = SettingsTimes.quiet(s.optJSONObject("quiet"))?.let { (from, to) ->
+    said("settings.quiet.line", "from" to SettingsTimes.shown(from, When.local()), "to" to SettingsTimes.shown(to, When.local()))
+  } ?: said("settings.quiet.off")
 
   /** This phone is no approver (no key, the old one stopped working, or it was removed): it can be added from here. */
   private fun MutableList<ListItem>.addDevice() {
     if (SusCirclesStore.deviceState(context()) in setOf(CircleLog.DeviceState.NOT_APPROVER, CircleLog.DeviceState.REVOKED)) w("addDevice")?.let { addCard(listOf(button(R.id.btn_suslikCirclesEnrol, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.GREEN))) }
   }
 
-  /** The server's scheduled jobs that have not finished for too long, each in the server's words: answers may wait for one. */
+  /**
+   * The server's scheduled jobs that have not finished for too long, each in the server's words: answers may wait for
+   * one. Said as text in one card (nothing to tap: there is nothing he can do about a job here).
+   */
   private fun MutableList<ListItem>.lateJobs(jobs: org.json.JSONArray?) {
     val late = (0 until (jobs?.length() ?: 0)).mapNotNull { jobs?.optJSONObject(it) }.filter { it.optString("state") == "late" }
     if (late.isEmpty()) return
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    addCard(late.map { row(R.id.btn_suslikCirclesLate, R.drawable.baseline_access_time_24, it.optString("name"), line(it, "line"), SusMemoryRows.AMBER) })
+    addCard(late.map { textBlock(R.id.btn_suslikCirclesLate, null, it.optString("name"), line(it, "line"), noteTone = SusTextBlock.Tone.BAD) })
   }
 
   /** Another device than this one is signed in, by the server's list: asked for only when there is a lost device to ask about. */
@@ -208,7 +220,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     val answered = { SusCirclesStore.signOutAsked(context(), lost); rebuild() }
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(listOf(
-      row(R.id.btn_suslikCirclesLost, R.drawable.baseline_logout_24, said("device.signOutRemoved").orEmpty(), lost.mapNotNull { log.approverName(it) }.joinToString(", ").ifEmpty { null }, SusMemoryRows.AMBER),
+      textBlock(R.id.btn_suslikCirclesLost, null, said("device.signOutRemoved").orEmpty(), lost.mapNotNull { log.approverName(it) }.joinToString(", ").ifEmpty { null }),
       chipsRow(R.id.btn_suslikCirclesLostChips, Chips(listOf(
         SusChipsView.Chip(R.drawable.baseline_devices_other_24, said("device.signOutChoose").orEmpty()) to { answered(); navigateTo(SusDevicesController(context(), tdlib)) },
         SusChipsView.Chip(R.drawable.baseline_close_24, said("device.signOutHide").orEmpty()) to { answered() },
@@ -248,45 +260,66 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
         true
       }
       R.id.btn_suslikCirclesHome -> navigateTo(SusTimeZoneController(context(), tdlib, answer, log?.let { OwnerHome.zone(it) }))
-      R.id.btn_suslikCirclesDigest -> ask(w("digestTimes") ?: return, "") { times ->
-        val list = times.split(',', ' ').map { it.trim() }.filter { it.matches(Regex("\\d{2}:\\d{2}")) }
-        if (list.isEmpty() || log == null) return@ask false
-        change(Circles.setting(log, "digest", mapOf("times" to list)))
-        true
-      }
-      R.id.btn_suslikCirclesQuiet -> ask(w("quietHours") ?: return, "") { span ->
-        val p = span.split('-', '–').map { it.trim() }
-        if (p.size != 2 || !p.all { it.matches(Regex("\\d{2}:\\d{2}")) } || log == null) return@ask false
-        change(Circles.setting(log, "quiet", mapOf("from" to p[0], "to" to p[1])))
-        true
-      }
+      R.id.btn_suslikCirclesDigest -> summary()
+      R.id.btn_suslikCirclesQuiet -> quiet()
       R.id.btn_suslikCirclesCalendars -> calendars()
-      R.id.btn_suslikCirclesStopAll -> if (log != null) {
-        save(w("stopAll") ?: return, Save.change(Circles.stopAll(log), "stop"))
-      }
-      R.id.btn_suslikCirclesTrip -> (payload(item) as? JSONObject)?.let { trip(it) }
-      R.id.btn_suslikCirclesTripAdd -> navigateTo(SusTripController(context(), tdlib, Circles.newId("tr_"), null, answer))
+      R.id.btn_suslikCirclesStopAll -> pause()
+      R.id.btn_suslikCirclesResume -> resumeAnswers()
     }
   }
 
-  /** A trip: confirm a candidate, edit it on its page (dates, country, city), or delete it; each a signed trip.confirm. */
-  private fun trip(t: JSONObject) {
-    if (isFoundTrip(t)) return said("found.notRight")?.let { n -> choose(listOf(n)) { notRight(t) } } ?: Unit
-    val id = t.optString("id")
-    val sha = t.optString("sha")
-    val actions = ArrayList<Pair<String, () -> Unit>>()
-    // a trip whose days and place are not here cannot be confirmed: nothing would say what he confirms
-    if (t.optString("state") == "candidate" && SusCirclesStore.log(context())?.text(sha)?.let { Signing.trip(it) } != null) w("confirm")?.let { actions += it to { confirmTrip(id, sha, false) } }
-    w("edit")?.let { actions += it to { navigateTo(SusTripController(context(), tdlib, id, sha, answer)) } }
-    w("delete")?.let { actions += it to { confirmTrip(id, sha, true) } }
-    if (actions.isEmpty()) return
-    choose(actions.map { it.first }) { i -> actions[i].second() }
+  /**
+   * Pause all answers, asked first (design 16): stop.all signed once he says so. It also goes straight to the asker page
+   * (a narrowing), and every circles page then says so on top with Resume answers.
+   */
+  private fun pause() {
+    val title = w("stopAll") ?: return
+    val ask = said("pause.ask") ?: return
+    confirm(ask, title, R.drawable.baseline_pause_24) {
+      val log = SusCirclesStore.log(context()) ?: return@confirm
+      save(title, Save.change(Circles.stopAll(log), "stop"))
+    }
   }
 
-  /** trip.confirm with the contours its last record named (none for a new trip): who receives it follows the policies. */
-  private fun confirmTrip(id: String, sha: String, deleted: Boolean) {
+  /**
+   * The daily summary's times, each changed or removed (while another stays) with the time picker, or one more added;
+   * each a signed settings.set of the whole list.
+   */
+  private fun summary() {
+    val times = SettingsTimes.summary(settings?.optJSONObject("digest"))
+    val title = said("settings.summary") ?: return
+    val set = { list: List<String> -> if (list != times) setting("digest", mapOf("times" to list)) }
+    val actions = ArrayList<Pair<String, () -> Unit>>()
+    for (t in times) said("summary.change", "time" to SettingsTimes.shown(t, When.local()))?.let { actions += it to { pickTime(title, t) { now -> set(SettingsTimes.with(times, t, now)) } } }
+    said("summary.add")?.let { actions += it to { pickTime(title, null) { now -> set(SettingsTimes.with(times, null, now)) } } }
+    for (t in times) SettingsTimes.without(times, t)?.let { left -> said("summary.remove", "time" to SettingsTimes.shown(t, When.local()))?.let { actions += it to { set(left) } } }
+    if (actions.isNotEmpty()) choose(actions.map { it.first }, title) { i -> actions[i].second() }
+  }
+
+  /** Quiet hours: their start, then their end, with the time picker (never the same time); or turned off. */
+  private fun quiet() {
+    val now = SettingsTimes.quiet(settings?.optJSONObject("quiet"))
+    if (now == null) return pickQuiet(null)
+    val actions = listOfNotNull(said("quiet.set")?.let { it to { pickQuiet(now) } }, said("quiet.turnOff")?.let { it to { setting("quiet", null) } })
+    choose(actions.map { it.first }, w("quietHours")) { i -> actions[i].second() }
+  }
+
+  /** The quiet hours' start, then their end, from the time pickers, starting at the ones there are ([now]). */
+  private fun pickQuiet(now: Array<String>?) {
+    pickTime(said("quiet.from") ?: "", now?.get(0) ?: DEFAULT_QUIET_FROM) { from ->
+      fun end() {
+        pickTime(said("quiet.to") ?: "", now?.get(1) ?: DEFAULT_QUIET_TO) { to ->
+          // the same start and end are no quiet hours at all to the server: asked again
+          if (to == from) end() else setting("quiet", mapOf("from" to from, "to" to to))
+        }
+      }
+      end()
+    }
+  }
+
+  private fun setting(key: String, value: Any?) {
     val log = SusCirclesStore.log(context()) ?: return
-    save(w(if (deleted) "delete" else "save") ?: "", Save.trip(log, id, sha, null, deleted))
+    change(Circles.setting(log, key, value))
   }
 
   /**
@@ -311,33 +344,39 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     }
   }
 
-  private fun candidate(trips: org.json.JSONArray?): JSONObject? =
-    (0 until (trips?.length() ?: 0)).mapNotNull { trips?.optJSONObject(it) }.firstOrNull { it.optString("state") == "candidate" && !isFoundTrip(it) }
-
-  /** The demo's captures (SusDemoLinks), once: the candidate trip's sheet ("trip"), a new trip's page with its first-day
-   *  picker ("addTrip"), the candidate's page ("editTrip"), or this page down at his name and zone ("settingsHome") or
-   *  at the set-up number ("setUpNumber"). */
+  /**
+   * The demo's captures (SusDemoLinks), once: this page down at his name and zone ("settingsHome"), at Pause all answers
+   * ("settingsPause"), with Pause all answers asked ("pause"), the daily summary's sheet ("summary"), or the quiet hours'
+   * sheet ("quiet") or its first time picker ("quietPicker"), or down at the set-up number ("setUpNumber"). Trips'
+   * captures are Travel's.
+   */
   private fun demoSheet() {
     val open = demoOpen ?: return
     demoOpen = null
     UI.post({
       if (isDestroyed) return@post
-      val trips = settings?.optJSONArray("trips")
       when (open) {
-        "trip" -> candidate(trips)?.let { trip(it) }
-        "addTrip" -> navigateTo(SusTripController(context(), tdlib, Circles.newId("tr_"), null, answer))
         "settingsHome" -> showRow(R.id.btn_suslikCirclesName, 0)
+        "settingsPause" -> showRow(if (SusCirclesStore.stopHolds(context())) R.id.btn_suslikCirclesResume else R.id.btn_suslikCirclesStopAll, 0)
         "setUpNumber" -> showRow(R.id.btn_suslikCirclesSetUpNumber, 0)
-        "editTrip" -> candidate(trips)?.let { navigateTo(SusTripController(context(), tdlib, it.optString("id"), it.optString("sha"), answer)) }
+        "pause" -> pause()
+        "summary" -> summary()
+        "quiet" -> quiet()
+        "quietPicker" -> pickQuiet(SettingsTimes.quiet(settings?.optJSONObject("quiet")))
       }
     }, 800)
   }
 
-  /** A row far down the page (his name and home time zone, the set-up number), brought to its top once it is there. */
+  /**
+   * A row far down the page (his name and home time zone, the set-up number), brought to its top once it is there, with
+   * its group's heading above it when it has one.
+   */
   private fun showRow(id: Int, tries: Int) {
     if (isDestroyed) return
     val i = if (ready) adapter.indexOfViewById(id) else -1
-    if (i >= 0) (getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.scrollToPositionWithOffset(i, org.thunderdog.challegram.tool.Screen.dp(12f))
+    // the heading stands just above the card (the card's top edge between): a group's first row shows with it
+    val top = if (i < 0) i else (i - 1 downTo maxOf(0, i - 2)).firstOrNull { adapter.items[it].viewType == ListItem.TYPE_HEADER } ?: i
+    if (top >= 0) (getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.scrollToPositionWithOffset(top, org.thunderdog.challegram.tool.Screen.dp(12f))
     else if (tries < 20) UI.post({ showRow(id, tries + 1) }, 500)
   }
 
@@ -383,6 +422,12 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) logCame() }
   }
 
+  companion object {
+    /** The time pickers' start when there are no quiet hours yet: a night (the server keeps none by default). */
+    private const val DEFAULT_QUIET_FROM = "22:00"
+    private const val DEFAULT_QUIET_TO = "07:00"
+  }
+
   private fun loadSettings() {
     api("GET", Circles.SETTINGS) { o ->
       settings = o
@@ -409,7 +454,7 @@ internal fun hostLine(h: JSONObject): String? =
 /**
  * Add a trip, or edit one: its days from the date pickers (the first, then the last; a new trip asks for them at
  * once), the country and the city typed; Save signs one trip.confirm with the content row. Delete stays on the trip's
- * sheet in Settings ▸ Circles.
+ * sheet in Memory ▸ Travel ([SusTravelController]).
  */
 // feature: circles.trips
 class SusTripController(context: Context, tdlib: Tdlib, private val trip: String, sha: String?, words: JSONObject?) : SusCirclesBase(context, tdlib) {

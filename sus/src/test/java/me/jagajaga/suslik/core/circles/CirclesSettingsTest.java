@@ -138,6 +138,50 @@ public class CirclesSettingsTest {
     }
   }
 
+  /**
+   * Circles settings (design 16): the daily summary's times and the quiet hours as the time pickers set them, quiet
+   * hours turned off, and Pause all answers and Resume answers: what he signs says what the page said, and the settings
+   * answer has what he signed.
+   */
+  @Test public void theSettingsHeSignsSayWhatThePageSaid () throws Exception {
+    Map<String, Object> summary = Circles.setting(log, "digest", DemoCircles.m("times", SettingsTimes.with(List.of("09:00", "19:00"), "09:00", SettingsTimes.wire(8, 30))));
+    Signing.Approved a = TestLog.signing(log).change("settings.set", List.of(summary), null, null);
+    assertEquals("Daily summary: 08:30, 19:00", a.text());
+    assertTrue(post(Circles.CHANGES, "settings.set", List.of(summary), null) instanceof String);
+    assertEquals(List.of("08:30", "19:00"), SettingsTimes.summary(AsksFlowTest.get(Circles.SETTINGS).getJSONObject("digest")));
+
+    Map<String, Object> quiet = Circles.setting(log, "quiet", DemoCircles.m("from", SettingsTimes.wire(23, 0), "to", SettingsTimes.wire(7, 0)));
+    assertEquals("Quiet hours: 23:00–07:00", TestLog.signing(log).change("settings.set", List.of(quiet), null, null).text());
+    assertTrue(post(Circles.CHANGES, "settings.set", List.of(quiet), null) instanceof String);
+    assertEquals(List.of("23:00", "07:00"), List.of(SettingsTimes.quiet(AsksFlowTest.get(Circles.SETTINGS).getJSONObject("quiet"))));
+
+    Map<String, Object> off = Circles.setting(log, "quiet", null);
+    assertEquals("Quiet hours: Off: notifications come at any time", TestLog.signing(log).change("settings.set", List.of(off), null, null).text());
+    assertTrue(post(Circles.CHANGES, "settings.set", List.of(off), null) instanceof String);
+    assertTrue("off", AsksFlowTest.get(Circles.SETTINGS).isNull("quiet"));
+    assertNull(SettingsTimes.quiet(AsksFlowTest.get(Circles.SETTINGS).optJSONObject("quiet")));
+
+    Signing.Approved pause = TestLog.signing(log).change("stop.all", List.of(Circles.stopAll(log)), null, null);
+    assertEquals("Pause all answers: No answer goes out until you choose “Resume answers”.", pause.text());
+    assertTrue(post(Circles.CHANGES, "stop.all", pause.leaves, null) instanceof String);
+    Signing.Approved resume = TestLog.signing(log).change("lift.stop", Circles.liftStops(log, log.stops()), null, new Signing.Beside().stops(log.stops()));
+    assertEquals("Resume answers", resume.text());
+    // a server without its word for it takes no such change: nothing is signed
+    try {
+      new Signing(log, CircleWords.of("en"), k -> "stopAll".equals(k) ? null : TestLog.words().get(k)).change("stop.all", List.of(Circles.stopAll(log)), null, null);
+      fail("signed with no word from the server");
+    } catch (Signing.Refused e) {
+      assertEquals(Signing.NO_WORDS, e.code);
+    }
+    // the app's own "Daily summary" only while the server has its word for the summary times
+    try {
+      new Signing(log, CircleWords.of("en"), k -> "digestTimes".equals(k) ? null : TestLog.words().get(k)).change("settings.set", List.of(summary), null, null);
+      fail("signed the summary times with no word from the server");
+    } catch (Signing.Refused e) {
+      assertEquals(Signing.NO_WORDS, e.code);
+    }
+  }
+
   /** One who is in another circle is named, and cannot be put in this list: the senders would count them in two. */
   @Test public void aPersonOfAnotherCircleMovesOnTheirOwnPageOnly () throws Exception {
     assertEquals(Collections.singletonMap(DemoCircles.TOMAS, DemoCircles.WORK), Save.elsewhere(log, DemoCircles.CLOSE));

@@ -121,15 +121,24 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     narrowings()
   }
 
-  /** "Stop all release" holds: said on top with the one button that ends it, which is not there while the stop itself is still on its way. */
+  /**
+   * Pause all answers (stop.all) holds: said on top as text, with the one button that ends it (Resume answers), which is
+   * not there while the stop itself is still on its way.
+   */
   private fun MutableList<ListItem>.stopped() {
     if (!SusCirclesStore.stopHolds(context())) return
     val lift = w("liftStop")?.takeIf { mayApprove() && SusCirclesStore.outbox(context())?.stopping() != true }
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(listOfNotNull(
-      row(R.id.btn_suslikCirclesStopped, R.drawable.baseline_block_24, said("stop.on").orEmpty(), said("stop.detail"), SusMemoryRows.RED),
-      lift?.let { chipsRow(R.id.btn_suslikCirclesStoppedChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_undo_24, it) to { liftStops(it) }))) },
+      // text and its chip alone, no icon: both start at the card's inset
+      textBlock(R.id.btn_suslikCirclesStopped, null, said("stop.on").orEmpty(), said("stop.detail"), wide = true),
+      lift?.let { chipsRow(R.id.btn_suslikCirclesStoppedChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_play_circle_filled_24_white, it, primary = true) to { liftStops(it) }), wide = true)) },
     ))
+  }
+
+  /** Resume answers from a page's own row (Circles settings): the same as the button on top. */
+  protected fun resumeAnswers() {
+    w("liftStop")?.takeIf { mayApprove() && SusCirclesStore.outbox(context())?.stopping() != true }?.let { liftStops(it) }
   }
 
   /** Every stop at once, now or not at all: a lift that waited would let answers out when he no longer expects it. */
@@ -415,7 +424,8 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   protected fun foundTripPlace(t: JSONObject): Pair<String, String>? {
     val place = Signing.foundPlace(cw, t.optString("country"), t.optString("city").takeIf { !t.isNull("city") }) ?: return null
     val days = cw.span(t.optString("from"), t.optString("to"), SusCirclesStore.today()) ?: return null
-    return place to days
+    // the days on one line: a narrow screen broke "9–13 Jan" after its dash (word joiners hold the range together)
+    return place to days.replace("–", "\u2060–\u2060")
   }
 
   /** Where a found trip was found, only as its row's `sources` say ([Circles.foundTripSource]); null when it does not say. */
@@ -771,11 +781,51 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   override fun onBlur() {
     super.onBlur()
     if (SusCirclesStore.listener === this) SusCirclesStore.listener = null
+    timePicker?.dismiss()
+    timePicker = null
   }
 
   override fun destroy() {
     super.destroy()
     if (SusCirclesStore.listener === this) SusCirclesStore.listener = null
+    timePicker?.dismiss()
+    timePicker = null
+  }
+
+  /** The time picker on screen: it goes when the page does (a page pushed over it must not sit under a clock). */
+  private var timePicker: android.app.Dialog? = null
+
+  /**
+   * The system time picker in the app's dialog look ([dialogLook]), on the app's 12/24-hour clock, starting at [at]
+   * ("HH:MM" as desk-core keeps times; null: the next full hour); [done] gets the time picked, as desk-core keeps it.
+   */
+  protected fun pickTime(title: String, at: String?, done: (String) -> Unit) {
+    val t = me.jagajaga.suslik.core.circles.SettingsTimes.parse(at) ?: intArrayOf((java.time.LocalTime.now().hour + 1) % 24, 0)
+    val dialog = android.app.TimePickerDialog(context(), org.thunderdog.challegram.theme.Theme.dialogTheme(), { _, h, m ->
+      done(me.jagajaga.suslik.core.circles.SettingsTimes.wire(h, m))
+    }, t[0], t[1], !UI.needAmPm())
+    if (title.isNotEmpty()) dialog.setTitle(title)
+    dialog.setOnDismissListener { if (timePicker === dialog) timePicker = null }
+    timePicker = dialog
+    org.thunderdog.challegram.support.ViewSupport.showTimePicker(dialog)
+    dialogLook(dialog)
+  }
+
+  /**
+   * A system picker (dates, times) in the app's look: the cards' rounded corners on the page's filling, and its buttons
+   * in sentence case ("Cancel", "OK") like every other button here, not Material 2's capitals.
+   */
+  protected fun dialogLook(dialog: android.app.AlertDialog) {
+    val card = me.jagajaga.suslik.ui.glass.GlassCards.card(me.jagajaga.suslik.ui.glass.GlassCards.RADIUS_DP + 10f)
+    dialog.window?.setBackgroundDrawable(android.graphics.drawable.InsetDrawable(card, org.thunderdog.challegram.tool.Screen.dp(20f)))
+    // the picker's coloured header is square: the window's rounded outline clips it
+    dialog.window?.decorView?.clipToOutline = true
+    for (b in intArrayOf(android.content.DialogInterface.BUTTON_POSITIVE, android.content.DialogInterface.BUTTON_NEGATIVE)) {
+      dialog.getButton(b)?.apply {
+        isAllCaps = false
+        setTextColor(org.thunderdog.challegram.theme.Theme.getColor(org.thunderdog.challegram.theme.ColorId.textNeutral))
+      }
+    }
   }
 
   /** One line to type, [hint] in the empty field; [done] false keeps the field open in red. [needed]: Save is grey while nothing is typed. */

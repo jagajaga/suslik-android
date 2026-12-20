@@ -1875,8 +1875,12 @@ public final class DemoCircles {
   static JSONObject settings () throws JSONException {
     JSONObject o = screen("settings");
     o.put("owner_name", new JSONObject().put("value", OWNER));
-    o.put("digest", new JSONObject().put("times", new JSONArray().put("09:00").put("19:00")));
-    o.put("quiet", new JSONObject().put("from", "22:00").put("to", "08:00"));
+    // as desk-core folds settings.set: the newest of each, else its defaults (two summaries, no quiet hours is the
+    // server's; the demo starts with a night's)
+    Chains.Record digest = log().state().latest("changes", "settings:digest"), quiet = log().state().latest("changes", "settings:quiet");
+    Object d = digest == null ? null : digest.body().get("value"), q = quiet == null ? null : quiet.body().get("value");
+    o.put("digest", d instanceof Map ? Dcbor.toJson(d) : new JSONObject().put("times", new JSONArray().put("09:00").put("19:00")));
+    o.put("quiet", quiet == null ? new JSONObject().put("from", "22:00").put("to", "08:00") : q instanceof Map ? Dcbor.toJson(q) : JSONObject.NULL);
     o.put("delivery", "slots").put("send_now_line", words().getString("delivery.nowUnavailable"));
     o.put("urgent", new JSONArray().put(CLOSE));
     o.put("wording", new JSONArray());

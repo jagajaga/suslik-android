@@ -119,6 +119,12 @@ class SusMemoryController(context: Context, tdlib: Tdlib, private var openPart: 
       addCard(listOf(SusMemoryRows.row(R.id.btn_suslikMemoryContours, R.drawable.baseline_label_24,
         SusMemoryRows.Info(c.title, contoursLine(c), SusMemoryRows.PURPLE))))
     }
+    // Travel: the trips Suslik found and the ones he added (trips moved here from circle settings), once circles is set up here
+    if (me.jagajaga.suslik.circles.SusTravelController.shown(context())) me.jagajaga.suslik.circles.SusTravelController.title()?.let { t ->
+      add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+      addCard(listOf(SusMemoryRows.row(R.id.btn_suslikMemoryTravel, R.drawable.baseline_flight_24,
+        SusMemoryRows.Info(t, me.jagajaga.suslik.circles.SusTravelController.rowLine(), SusMemoryRows.BLUE))))
+    }
     // 4. everything else, behind one row
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(listOf(SusMemoryRows.row(R.id.btn_suslikMemoryDetails, R.drawable.baseline_bar_chart_24,
@@ -215,6 +221,7 @@ class SusMemoryController(context: Context, tdlib: Tdlib, private var openPart: 
       R.id.btn_suslikMemoryConnector -> (data as? Connect.Connector)?.let { setConnectorMemory(it) }
       R.id.btn_suslikMemoryConnections -> navigateTo(SusConnectionsController(context(), tdlib))
       R.id.btn_suslikMemoryContours -> navigateTo(SusContoursController(context(), tdlib))
+      R.id.btn_suslikMemoryTravel -> navigateTo(me.jagajaga.suslik.circles.SusTravelController(context(), tdlib))
       R.id.btn_suslikMemoryImportRetry -> {
         importAnswer = null
         rebuild()
