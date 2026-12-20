@@ -278,6 +278,16 @@ public final class DemoMemorySources {
     if (b != null) {
       boolean on = set.optBoolean("backup", true);
       b.put("on", on).put("canRunNow", on);
+      if ("gmail".equals(id) && b.has("accounts")) {
+        JSONArray choices = new JSONArray();
+        JSONArray emails = b.getJSONArray("accounts");
+        for (int i = 0; i < emails.length(); i++) {
+          String label = i == 0 ? "personal" : "work";
+          choices.put(new JSONObject().put("label", label).put("email", emails.getString(i))
+            .put("enabled", set.optBoolean("backupAccount:" + label, true)));
+        }
+        b.put("accountChoices", choices);
+      }
       JSONObject ran = res.optJSONObject(MemorySources.BACKUP_NOW);
       if (ran != null && "done".equals(ran.optString("state"))) {
         b.put("lastRun", new JSONObject().put("at", ran.optLong("at")).put("ok", true).put("running", false).put("message", ""));
@@ -496,6 +506,12 @@ public final class DemoMemorySources {
           if (!feeds(spec)) return new SusException(400, "This source is not fed into memory by a job");
           if (!(v instanceof Boolean)) return new SusException(400, "memory is true or false");
           next.put("memory", v);
+          break;
+        case "backupAccount":
+          JSONObject choice = b.optJSONObject(k);
+          if (!"gmail".equals(id) || choice == null || !(choice.opt("enabled") instanceof Boolean) ||
+              !choice.optString("label").matches("personal|work")) return new SusException(400, "Unknown account");
+          next.put("backupAccount:" + choice.optString("label"), choice.getBoolean("enabled"));
           break;
         case "backup":
           if (spec.optJSONObject("backup") == null) return new SusException(400, "This source has no backup or sync");

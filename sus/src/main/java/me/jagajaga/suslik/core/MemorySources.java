@@ -76,6 +76,17 @@ public final class MemorySources {
     public boolean needsKey;
   }
 
+  public static final class BackupAccount {
+    public final String label, email;
+    public boolean enabled;
+
+    BackupAccount (String label, String email, boolean enabled) {
+      this.label = label;
+      this.email = email;
+      this.enabled = enabled;
+    }
+  }
+
   public static final class Backup {
     /** "backup" or "sync": the words the page uses for it. */
     public String word = "backup";
@@ -88,6 +99,7 @@ public final class MemorySources {
     public boolean canRunNow;
     public final List<Phone> phones = new ArrayList<>();
     public final List<String> accounts = new ArrayList<>();
+    public final List<BackupAccount> accountChoices = new ArrayList<>();
 
     public boolean isSync () {
       return "sync".equals(word);
@@ -333,6 +345,17 @@ public final class MemorySources {
         bk.phones.add(ph);
       }
       for (String a : strings(b.optJSONArray("accounts"))) if (!a.isEmpty()) bk.accounts.add(a);
+      JSONArray choices = b.optJSONArray("accountChoices");
+      if ("gmail".equals(s.id) && choices != null) {
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < choices.length(); i++) {
+          JSONObject choice = choices.optJSONObject(i);
+          if (choice == null || !(choice.opt("enabled") instanceof Boolean)) continue;
+          String label = text(choice, "label"), email = text(choice, "email");
+          if (!label.isEmpty() && !email.isEmpty() && seen.add(label))
+            bk.accountChoices.add(new BackupAccount(label, email, choice.optBoolean("enabled")));
+        }
+      }
       s.backup = bk;
     }
     JSONArray scope = o.optJSONArray("scope");
@@ -615,7 +638,7 @@ public final class MemorySources {
     if (b.lastRun != null) out.add(BackupRow.LAST_RUN);
     if (!b.newest.isEmpty()) out.add(BackupRow.NEWEST);
     for (int i = 0; i < b.phones.size(); i++) out.add(BackupRow.PHONE);
-    if (!b.accounts.isEmpty()) out.add(BackupRow.ACCOUNTS);
+    if (!b.accountChoices.isEmpty() || !b.accounts.isEmpty()) out.add(BackupRow.ACCOUNTS);
     if (b.canRunNow) out.add(BackupRow.RUN_NOW);
     return out;
   }
@@ -677,6 +700,14 @@ public final class MemorySources {
 
   public static Request setMemory (String id, boolean on) {
     return put(id, "memory", on);
+  }
+
+  public static Request setGmailAccount (BackupAccount account, boolean enabled) {
+    try {
+      return put("gmail", "backupAccount", new JSONObject().put("label", account.label).put("enabled", enabled));
+    } catch (JSONException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   public static Request setBackup (String id, boolean on) {
