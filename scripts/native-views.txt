@@ -20,3 +20,4 @@ webview app/src/main/java/org/thunderdog/challegram/ui/TelegramFaqController.jav
 webview app/src/main/java/org/thunderdog/challegram/ui/WebkitController.java Telegram X's own, from before the fork
 webview app/src/main/java/org/thunderdog/challegram/v/WebViewProxy.java Telegram X's own, from before the fork
 webview app/src/main/java/org/thunderdog/challegram/widget/PageBlockWrapView.java Telegram X's own, from before the fork
+AgentTile   individual accessible preview in the shared SusGallery, with adaptive crops and native media navigation

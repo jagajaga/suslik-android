@@ -46,47 +46,54 @@ internal class SusGallery(private val entries: List<CardMedia>) {
     val size = minOf((width - gap * (count + 1)) / count, height - 2 * gap)
     val left = (width - (size + gap) * count + gap) / 2f
     for (i in 0 until count) {
-      val e = entries[i]
       val x = left + i * (size + gap)
       val y = top + (height - size) / 2f
       val box = RectF(x, y, x + size, y + size)
-      val src = e.preview.ifBlank { if (e.video) "" else e.url }
-      val bitmap = thumbnails.get(src)
-      if (bitmap == null && src.isNotEmpty() && requested.add(src)) workers.execute {
-        val thumb = runCatching {
-          val path = fetch(cache, src, false).absolutePath
-          val options = dimensions(path)
-          while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 400) options.inSampleSize *= 2
-          options.inJustDecodeBounds = false
-          BitmapFactory.decodeFile(path, options)
-        }.getOrNull()
-        if (thumb != null) {
-          thumbnails.put(src, thumb)
-          main.post { redraw() }
-        }
+      drawTile(c, i, count, box, cache, redraw)
+    }
+  }
+
+  fun drawTile(c: Canvas, i: Int, visible: Int, box: RectF, cache: File, redraw: () -> Unit) {
+    if (box.isEmpty) return
+    val e = entries[i]
+    val src = e.preview.ifBlank { if (e.video) "" else e.url }
+    val bitmap = thumbnails.get(src)
+    if (bitmap == null && src.isNotEmpty() && requested.add(src)) workers.execute {
+      val thumb = runCatching {
+        val path = fetch(cache, src, false).absolutePath
+        val options = dimensions(path)
+        while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 400) options.inSampleSize *= 2
+        options.inJustDecodeBounds = false
+        BitmapFactory.decodeFile(path, options)
+      }.getOrNull()
+      if (thumb != null) {
+        thumbnails.put(src, thumb)
+        main.post { redraw() }
       }
-      paint.color = Color.DKGRAY
-      c.drawRect(box, paint)
-      if (bitmap != null) {
-        val crop = minOf(bitmap.width, bitmap.height)
-        val dx = (bitmap.width - crop) / 2
-        val dy = (bitmap.height - crop) / 2
-        c.drawBitmap(bitmap, android.graphics.Rect(dx, dy, dx + crop, dy + crop), box, paint)
-      }
-      val hint = when {
-        i == count - 1 && entries.size > count -> "+" + (entries.size - count)
-        e.video -> "▶"
-        bitmap == null -> (i + 1).toString()
-        else -> ""
-      }
-      if (hint.isNotEmpty()) {
-        paint.color = 0x99000000.toInt()
-        c.drawCircle(box.centerX(), box.centerY(), size * .29f, paint)
-        paint.color = Color.WHITE
-        paint.textSize = Screen.dp(15f).toFloat()
-        paint.textAlign = Paint.Align.CENTER
-        c.drawText(hint, box.centerX(), box.centerY() - (paint.ascent() + paint.descent()) / 2, paint)
-      }
+    }
+    paint.color = Color.DKGRAY
+    c.drawRect(box, paint)
+    if (bitmap != null) {
+      val scale = minOf(bitmap.width / box.width(), bitmap.height / box.height())
+      val cropWidth = (scale * box.width()).toInt().coerceIn(1, bitmap.width)
+      val cropHeight = (scale * box.height()).toInt().coerceIn(1, bitmap.height)
+      val dx = (bitmap.width - cropWidth) / 2
+      val dy = (bitmap.height - cropHeight) / 2
+      c.drawBitmap(bitmap, android.graphics.Rect(dx, dy, dx + cropWidth, dy + cropHeight), box, paint)
+    }
+    val hint = when {
+      i == visible - 1 && entries.size > visible -> "+" + (entries.size - visible)
+      e.video -> "▶"
+      bitmap == null -> (i + 1).toString()
+      else -> ""
+    }
+    if (hint.isNotEmpty()) {
+      paint.color = 0x99000000.toInt()
+      c.drawCircle(box.centerX(), box.centerY(), minOf(box.width(), box.height(), Screen.dp(80f).toFloat()) * .29f, paint)
+      paint.color = Color.WHITE
+      paint.textSize = Screen.dp(15f).toFloat()
+      paint.textAlign = Paint.Align.CENTER
+      c.drawText(hint, box.centerX(), box.centerY() - (paint.ascent() + paint.descent()) / 2, paint)
     }
   }
 

@@ -16,6 +16,9 @@ final class DemoAgents {
 
   static String read (String path) {
     final String base = "/api/v1/agents";
+    boolean expanded = path.endsWith("?includeRevisions=1");
+    int query = path.indexOf('?');
+    if (query >= 0) path = path.substring(0, query);
     try {
       JSONArray agents = new JSONArray();
       for (String file : new String[]{"cards-listings", "tracker-table-fares", "checklist-tasks"}) {
@@ -27,7 +30,16 @@ final class DemoAgents {
           JSONObject bundle = new JSONObject(new String(bytes.toByteArray(), StandardCharsets.UTF_8));
           JSONObject agent = bundle.getJSONObject("agent");
           agent.remove("chatId");
-          if (path.equals(base + "/" + agent.getString("id"))) return bundle.toString();
+          if (path.equals(base + "/" + agent.getString("id"))) {
+            if (expanded) {
+              JSONArray workers = new JSONArray();
+              if ("cards-listings".equals(file)) workers.put(new JSONObject()
+                .put("id", "sample1").put("title", "Review sources").put("status", "running")
+                .put("stepCount", 3).put("step", new JSONObject().put("label", "Check availability")));
+              bundle.put("workers", workers).put("revisions", new JSONArray()).put("currentId", agent.getString("id"));
+            }
+            return bundle.toString();
+          }
           agents.put(agent);
         }
       }

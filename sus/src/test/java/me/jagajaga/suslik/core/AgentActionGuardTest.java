@@ -48,6 +48,29 @@ public class AgentActionGuardTest {
     }
   }
 
+  @Test public void expandedDemoIncludesSanitizedWorker() throws Exception {
+    JSONObject bundle = new JSONObject(DemoAgents.read("/api/v1/agents/ag_cards1?includeRevisions=1"));
+    assertEquals("ag_cards1", bundle.getString("currentId"));
+    assertEquals("Check availability", bundle.getJSONArray("workers").getJSONObject(0).getJSONObject("step").getString("label"));
+    assertFalse(new JSONObject(DemoAgents.read("/api/v1/agents/ag_cards1")).has("workers"));
+  }
+
+  @Test public void agentPagesUseResultCardsAndKeepLongGoalsInInfo() throws Exception {
+    Path ui = Path.of("../app/src/main/java/me/jagajaga/suslik/ui");
+    String screen = Files.readString(ui.resolve("SusAgentsController.kt"));
+    String rows = Files.readString(ui.resolve("AgentRows.kt"));
+    String index = screen.substring(screen.indexOf("private fun MutableList<ListItem>.agentList"), screen.indexOf("private fun controls"));
+    assertFalse(index.contains("\"goal\""));
+    assertTrue(index.contains("listOf(\"running\", \"paused\")"));
+    assertFalse(screen.contains("ListItem.TYPE_SETTING"));
+    assertTrue(screen.contains("includeRevisions=1"));
+    assertTrue(screen.contains("gallery(model.media, false)"));
+    assertTrue(screen.contains("gallery(model.media, true)"));
+    assertTrue(rows.contains("gallery.open(host, i)"));
+    assertTrue(rows.contains("buildAgentFlow(ctx, bundle, expanded)"));
+    assertTrue(rows.contains("false -> \"Unverified\""));
+  }
+
   @Test public void fixtureActionsStayInOneBar() throws Exception {
     Set<String> kinds = new HashSet<>();
     try (var files = Files.list(Path.of("src/main/resources/demo/agents"))) {
@@ -68,7 +91,10 @@ public class AgentActionGuardTest {
     assertTrue(screen.contains("AgentActions.askChatId(a)"));
     assertTrue(handlers.contains("AgentActions.forItem(a, item)"));
     assertTrue(handlers.contains("if (AgentActions.changesStatus(payload)) load(\"action\", body)"));
-    assertTrue(handlers.contains("else -> row(label) { load(\"action\", body) }"));
+    assertTrue(handlers.contains("!payload.has(\"open\") || AgentActions.changesStatus(payload)"));
+    assertTrue(handlers.contains("opened.add(url)"));
+    assertTrue(handlers.contains("!historical && item.optBoolean"));
+    assertTrue(handlers.contains("!historical) prepare.add"));
     assertTrue(handlers.contains("action.optJSONObject(\"payload\") ?: JSONObject()"));
     assertTrue(handlers.contains("payload.optBoolean(\"compare\")"));
     assertTrue(handlers.contains("if (!compared.add(id)) compared.remove(id)"));

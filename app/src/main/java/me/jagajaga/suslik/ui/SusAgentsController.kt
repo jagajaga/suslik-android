@@ -11,13 +11,18 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import me.jagajaga.suslik.core.AgentActions
-import me.jagajaga.suslik.core.CardMedia
+import android.widget.LinearLayout
+import org.thunderdog.challegram.navigation.Menu
+import org.thunderdog.challegram.navigation.HeaderView
+import org.thunderdog.challegram.theme.ColorId
+import org.thunderdog.challegram.theme.ThemeDelegate
+import org.thunderdog.challegram.tool.Screen
+import org.thunderdog.challegram.support.ViewSupport
 import me.jagajaga.suslik.core.PlainReason
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.graphs.askInNewChat
 import me.jagajaga.suslik.settings.SusList
 import me.jagajaga.suslik.settings.addCard
-import me.jagajaga.suslik.settings.addHeader
 import me.jagajaga.suslik.settings.addNote
 import me.jagajaga.suslik.settings.rowTime
 import org.drinkless.tdlib.TdApi
@@ -28,22 +33,47 @@ import org.thunderdog.challegram.ui.ListItem
 
 // feature: agents
 class SusAgentsController(context: Context, tdlib: Tdlib, private val key: String? = null,
-                          private val titleText: String = "Agents", private val itemId: String? = null) :
-  SusList(context, tdlib), SusSection {
+                          private val itemId: String? = null, private val section: String = "",
+                          private val historical: Boolean = false) :
+  SusList(context, tdlib), SusSection, Menu {
   override val sectionId get() = R.id.btn_suslikAgents
   override fun getId() = R.id.controller_suslikAgents
-  override fun getName(): CharSequence = titleText
+  override fun getName(): CharSequence = when {
+    section.isNotEmpty() -> section
+    itemId != null -> "Result"
+    historical -> "Previous version"
+    key != null -> "Agent"
+    else -> "Agents"
+  }
+
+  override fun getMenuId(): Int = if (key == null && section.isEmpty()) R.id.menu_suslikAgents else 0
+  override fun fillMenuItems(id: Int, header: HeaderView, menu: LinearLayout) {
+    if (id != R.id.menu_suslikAgents) return
+    header.addButton(menu, R.id.menu_btn_suslikNewAgent, R.drawable.baseline_add_24, getHeaderIconColorId(), this, Screen.dp(48f)).contentDescription = "New agent"
+    header.addButton(menu, R.id.menu_btn_suslikAgentArchive, R.drawable.baseline_more_vert_24, getHeaderIconColorId(), this, Screen.dp(48f)).contentDescription = "Drafts and archive"
+  }
+
+  override fun onMenuItemPressed(id: Int, view: View) {
+    when (id) {
+      R.id.menu_btn_suslikNewAgent -> askInNewChat("Create a personal agent to ")
+      R.id.menu_btn_suslikAgentArchive -> {
+        val pages = listOf("Drafts", "Archive")
+        choose(pages) { navigateTo(SusAgentsController(context(), tdlib, section = pages[it])) }
+      }
+    }
+  }
 
   private val path = "/api/v1/agents" + (key?.let { "/" + Uri.encode(it) } ?: "")
   private var answer: JSONObject? = null
   private var problem: String? = null
   private var tab = "Results"
   private var generation = 0
+  private val expanded = mutableSetOf<String>()
   private val compared = linkedSetOf<String>()
   private var writing = false
   private val handler = Handler(Looper.getMainLooper())
   private var scheduled = false
-  private val poll = Runnable { scheduled = false; if (isFocused && tab == "Stream") load() }
+  private val poll = Runnable { scheduled = false; if (isFocused && tab == "Activity") load() }
 
   private var subscription: SusFunctions.WatchAgent? = null
   private var fetching = false
@@ -51,7 +81,7 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
 
   private fun watchStream() {
     stopStream()
-    if (tab != "Stream" || key == null) return
+    if (tab != "Activity" || key == null) return
     lateinit var watch: SusFunctions.WatchAgent
     watch = SusFunctions.WatchAgent(key, {
       handler.post {
@@ -96,14 +126,14 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
   }
 
   private fun load(command: String = "", body: JSONObject = JSONObject(), openDraft: Boolean = false) {
-    if (writing) return
+    if (writing || (historical && command.isNotEmpty())) return
     handler.removeCallbacks(poll)
     scheduled = false
     writing = command.isNotEmpty()
     fetching = !writing
     val ticket = ++generation
     val request = if (writing) SusFunctions.Api("POST", "$path/$command", body.toString())
-                  else SusFunctions.Api("GET", path, null)
+                  else SusFunctions.Api("GET", if (key != null) "$path?includeRevisions=1" else path, null)
     tdlib.client().send(request) { result ->
       handler.post {
         if (isDestroyed || ticket != generation) return@post
@@ -124,7 +154,7 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
             tdlib.ui().openChat(this@SusAgentsController, it, org.thunderdog.challegram.telegram.TdlibUi.ChatOpenParameters().keepStack())
           }
         }
-        if (isFocused && tab == "Stream") {
+        if (isFocused && tab == "Activity") {
           if (dirty || subscription == null) handler.postDelayed(poll, if (dirty) 250L else 5000L)
           dirty = false
         }
@@ -132,30 +162,50 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
     }
   }
 
-  override fun bind(item: ListItem, view: org.thunderdog.challegram.component.base.SettingView, isUpdate: Boolean) {
-    if (item.data is Tap) view.contentDescription = item.string
+  override fun onClick(v: View) = Unit
+
+  override fun onThemeChanged(fromTheme: ThemeDelegate, toTheme: ThemeDelegate) {
+    super.onThemeChanged(fromTheme, toTheme)
+    if (ready) adapter.notifyDataSetChanged()
   }
 
-  private class Tap(val fire: () -> Unit)
-  override fun onClick(v: View) {
-    ((v.tag as? ListItem)?.data as? Tap)?.fire?.invoke()
+  private class Content(val inset: Int, val render: AgentRows.() -> Unit)
+
+  override fun createRow(): View = LinearLayout(context()).apply {
+    orientation = LinearLayout.VERTICAL
+    layoutParams = androidx.recyclerview.widget.RecyclerView.LayoutParams(-1, -2)
+    ViewSupport.setThemedBackground(this, ColorId.filling, this@SusAgentsController)
   }
 
-  private fun row(label: String, fire: () -> Unit) =
-    ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikAgentRow, 0, label, false).setData(Tap(fire))
+  override fun bindRow(item: ListItem, view: View) {
+    val content = item.data as? Content ?: return
+    val box = view as LinearLayout
+    box.removeAllViews()
+    box.setOnClickListener(null)
+    box.isClickable = false
+    box.isFocusable = false
+    box.foreground = null
+    val side = Screen.dp(content.inset.toFloat())
+    val vertical = Screen.dp(minOf(13, content.inset).toFloat())
+    box.setPadding(side, vertical, side, vertical)
+    content.render(AgentRows(box, this))
+  }
+
+  private fun MutableList<ListItem>.card(inset: Int = 15, render: AgentRows.() -> Unit) {
+    addCard(listOf(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikAgentRow).setData(Content(inset, render))))
+  }
 
   private fun JSONObject.objects(name: String): List<JSONObject> {
     val array = optJSONArray(name) ?: return emptyList()
     return (0 until array.length()).mapNotNull { array.optJSONObject(it) }
   }
-
-  private fun JSONObject.str(name: String) = if (isNull(name)) "" else optString(name)
-  private fun JSONObject.time(name: String) = rowTime(context(), optLong(name) * 1000)
-  private fun JSONObject.heading() = (str("emoji") + " " + str("title")).trim()
-  private fun JSONObject.summary(): String {
-    val minutes = optJSONObject("schedule")?.optInt("everyMinutes")?.takeIf { it > 0 }
-    val frequency = when {
-      minutes == null -> null
+  private fun JSONObject.str(name: String) = if (isNull(name)) "" else optString(name).trim()
+  private fun JSONObject.time(name: String) = if (optLong(name) > 0) rowTime(context(), optLong(name) * 1000) else ""
+  private fun JSONObject.state() = str("state").replaceFirstChar { it.uppercase() }
+  private fun JSONObject.frequency(): String {
+    val minutes = optJSONObject("schedule")?.optInt("everyMinutes") ?: return ""
+    return when {
+      minutes < 1 -> ""
       minutes == 10080 -> "Weekly"
       minutes == 1440 -> "Daily"
       minutes == 60 -> "Hourly"
@@ -163,30 +213,23 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
       minutes % 60 == 0 -> "Every " + (minutes / 60) + " hours"
       else -> "Every $minutes min"
     }
-    val budget = optJSONObject("budget")
-    return listOfNotNull(str("state").replaceFirstChar { it.uppercase() }, frequency,
-      optJSONObject("counts")?.let { it.str("new") + " new" },
-      budget?.let { it.str("spentTotal") + " " + it.str("currency") }).joinToString(" · ")
   }
 
+  private fun joined(vararg values: String) = values.filter { it.isNotBlank() }.joinToString("  ·  ")
+
   override fun items(): List<ListItem> = buildList {
-    problem?.let {
-      addNote(it)
-      addCard(listOf(row("Refresh") { load() }))
+    problem?.let { message ->
+      card {
+        text(message, 0)
+        buttons(listOf(AgentButton("Retry", R.drawable.baseline_refresh_24) { load() }))
+      }
     }
-    if (key == null) addCard(listOf(row("New agent") { askInNewChat("Create a personal agent to ") }))
     val data = answer ?: run {
       if (problem == null) addNote("Loading…")
       return@buildList
     }
-    if (key == null) {
-      val agents = data.objects("agents")
-      addHeader("Agents (" + agents.size + ")")
-      if (agents.isEmpty()) addNote("Describe what to watch and how often to check. Review the draft before starting.")
-      for (a in agents) {
-        addCard(listOf(row(a.heading()) { navigateTo(SusAgentsController(context(), tdlib, a.str("id"), a.heading())) }))
-        addNote(a.summary() + "\n" + a.str("goal"))
-      }
+    if (key == null || section == "Previous versions") {
+      agentList(data)
       return@buildList
     }
     val a = data.optJSONObject("agent") ?: return@buildList
@@ -196,95 +239,155 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
       if (item == null) addNote("This result is no longer available.") else detail(a, item)
       return@buildList
     }
-    addNote(a.summary() + if (a.isNull("nextRunAt")) "" else "\nNext check " + a.time("nextRunAt"))
-    addCard(buildList {
-      when (a.str("state")) {
-        "draft" -> add(row("Start") { load("start") })
-        "running" -> {
-          add(row("Pause") { load("pause") })
-          add(row("Run now") { load("run") })
-        }
-        "paused" -> add(row("Resume") { load("resume") })
-      }
-      if (a.str("state") in listOf("draft", "paused")) add(row("Edit goal") {
-        openInputAlert("Edit goal", "Goal", R.string.Save, R.string.Cancel, a.str("goal"), { _, goal ->
-          if (goal.isNotBlank()) load("edit", JSONObject().put("goal", goal.trim()))
-          goal.isNotBlank()
-        }, true)
-      })
-      val chatId = AgentActions.askChatId(a)
-      if (chatId > 0) add(row("Ask this agent") {
-        tdlib.ui().openChat(this@SusAgentsController, chatId, org.thunderdog.challegram.telegram.TdlibUi.ChatOpenParameters().keepStack())
-      })
-      add(row("$tab  ▾") {
-        val tabs = listOf("Results", "Stream", "Info")
-        choose(tabs) {
-          tab = tabs[it]
-          watchStream()
-          rebuild()
-          if (tab == "Stream") load()
-        }
-      })
-    })
-    when (tab) {
-      "Stream" -> {
-        if (data.objects("runs").isEmpty()) addNote("No runs yet.")
-        for (run in data.objects("runs").sortedByDescending { it.optLong("startedAt") }) {
-          addHeader(run.time("startedAt") + " · " + run.str("status"))
-          addNote(run.str("summary"))
-          for (step in run.objects("steps")) {
-            addNote(step.time("ts") + "   " + step.str("text"))
-            link("Open source", step.str("link"))
-            link("View screenshot", step.str("screenshot"))
+    val controls = controls(a)
+    card {
+      heading(joinedTitle(a), joined(a.state(), a.frequency()), AgentPresentation.cost(data))
+      val summary = AgentPresentation.summary(data)
+      if (summary.isNotBlank()) text(summary, 8, strong = true, lines = 3)
+      if (a.optLong("nextRunAt") > 0) text("Next check " + a.time("nextRunAt"), 5)
+      buttons(controls, columns = 3, top = 11)
+    }
+    card(5) {
+      buttons(listOf("Results", "Activity", "Info").map { label ->
+        AgentButton(label, active = tab == label) {
+          if (tab != label) {
+            tab = label
+            watchStream()
+            rebuild()
+            getRecyclerView().scrollToPosition(0)
+            if (label == "Activity") load()
           }
         }
-      }
-      "Info" -> {
-        addHeader("Goal")
-        addNote(a.str("goal"))
-        a.optJSONObject("budget")?.let {
-          addHeader("Budget · " + it.str("currency"))
-          addNote("Today " + it.str("spentToday") + " / " + it.str("perDay") +
-            "\nTotal " + it.str("spentTotal") + " / " + it.str("total"))
-        }
-        for (rule in data.objects("rules").filter { it.optBoolean("active") }) {
-          addNote(rule.str("text"))
-          addCard(listOf(row("Undo rule") { load("undo", JSONObject().put("rule", rule.str("id"))) }))
-        }
-        if (a.str("state") in listOf("running", "paused")) addCard(listOf(row("Stop agent") {
-          confirm("Stop this agent permanently?", "Stop", R.drawable.baseline_cancel_24) { load("stop") }
-        }))
-      }
+      }, columns = 3, tabs = true, top = 0)
+    }
+    when (tab) {
+      "Activity" -> activity(data)
+      "Info" -> info(a, data)
       else -> {
         if (results.isEmpty()) addNote("No results yet.")
-        for (item in results) {
-          val layouts = a.objects("layouts")
-          val layout = layouts.find { it.str("id") == item.str("layout") } ?: layouts.firstOrNull()
-          val fields = item.optJSONObject("fields") ?: continue
-          val title = fields.optJSONObject(layout?.str("titleField").orEmpty())?.display().orEmpty().ifBlank { item.str("key") }
-          addCard(listOf(row(title) { navigateTo(SusAgentsController(context(), tdlib, key, title, item.str("id"))) }))
-          val status = a.objects("pipeline").find { it.str("id") == item.str("status") }?.str("label") ?: item.str("status")
-          val values = listOf("primaryField", "subtitleField").mapNotNull { fields.optJSONObject(layout?.str(it).orEmpty())?.display() }
-          addNote((values + status).joinToString(" · "))
-          if (layout?.str("type") == "tracker") {
-            for (series in layout.objects("series")) {
-              val field = series.str("field")
-              val past = item.objects("history").mapNotNull { it.optJSONObject("changes")?.optJSONObject(field)?.str("from") }
-              val current = fields.optJSONObject(field)?.display() ?: continue
-              addNote(series.str("label") + "   " + (past + current).joinToString(" → "))
-            }
-            layout.optJSONObject("threshold")?.let { addNote(it.str("label") + " · " + it.str("direction") + " " + it.str("value")) }
-          }
+        for (item in results) card {
+          val model = AgentPresentation.result(a, item)
+          gallery(model.media, false)
+          result(model.title, model.primary, model.subtitle, model.meta, model.status, model.matched, model.unread, false)
+          tracker(a, item)
+          click { navigateTo(SusAgentsController(context(), tdlib, key, item.str("id"), historical = historical)) }
         }
       }
     }
   }
 
-  private fun JSONObject.display() = when (str("type")) {
-    "money" -> (str("amount") + " " + str("currency") + str("period").let { if (it.isEmpty()) "" else "/$it" })
-    "link" -> str("label").ifBlank { str("url") }
-    "geo" -> str("label").ifBlank { str("lat") + ", " + str("lon") }
-    else -> (str("value") + " " + str("unit")).trim()
+  private fun joinedTitle(a: JSONObject) = (a.str("emoji") + " " + a.str("title")).trim()
+
+  private fun MutableList<ListItem>.agentList(data: JSONObject) {
+    val revisions = section == "Previous versions"
+    val agents = if (revisions) data.objects("revisions") else data.objects("agents").filter {
+      when (section) {
+        "Drafts" -> it.str("state") == "draft"
+        "Archive" -> it.str("state") in listOf("finished", "stopped")
+        else -> it.str("state") in listOf("running", "paused")
+      }
+    }
+    if (agents.isEmpty()) addNote(when (section) {
+      "Drafts" -> "No drafts."
+      "Archive" -> "No archived agents."
+      "Previous versions" -> "No previous versions."
+      else -> "No active agents. Tap + to describe what you want to monitor."
+    })
+    for (a in agents) card {
+      val counts = a.optJSONObject("counts")
+      val total = counts?.optInt("items") ?: 0
+      val status = if (revisions) joined(a.state(), a.time("createdAt"))
+        else joined(a.state(), a.frequency(), if (total == 1) "1 result" else if (total > 0) "$total results" else "")
+      index(a.str("title"), a.str("emoji"), status, a.optJSONObject("lastRun")?.str("summary").orEmpty(),
+        counts?.optInt("new") ?: 0)
+      click { navigateTo(SusAgentsController(context(), tdlib, a.str("id"), historical = revisions)) }
+    }
+  }
+
+  private fun controls(a: JSONObject): List<AgentButton> = buildList {
+    if (historical) return@buildList
+    when (a.str("state")) {
+      "draft" -> add(AgentButton("Start", R.drawable.baseline_fast_forward_24, active = true) { load("start") })
+      "running" -> {
+        add(AgentButton("Pause", R.drawable.baseline_pause_24) { load("pause") })
+        add(AgentButton("Run now", R.drawable.baseline_refresh_24) { load("run") })
+      }
+      "paused" -> add(AgentButton("Resume", R.drawable.baseline_fast_forward_24) { load("resume") })
+    }
+    if (a.str("state") in listOf("draft", "paused")) add(AgentButton("Edit goal", R.drawable.baseline_edit_24) {
+      openInputAlert("Edit goal", "Goal", R.string.Save, R.string.Cancel, a.str("goal"), { _, goal ->
+        if (goal.isNotBlank()) load("edit", JSONObject().put("goal", goal.trim()))
+        goal.isNotBlank()
+      }, true)
+    })
+    val chatId = AgentActions.askChatId(a)
+    if (chatId > 0) add(AgentButton("Ask", R.drawable.baseline_chat_bubble_24) {
+      tdlib.ui().openChat(this@SusAgentsController, chatId, org.thunderdog.challegram.telegram.TdlibUi.ChatOpenParameters().keepStack())
+    })
+  }
+
+  private fun MutableList<ListItem>.activity(data: JSONObject) {
+    card(10) { workflow(data, expanded) }
+    val runs = data.objects("runs").sortedByDescending { it.optLong("startedAt") }
+    if (runs.isEmpty()) addNote("No runs yet.")
+    for (run in runs) {
+      card {
+        caption(joined(run.time("startedAt"), run.str("status").replaceFirstChar { it.uppercase() }))
+        text(run.str("summary"), 5, strong = true)
+        for (step in run.objects("steps")) {
+          divider()
+          caption(step.time("ts"), 8, false)
+          text(step.str("text"), 2, strong = true)
+          val links = listOf("Open source" to step.str("link"), "Screenshot" to step.str("screenshot"))
+            .filter { it.second.startsWith("https://") }
+          buttons(links.map { (label, url) -> AgentButton(label, R.drawable.baseline_launch_24) { open(url) } })
+        }
+      }
+    }
+  }
+
+  private fun MutableList<ListItem>.info(a: JSONObject, data: JSONObject) {
+    card {
+      caption("Goal")
+      text(a.str("goal"), 5, strong = true)
+    }
+    a.optJSONObject("budget")?.let { budget ->
+      card {
+        caption(joined("Budget", budget.str("currency")))
+        fact("Today", budget.str("spentToday") + " / " + budget.str("perDay"))
+        fact("Total", budget.str("spentTotal") + " / " + budget.str("total"))
+      }
+    }
+    for (rule in data.objects("rules").filter { it.optBoolean("active") }) card {
+      text(rule.str("text"), 0, strong = true)
+      if (!historical) buttons(listOf(AgentButton("Undo rule", R.drawable.baseline_history_24) {
+        load("undo", JSONObject().put("rule", rule.str("id")))
+      }))
+    }
+    if (!historical) card(8) {
+      buttons(buildList {
+        add(AgentButton("Previous versions", R.drawable.baseline_history_24) {
+          navigateTo(SusAgentsController(context(), tdlib, key, section = "Previous versions"))
+        })
+        if (a.str("state") in listOf("running", "paused")) add(AgentButton("Stop agent", R.drawable.baseline_cancel_24, danger = true) {
+          confirm("Stop this agent permanently?", "Stop", R.drawable.baseline_cancel_24) { load("stop") }
+        })
+      }, top = 0)
+    }
+  }
+
+  private fun AgentRows.tracker(a: JSONObject, item: JSONObject) {
+    val layouts = a.objects("layouts")
+    val layout = layouts.find { it.str("id") == item.str("layout") } ?: layouts.firstOrNull() ?: return
+    if (layout.str("type") != "tracker") return
+    for (series in layout.objects("series")) {
+      val field = series.str("field")
+      val value = item.optJSONObject("fields")?.optJSONObject(field) ?: continue
+      val past = item.objects("history").mapNotNull { it.optJSONObject("changes")?.optJSONObject(field)?.str("from") }
+      val current = AgentPresentation.display(value, null)
+      caption(series.str("label") + "  " + (past.takeLast(4) + current).joinToString("  →  "), 8)
+    }
+    layout.optJSONObject("threshold")?.let { text(it.str("label") + "  " + it.str("direction") + " " + it.str("value")) }
   }
 
   private fun open(url: String) {
@@ -292,127 +395,117 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
     if (uri.scheme == "https" && !uri.host.isNullOrBlank()) openSystem(Intent(Intent.ACTION_VIEW, uri))
   }
 
-  private fun MutableList<ListItem>.link(label: String, url: String) {
-    if (url.startsWith("https://")) addCard(listOf(row(label) { open(url) }))
-  }
-
-  override fun createRow(): View = android.widget.LinearLayout(context()).apply {
-    gravity = android.view.Gravity.CENTER
-    layoutParams = androidx.recyclerview.widget.RecyclerView.LayoutParams(-1, -2)
-  }
-
-  override fun bindRow(item: ListItem, view: View) {
-    val gallery = item.data as? SusGallery ?: return
-    val strip = view as android.widget.LinearLayout
-    strip.removeAllViews()
-    val size = org.thunderdog.challegram.tool.Screen.dp(76f)
-    val canvasWidth = size * gallery.count
-    val bitmap = android.graphics.Bitmap.createBitmap(canvasWidth, gallery.height, android.graphics.Bitmap.Config.ARGB_8888)
-    val canvas = android.graphics.Canvas(bitmap)
-    fun render() {
-      gallery.draw(canvas, canvasWidth, 0, context().cacheDir) {
-        if (!isDestroyed && (strip.tag as? ListItem)?.data === gallery) render()
-      }
-      for (i in 0 until strip.childCount) strip.getChildAt(i).invalidate()
-    }
-    strip.tag = item
-    repeat(gallery.count) { i ->
-      strip.addView(android.widget.ImageView(context()).apply {
-        scaleType = android.widget.ImageView.ScaleType.MATRIX
-        setImageBitmap(bitmap)
-        imageMatrix = android.graphics.Matrix().apply { setTranslate((-i * size).toFloat(), 0f) }
-        contentDescription = "Open media " + (i + 1)
-        setOnClickListener { gallery.open(this@SusAgentsController, i) }
-      }, size, gallery.height)
-    }
-    render()
-  }
-
   private fun MutableList<ListItem>.detail(a: JSONObject, item: JSONObject) {
     val fields = item.optJSONObject("fields") ?: return
+    val model = AgentPresentation.result(a, item)
     if (compared.isNotEmpty()) comparison(a, item)
-    val media = CardMedia.parse(item.optJSONArray("media"), false).toMutableList()
-    for (field in a.objects("fields")) {
-      val value = fields.optJSONObject(field.str("key")) ?: continue
-      if (value.str("type") == "image") media.addAll(CardMedia.parse(value.optJSONArray("urls"), true))
-    }
-    if (media.isNotEmpty()) add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikAgentRow)
-      .setData(SusGallery(media.distinctBy { it.url }.take(20))))
-    for (field in a.objects("fields")) {
-      val value = fields.optJSONObject(field.str("key")) ?: continue
-      val label = field.str("label")
-      when (value.str("type")) {
-        "link" -> link(label, value.str("url"))
-        "image" -> Unit
-        else -> addNote(label + "   " + value.display())
+    card {
+      gallery(model.media, true)
+      result(model.title, model.primary, model.subtitle, model.meta, model.status, model.matched, model.unread, true)
+      tracker(a, item)
+      if (model.facts.isNotEmpty()) {
+        divider()
+        model.facts.forEach { (name, value) -> fact(name, value) }
       }
     }
-    if (item.optBoolean("unread")) addCard(listOf(row("Mark as read") {
-      load("read", JSONObject().put("item", itemId))
-    }))
     actionBar(a, item, fields)
-    addHeader("History")
-    for (event in item.objects("history")) addNote(event.time("ts") + "   " + event.str("text"))
+    val history = item.objects("history")
+    if (history.isNotEmpty()) card {
+      caption("History")
+      for (event in history.asReversed()) fact(event.time("ts"), event.str("text"))
+    }
   }
 
   private fun alternatives() = answer?.objects("items").orEmpty().filter { it.str("id") != itemId }
 
   private fun MutableList<ListItem>.comparison(a: JSONObject, item: JSONObject) {
     val selected = listOf(item) + alternatives().filter { it.str("id") in compared }
-    addHeader("Compare results")
-    selected.forEachIndexed { index, result -> addNote("${index + 1}   " + result.str("key")) }
-    for (field in a.objects("fields")) {
-      val values = selected.map {
-        it.optJSONObject("fields")?.optJSONObject(field.str("key"))?.display().orEmpty()
+    card {
+      title("Compare results", 18)
+      selected.forEachIndexed { index, result -> text("${index + 1}   " + AgentPresentation.result(a, result).title) }
+      for (field in a.objects("fields")) {
+        val values = selected.map {
+          it.optJSONObject("fields")?.optJSONObject(field.str("key"))?.let { v -> AgentPresentation.display(v, field) }.orEmpty()
+        }
+        if (values.all { it.isBlank() }) continue
+        fact(field.str("label"), values.mapIndexed { i, value -> "${i + 1}   " + value.ifBlank { "—" } }.joinToString("\n"))
       }
-      if (values.all { it.isBlank() }) continue
-      addNote(field.str("label") + "\n" + values.mapIndexed { i, value ->
-        "${i + 1}   " + value.ifBlank { "—" }
-      }.joinToString("\n"))
+      buttons(listOf(AgentButton("Clear comparison", R.drawable.baseline_close_24) { compared.clear(); rebuild() }))
     }
-    addCard(listOf(row("Clear comparison") { compared.clear(); rebuild() }))
   }
 
   private fun MutableList<ListItem>.actionBar(a: JSONObject, item: JSONObject, fields: JSONObject) {
-    val buttons = AgentActions.forItem(a, item).mapNotNull { action ->
+    val opened = mutableSetOf<String>()
+    val local = mutableListOf<AgentButton>()
+    val feedback = mutableListOf<AgentButton>()
+    val prepare = mutableListOf<AgentButton>()
+    for (action in AgentActions.forItem(a, item)) {
       val label = action.str("label")
       val payload = action.optJSONObject("payload") ?: JSONObject()
       val body = JSONObject().put("item", itemId).put("action", action.str("id"))
       when (action.str("kind")) {
-        "look" -> when {
-          payload.optBoolean("compare") -> row(label) {
-            val others = alternatives()
-            if (others.isEmpty()) {
-              org.thunderdog.challegram.tool.UI.showToast("No other results yet", android.widget.Toast.LENGTH_SHORT)
-            } else pickOne("Add or remove a result", others.map { (if (it.str("id") in compared) "✓ " else "") + it.str("key") }, -1) { index ->
-              val id = others[index].str("id")
-              if (!compared.add(id)) compared.remove(id)
-              if (AgentActions.changesStatus(payload)) load("action", body)
-              rebuild()
-              getRecyclerView().scrollToPosition(0)
+        "look" -> {
+          val url = fields.optJSONObject(payload.str("open"))?.str("url").orEmpty()
+          when {
+            payload.optBoolean("compare") -> local.add(AgentButton(label, R.drawable.baseline_bubble_chart_24) {
+              val others = alternatives()
+              if (others.isEmpty()) {
+                org.thunderdog.challegram.tool.UI.showToast("No other results yet", android.widget.Toast.LENGTH_SHORT)
+              } else pickOne("Add or remove a result", others.map {
+                (if (it.str("id") in compared) "✓ " else "") + it.str("key")
+              }, -1) { index ->
+                val id = others[index].str("id")
+                if (!compared.add(id)) compared.remove(id)
+                if (AgentActions.changesStatus(payload)) load("action", body)
+                rebuild()
+                getRecyclerView().scrollToPosition(0)
+              }
+            })
+            url.startsWith("https://") -> if (opened.add(url) || AgentActions.changesStatus(payload)) {
+              local.add(AgentButton(label, R.drawable.baseline_launch_24) {
+                if (AgentActions.changesStatus(payload)) load("action", body)
+                open(url)
+              })
             }
+            !historical && (!payload.has("open") || AgentActions.changesStatus(payload)) ->
+              local.add(AgentButton(label, R.drawable.baseline_check_24) { load("action", body) })
           }
-          payload.has("open") -> fields.optJSONObject(payload.str("open"))?.str("url")?.takeIf { it.startsWith("https://") }?.let { url ->
-            row(label) {
-              if (AgentActions.changesStatus(payload)) load("action", body)
-              open(url)
-            }
-          } ?: if (AgentActions.changesStatus(payload)) row(label) { load("action", body) } else null
-          else -> row(label) { load("action", body) }
         }
-        "teach" -> row(label) {
-          if (!payload.optBoolean("ask")) load("action", body)
-          else openInputAlert(label, "Feedback", R.string.Save, R.string.Cancel, "", { _, text ->
-            load("action", body.put("text", text.trim()))
-            true
-          }, true)
+        "teach" -> if (!historical) {
+          val icon = when (action.str("icon")) {
+            "star" -> R.drawable.baseline_star_border_24
+            "thumbs_up" -> R.drawable.baseline_thumb_up_24
+            "hide", "thumbs_down" -> R.drawable.baseline_remove_circle_24
+            else -> R.drawable.baseline_check_24
+          }
+          feedback.add(AgentButton(label, icon) {
+            if (!payload.optBoolean("ask")) load("action", body)
+            else openInputAlert(label, "Feedback", R.string.Save, R.string.Cancel, "", { _, text ->
+              load("action", body.put("text", text.trim()))
+              true
+            }, true)
+          })
         }
-        "act" -> row("Prepare · $label") {
-          confirm("Prepare for your approval in chat?", "Prepare", R.drawable.baseline_edit_24) { load("action", body, openDraft = true) }
-        }
-        else -> null
+        "act" -> if (!historical) prepare.add(AgentButton("Prepare · $label", R.drawable.baseline_edit_24, active = true) {
+          confirm("Prepare for your approval in chat?", "Prepare", R.drawable.baseline_edit_24) {
+            load("action", body, openDraft = true)
+          }
+        })
       }
     }
-    if (buttons.isNotEmpty()) addCard(buttons)
+    for (field in a.objects("fields")) {
+      val value = fields.optJSONObject(field.str("key")) ?: continue
+      val url = value.str("url")
+      if (value.str("type") == "link" && url.startsWith("https://") && opened.add(url)) {
+        local.add(AgentButton(field.str("label"), R.drawable.baseline_launch_24) { open(url) })
+      }
+    }
+    if (!historical && item.optBoolean("unread")) local.add(AgentButton("Mark read", R.drawable.baseline_done_all_24) {
+      load("read", JSONObject().put("item", itemId))
+    })
+    val groups = listOf(local, feedback, prepare).filter { it.isNotEmpty() }
+    if (groups.isNotEmpty()) card(10) {
+      groups.forEachIndexed { index, actions -> buttons(actions, top = if (index == 0) 0 else 6) }
+    }
   }
 }
