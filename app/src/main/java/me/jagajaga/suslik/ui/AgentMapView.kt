@@ -19,6 +19,8 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.theme.ColorId
 import org.thunderdog.challegram.theme.Theme
@@ -84,8 +86,15 @@ internal class AgentMapView(ctx: Context, lat: Double, lon: Double) : FrameLayou
         isAttributionEnabled = true
       }
       ready.moveCamera(CameraUpdateFactory.newLatLngZoom(point, zoom))
-      ready.setStyle(SusMapController.mapStyle()) {
-        if (surface === view) status.visibility = GONE
+      ready.setStyle(SusMapController.mapStyle()) { style ->
+        if (surface !== view) return@setStyle
+        // The dark basemap draws grey road names on near-black streets.
+        if (Theme.isDark()) {
+          style.layers.filterIsInstance<SymbolLayer>().forEach {
+            it.setProperties(PropertyFactory.textColor(Theme.textAccentColor()))
+          }
+        }
+        status.visibility = GONE
       }
     }
   }
