@@ -181,6 +181,7 @@ controller SusAskersController glass list page (SusCirclesBase → SusList), Cir
 controller SusAskerController glass list page (SusCirclesBase → SusList), Circles ▸ a person, invite someone new: frosted bar, inset cards, glass header buttons
 controller SusAskPreviewController glass list page (SusCirclesBase → SusList), a person ▸ preview an ask: frosted bar, inset cards, glass header buttons
 controller SusAskerHistoryController glass list page (SusCirclesBase → SusList), a person ▸ asks history: frosted bar, inset cards, glass header buttons
+controller SusConfirmPhoneController glass list page (SusCirclesBase → SusList), a person ▸ confirm their phone by the number it shows: frosted bar, inset cards, glass header buttons
 controller SusApproversController glass list page (SusCirclesBase → SusList), Circles ▸ approver devices and recovery code: frosted bar, inset cards, glass header buttons
 controller SusCirclesEnrolController glass list page (SusCirclesBase → SusList), Circles ▸ set up approval: frosted bar, inset cards, glass header buttons
 controller SusOwnerPage glass list page (SusCirclesBase → SusList), the base of the pages that sign the owner's name and home time zone: frosted bar, inset cards, glass header buttons
