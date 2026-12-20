@@ -9,6 +9,7 @@
   <item name="controller_suslikContourForm" type="id"/>
   <item name="controller_suslikStatements" type="id"/>
   <item name="btn_suslikMemoryContours" type="id"/>
+  <item name="btn_suslikMemoryTravel" type="id"/>
   <item name="btn_suslikContoursStep" type="id"/>
   <item name="btn_suslikContoursAction" type="id"/>
   <item name="btn_suslikContoursContour" type="id"/>

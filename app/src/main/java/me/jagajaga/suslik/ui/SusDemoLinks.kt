@@ -100,9 +100,11 @@ object SusDemoLinks {
     // badge), circle, auto,
     // people, person, tomas (Tomas' page: his passkey flagged as copied), tomasCopied (its row tapped), invite, approvers,
     // approversNewCode (a new recovery code made, not yet saved), approversOffline (Remove device refused offline), approversOpenedOffline (the page with no network), enrol, batch (Send N ready), edit (Dana's card), settings (Circles settings, the hub's gear),
-    // trip (the candidate trip's sheet), addTrip (a new trip: its page under the first-day
+    // travel (Memory ▸ Travel), trip (its candidate trip's sheet), addTrip (a new trip: its page under the first-day
     // picker), editTrip (the candidate trip's page), reinvited (People who can ask after Re-invite
-    // everyone), settingsHome (Settings ▸ Circles down at his name and zone; -in-unnamed: neither signed yet), setUpNumber (Settings ▸ Circles down at the set-up number), ownerHome (the set-up's last step), timeZone (its list), history (Dana's asks and answers), declined (Dana's first card declined just now: Tell Dana no), preview (What would Dana get?), held (Edit's held check, its second step).
+    // everyone), settingsHome (Settings ▸ Circles down at his name and zone; -in-unnamed: neither signed yet),
+    // setUpNumber (Settings ▸ Circles down at the set-up number), settingsPause (down at Pause all answers), pause (Pause
+    // all answers asked), summary (the daily summary's sheet), quiet (the quiet hours' first time picker), ownerHome (the set-up's last step), timeZone (its list), history (Dana's asks and answers), declined (Dana's first card declined just now: Tell Dana no), preview (What would Dana get?), held (Edit's held check, its second step).
     // members (the circle's list to tick), editChanged (his text, and the draft that changed under it), heldUnreadable (a
     // check whose reason this device can't read), stuck (a change the server keeps failing on). With -in-<state> a screen
     // opens in that state: demo-circles-open-circle-in-nonames.
@@ -290,7 +292,10 @@ object SusDemoLinks {
           me.jagajaga.suslik.circles.SusOwnerHomeController(activity, tdlib, me.jagajaga.suslik.circles.SusOwnerHomeController.Ask.BOTH, setUp = true)
         }
         "timeZone" -> me.jagajaga.suslik.circles.SusTimeZoneController(activity, tdlib, me.jagajaga.suslik.core.circles.DemoCircles.asksAnswer(), "Europe/Lisbon")
-        "trip", "addTrip", "editTrip", "settingsHome", "setUpNumber" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib, screen)
+        "settingsHome", "setUpNumber", "settingsPause", "pause", "summary", "quiet" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib, screen)
+        // Memory ▸ Travel, and its candidate trip's sheet, a new trip's page, the candidate's page
+        "travel" -> me.jagajaga.suslik.circles.SusTravelController(activity, tdlib)
+        "trip", "addTrip", "editTrip" -> me.jagajaga.suslik.circles.SusTravelController(activity, tdlib, screen)
         "history" -> me.jagajaga.suslik.circles.SusAskerHistoryController(activity, tdlib, dana)
         "reinvited" -> me.jagajaga.suslik.circles.SusAskersController(activity, tdlib, me.jagajaga.suslik.core.circles.DemoCircles.reinviteLinks())
         "batch", "edit", "editChanged", "preview", "held", "heldUnreadable" -> {

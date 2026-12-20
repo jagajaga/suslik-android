@@ -672,7 +672,7 @@ public class CirclesScreensGuardTest {
       && banners.contains("listOfNotNull(w(\"result.refused\"), w(\"needsServer\")).joinToString(\"\\n\")"));
   }
 
-  /** "Stop all release" holds: every page of Asks and Circles says so on top, with the one button that ends it. */
+  /** "Pause all answers" holds: every page of Asks and Circles says so on top, with the one button that ends it. */
   @Test public void aStopIsSaidAndLifted () throws IOException {
     String base = code(read(DIR.resolve("SusCirclesBase.kt"))), asks = code(read(DIR.resolve("SusAsksController.kt"))), store = code(read(DIR.resolve("SusCirclesStore.kt")));
     String banners = base.substring(base.indexOf("fun MutableList<ListItem>.banners()"));
@@ -687,6 +687,42 @@ public class CirclesScreensGuardTest {
     assertTrue("pale, and deaf", asks.contains("SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off, primary = true)") && asks.contains("SusChipsView.Chip(R.drawable.baseline_edit_24, it, off = off)"));
     assertTrue("nothing goes together from the tab", !asks.substring(0, asks.indexOf("class SusAsksBatchController(")).contains("SusAsksBatchController("));
     assertTrue(code(read(DIR.resolve("../ui/SusChipsView.kt"))).contains("takeIf { chips.getOrNull(it)?.off != true } ?: -1"));
+  }
+
+  /**
+   * Circles settings as design 16 has it: times only from the time pickers (no free text to get right), Pause all answers
+   * asked before it is signed, the recovery code made where the devices are, no dead Delivery row, and trips in Memory ▸ Travel.
+   */
+  // feature: circles.settings, circles.stop_all, circles.trips
+  @Test public void circlesSettingsReadAsDesign16 () throws IOException {
+    String page = code(read(DIR.resolve("SusCirclesController.kt"))), base = code(read(DIR.resolve("SusCirclesBase.kt")));
+    String settings = page.substring(page.indexOf("override fun items()"), page.indexOf("class SusTripController("));
+    assertFalse("no time is typed", settings.contains("Regex(") || settings.contains("ask(w(\"digestTimes\")") || settings.contains("ask(w(\"quietHours\")"));
+    assertTrue("the summary's and quiet hours' rows open their sheets", settings.contains("R.id.btn_suslikCirclesDigest -> summary()") && settings.contains("R.id.btn_suslikCirclesQuiet -> quiet()"));
+    String summary = settings.substring(settings.indexOf("private fun summary()"), settings.indexOf("private fun quiet()"));
+    String quiet = settings.substring(settings.indexOf("private fun quiet()"), settings.indexOf("private fun setting("));
+    for (String sheet : new String[] {summary, quiet}) assertTrue("a time comes from the picker", sheet.contains("pickTime("));
+    assertTrue("never the same start and end", quiet.contains("if (to == from) end() else setting(\"quiet\", mapOf(\"from\" to from, \"to\" to to))"));
+    assertTrue("and off is one tap", quiet.contains("setting(\"quiet\", null)"));
+    assertTrue("the picker keeps the time as desk-core does, on the phone's clock", base.contains("done(me.jagajaga.suslik.core.circles.SettingsTimes.wire(h, m))") && base.contains("t[0], t[1], !UI.needAmPm())"));
+    assertTrue("the page says them on the phone's clock", settings.contains("SettingsTimes.line(SettingsTimes.summary(s.optJSONObject(\"digest\")), When.local(), said(\"list.and\") ?: return null)"));
+    // Pause all answers: asked first, and only then signed
+    assertTrue(settings.contains("R.id.btn_suslikCirclesStopAll -> pause()") && settings.contains("R.id.btn_suslikCirclesResume -> resumeAnswers()"));
+    String pause = settings.substring(settings.indexOf("private fun pause()"), settings.indexOf("private fun summary()"));
+    assertTrue("asked first", pause.indexOf("confirm(ask, title,") >= 0 && pause.indexOf("confirm(ask, title,") < pause.indexOf("save(title, Save.change(Circles.stopAll(log), \"stop\"))"));
+    assertEquals("signed nowhere else", 1, page.split("Circles.stopAll\\(", -1).length - 1);
+    // the recovery code is the devices' page's New recovery code, the set-up's own code page (one place makes a code)
+    assertTrue(settings.contains("R.id.btn_suslikCirclesApprovers, R.id.btn_suslikCirclesRecovery -> navigateTo(SusApproversController(context(), tdlib))"));
+    assertFalse("no recovery page of its own", code(read(DIR.resolve("SusApproversController.kt"))).contains("recovery: Boolean"));
+    // the dead rows are gone
+    for (Path p : screens()) assertFalse(p.getFileName() + " shows Delivery, which takes no choice", code(read(p)).contains("w(\"delivery\")"));
+    // trips are Memory ▸ Travel's
+    assertFalse("no trips in settings", settings.contains("btn_suslikCirclesTrip"));
+    String travel = code(read(DIR.resolve("SusTravelController.kt")));
+    assertTrue(travel.contains("R.id.btn_suslikCirclesTrip -> (payload(v.tag as? ListItem) as? JSONObject)?.let { trip(it) }") && travel.contains("override fun load() = loadWithLog(Circles.SETTINGS)"));
+    String memory = code(read(DIR.resolve("../memory/SusMemoryController.kt")));
+    assertTrue("Memory opens Travel once circles is set up", memory.contains("if (me.jagajaga.suslik.circles.SusTravelController.shown(context()))")
+      && memory.contains("R.id.btn_suslikMemoryTravel -> navigateTo(me.jagajaga.suslik.circles.SusTravelController(context(), tdlib))"));
   }
 
   /** What is on its way, refused or not sent (Outbox has the rules, OutboxTest): each with its own words, and its one button. */
@@ -735,7 +771,7 @@ public class CirclesScreensGuardTest {
       && atOnce.contains("if (ok) again(clock, clockTried, headsTried, true)"));
     String approvers = code(read(DIR.resolve("SusApproversController.kt"))), enrol = code(read(DIR.resolve("SusCirclesEnrolController.kt")));
     assertTrue("a rotation goes through it", approvers.contains("SusCirclesStore.sendAtOnce(tdlib, \"POST\", Circles.RECOVERY + \"/rotate\", body, r.signAt,"));
-    // he has the new code before it is the one: nothing is signed while it is made and shown, only once he typed it back
+    // he has the new code before it is the one: nothing is signed while it is made and shown, only once he said he saved it
     String rotate = approvers.substring(approvers.indexOf("fun rotate("), approvers.indexOf("private fun send("));
     assertTrue(rotate.contains("Enrolment.rotation(") && rotate.contains("newCode = result.getOrNull()") && !rotate.contains("sendAtOnce(") && !rotate.contains("signAt(") && !rotate.replace("SusCirclesStore.send(", "").contains("send("));
     // sent only once he ticked "I saved it somewhere safe" under the code (as at set-up), never on a typed-back code
@@ -1238,7 +1274,7 @@ public class CirclesScreensGuardTest {
     assertTrue("their other questions open, as they came", asks.contains("R.id.btn_suslikAsksCollapsed -> ((payload(v.tag as? ListItem) as? JSONObject)?.opt(\"person\") as? String)?.let { navigateTo(SusAskerHistoryController(context(), tdlib, it)) }"));
     assertTrue("on hold, first on their page", person.contains("addCard(listOfNotNull(\n      if (me()?.optBoolean(\"held\") == true) cw.get(\"hold.line\")?.let { row("));
     String late = page.substring(page.indexOf("private fun MutableList<ListItem>.lateJobs("), page.indexOf("private var othersSignedIn"));
-    assertTrue("only a late one, in the server's words", late.contains(".filter { it.optString(\"state\") == \"late\" }") && late.contains("if (late.isEmpty()) return") && late.contains("it.optString(\"name\"), line(it, \"line\")"));
+    assertTrue("only a late one, in the server's words, as text", late.contains(".filter { it.optString(\"state\") == \"late\" }") && late.contains("if (late.isEmpty()) return") && late.contains("textBlock(R.id.btn_suslikCirclesLate, null, it.optString(\"name\"), line(it, \"line\")"));
     assertTrue(page.contains("    lateJobs(st.optJSONArray(\"jobs\"))\n"));
   }
 
@@ -1401,8 +1437,8 @@ public class CirclesScreensGuardTest {
     STATIC_TILE_ROWS_LEFT.put("btn_suslikSignLine", "A3");
     for (String id : new String[] {"btn_suslikAskerHeld", "btn_suslikAskerHistoryItem", "btn_suslikAskerInvite", "btn_suslikAskerPolicy", "btn_suslikAskerRefused",
       "btn_suslikCircleAutoLine", "btn_suslikContourName"}) STATIC_TILE_ROWS_LEFT.put(id, "A4");
-    for (String id : new String[] {"btn_suslikCirclesCalendarsNone", "btn_suslikCirclesDelivery", "btn_suslikCirclesHost", "btn_suslikCirclesLate", "btn_suslikCirclesLost",
-      "btn_suslikCirclesTripsNone", "btn_suslikCirclesNarrow", "btn_suslikCirclesStopped"}) STATIC_TILE_ROWS_LEFT.put(id, "A7");
+    // the outbox's rows (what is on its way) stand on every circles page, with their chips: their own change
+    STATIC_TILE_ROWS_LEFT.put("btn_suslikCirclesNarrow", "A7");
   }
 
   static final List<String> TILE_ROW_MAKERS = List.of("row", "button", "toggle", "SusMemoryRows\\.row");

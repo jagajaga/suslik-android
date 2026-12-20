@@ -131,6 +131,8 @@
   <item name="edit_suslikAskBody" type="id"/>
   <item name="btn_suslikCirclesSettings" type="id"/>
   <item name="btn_suslikCirclesStopAll" type="id"/>
+  <item name="btn_suslikCirclesResume" type="id"/>
+  <item name="controller_suslikTravel" type="id"/>
   <item name="btn_suslikAskerHeld" type="id"/>
   <item name="btn_suslikCirclesLate" type="id"/>
   <item name="btn_suslikCirclesLost" type="id"/>

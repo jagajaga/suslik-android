@@ -154,6 +154,16 @@ public final class Signing {
     return w;
   }
 
+  /**
+   * The app's own word [key] for what the screen calls it (Circles settings' "Daily summary"), so
+   * the lines he signs say what the button he tapped said; only while the server has its word for it ([server]): one
+   * without is a server that does not take the change.
+   */
+  private String own (String key, String server) {
+    String w = word(server), mine = cw.get(key);
+    return mine == null ? w : mine;
+  }
+
   /** The answer's word, else the app's own for it ({@link CircleWords#said}). */
   private String said (String key) {
     String w = words == null ? null : Circles.filled(words.get(key));
@@ -628,9 +638,11 @@ public final class Signing {
         exact(d, "times");
         List<String> times = new ArrayList<>();
         for (Object t : Dcbor.list(d.get("times"), "times")) times.add(signed((String) t, "a time"));
-        return one(word("digestTimes"), String.join(", ", times));
+        return one(own("settings.summary", "digestTimes"), String.join(", ", times));
       }
       case "quiet": {
+        // none: quiet hours turned off (desk-core keeps no quiet hours for a value that is not a map)
+        if (v == null) return one(word("quietHours"), cw.get("settings.quiet.off"));
         Map<String, Object> q = Dcbor.map(v, "quiet");
         exact(q, "from", "to");
         return one(word("quietHours"), AskText.line((String) q.get("from")) + "–" + AskText.line((String) q.get("to")));
