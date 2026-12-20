@@ -89,9 +89,19 @@ public final class CircleWords {
     return w;
   }
 
-  /** A counted word ("<key>#<form>", the form by {@link Plural}), {n} filled, as {@link #said} finds it; null when none. */
+  /** A counted word ("<key>#<form>", the form by {@link Plural}), {n} filled: this app's, else desk-core's; null when none. */
   public String counted (String key, long n) {
-    return Plural.word(k -> "lang".equals(k) ? lang : said(k), key, n);
+    return Plural.word(k -> "lang".equals(k) ? lang : raw(k), key, n);
+  }
+
+  /** [key]'s word as it is, {placeholders} and all: this app's, else desk-core's vendored one; null when neither has it. */
+  private String raw (String key) {
+    String own = words.get(key);
+    if (own != null) return own;
+    Map<String, Object> core = coreWords;
+    if (core == null) coreWords = core = read("circles/core_words.json");
+    Object w = Dcbor.map(core.get(lang), lang).get(key);
+    return w instanceof String ? (String) w : null;
   }
 
   /**

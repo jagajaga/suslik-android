@@ -373,4 +373,11 @@ public class CircleSetsTest {
     Save s = Save.acceptProposal(log, (String) pr.get("id"), "tc_prop1te", "Travel", (Ticks.Choice) pr.get("ticks"), named);
     for (Map<String, Object> l : s.leaves) if ("circle.members".equals(l.get("op"))) assertEquals(List.of(DemoCircles.DANA), Dcbor.map(l.get("body"), "body").get("people"));
   }
+
+  /** A counted word the server vendored (circle.count, with its {n}) is found as well as the app's own ones. */
+  @Test public void countedWordsAreFoundInTheCoreWordsToo () {
+    assertEquals("2\u00a0people", CircleWords.of("en").counted("circle.count", 2));
+    assertEquals("1\u00a0человек", CircleWords.of("ru").counted("circle.count", 1));
+    assertEquals("{people} get what their circles share again", CircleWords.of("en").counted("circle.unblocked.line", 3));
+  }
 }
