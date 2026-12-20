@@ -49,9 +49,9 @@ internal object SusSignSheet {
     list.isVerticalScrollBarEnabled = true
     list.isScrollbarFadingEnabled = false
     list.scrollBarSize = org.thunderdog.challegram.tool.Screen.dp(3f)
-    list.verticalScrollbarThumbDrawable = android.graphics.drawable.GradientDrawable().apply {
-      cornerRadius = org.thunderdog.challegram.tool.Screen.dp(1.5f).toFloat()
-      setColor(org.thunderdog.challegram.theme.Theme.getColor(org.thunderdog.challegram.theme.ColorId.iconLight))
+    val r = org.thunderdog.challegram.tool.Screen.dp(1.5f).toFloat()
+    list.verticalScrollbarThumbDrawable = android.graphics.drawable.ShapeDrawable(android.graphics.drawable.shapes.RoundRectShape(FloatArray(8) { r }, null, null)).apply {
+      paint.color = org.thunderdog.challegram.theme.Theme.getColor(org.thunderdog.challegram.theme.ColorId.iconLight)
     }
   }
 }
