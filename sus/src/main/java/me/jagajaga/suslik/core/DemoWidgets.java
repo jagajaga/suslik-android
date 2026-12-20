@@ -73,8 +73,10 @@ final class DemoWidgets {
   private static Widget widget (String id, String title, int height, String file) {
     String html = document(file);
     try {
-      return Widget.parse(new JSONObject().put("id", id).put("title", title).put("height", height)
-        .put("size", html.length()).put("sha256", sha256(html)));
+      JSONObject metadata = new JSONObject().put("id", id).put("title", title).put("height", height)
+        .put("size", html.length()).put("sha256", sha256(html));
+      if (BOT.equals(id)) metadata.put("media", DemoCards.gallery());
+      return Widget.parse(metadata);
     } catch (JSONException e) {
       throw new IllegalStateException(e);
     }
