@@ -28,6 +28,7 @@
   <item name="btn_suslikGoogleSave" type="id"/>
   <item name="btn_suslikGoogleSeveral" type="id"/>
   <item name="btn_suslikGoogleStep" type="id"/>
+  <item name="btn_suslikGoogleDrive" type="id"/>
   <item name="btn_suslikGoogleTriage" type="id"/>
   <item name="btn_suslikGoogleWay" type="id"/>
   <item name="controller_suslikGoogleSetup" type="id"/>

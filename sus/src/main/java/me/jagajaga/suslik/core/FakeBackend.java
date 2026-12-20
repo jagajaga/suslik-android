@@ -1140,6 +1140,13 @@ public final class FakeBackend implements SusBackend {
       later(() -> callback.onResult(null, graphFailure));
       return;
     }
+    if ("GET".equals(method) && path != null && path.startsWith("/api/v1/agents")) {
+      String agents = DemoAgents.read(path);
+      if (agents != null) {
+        later(() -> callback.onResult(agents, null));
+        return;
+      }
+    }
     String graphs = DemoGraphs.answer(method, path, json);
     if (graphs != null) {
       later(() -> callback.onResult(graphs, null));

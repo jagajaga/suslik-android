@@ -39,6 +39,7 @@ import kotlin.math.roundToInt
 class SusWidgetBlock(private val msg: TGMessage) {
   var widget: Widget? = null
     private set
+  private var gallery: me.jagajaga.suslik.ui.SusGallery? = null
   private var width = 0
   private var contentHeight = 0
   private var downX = 0f
@@ -50,17 +51,19 @@ class SusWidgetBlock(private val msg: TGMessage) {
 
   fun isEmpty() = widget == null
   fun getWidth() = width
-  fun getHeight() = if (widget == null) 0 else headerHeight() + contentHeight
+  fun getHeight() = if (widget == null) 0 else headerHeight() + contentHeight + (gallery?.height ?: 0)
   fun getHeaderHeight() = headerHeight()
   fun getContentHeight() = contentHeight
 
   fun clear() {
     widget = null
+    gallery = null
     contentHeight = 0
   }
 
   fun set(widget: Widget, maxWidth: Int) {
     this.widget = widget
+    gallery = widget.media.takeIf { it.isNotEmpty() }?.let { me.jagajaga.suslik.ui.SusGallery(it) }
     this.width = maxWidth
     contentHeight = Screen.dp(inlineHeightDp(widget.height, Screen.currentHeight() / Screen.density()).toFloat())
   }
@@ -90,6 +93,7 @@ class SusWidgetBlock(private val msg: TGMessage) {
     c.drawRect(0f, (h - Screen.separatorSize()).toFloat(), width.toFloat(), h.toFloat(), Paints.fillingPaint(ColorUtils.setAlphaComponent(Theme.getColor(ColorId.separator), 0x80)))
     // The page's area.
     if (!SusWidgetHost.isLive(w.id)) drawArea(view, c, w, h)
+    gallery?.draw(c, width, h + contentHeight, view.context.cacheDir) { view.invalidate() }
     c.restoreToCount(s)
   }
 
@@ -139,6 +143,12 @@ class SusWidgetBlock(private val msg: TGMessage) {
         val content = pressedContent
         cancel(view)
         if (full) { SusWidgetHost.openFull(view, msg); return true }
+        if (content && y >= headerHeight() + contentHeight) {
+          val strip = gallery ?: return false
+          val index = strip.targets(width).indexOfFirst { it.contains(x, y - headerHeight() - contentHeight) }
+          if (index >= 0) msg.controller()?.let { strip.open(it, index) }
+          return true
+        }
         if (content) { SusWidgetHost.tapped(view, msg); return true }
       }
       MotionEvent.ACTION_CANCEL -> cancel(view)

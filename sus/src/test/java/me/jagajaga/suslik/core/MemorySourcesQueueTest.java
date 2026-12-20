@@ -37,6 +37,37 @@ public class MemorySourcesQueueTest {
     return out;
   }
 
+  @Test public void gmailAccountChangesWaitAndApplyIndependently () throws Exception {
+    MemorySources.Source gmail = demo("gmail");
+    assertEquals(2, gmail.backup.accountChoices.size());
+    MemorySources.BackupAccount first = gmail.backup.accountChoices.get(0);
+    MemorySources.BackupAccount second = gmail.backup.accountChoices.get(1);
+    MemorySourcesQueue q = new MemorySourcesQueue();
+    MemorySources.Request off = MemorySources.setGmailAccount(first, false);
+    assertEquals("PUT", off.method);
+    assertEquals("/api/v1/memory/sources/gmail", off.path);
+    org.json.JSONObject choice = new org.json.JSONObject(off.body).getJSONObject("backupAccount");
+    assertEquals(first.label, choice.getString("label"));
+    assertFalse(choice.getBoolean("enabled"));
+    q.add(off, T);
+    q.add(MemorySources.setGmailAccount(second, false), T + 1);
+    q.add(MemorySources.setGmailAccount(first, true), T + 2);
+    assertEquals(2, q.waiting("gmail").size());
+    q.apply(gmail);
+    assertTrue(first.enabled);
+    assertFalse(second.enabled);
+    MemorySources.Source result = MemorySources.parseSource((String) DemoMemorySources.answer(off.method, off.path, off.body));
+    assertFalse(result.backup.accountChoices.get(0).enabled);
+    assertTrue(result.backup.accountChoices.get(1).enabled);
+  }
+
+  @Test public void olderServersKeepReadOnlyAccounts () throws Exception {
+    MemorySources.Source gmail = MemorySources.parseSource("{\"id\":\"gmail\",\"backup\":{\"accounts\":[\"a@example.org\"]}}");
+    assertTrue(gmail.backup.accountChoices.isEmpty());
+    assertEquals(Collections.singletonList("a@example.org"), gmail.backup.accounts);
+    assertTrue(MemorySources.backupRows(gmail).contains(MemorySources.BackupRow.ACCOUNTS));
+  }
+
   @Test public void whatWaitsAndWhatNever () {
     MemorySourcesQueue q = new MemorySourcesQueue();
     assertTrue(q.add(MemorySources.setMemory("telegram", false), T));

@@ -34,6 +34,7 @@ object SusDrawer {
     item(R.id.btn_suslikMeetings, R.drawable.baseline_graphic_eq_24, SusStrings.get(SusStrings.MEETINGS)),
     item(R.id.btn_suslikPeople, R.drawable.baseline_group_24, SusStrings.get(SusStrings.PEOPLE)),
     // feature: graphs
+    item(R.id.btn_suslikAgents, R.drawable.baseline_fast_forward_24, "Agents"),
     item(R.id.btn_suslikGraphs, R.drawable.baseline_bubble_chart_24, "Graphs"),
     // feature: memory.page
     item(R.id.btn_suslikMemory, R.drawable.baseline_psychology_24, me.jagajaga.suslik.core.MemoryPage.title()),
@@ -52,6 +53,7 @@ object SusDrawer {
       R.id.btn_suslikChats -> openChats(context)
       R.id.btn_suslikMeetings -> openSection(context, me.jagajaga.suslik.meetings.SusMeetingsController(context, context.currentTdlib()))
       R.id.btn_suslikPeople -> openSection(context, me.jagajaga.suslik.people.SusPeopleController(context, context.currentTdlib()))
+      R.id.btn_suslikAgents -> openSection(context, SusAgentsController(context, context.currentTdlib()))
       R.id.btn_suslikGraphs -> openSection(context, me.jagajaga.suslik.graphs.SusGraphsController(context, context.currentTdlib()).also { it.show(null, null) })
       R.id.btn_suslikMemory -> openSection(context, me.jagajaga.suslik.memory.SusMemoryController(context, context.currentTdlib()))
       R.id.btn_suslikNotes -> me.jagajaga.suslik.notes.SusNotes.open(context, null)
@@ -167,7 +169,7 @@ object SusDrawer {
   }
 
   private fun refreshRows(adapter: SettingsAdapter) {
-    for (id in intArrayOf(R.id.btn_suslikChats, R.id.btn_suslikMeetings, R.id.btn_suslikPeople, R.id.btn_suslikGraphs, R.id.btn_suslikMemory, R.id.btn_suslikNotes, R.id.btn_suslikInbox, R.id.btn_settings)) {
+    for (id in intArrayOf(R.id.btn_suslikChats, R.id.btn_suslikMeetings, R.id.btn_suslikPeople, R.id.btn_suslikAgents, R.id.btn_suslikGraphs, R.id.btn_suslikMemory, R.id.btn_suslikNotes, R.id.btn_suslikInbox, R.id.btn_settings)) {
       adapter.indexOfViewById(id).takeIf { it >= 0 }?.let { adapter.notifyItemChanged(it) }
     }
   }

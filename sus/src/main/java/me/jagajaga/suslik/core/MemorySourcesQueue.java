@@ -74,6 +74,8 @@ public final class MemorySourcesQueue {
     if ("POST".equals(r.method)) return id + ":" + r.path.substring(r.path.lastIndexOf('/') + 1);
     try {
       JSONObject b = new JSONObject(r.body == null ? "{}" : r.body);
+      JSONObject choice = b.optJSONObject("backupAccount");
+      if (choice != null) return id + ":backupAccount:" + choice.optString("label");
       List<String> keys = new ArrayList<>();
       for (java.util.Iterator<String> it = b.keys(); it.hasNext(); ) keys.add(it.next());
       Collections.sort(keys);
@@ -151,6 +153,12 @@ public final class MemorySourcesQueue {
           s.state.feed = s.state.count > 0 ? "current" : "waiting";
           s.state.why = null;
           s.state.fix = null;
+        }
+      }
+      JSONObject choice = b.optJSONObject("backupAccount");
+      if (choice != null && s.backup != null) {
+        for (MemorySources.BackupAccount account : s.backup.accountChoices) {
+          if (account.label.equals(choice.optString("label"))) account.enabled = choice.optBoolean("enabled");
         }
       }
       if (b.has("backup") && s.backup != null) {

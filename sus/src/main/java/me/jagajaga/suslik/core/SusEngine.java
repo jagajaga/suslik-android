@@ -672,6 +672,13 @@ public final class SusEngine implements Client.Engine {
       case SusFunctions.OrganiserArchive.CONSTRUCTOR:
         organiserArchive(p, (SusFunctions.OrganiserArchive) f);
         return;
+      case SusFunctions.WatchAgent.CONSTRUCTOR: {
+        SusFunctions.WatchAgent watch = (SusFunctions.WatchAgent) f;
+        if (isReady() && backend instanceof GatewayBackend) ((GatewayBackend) backend).watchAgent(watch);
+        else watch.ended.run();
+        reply(p, new TdApi.Ok());
+        return;
+      }
       case SusFunctions.Api.CONSTRUCTOR: {
         SusFunctions.Api a = (SusFunctions.Api) f;
         if ("local:cache-size".equals(a.path)) {

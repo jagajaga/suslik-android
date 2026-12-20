@@ -24,6 +24,8 @@ public final class Widget {
   public final long size;
   public final String json;
 
+  public final java.util.List<CardMedia> media = new java.util.ArrayList<>();
+
   private Widget (String id, String title, int height, long size, String sha256, String json) {
     this.id = id;
     this.title = title;
@@ -37,7 +39,9 @@ public final class Widget {
     if (j == null) return null;
     String id = j.optString("id", "");
     if (id.isEmpty()) return null;
-    return new Widget(id, j.optString("title", ""), j.isNull("height") ? 0 : j.optInt("height", 0), j.optLong("size", 0), j.optString("sha256", ""), j.toString());
+    Widget widget = new Widget(id, j.optString("title", ""), j.isNull("height") ? 0 : j.optInt("height", 0), j.optLong("size", 0), j.optString("sha256", ""), j.toString());
+    widget.media.addAll(CardMedia.parse(j.optJSONArray("media"), false));
+    return widget;
   }
 
   public static TdApi.ReplyMarkup markup (Widget w) {

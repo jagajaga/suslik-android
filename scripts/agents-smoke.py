@@ -1,0 +1,145 @@
+"""Exercise the installed demo APK on an isolated emulator, already signed in to the demo."""
+from pathlib import Path
+import os
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+OUT = Path(sys.argv[1])
+OUT.mkdir(parents=True, exist_ok=True)
+PKG = "me.jagajaga.suslik"
+
+
+def adb(*args):
+    return subprocess.check_output(["adb", "-s", os.environ["ANDROID_SERIAL"], *map(str, args)], timeout=50)
+
+
+def shell(*args):
+    return adb("shell", *args).decode().strip()
+
+
+def shot(name):
+    (OUT / f"{width}-{name}.png").write_bytes(adb("exec-out", "screencap", "-p"))
+
+
+def find(label, tap=False):
+    for _ in range(5):
+        time.sleep(1)
+        if "dumped" not in shell("uiautomator", "dump", "/sdcard/agents.xml"):
+            continue
+        xml = shell("cat", "/sdcard/agents.xml")
+        (OUT / f"{width}-latest.xml").write_text(xml)
+        nodes = ET.fromstring(xml).iter("node")
+        for node in nodes:
+            text = node.get("text") or node.get("content-desc", "")
+            if label not in text:
+                continue
+            x, y, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
+            assert 0 <= x < right <= width and 0 <= y < bottom <= height
+            print(width, label, node.get("bounds"), flush=True)
+            if tap:
+                shell("input", "tap", (x + right) // 2, (y + bottom) // 2)
+            return
+    shot("failed")
+    raise AssertionError(f"Missing {label}")
+
+
+def pinch(first, last):
+    # The same two-finger touchscreen as .github/scripts/smoke.sh.
+    config = shell("getevent", "-pl")
+    device = next(part for part in config.split("add device") if '"virtio_input_multi_touch_1"' in part)
+    path = re.search(r"/dev/input/event\d+", device).group()
+    x, y = [int(re.search("ABS_MT_POSITION_" + axis + r".*?max (\d+)", device).group(1)) for axis in "XY"]
+    events = [f'S() {{ sendevent {path} "$@"; }}']
+    for k in range(9):
+        gap = first + (last - first) * k / 8
+        for slot in (0, 1):
+            events.append(f"S 3 47 {slot}")
+            if not k:
+                events.append(f"S 3 57 {701+slot}")
+            events.extend([f"S 3 53 {x//2}", f"S 3 54 {int(y * (.5 + (2*slot-1)*gap))}", "S 3 58 50", "S 3 48 6"])
+        if not k:
+            events.append("S 1 330 1")
+        events.append("S 0 0 0")
+    events.extend(["S 3 47 0", "S 3 57 -1", "S 3 47 1", "S 3 57 -1", "S 1 330 0", "S 0 0 0"])
+    script = OUT / "pinch.sh"
+    script.write_text("set -e\n" + "\n".join(events))
+    adb("push", script, "/data/local/tmp/agents-pinch.sh")
+    shell("su", "0", "sh", "/data/local/tmp/agents-pinch.sh")
+    time.sleep(2)
+
+
+def open_list():
+    shell("am", "start", "-a", "android.intent.action.VIEW", "-d", "suslik://settings/demo-menu", PKG)
+    time.sleep(2)
+    find("Agents", tap=True)
+    find("Flat to rent")
+
+
+if not os.environ["ANDROID_SERIAL"].startswith("emulator-"):
+    raise SystemExit("Use a dedicated emulator")
+shell("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
+try:
+    for width, height in ((1080, 2400), (720, 1600)):
+        shell("wm", "size", f"{width}x{height}")
+        shell("wm", "density", 320)
+        time.sleep(3)
+        open_list()
+        find("Renewal paperwork")
+        shot("list")
+        find("Flat to rent", tap=True)
+        find("Bright two-room flat")
+        shot("cards")
+        find("Bright two-room flat", tap=True)
+        find("1450")
+        shot("detail")
+        find("Open media 1", tap=True)
+        time.sleep(4)
+        shot("viewer")
+        pinch(.06, .16)
+        shot("zoom")
+        assert (OUT / f"{width}-viewer.png").read_bytes() != (OUT / f"{width}-zoom.png").read_bytes()
+        pinch(.16, .04)
+        shell("input", "swipe", width * 8 // 10, height // 2, width // 10, height // 2, 300)
+        time.sleep(3)
+        shot("video")
+        shell("input", "tap", width // 2, height // 2)
+        time.sleep(1)
+        shot("playing")
+        time.sleep(.65)
+        shot("playing2")
+        assert (OUT / f"{width}-playing.png").read_bytes() != (OUT / f"{width}-playing2.png").read_bytes()
+        shell("input", "keyevent", "BACK")
+        time.sleep(2)
+        shell("input", "keyevent", "BACK")
+        find("Results", tap=True)
+        time.sleep(2)
+        shell("input", "tap", width // 2, height - 220)
+        find("2 checked")
+        shot("stream")
+        open_list()
+        find("Fare watch", tap=True)
+        find("171")
+        shot("tracker")
+        find("City A", tap=True)
+        if width == 720:
+            time.sleep(2)
+            shell("input", "swipe", width // 2, height - 220, width // 2, height // 3, 500)
+        find("Compare", tap=True)
+        time.sleep(2)
+        shot("compare-picker")
+        shell("input", "tap", width // 2, height - 220)
+        time.sleep(.8)
+        shell("input", "tap", width - 72, height - 100)
+        find("Compare results")
+        find("205 EUR")
+        shot("compare")
+        open_list()
+        find("Renewal paperwork", tap=True)
+        find("New photo")
+        shot("checklist")
+finally:
+    shell("wm", "size", "reset")
+    shell("wm", "density", "reset")

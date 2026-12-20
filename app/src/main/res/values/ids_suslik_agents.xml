@@ -1,0 +1,5 @@
+<resources>
+  <item type="id" name="btn_suslikAgents" />
+  <item type="id" name="controller_suslikAgents" />
+  <item type="id" name="btn_suslikAgentRow" />
+</resources>
