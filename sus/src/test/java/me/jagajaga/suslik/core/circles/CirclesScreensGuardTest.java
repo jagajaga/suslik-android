@@ -679,6 +679,9 @@ public class CirclesScreensGuardTest {
     assertTrue(banners.indexOf("stopped()") >= 0 && banners.indexOf("stopped()") < banners.indexOf("narrowings()"));
     for (String f : new String[] {"SusAsksController.kt", "SusCirclesController.kt", "SusCircleController.kt", "SusAskersController.kt", "SusApproversController.kt"})
       assertTrue(f, code(read(DIR.resolve(f))).contains("banners()"));
+    // a card of text and its chip, no icon: neither keeps an empty icon column
+    String stopped = base.substring(base.indexOf("private fun MutableList<ListItem>.stopped()"), base.indexOf("protected fun resumeAnswers()"));
+    assertTrue("the pause's card starts at its inset", stopped.contains("said(\"stop.detail\"), wide = true)") && stopped.contains("{ liftStops(it) }), wide = true))"));
     assertTrue("not while the stop itself is on its way", base.contains("w(\"liftStop\")?.takeIf { mayApprove() && SusCirclesStore.outbox(context())?.stopping() != true }"));
     assertTrue("several stops are one row, and one in force does not read as the button", base.contains("val list = box.rows(SusCirclesStore.log(context()))")
       && base.contains("val title = if (n.stop() == null) null else if (somewhere) said(\"stop.on\") else w(\"stopAll\")") && base.contains("title ?: oneLine(n.shown)"));
@@ -714,6 +717,8 @@ public class CirclesScreensGuardTest {
     // the recovery code is the devices' page's New recovery code, the set-up's own code page (one place makes a code)
     assertTrue(settings.contains("R.id.btn_suslikCirclesApprovers, R.id.btn_suslikCirclesRecovery -> navigateTo(SusApproversController(context(), tdlib))"));
     assertFalse("no recovery page of its own", code(read(DIR.resolve("SusApproversController.kt"))).contains("recovery: Boolean"));
+    // no intro line: the server's text.settings names the old page's rows; the group headers say what each part is
+    assertFalse("no old intro", settings.contains("line(settings, \"text\")"));
     // the dead rows are gone
     for (Path p : screens()) assertFalse(p.getFileName() + " shows Delivery, which takes no choice", code(read(p)).contains("w(\"delivery\")"));
     // trips are Memory ▸ Travel's

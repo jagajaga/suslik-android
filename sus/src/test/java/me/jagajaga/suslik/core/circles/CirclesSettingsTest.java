@@ -173,6 +173,13 @@ public class CirclesSettingsTest {
     } catch (Signing.Refused e) {
       assertEquals(Signing.NO_WORDS, e.code);
     }
+    // the app's own "Daily summary" only while the server has its word for the summary times
+    try {
+      new Signing(log, CircleWords.of("en"), k -> "digestTimes".equals(k) ? null : TestLog.words().get(k)).change("settings.set", List.of(summary), null, null);
+      fail("signed the summary times with no word from the server");
+    } catch (Signing.Refused e) {
+      assertEquals(Signing.NO_WORDS, e.code);
+    }
   }
 
   /** One who is in another circle is named, and cannot be put in this list: the senders would count them in two. */

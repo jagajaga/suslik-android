@@ -237,13 +237,14 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
   private val optionIds = intArrayOf(R.id.btn_suslikOption0, R.id.btn_suslikOption1, R.id.btn_suslikOption2,
     R.id.btn_suslikOption3, R.id.btn_suslikOption4, R.id.btn_suslikOption5)
 
-  /** Telegram X's option sheet; [picked] gets the index of the chosen title. */
-  protected fun choose(titles: List<String>, picked: (Int) -> Unit) {
+  /** Telegram X's option sheet, under [heading] when there is one; [picked] gets the index of the chosen title. */
+  protected fun choose(titles: List<String>, heading: CharSequence? = null, picked: (Int) -> Unit) {
     val ids = optionIds.copyOf(titles.size)
-    showOptions(ids, titles.toTypedArray()) { _, id ->
+    val delegate = org.thunderdog.challegram.util.OptionDelegate { _, id ->
       ids.indexOf(id).takeIf { it >= 0 }?.let(picked)
       true
     }
+    if (heading == null) showOptions(ids, titles.toTypedArray(), delegate) else showOptions(heading, ids, titles.toTypedArray(), delegate)
   }
 
   /**

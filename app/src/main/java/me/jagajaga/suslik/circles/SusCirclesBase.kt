@@ -130,8 +130,9 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     val lift = w("liftStop")?.takeIf { mayApprove() && SusCirclesStore.outbox(context())?.stopping() != true }
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(listOfNotNull(
-      textBlock(R.id.btn_suslikCirclesStopped, null, said("stop.on").orEmpty(), said("stop.detail")),
-      lift?.let { chipsRow(R.id.btn_suslikCirclesStoppedChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_play_circle_filled_24_white, it, primary = true) to { liftStops(it) }))) },
+      // text and its chip alone, no icon: both start at the card's inset
+      textBlock(R.id.btn_suslikCirclesStopped, null, said("stop.on").orEmpty(), said("stop.detail"), wide = true),
+      lift?.let { chipsRow(R.id.btn_suslikCirclesStoppedChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_play_circle_filled_24_white, it, primary = true) to { liftStops(it) }), wide = true)) },
     ))
   }
 
@@ -423,7 +424,8 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   protected fun foundTripPlace(t: JSONObject): Pair<String, String>? {
     val place = Signing.foundPlace(cw, t.optString("country"), t.optString("city").takeIf { !t.isNull("city") }) ?: return null
     val days = cw.span(t.optString("from"), t.optString("to"), SusCirclesStore.today()) ?: return null
-    return place to days
+    // the days on one line: a narrow screen broke "9–13 Jan" after its dash (word joiners hold the range together)
+    return place to days.replace("–", "\u2060–\u2060")
   }
 
   /** Where a found trip was found, only as its row's `sources` say ([Circles.foundTripSource]); null when it does not say. */

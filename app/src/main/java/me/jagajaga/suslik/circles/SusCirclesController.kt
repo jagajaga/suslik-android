@@ -92,7 +92,8 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     }
     lateJobs(st.optJSONArray("jobs"))
     contourNames(circles?.optJSONArray("contours"))
-    text(line(settings, "text"))
+    // no intro line (design 16): the server's text.settings names the old page's rows ("the words answers use"); the
+    // group headers say what each part is
     addDevice()
     val s = settings
     // how people see you (design 16): the name and home zone every answer is written with; amber until he signed one
@@ -139,7 +140,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     // safety: the devices that approve answers, and the recovery code (New recovery code is on the devices' page, the
     // set-up's own code page: one place makes a code)
     val safety = listOfNotNull(
-      w("approvers")?.let { said("settings.devices")?.let { label -> row(R.id.btn_suslikCirclesApprovers, R.drawable.baseline_device_iphone_24, label, log.state().validKeys().keys.mapNotNull { k -> log.approverName(k) }.joinToString(", "), SusMemoryRows.PURPLE) } },
+      w("approvers")?.let { said("settings.devices")?.let { label -> row(R.id.btn_suslikCirclesApprovers, R.drawable.baseline_smartphone_24, label, log.state().validKeys().keys.mapNotNull { k -> log.approverName(k) }.joinToString(", "), SusMemoryRows.PURPLE) } },
       w("recoveryCode")?.let { label -> row(R.id.btn_suslikCirclesRecovery, R.drawable.baseline_vpn_key_24, label, said("settings.recovery.line"), SusMemoryRows.AMBER) },
     )
     if (safety.isNotEmpty()) {
@@ -291,26 +292,28 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     for (t in times) said("summary.change", "time" to SettingsTimes.shown(t, When.local()))?.let { actions += it to { pickTime(title, t) { now -> set(SettingsTimes.with(times, t, now)) } } }
     said("summary.add")?.let { actions += it to { pickTime(title, null) { now -> set(SettingsTimes.with(times, null, now)) } } }
     for (t in times) SettingsTimes.without(times, t)?.let { left -> said("summary.remove", "time" to SettingsTimes.shown(t, When.local()))?.let { actions += it to { set(left) } } }
-    if (actions.isNotEmpty()) choose(actions.map { it.first }) { i -> actions[i].second() }
+    if (actions.isNotEmpty()) choose(actions.map { it.first }, title) { i -> actions[i].second() }
   }
 
   /** Quiet hours: their start, then their end, with the time picker (never the same time); or turned off. */
   private fun quiet() {
     val now = SettingsTimes.quiet(settings?.optJSONObject("quiet"))
-    val pick = {
-      pickTime(said("quiet.from") ?: "", now?.get(0) ?: DEFAULT_QUIET_FROM) { from ->
-        fun end() {
-          pickTime(said("quiet.to") ?: "", now?.get(1) ?: DEFAULT_QUIET_TO) { to ->
-            // the same start and end are no quiet hours at all to the server: asked again
-            if (to == from) end() else setting("quiet", mapOf("from" to from, "to" to to))
-          }
+    if (now == null) return pickQuiet(null)
+    val actions = listOfNotNull(said("quiet.set")?.let { it to { pickQuiet(now) } }, said("quiet.turnOff")?.let { it to { setting("quiet", null) } })
+    choose(actions.map { it.first }, w("quietHours")) { i -> actions[i].second() }
+  }
+
+  /** The quiet hours' start, then their end, from the time pickers, starting at the ones there are ([now]). */
+  private fun pickQuiet(now: Array<String>?) {
+    pickTime(said("quiet.from") ?: "", now?.get(0) ?: DEFAULT_QUIET_FROM) { from ->
+      fun end() {
+        pickTime(said("quiet.to") ?: "", now?.get(1) ?: DEFAULT_QUIET_TO) { to ->
+          // the same start and end are no quiet hours at all to the server: asked again
+          if (to == from) end() else setting("quiet", mapOf("from" to from, "to" to to))
         }
-        end()
       }
+      end()
     }
-    if (now == null) return pick()
-    val actions = listOfNotNull(said("quiet.set")?.let { it to pick }, said("quiet.turnOff")?.let { it to { setting("quiet", null) } })
-    choose(actions.map { it.first }) { i -> actions[i].second() }
   }
 
   private fun setting(key: String, value: Any?) {
@@ -343,7 +346,8 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
   /**
    * The demo's captures (SusDemoLinks), once: this page down at his name and zone ("settingsHome"), at Pause all answers
    * ("settingsPause"), with Pause all answers asked ("pause"), the daily summary's sheet ("summary"), or the quiet hours'
-   * first time picker ("quiet"), or down at the set-up number ("setUpNumber"). Trips' captures are Travel's.
+   * sheet ("quiet") or its first time picker ("quietPicker"), or down at the set-up number ("setUpNumber"). Trips'
+   * captures are Travel's.
    */
   private fun demoSheet() {
     val open = demoOpen ?: return
@@ -352,11 +356,12 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       if (isDestroyed) return@post
       when (open) {
         "settingsHome" -> showRow(R.id.btn_suslikCirclesName, 0)
-        "settingsPause" -> showRow(R.id.btn_suslikCirclesStopAll, 0)
+        "settingsPause" -> showRow(if (SusCirclesStore.stopHolds(context())) R.id.btn_suslikCirclesResume else R.id.btn_suslikCirclesStopAll, 0)
         "setUpNumber" -> showRow(R.id.btn_suslikCirclesSetUpNumber, 0)
         "pause" -> pause()
         "summary" -> summary()
         "quiet" -> quiet()
+        "quietPicker" -> pickQuiet(SettingsTimes.quiet(settings?.optJSONObject("quiet")))
       }
     }, 800)
   }
