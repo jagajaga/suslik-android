@@ -823,6 +823,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
     GoogleSetup.CALENDAR -> R.drawable.baseline_today_24
     GoogleSetup.CONTACTS -> R.drawable.baseline_perm_contact_calendar_24
     GoogleSetup.GMAIL -> R.drawable.baseline_email_24
+    GoogleSetup.TRIAGE -> R.drawable.baseline_archive_24
     GoogleSetup.ACTIONS -> R.drawable.baseline_edit_24
     GoogleSetup.DRIVE -> R.drawable.baseline_insert_drive_file_24
     else -> R.drawable.baseline_link_24

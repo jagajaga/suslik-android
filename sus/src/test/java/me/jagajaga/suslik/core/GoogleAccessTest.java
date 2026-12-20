@@ -49,7 +49,7 @@ public class GoogleAccessTest {
   @Test public void eachAccessIsOnOrOffAsTheServerSays () throws Exception {
     GoogleSetup.Account a = account("{\"label\":\"work\",\"email\":\"w@example.com\",\"parts\":[\"gmail\",\"calendar\"],\"actions\":true,\"drive\":\"full\"}");
     List<GoogleSetup.Access> all = GoogleSetup.accesses(a);
-    assertEquals(GoogleSetup.ACCESSES, Arrays.asList(all.get(0).key, all.get(1).key, all.get(2).key, all.get(3).key, all.get(4).key));
+    assertEquals(GoogleSetup.ACCESSES, Arrays.asList(all.get(0).key, all.get(1).key, all.get(2).key, all.get(3).key, all.get(4).key, all.get(5).key));
     assertEquals(Boolean.TRUE, access(a, "calendar").on);
     assertEquals(Boolean.FALSE, access(a, "contacts").on);
     assertEquals(Boolean.TRUE, access(a, "gmail").on);
@@ -106,6 +106,11 @@ public class GoogleAccessTest {
     assertEquals("[\"calendar\"]", rm.getJSONArray("parts").toString());
     assertFalse("archiving goes with Gmail", rm.getBoolean("triage"));
 
+    JSONObject noTriage = GoogleSetup.relinkBody(a, "triage", false, "server", "");
+    assertFalse(noTriage.getBoolean("triage"));
+    assertTrue(noTriage.getBoolean("actions"));
+    assertFalse(noTriage.has("drive"));
+    assertEquals("[\"gmail\",\"calendar\"]", noTriage.getJSONArray("parts").toString());
     JSONObject noActions = GoogleSetup.relinkBody(a, "actions", false, "app", "http://127.0.0.1:4000/");
     assertFalse(noActions.getBoolean("actions"));
     assertEquals("http://127.0.0.1:4000/", noActions.getString("redirectUri"));
@@ -114,6 +119,20 @@ public class GoogleAccessTest {
     assertNull("Drive has its own sign-in", GoogleSetup.relinkBody(a, "drive", true, "server", ""));
     assertEquals("/api/v1/connect/ext/google-drive/signin", GoogleSetup.DRIVE_SIGNIN);
     assertEquals("/api/v1/connect/ext/google-drive/accounts/work", GoogleSetup.driveAccount("work"));
+  }
+
+  @Test public void defaultsDoNotExpandAnExistingAccount () throws Exception {
+    GoogleSetup.Account existing = account("{\"label\":\"work\",\"parts\":[\"calendar\"]}");
+    List<GoogleSetup.Account> accounts = Arrays.asList(existing);
+    JSONObject fresh = GoogleSetup.wizardBody(accounts, "personal", "server", "", GoogleSetup.PARTS, true, true, true);
+    for (String key : Arrays.asList("actions", "triage", "drive")) assertTrue(fresh.getBoolean(key));
+    JSONObject limited = GoogleSetup.wizardBody(accounts, "other", "server", "", GoogleSetup.PARTS, false, false, false);
+    for (String key : Arrays.asList("actions", "triage", "drive")) assertFalse(limited.getBoolean(key));
+    JSONObject edit = GoogleSetup.wizardBody(accounts, "work", "server", "", GoogleSetup.PARTS, true, true, true);
+    assertFalse(edit.getBoolean("actions"));
+    assertFalse(edit.getBoolean("triage"));
+    assertFalse(edit.has("drive"));
+    assertEquals("[\"calendar\"]", edit.getJSONArray("parts").toString());
   }
 
   private JSONObject call (String method, String path, JSONObject body) throws Exception {
