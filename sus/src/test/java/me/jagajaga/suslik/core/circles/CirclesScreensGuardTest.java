@@ -180,14 +180,22 @@ public class CirclesScreensGuardTest {
       && asks.replaceAll("\\s+", " ").contains("save(w(\"liftSuspension\").orEmpty(), Save.change(Circles.suspend(log, c.asker(), false), c.asker()))"));
     String summary = asks.substring(asks.indexOf("private fun summaryRows("), asks.indexOf("private fun cardRows(")).replaceAll("\\s+", " ");
     assertTrue("the answers that fell back are listed only under their own count, a text each",
-      summary.contains("if (sum.fellBack.isNotEmpty()) wn(\"summary.fell_back\", sum.fellBackCount)?.let { label -> rows += note(R.id.btn_suslikAsksSummaryLine, label) for (x in sum.fellBack) {")
+      summary.contains("if (sum.fellBack.isNotEmpty()) wn(\"summary.fell_back\", sum.fellBackCount)?.let { label -> rows += note(R.id.btn_suslikAsksSummaryLine, label, wide = true) for (x in sum.fellBack) {")
       && summary.indexOf("for (x in sum.fellBack)") > summary.indexOf("wn(\"summary.fell_back\""));
     assertTrue("each answer that went is a text of its own, under the count",
-      summary.contains("rows += textBlock(R.id.btn_suslikAsksSummary, null, title, wn(\"summary.line\", sum.sentCount)) for (x in sum.sent) {")
+      summary.contains("rows += textBlock(R.id.btn_suslikAsksSummary, null, title, wn(\"summary.line\", sum.sentCount), wide = true) for (x in sum.sent) {")
       && !summary.contains("joinToString"));
     assertTrue("an answer that went shows his-language preview under it when it differs, as a card does",
       summary.contains("val preview = (x[\"preview\"] as? String)?.takeIf { it.isNotBlank() && it != body }?.let { p -> w(\"label.inYourLanguage\")?.let { \"$it: $p\" } ?: p }")
-      && summary.contains("me.jagajaga.suslik.core.circles.AskText.foreign(body), preview)"));
+      && summary.contains("me.jagajaga.suslik.core.circles.AskText.foreign(body), preview, wide = true)"));
+    // no row of it has an icon: none keeps an empty icon column, every text starts at the card's inset
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("rows \\+= (textBlock|note|row|button)\\(([^\\n]*)").matcher(summary.replace(" rows += ", "\n rows += "));
+    int texts = 0;
+    while (m.find()) {
+      texts++;
+      assertTrue("a text of the summary card keeps an empty icon column: " + m.group(), !m.group(1).equals("row") && !m.group(1).equals("button") && m.group(2).contains("wide = true"));
+    }
+    assertEquals("the title, each answer that went, the count that came back, each that came back", 4, texts);
     assertTrue("the summary is a card of its own, under the questions", asks.replaceAll("\\s+", " ").contains(
       "summary?.let { s -> summaryRows(s).takeIf { it.isNotEmpty() }?.let { add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL)); addCard(it) } }"));
     assertTrue("the status line is the ready word, after when it came", asks.contains("else -> listOfNotNull(came, cw.ready(c, person)).joinToString(\"\\n\").ifEmpty { null }"));
