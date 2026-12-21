@@ -408,6 +408,13 @@ public final class Signing {
     return new Line(title, line.replace("{people}", String.join(", ", names)));
   }
 
+  /** Where the Blocked marker's own line is in [lines], else just before the end. */
+  private int markerAt (List<Line> lines) {
+    String b = Ticks.word(cw.lang, "circle.blocked"), what = Ticks.word(cw.lang, "circle.blocked.line");
+    for (int i = 0; i < lines.size(); i++) if (java.util.Objects.equals(lines.get(i).title, b) && java.util.Objects.equals(lines.get(i).detail, what)) return i;
+    return lines.size() - 1;
+  }
+
   /** Each person on a circle once the envelope being read is signed → whether one of those circles blocks them. */
   private Map<String, Boolean> after = Collections.emptyMap();
   /** Each circle's people once the envelope being read is signed. */
@@ -574,8 +581,9 @@ public final class Signing {
     rest.removeAll(told);
     if (!rest.isEmpty()) lines.addAll(unblocked(rest));
     // and a block starts for whoever it puts on a circle that blocks (put in Blocked, or a circle marked Blocked):
-    // narrowing, so it needs no signed name, but said as plainly as its end is
-    if (!blocking.isEmpty()) lines.add(blocked(blocking, made));
+    // narrowing, so it needs no signed name, but said as plainly as its end is: under the Blocked marker when the
+    // envelope switches it on, where a long policy would otherwise leave it last
+    if (!blocking.isEmpty()) lines.add(markerAt(lines) + 1, blocked(blocking, made));
     freed = Collections.emptySet();
     blocking = Collections.emptySet();
     if (approvers) lines.addAll(wraps(op, leaves, extra, b.devices));

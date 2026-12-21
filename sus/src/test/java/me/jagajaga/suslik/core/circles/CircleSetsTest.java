@@ -496,6 +496,10 @@ public class CircleSetsTest {
     String w = DemoCircles.WORK;
     Save mark = Save.circleForm(log, w, false, null, log.circleUrgent(w), Save.formChoice(log, w, false, true, NONE, NONE), null);
     assertEquals(lines(mark).toString(), List.of("Blocked | " + ines + " will get nothing from any circle"), blocksStart(mark));
+    // right under the marker's own line, not after the rest of a long policy
+    List<String> marked = lines(mark);
+    int at = marked.indexOf("Blocked | " + ines + " will get nothing from any circle");
+    assertTrue(marked.toString(), at > 0 && marked.get(at - 1).equals("Blocked | " + Ticks.word("en", "circle.blocked.line")));
     // a new circle marked Blocked with someone in it
     Save made = Save.circleForm(log, "tc_block4te", true, "Not now", false, new Ticks.Choice(null, null, true), List.of(d));
     assertEquals(List.of("Blocked | " + dana + " will get nothing from any circle"), blocksStart(made));
