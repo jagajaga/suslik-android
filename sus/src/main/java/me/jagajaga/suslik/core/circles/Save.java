@@ -95,15 +95,30 @@ public final class Save {
   }
 
   /**
+   * "Tell me right away" as the circle form shows and saves it ([urgentEdit]: his switch, null while untouched). Off
+   * while the choice is Blocked: none of a blocking circle's people is urgent (desk-core, PROTOCOL §4), so marking it
+   * Blocked signs it off. Off, too, when the Save ends a block and he has not switched it on himself: one still on as
+   * signed (a block from before this rule, or from another app) never comes back by itself with the block's end (S4).
+   */
+  public static boolean formUrgent (CircleLog log, String id, boolean isNew, Boolean urgentEdit, Ticks.Choice choice) {
+    if (choice.blocked) return false;
+    if (urgentEdit != null) return urgentEdit;
+    return !isNew && log.circleUrgent(id) && !log.blocks(id);
+  }
+
+  /**
    * The circle form's one Save (design 10): its name and "urgent" when either changed ([name] null: as signed), the
    * choice as policy.set2 when it differs from what the log reads back or was signed in the old form, and the people
    * when they changed ([people] null: as they are). A circle not made yet ([isNew]) is posted with its name and policy
-   * at least. Null when nothing changed.
+   * at least. Null when nothing changed. Marked Blocked, "urgent" and every automatic-answer switch go off in the same
+   * envelope; a Save that ends a block turns every switch still on off as well, so none answers by itself again
+   * before he turns it on ([formUrgent] does the same for "urgent").
    */
   public static Save circleForm (CircleLog log, String id, boolean isNew, String name, boolean urgent, Ticks.Choice choice, List<String> people) {
     List<Map<String, Object>> l = new ArrayList<>();
     Circles.Named n = null;
     String signedName = log.circleName(id);
+    urgent &= !choice.blocked;
     if (isNew || name != null && !name.equals(signedName) || urgent != log.circleUrgent(id)) {
       String nm = name != null ? name : signedName;
       if (nm == null || nm.trim().isEmpty()) throw new IllegalArgumentException("a circle is signed with its name");
@@ -115,10 +130,13 @@ public final class Save {
     boolean policy = isNew || log.oldForm(id) || !Ticks.effective(choice, log.contours()).equals(Ticks.effective(was, log.contours()));
     if (policy) l.add(Circles.policy2(log, id, choice));
     if (people != null && !people.equals(log.members(id)) && !(isNew && people.isEmpty())) l.add(Circles.members(log, id, people));
-    // a switch on for something the new policy no longer lets go is turned off with it: it would answer nothing
+    // a switch on for something the new policy no longer lets go is turned off with it: it would answer nothing. A
+    // block's end turns off every switch still on (signed before the block, or by another app): automatic answers
+    // never start again by themselves when a block ends
+    boolean lifts = !isNew && log.blocks(id) && !choice.blocked;
     if (policy && !isNew) for (Map<String, Object> b : Ticks.autoBodies(id, choice, true)) {
       String intent = (String) b.get("intent");
-      if (log.autoOn(id, intent) && !Boolean.TRUE.equals(b.get("on"))) l.add(Circles.autoSwitch(log, id, intent, false));
+      if (log.autoOn(id, intent) && (lifts || !Boolean.TRUE.equals(b.get("on")))) l.add(Circles.autoSwitch(log, id, intent, false));
     }
     if (l.isEmpty()) return null;
     Save s = new Save(isNew ? "POST" : "PATCH", isNew ? Circles.TRUST_CIRCLES : circle(id), id, l);

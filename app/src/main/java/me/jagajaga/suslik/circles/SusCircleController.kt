@@ -58,7 +58,8 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
   private fun choice(log: CircleLog): Ticks.Choice = Save.formChoice(log, circle, isNew(), blockedEdit, levelEdits, partEdits)
 
   private fun people(log: CircleLog): List<String> = peopleEdit ?: if (isNew()) emptyList() else log.members(circle)
-  private fun urgent(log: CircleLog): Boolean = urgentEdit ?: (!isNew() && log.circleUrgent(circle))
+  /** "Tell me right away" as shown and saved ([Save.formUrgent]): off on Blocked, and off when a block ends unless he switches it on. */
+  private fun urgent(log: CircleLog): Boolean = Save.formUrgent(log, circle, isNew(), urgentEdit, choice(log))
   private fun name(log: CircleLog): String? = nameEdit ?: if (isNew()) newName else log.circleName(circle)
 
   /** The one Save, or null when nothing would change. */
@@ -106,8 +107,8 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
         else log.blockedBy(p).filter { it != circle }.takeIf { it.isNotEmpty() }?.let { b -> said("person.blocked", "circles" to b.joinToString(", ") { circleName(it).orEmpty() }) }
           ?: also[p]?.let { cs -> said("circle.alsoIn", "circles" to cs.joinToString(", ") { circleName(it).orEmpty() }) }, SusMemoryRows.PURPLE, p)
     } + listOfNotNull(said("members.edit")?.let { button(R.id.btn_suslikCircleMembers, R.drawable.baseline_person_add_24, it) }))
-    // a Blocked circle's people are never urgent (desk-core: none is, PROTOCOL §4): no switch that would do nothing,
-    // and one on as signed stays as it is (nothing is signed for it)
+    // a Blocked circle's people are never urgent (desk-core: none is, PROTOCOL §4): no switch that would do nothing;
+    // marking it Blocked signs it off, and lifting the block leaves it off until he turns it on here
     if (!choice.blocked) w("urgent")?.let {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(listOf(toggle(R.id.btn_suslikCircleUrgent, R.drawable.baseline_notifications_24, it, Toggle(urgent(log), SusMemoryRows.AMBER))))

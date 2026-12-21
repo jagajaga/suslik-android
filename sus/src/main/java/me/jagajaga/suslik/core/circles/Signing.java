@@ -324,8 +324,8 @@ public final class Signing {
     }
     if (lifts) {
       out.addAll(lifted(id));
-      // "Tell me right away" is hidden while a circle blocks (none of its people is urgent then) and stays as signed:
-      // on, it is on again for its people once the block ends, so the sheet says so (unless this envelope signs it anew)
+      // "Tell me right away" still on as signed (a block from before Save.formUrgent, or from another app): the form's
+      // Save signs it off with the block's end; any other envelope that ends the block leaves it on, and says so
       if (newCircle == null && log.circleUrgent(id)) out.add(new Line(word("urgent"), word("on")));
     }
     for (String k : Ticks.kinds("kind")) {

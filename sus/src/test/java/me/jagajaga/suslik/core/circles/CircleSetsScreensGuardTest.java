@@ -68,6 +68,10 @@ public class CircleSetsScreensGuardTest {
     String form = flat("SusCircleController.kt");
     assertTrue("one urgent switch", form.split(java.util.regex.Pattern.quote("toggle(R.id.btn_suslikCircleUrgent,"), -1).length == 2);
     assertTrue("left out when the circle on screen is Blocked", form.contains("if (!choice.blocked) w(\"urgent\")?.let {"));
+    // shown and saved as Save.formUrgent has it (tested: off with Blocked, and off again when a block ends), never as signed
+    assertTrue(form.contains("private fun urgent(log: CircleLog): Boolean = Save.formUrgent(log, circle, isNew(), urgentEdit, choice(log))"));
+    assertFalse(form.contains("log.circleUrgent(circle)"));
+    assertTrue(form.contains("Save.circleForm(log, circle, isNew(), nameEdit ?: if (isNew()) newName else null, urgent(log), choice(log), peopleEdit)"));
   }
 
   /**

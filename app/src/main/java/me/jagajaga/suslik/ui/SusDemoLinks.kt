@@ -151,7 +151,8 @@ object SusDemoLinks {
         "blockedCircle" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_block9ed")
         // the old-form circle that shares nothing (-in-oldblock): its form, saying why it blocks
         "oldBlock" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_oldbk4ex")
-        // the signing sheets: Blocked switched off (-in-blocking; -in-blockurgent: with "Tell me right away" on), Work
+        // the signing sheets: Blocked switched off (-in-blocking; -in-blockurgent: with "Tell me right away" still on as
+        // signed, which the Save signs off), Work
         // marked Blocked, the old-form block switched off or saved as it reads (-in-oldblock); Tomas taken out of Blocked
         // on its members sheet, Ines put on it beside him (-in-blocking); and Add this circle on a proposal that leaves
         // Tomas out (-in-blocking)
