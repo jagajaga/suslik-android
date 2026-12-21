@@ -321,7 +321,8 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
    * blocks them from every circle ("In a circle that shares nothing (Blocked): gets nothing from any circle").
    */
   private fun MutableList<ListItem>.together(log: me.jagajaga.suslik.core.circles.CircleLog, pe: String, circles: List<String>) {
-    said("person.together")?.let { addHeader(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    // the Russian one is longer than a line at 720 and at 1080 (review of #81): it wraps, never ends in "…"
+    said("person.together")?.let { addHeader(it, wrap = true) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     val blocked = log.blockedBy(pe)
     if (circles.isEmpty() || blocked.isNotEmpty()) {
       val why = if (blocked.isNotEmpty()) said("person.blocked", "circles" to blocked.joinToString(", ") { circleName(it).orEmpty() }) else said("person.noCircle")

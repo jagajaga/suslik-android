@@ -86,6 +86,10 @@ public class CircleSetsScreensGuardTest {
    */
   @Test public void aBlockedPersonsWideningsShowAsHeld () throws IOException {
     String page = flat("SusAskersController.kt");
+    // the header over what they get wraps: in Russian it is longer than a line (review of #81)
+    assertTrue(page.contains("said(\"person.together\")?.let { addHeader(it, wrap = true) }"));
+    String list = code(read(DIR.resolve("../settings/SusList.kt"))).replaceAll("\\s+", " ");
+    assertTrue(list.contains("add(ListItem(if (wrap) ListItem.TYPE_HEADER_MULTILINE else ListItem.TYPE_HEADER, 0, 0, text, false)"));
     String card = page.substring(page.indexOf("val widenings = log.widenings(pe)"), page.indexOf("w(\"previewAsk\""));
     assertTrue(card, card.contains("val held = log.blockedBy(pe).isNotEmpty() val heldWord = if (held) said(\"held\") else null"));
     assertTrue(card, card.contains("addCard(listOfNotNull(if (held) said(\"widenings.held\")?.let { note(R.id.btn_suslikAskerWideningsHeld, it, SusTextBlock.Tone.BAD) } else null) + widenings.map { r ->"));

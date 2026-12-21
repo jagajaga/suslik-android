@@ -64,9 +64,9 @@ fun MutableList<ListItem>.addCard(rows: List<ListItem>, joined: (ListItem) -> Bo
   add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
 }
 
-/** A section's header over its card. */
-fun MutableList<ListItem>.addHeader(text: String) {
-  add(ListItem(ListItem.TYPE_HEADER, 0, 0, text, false).setTextColorId(org.thunderdog.challegram.theme.ColorId.textNeutral))
+/** A section's header over its card; [wrap]: a long one wraps onto a second line instead of ending in "…". */
+fun MutableList<ListItem>.addHeader(text: String, wrap: Boolean = false) {
+  add(ListItem(if (wrap) ListItem.TYPE_HEADER_MULTILINE else ListItem.TYPE_HEADER, 0, 0, text, false).setTextColorId(org.thunderdog.challegram.theme.ColorId.textNeutral))
 }
 
 /** A line of text between cards; [color] a ColorId (0: the description's own). */
