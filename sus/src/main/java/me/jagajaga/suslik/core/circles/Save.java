@@ -87,6 +87,14 @@ public final class Save {
     return Ticks.effective(c, log.contours());
   }
 
+  /**
+   * A kind's switch on the circle form tapped: the level it signs next. On (any level, as signed or switched): [Ticks.ASK],
+   * which shares none of it. Off: [Ticks.kindOn], its most detailed enforced level, never "ask" while it has one.
+   */
+  public static Object kindSwitched (Ticks.Choice shown, String kind) {
+    return Ticks.on(shown.levels.get(kind)) ? Ticks.ASK : Ticks.kindOn(kind);
+  }
+
   /** Of [people], those a circle blocks (each gets nothing from any circle): a proposal leaves them out. */
   public static List<String> blocked (CircleLog log, List<String> people) {
     List<String> out = new ArrayList<>();

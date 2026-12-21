@@ -23,8 +23,8 @@ import org.thunderdog.challegram.ui.ListItem
 /**
  * One circle (design 10, the owner's model of 2026-12-18): a circle is a set of his data and a set of people, and
  * circles are independent. The form shows its name, each kind of data that has one level (availability, whereabouts,
- * contact details) at its level, each of his own parts with a switch (and what an on part shares, in the registry's
- * words), and its people, each also in another circle saying so ("Also in Work: gets what each circle shares"). Nothing
+ * contact details) and each of his own parts with a switch (and what an on one shares, in the registry's words), and
+ * its people, each also in another circle saying so ("Also in Work: gets what each circle shares"). Nothing
  * is signed while he changes things: one Save signs them all ([Save.circleForm]: the name, policy.set2 and the list in
  * one envelope). A circle not made yet ([circle] new, [newName] its name) is made by that Save. A circle saved in the
  * old form (policy.set) reads back into the registry's levels and says so until it is saved again.
@@ -134,17 +134,21 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
   }
 
   /**
-   * What it shares: each kind of data with one level for the whole circle (a tap picks another), then his own parts,
-   * each with a switch; an on part says what of it is shared, in the registry's words. Nothing on yet: a calm line.
+   * What it shares: each kind of data with one level for the whole circle, then his own parts, each a switch; an on one
+   * says what of it is shared, in the registry's words. A kind switched on signs its most detailed level the server keeps
+   * to ([Save.kindSwitched]); off it signs "ask", which shares none of it. A kind the server keeps no level of yet has no
+   * switch (one would do nothing): it says so. No level is ever listed to pick. Nothing on yet: a calm line.
    */
   private fun MutableList<ListItem>.shares(a: JSONObject, log: CircleLog, choice: Ticks.Choice) {
     (w("yourData") ?: w("policy"))?.let { addHeader(it) }
     if (!choice.sharesAny()) said("circle.empty")?.let { text(it) }
-    addCard(Ticks.kinds("kind").mapNotNull { k ->
-      val title = Ticks.kindWord(lang, k) ?: return@mapNotNull null
+    addCard(Ticks.kinds("kind").flatMap { k ->
+      val title = Ticks.kindWord(lang, k) ?: return@flatMap emptyList<ListItem>()
+      val icon = KIND_ICONS[k] ?: R.drawable.baseline_help_outline_24
       val v = choice.levels[k] ?: Ticks.ASK
-      row(R.id.btn_suslikCircleKind, KIND_ICONS[k] ?: R.drawable.baseline_help_outline_24, title, Ticks.levelWord(lang, k, v),
-        if (Ticks.on(v)) SusMemoryRows.GREEN else SusMemoryRows.GREY, k)
+      if (!Ticks.on(v) && !Ticks.on(Ticks.kindOn(k))) return@flatMap listOf(row(R.id.btn_suslikCircleKindNotYet, icon, title, Ticks.word(lang, "level.notYet"), SusMemoryRows.GREY, k))
+      listOfNotNull(toggle(R.id.btn_suslikCircleKind, icon, title, Toggle(Ticks.on(v), SusMemoryRows.GREEN, k)),
+        if (Ticks.on(v)) Ticks.levelWord(lang, k, v)?.let { note(R.id.btn_suslikCircleKindNote, it, payload = k) } else null)
     })
     val contours = log.contours()
     val parts = ArrayList<ListItem>()
@@ -179,7 +183,11 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
       }
       R.id.btn_suslikCircleUrgent -> { urgentEdit = !urgent(log); rebuild() }
       R.id.btn_suslikCircleBlocked -> { blockedEdit = !choice(log).blocked; rebuild() }
-      R.id.btn_suslikCircleKind -> (payload(item) as? String)?.let { k -> pickLevel(log, k) }
+      R.id.btn_suslikCircleKind -> (payload(item) as? String)?.let { k ->
+        levelEdits[k] = Save.kindSwitched(choice(log), k)
+        rebuild()
+      }
+      R.id.btn_suslikCircleKindNotYet -> Ticks.word(lang, "level.notYet")?.let { UI.showToast(it, Toast.LENGTH_SHORT) }
       R.id.btn_suslikCirclePart -> (payload(item) as? String)?.let { p ->
         val on = Ticks.on(choice(log).parts[p])
         // granted only under its signed name; taken away whatever it is called
@@ -198,24 +206,6 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
     }
   }
 
-  /** A kind's level: Ask me, then each level; one the server does not keep to yet is listed as such and is not taken. */
-  private fun pickLevel(log: CircleLog, k: String) {
-    val levels = Ticks.levels(k)
-    val notYet = Ticks.word(lang, "level.notYet")
-    val labels = listOf(Ticks.levelWord(lang, k, Ticks.ASK).orEmpty()) + levels.map { l ->
-      val said = Ticks.levelWord(lang, k, l.n.toLong()).orEmpty()
-      if (l.enforced || notYet == null) said else "$said · $notYet"
-    }
-    val now = choice(log).levels[k]
-    val current = if (now is Long) levels.indexOfFirst { it.n.toLong() == now } + 1 else 0
-    pickOne(Ticks.kindWord(lang, k).orEmpty(), labels, current) { i ->
-      if (i == 0) levelEdits[k] = Ticks.ASK
-      else if (levels[i - 1].enforced) levelEdits[k] = levels[i - 1].n.toLong()
-      else return@pickOne
-      rebuild()
-    }
-  }
-
   /**
    * Who is in this circle, ticked in Telegram X's own sheet; someone in other circles stays there too, and someone on
    * this list the sheet does not show stays on it ([Save.picked], rule S5).
@@ -228,6 +218,15 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
       peopleEdit = Save.picked(all, ticked, chosen)
       rebuild()
     }
+  }
+
+  /** The demo's capture of a kind's switch tapped (Availability on a new circle), once the page has its answer. False until then. */
+  internal fun demoSwitchKind(k: String): Boolean {
+    val log = SusCirclesStore.log(context())?.takeIf { it.verified() } ?: return false
+    if (answer == null) return false
+    levelEdits[k] = Save.kindSwitched(choice(log), k)
+    rebuild()
+    return true
   }
 
   /**

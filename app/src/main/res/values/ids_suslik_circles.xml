@@ -66,6 +66,8 @@
   <item name="btn_suslikCircleDelete" type="id"/>
   <item name="btn_suslikCircleIntent" type="id"/>
   <item name="btn_suslikCircleKind" type="id"/>
+  <item name="btn_suslikCircleKindNote" type="id"/>
+  <item name="btn_suslikCircleKindNotYet" type="id"/>
   <item name="btn_suslikCirclePart" type="id"/>
   <item name="btn_suslikCirclePartNote" type="id"/>
   <item name="btn_suslikCircleNever" type="id"/>
