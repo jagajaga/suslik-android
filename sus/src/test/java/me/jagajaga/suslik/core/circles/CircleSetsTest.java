@@ -586,6 +586,19 @@ public class CircleSetsTest {
     assertTrue(post(Circles.CHANGES, Save.urgent(log, c, true)) instanceof String);
     assertTrue(post(Circles.CHANGES, Save.policy(c, Circles.policy2(log, c, new Ticks.Choice(null, null, true)))) instanceof String);
     assertTrue(log.blocks(c) && log.circleUrgent(c) && log.autoOn(c, "availability"));
+    // opened and nothing touched: Save is there, it only signs urgent off, and the form says so above it (review of #81)
+    Ticks.Choice asSigned = Save.formChoice(log, c, false, null, NONE, NONE);
+    Save untouched = Save.circleForm(log, c, false, null, Save.formUrgent(log, c, false, null, asSigned), asSigned, null);
+    assertEquals(1, untouched.leaves.size());
+    assertEquals(Boolean.FALSE, leaf(untouched, "circle.name", null).get("urgent"));
+    assertTrue(Save.turnsUrgentOffUnseen(log, c, false, null, asSigned));
+    assertFalse("a new circle has nothing signed", Save.turnsUrgentOffUnseen(log, c, true, null, asSigned));
+    assertFalse("not Blocked on screen: the switch shows", Save.turnsUrgentOffUnseen(log, c, false, null,
+      Save.formChoice(log, c, false, false, new java.util.LinkedHashMap<>(was.levels), new java.util.LinkedHashMap<>(was.parts))));
+    for (String lang : new String[] {"en", "ru"}) {
+      String said = CircleWords.of(lang).said("circle.urgentOff", "switch", CircleWords.of(lang).said("urgent"));
+      assertTrue(lang + ": " + said, said != null && said.contains(CircleWords.of(lang).said("urgent")) && !said.contains("{"));
+    }
     lifted = Save.formChoice(log, c, false, false, new java.util.LinkedHashMap<>(was.levels), new java.util.LinkedHashMap<>(was.parts));
     boolean lets = false;
     for (Map<String, Object> b : Ticks.autoBodies(c, lifted, true)) lets |= "availability".equals(b.get("intent")) && Boolean.TRUE.equals(b.get("on"));

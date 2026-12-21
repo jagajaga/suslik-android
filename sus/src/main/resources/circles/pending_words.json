@@ -4,6 +4,7 @@
   "en": {
    "circle.blocking.line#one": "{n} person will get nothing from any circle: {people}",
    "circle.blocking.line#other": "{n} people will get nothing from any circle: {people}",
+   "circle.urgentOff": "Saving turns off “{switch}”, which does nothing on a Blocked circle",
    "confirm.first": "Confirm the phone first",
    "copied": "Copied",
    "copy": "Copy",
@@ -22,6 +23,7 @@
    "circle.blocking.line#many": "{n} человек ничего не будут получать ни от одного круга: {people}",
    "circle.blocking.line#one": "{n} человек ничего не будет получать ни от одного круга: {people}",
    "circle.blocking.line#other": "{n} человека ничего не будут получать ни от одного круга: {people}",
+   "circle.urgentOff": "Сохранение выключит «{switch}»: у блокирующего круга это ничего не делает",
    "confirm.first": "Сначала подтвердите телефон",
    "copied": "Скопировано",
    "copy": "Скопировать",

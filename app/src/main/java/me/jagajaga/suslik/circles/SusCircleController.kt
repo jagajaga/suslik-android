@@ -113,10 +113,14 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(listOf(toggle(R.id.btn_suslikCircleUrgent, R.drawable.baseline_notifications_24, it, Toggle(urgent(log), SusMemoryRows.AMBER))))
     }
-    // one signed Save for all of it, there only while something would change
+    // one signed Save for all of it, there only while something would change. A Blocked circle signed with "Tell me
+    // right away" on (by another app, or before rule S4) is saved with it off, and the switch is hidden here: the line
+    // above Save says that is what it changes, or Save would stand there with nothing changed on screen (review of #81)
     if (mayApprove() && pending(log) != null) w("save")?.let {
+      val urgentOff = Save.turnsUrgentOffUnseen(log, circle, isNew(), urgentEdit, choice)
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-      addCard(listOf(button(R.id.btn_suslikCircleSave, R.drawable.baseline_check_24, it, SusMemoryRows.GREEN)))
+      addCard(listOfNotNull(if (urgentOff) said("circle.urgentOff", "switch" to w("urgent").orEmpty())?.let { note(R.id.btn_suslikCircleUrgentOff, it) } else null,
+        button(R.id.btn_suslikCircleSave, R.drawable.baseline_check_24, it, SusMemoryRows.GREEN)))
     }
     if (!isNew()) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))

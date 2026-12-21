@@ -107,6 +107,15 @@ public final class Save {
   }
 
   /**
+   * Whether the form's Save turns "Tell me right away" off where the form shows no switch for it: a circle Blocked on
+   * screen that is signed with it on (by another app, or before rule S4). The form says so above Save, or Save would
+   * stand there with nothing changed on screen (review of #81).
+   */
+  public static boolean turnsUrgentOffUnseen (CircleLog log, String id, boolean isNew, Boolean urgentEdit, Ticks.Choice choice) {
+    return choice.blocked && !isNew && log.circleUrgent(id) && !formUrgent(log, id, false, urgentEdit, choice);
+  }
+
+  /**
    * The circle form's one Save (design 10): its name and "urgent" when either changed ([name] null: as signed), the
    * choice as policy.set2 when it differs from what the log reads back or was signed in the old form, and the people
    * when they changed ([people] null: as they are). A circle not made yet ([isNew]) is posted with its name and policy

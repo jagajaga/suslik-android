@@ -117,6 +117,11 @@ public class CircleSetsScreensGuardTest {
     assertTrue(form.contains("private fun urgent(log: CircleLog): Boolean = Save.formUrgent(log, circle, isNew(), urgentEdit, choice(log))"));
     assertFalse(form.contains("log.circleUrgent(circle)"));
     assertTrue(form.contains("Save.circleForm(log, circle, isNew(), nameEdit ?: if (isNew()) newName else null, urgent(log), choice(log), peopleEdit)"));
+    // a Save that turns it off where no switch shows says so above Save (Save.turnsUrgentOffUnseen, tested)
+    String save = form.substring(form.indexOf("if (mayApprove() && pending(log) != null) w(\"save\")?.let {"));
+    save = save.substring(0, save.indexOf("SusMemoryRows.GREEN)))") + 1);
+    assertTrue(save, save.contains("val urgentOff = Save.turnsUrgentOffUnseen(log, circle, isNew(), urgentEdit, choice)"));
+    assertTrue(save, save.contains("addCard(listOfNotNull(if (urgentOff) said(\"circle.urgentOff\", \"switch\" to w(\"urgent\").orEmpty())?.let { note(R.id.btn_suslikCircleUrgentOff, it) } else null,"));
   }
 
   /**
