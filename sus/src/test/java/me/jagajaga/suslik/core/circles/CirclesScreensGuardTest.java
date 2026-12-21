@@ -83,7 +83,7 @@ public class CirclesScreensGuardTest {
 
   /**
    * Cancel on the signing sheet and on the demo's stand-in for the prompt is in his language (the circles words' own),
-   * never Telegram X's, which is English only (review of #79); the long sheet marks that it scrolls.
+   * never Telegram X's, which is English only (review of #79); a long sheet never stops at a row's edge.
    */
   @Test public void theSigningSheetsCancelIsInHisLanguage () throws IOException {
     String sheet = code(read(DIR.resolve("SusSignSheet.kt"))), key = code(read(DIR.resolve("SusApproverKey.kt")));
@@ -91,7 +91,7 @@ public class CirclesScreensGuardTest {
     assertTrue(sheet.contains("cancel(c.context())?.let { b.setCancelStr(it) }"));
     assertTrue(key.contains("arrayOf(title, SusSignSheet.cancel(c.context()) ?: c.context().getString(R.string.Cancel))"));
     assertEquals("Отмена", CircleWords.of("ru").said("cancel"));
-    assertTrue(sheet.contains("shown.recyclerView?.let { markScroll(it) }") && sheet.contains("list.isScrollbarFadingEnabled = false"));
+    assertTrue(sheet.contains("shown.recyclerView?.let { showMore(it) }") && sheet.contains("if (atEdge && list.canScrollVertically(1)) list.post { list.scrollBy("));
   }
 
   /** A word with {n} has only its plural forms (suslik#301): the set-up's step is counted, never said whole, or it shows nothing. */

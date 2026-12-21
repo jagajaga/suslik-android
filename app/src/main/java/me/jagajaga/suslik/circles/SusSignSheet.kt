@@ -36,22 +36,24 @@ internal object SusSignSheet {
       .setDismissListener { if (ok) go() else cancelled() }
     cancel(c.context())?.let { b.setCancelStr(it) }
     val shown = c.showSettings(b) ?: return cancelled()
-    shown.recyclerView?.let { markScroll(it) }
+    shown.recyclerView?.let { showMore(it) }
   }
 
   /**
-   * A list longer than the sheet keeps a thin bar at its edge, which does not fade: at some heights (720 px wide, a
-   * long policy) its rows end exactly at Save and Cancel, and nothing else would say there is more below. A list that
-   * fits draws none.
+   * A list longer than the sheet never stops at a row's edge: at some heights (720 px wide, a long policy) its rows ended
+   * exactly at Save and Cancel, and nothing said there was more below (review of #79). Then it opens a little further on,
+   * so the next row shows cut. A list that fits, or one already cut mid-row, stays as it is.
    */
-  private fun markScroll(list: androidx.recyclerview.widget.RecyclerView) {
-    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return
-    list.isVerticalScrollBarEnabled = true
-    list.isScrollbarFadingEnabled = false
-    list.scrollBarSize = org.thunderdog.challegram.tool.Screen.dp(3f)
-    val r = org.thunderdog.challegram.tool.Screen.dp(1.5f).toFloat()
-    list.verticalScrollbarThumbDrawable = android.graphics.drawable.ShapeDrawable(android.graphics.drawable.shapes.RoundRectShape(FloatArray(8) { r }, null, null)).apply {
-      paint.color = org.thunderdog.challegram.theme.Theme.getColor(org.thunderdog.challegram.theme.ColorId.iconLight)
-    }
+  private fun showMore(list: androidx.recyclerview.widget.RecyclerView) {
+    list.addOnLayoutChangeListener(object : android.view.View.OnLayoutChangeListener {
+      override fun onLayoutChange(v: android.view.View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
+        if (list.childCount == 0) return
+        list.removeOnLayoutChangeListener(this)
+        val bottom = list.height - list.paddingBottom
+        val near = org.thunderdog.challegram.tool.Screen.dp(12f)
+        val atEdge = (0 until list.childCount).any { kotlin.math.abs(list.getChildAt(it).bottom - bottom) < near }
+        if (atEdge && list.canScrollVertically(1)) list.post { list.scrollBy(0, org.thunderdog.challegram.tool.Screen.dp(28f)) }
+      }
+    })
   }
 }
