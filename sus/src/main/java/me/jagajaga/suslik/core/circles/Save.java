@@ -212,6 +212,22 @@ public final class Save {
     return out;
   }
 
+  /**
+   * A circle's list after its members sheet: [shown] the people the sheet lists, [was] the list on the form, [chosen]
+   * the indexes into [shown] left ticked. Those kept, in the order they were, then those added. Someone on the list
+   * whom the sheet does not show (no signed name here yet, say) stays on it: a list is never re-signed without a
+   * person the editor did not show (rule S5).
+   */
+  public static List<String> picked (List<String> shown, List<String> was, java.util.Collection<Integer> chosen) {
+    List<String> out = new ArrayList<>();
+    for (String p : was) {
+      int at = shown.indexOf(p);
+      if (at < 0 || chosen.contains(at)) out.add(p);
+    }
+    for (int i : chosen) if (i >= 0 && i < shown.size() && !out.contains(shown.get(i))) out.add(shown.get(i));
+    return out;
+  }
+
   /** A circle's whole list. Someone may be on several circles' lists: circles are independent sets (suslik#265). */
   public static Save members (CircleLog log, String id, List<String> people) {
     return of("PUT", circle(id) + "/members", id, Circles.members(log, id, people));

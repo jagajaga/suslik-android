@@ -63,6 +63,16 @@ public class CircleSetsScreensGuardTest {
       form.contains("if (choice.blocked) null else w(\"autoSwitch\")?.let { " + row));
   }
 
+  /** Rule S5: the members sheet's list is Save.picked's (tested: keeps whom the sheet does not show), never its own. */
+  @Test public void theMembersSheetKeepsWhomItDoesNotShow () throws IOException {
+    String form = flat("SusCircleController.kt");
+    String sheet = fun(form, "internal fun members()");
+    assertTrue(sheet, sheet.contains("peopleEdit = Save.picked(all, ticked, chosen)"));
+    assertFalse(sheet, sheet.contains("filter"));
+    // set only there, cleared after a Save, and by the demo's captures
+    assertTrue(form.split("peopleEdit = ", -1).length - 1 == 3 && form.contains("peopleEdit = null") && form.contains("if (people != null) peopleEdit = people"));
+  }
+
   /** Nor "Tell me right away": desk-core never makes a blocked person's question urgent (PROTOCOL §4). */
   @Test public void aBlockedCircleOffersNoUrgent () throws IOException {
     String form = flat("SusCircleController.kt");

@@ -212,15 +212,16 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
     }
   }
 
-  /** Who is in this circle, ticked in Telegram X's own sheet; someone in other circles stays there too. */
+  /**
+   * Who is in this circle, ticked in Telegram X's own sheet; someone in other circles stays there too, and someone on
+   * this list the sheet does not show stays on it ([Save.picked], rule S5).
+   */
   internal fun members() {
     val log = SusCirclesStore.log(context()) ?: return
     val all = log.people()
     val ticked = people(log)
     pickMany(w("members") ?: return, all.map { personName(it) }, all.map { it in ticked }) { chosen ->
-      // in the order they were: those kept, then those added
-      val next = ticked.filter { all.indexOf(it) in chosen } + chosen.map { all[it] }.filter { it !in ticked }
-      peopleEdit = next
+      peopleEdit = Save.picked(all, ticked, chosen)
       rebuild()
     }
   }

@@ -466,6 +466,36 @@ public class CircleSetsTest {
     assertEquals(1, unblocks(gone).size());
   }
 
+  // ------------------------------------------------------------------------------------------ members the editor does not show (rule S5)
+
+  /**
+   * Rule S5: re-signing a list never drops someone the members sheet does not show. The sheet lists the people with a
+   * signed name; someone on Blocked's list without one (the server's, or another app's) stays on Blocked, still
+   * blocked, when Tomas is taken off and Dana put on it, and on Work when Ines is taken off Work.
+   */
+  @Test public void reSigningAListKeepsWhomTheSheetDoesNotShow () throws Exception {
+    world("blocking");
+    String b = DemoCircles.BLOCKED, w = DemoCircles.WORK, ghost = "pe_ghost9no", t = DemoCircles.TOMAS, d = DemoCircles.DANA, i = DemoCircles.INES;
+    assertTrue(post(Circles.CHANGES, Save.members(log, b, List.of(t, ghost))) instanceof String);
+    assertTrue(post(Circles.CHANGES, Save.members(log, w, List.of(t, i, ghost))) instanceof String);
+    List<String> shown = log.people();
+    assertFalse("the sheet does not list them", shown.contains(ghost));
+    // Blocked's sheet: Tomas unticked, Dana ticked
+    List<String> next = Save.picked(shown, log.members(b), List.of(shown.indexOf(d)));
+    assertEquals(List.of(ghost, d), next);
+    Save s = Save.circleForm(log, b, false, null, false, Save.formChoice(log, b, false, null, NONE, NONE), next);
+    assertEquals(List.of(ghost, d), leaf(s, "circle.members", null).get("people"));
+    assertTrue(post(Circles.CHANGES, s) instanceof String);
+    assertEquals("still blocked", List.of(b), log.blockedBy(ghost));
+    // Work's sheet: Ines unticked; as it was when nothing changes
+    List<Integer> kept = List.of(shown.indexOf(t));
+    assertEquals(List.of(t, ghost), Save.picked(shown, log.members(w), kept));
+    List<Integer> all = new ArrayList<>();
+    for (String p : log.members(w)) if (shown.contains(p)) all.add(shown.indexOf(p));
+    assertEquals(log.members(w), Save.picked(shown, log.members(w), all));
+    assertNull("nothing to save", Save.circleForm(log, w, false, null, log.circleUrgent(w), log.ticks(w), Save.picked(shown, log.members(w), all)));
+  }
+
   // ------------------------------------------------------------------------------------------ a block starting (review of #78, low)
 
   /** The lines that say a block starts for someone, of any envelope. */
