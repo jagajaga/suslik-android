@@ -389,7 +389,6 @@ public class SigningTest {
     AskCard.Send s = new AskCard.Send();
     s.kind = "owner";
     s.ownerText = "Busy on Saturday.";
-    s.check = "c0";
     // nothing is remembered for them any more (suslik#250): a widening not for this answer alone is never signed
     s.widenLeaf = c.widenLeaf(log, false);
     try {
@@ -430,11 +429,11 @@ public class SigningTest {
     }
   }
 
-  @Test public void aTextToCheckIsTheOneOnScreen () {
+  // draft-check is gone: no text of his is signed to be checked any more, only a preview to be tried
+  @Test public void noTextIsSignedToBeChecked () {
     Map<String, Object> extra = DemoCircles.m("text", "See you on Friday.", "lang", "en");
     Map<String, Object> leaf = DemoCircles.m("t", "text", "salt", Proto.salt(), "sha256", AskCard.bodySha("See you on Friday."));
-    assertEquals(Collections.singletonList("See you on Friday."), texts(TestLog.signing(log).text("draft.check", leaf, extra)));
-    refused(Signing.WRONG_CHANGE, "another text", () -> TestLog.signing(log).text("draft.check", leaf, DemoCircles.m("text", "See you on Monday.", "lang", "en")));
+    refused(Signing.WRONG_CHANGE, "draft.check", () -> TestLog.signing(log).text("draft.check", leaf, extra));
     refused(Signing.WRONG_CHANGE, "another operation", () -> TestLog.signing(log).text("stop.all", leaf, extra));
   }
 

@@ -192,7 +192,7 @@ public final class DemoCircles {
    * server that takes the one-tap set-up: suslik#248's app path), enrolAppSlow (the same, its set-up written but not yet
    * read, as on an experimental instance, for as long as the page is open), forged (one card's signature broken, and one
    * digest question not the one its signer sealed), empty (no asks),
-   * stopped (ready, a confirmed trip, then Stop all release), held (ready, Dana's card with a held draft check),
+   * stopped (ready, a confirmed trip, then Stop all release),
    * suspended (ready, Tomas suspended: his card held with no body, as desk-core redrafts it), no_approval (ready, Dana's
    * card not ready until a standard answer to her is approved: Close friends answers availability automatically),
    * automatic (ready, and Close friends answers availability automatically: Dana's dinner question may go at the next
@@ -226,18 +226,6 @@ public final class DemoCircles {
       case "ready": case "enrol": case "enrolApp": case "enrolAppSlow": case "forged": case "empty":
         enabled = true;
         reset(s);
-        return true;
-      case "held":
-        enabled = true;
-        reset("ready");
-        try {
-          // desk-core gives a card its draft check held its own ready_reason (counted held in the digest)
-          redraft("ak_DANAAVAIL00000001", card -> card.put("ready_reason", "check_held"));
-          JSONObject dana = cards.get("ak_DANAAVAIL00000001");
-          dana.put("check", new JSONObject().put("state", "done").put("verdict", Dcbor.toJson(signedObj("draft-check", "verdict", heldVerdict(HELD_TEXT)))));
-        } catch (JSONException e) {
-          throw new IllegalStateException(e);
-        }
         return true;
       case "suspended":
         enabled = true;
@@ -1277,19 +1265,6 @@ public final class DemoCircles {
     return w;
   }
 
-  /** The owner-written body the demo's held check is for (invented). */
-  public static final String HELD_TEXT = "Free on Thursday evening, Ines and I are cooking.";
-
-  /**
-   * A held draft-check verdict over [text], its detail sealed to the demo's audit key: it names someone else and
-   * touches Family (invented), as desk draft-check's would.
-   */
-  public static synchronized Map<String, Object> heldVerdict (String text) {
-    Map<String, Object> detail = m("names", l("Ines Ortega"), "contours", l("ct_fa2lk6xe"), "touched", 2L, "hidden", 0L);
-    return m("v", 1L, "k", "verdict", "body_sha256", AskCard.bodySha(text), "class", "held",
-      "detail", Seal.seal(auditPub(), "verdict", Dcbor.encode(detail)), "at", System.currentTimeMillis());
-  }
-
   /** The links Re-invite everyone makes, person → link, for the captures (made here, not signed: nothing is sent). */
   public static synchronized Map<String, String> reinviteLinks () {
     seed();
@@ -1435,14 +1410,6 @@ public final class DemoCircles {
       if (parts.length == 2 && "release-hold".equals(parts[1])) {
         String person = (String) Dcbor.map(appendJson(b).get(0).get("body"), "body").get("person");
         return new JSONObject().put("person", person).put("released", released(person)).put("applied", applied()).put("words", words()).toString();
-      }
-      if (parts.length == 2 && "check".equals(parts[1])) {
-        if ("POST".equals(method)) {
-          appendJson(b);
-          String text = java.text.Normalizer.normalize(b.optString("text").trim().replaceAll("\\s+", " "), java.text.Normalizer.Form.NFC);
-          return new JSONObject().put("state", "checking").put("body", text).put("body_sha256", AskCard.bodySha(text)).put("words", words()).toString();
-        }
-        return new JSONObject().put("state", "none").put("words", words()).toString();
       }
     }
     return error(404, "Not found", "not_found");

@@ -12,12 +12,10 @@
   <item name="btn_suslikApproversRotate" type="id"/>
   <item name="btn_suslikApproversSaved" type="id"/>
   <item name="btn_suslikAskEditSend" type="id"/>
-  <item name="btn_suslikAskHeldSend" type="id"/>
   <item name="btn_suslikTripDays" type="id"/>
   <item name="btn_suslikTripSave" type="id"/>
   <item name="edit_suslikTripCountry" type="id"/>
   <item name="edit_suslikTripCity" type="id"/>
-  <item name="btn_suslikAskHeldReason" type="id"/>
   <item name="btn_suslikSignLine" type="id"/>
   <item name="btn_suslikCirclesNarrow" type="id"/>
   <item name="btn_suslikAsksOwn" type="id"/>
@@ -130,7 +128,6 @@
   <item name="btn_suslikOwnerPick" type="id"/>
   <item name="controller_suslikApprovers" type="id"/>
   <item name="controller_suslikAskEdit" type="id"/>
-  <item name="controller_suslikAskHeld" type="id"/>
   <item name="controller_suslikTrip" type="id"/>
   <item name="controller_suslikAsker" type="id"/>
   <item name="controller_suslikAskerHistory" type="id"/>

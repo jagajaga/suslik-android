@@ -67,7 +67,6 @@ public class SignedAnswersTest {
     AskCard.Send s = new AskCard.Send();
     s.kind = "owner";
     s.ownerText = text;
-    s.check = "c0";
     return s;
   }
 
@@ -137,7 +136,6 @@ public class SignedAnswersTest {
   @Test public void aSentenceUnderTheDraftIsShownWithIt () throws Exception {
     AskCard.Send s = new AskCard.Send();
     s.sentence = "Bring the board game.";
-    s.check = "c0";
     AskCard c = card(DANA, null);
     SignedAnswers.Answer a = shownThroughout(s, c.texts(s)[0]);
     assertTrue(a.text.startsWith(c.bodyText()) && a.text.endsWith("Bring the board game."));

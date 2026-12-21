@@ -73,8 +73,6 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   private var cards: List<AskCard> = emptyList()
   /** The settings answer, for the trips Suslik found (suslik#247). */
   private var settings: JSONObject? = null
-  /** Asks whose Send is being checked by draft-check now: their chips wait. */
-  private val checking = HashSet<String>()
 
   /** The app's own name (the Circles hub's Questions tab), never the server's. */
   override fun getName(): CharSequence = SusCirclesHubController.questions().orEmpty()
@@ -369,8 +367,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   }
 
   /**
-   * Send, Edit, Decline (design 07): always these three, Send the card's one primary chip. Send is what Suslik wrote,
-   * checked by draft-check first (his own words, suslik#245), or the template's text in one tap. A card from a phone the
+   * Send, Edit, Decline (design 07): always these three, Send the card's one primary chip. Send is what Suslik wrote
+   * (his own words, suslik#245), or the template's text, in one tap. A card from a phone the
    * verified log has not confirmed ([AskCard.awaitsConfirm], whatever its ready code: a first ask is one) has
    * "Confirm it's {person}" and Decline, and nothing else that could send to that phone. A hold, a suspension or the
    * parts it can answer add their own chip, only when the card needs one. Later, More and "Add a sentence" are gone.
@@ -379,21 +377,17 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     val person = personName(c.person())
     if (c.awaitsConfirm()) {
       said("confirm.button", "person" to firstName(person))?.let { add(SusChipsView.Chip(R.drawable.baseline_check_24, it, primary = true) to { confirmPhone(c) }) }
-      decline()?.let { add(SusChipsView.Chip(R.drawable.baseline_close_24, it, off = c.ask() in checking) to { decline(c) }) }
+      decline()?.let { add(SusChipsView.Chip(R.drawable.baseline_close_24, it) to { decline(c) }) }
       return@buildList
     }
-    val off = SusCirclesStore.stopHolds(context()) || c.ask() in checking
+    val off = SusCirclesStore.stopHolds(context())
     val s = c.suggestion()?.takeIf { c.showsSuggestion(now()) }
     val send = said("suggestion.send") ?: w("send")
     // what Send signs is the answer the card shows, or there is no Send ([AskCard.cardSend]): what Suslik wrote as his
-    // own words, draft-checked first; the template only on a card that shows the template
-    val one = c.cardSend(now())
-    when {
-      one?.kind == "owner" -> send?.let { add(SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off, primary = true) to { sendSuggestion(c) }) }
-      one != null -> send?.let { add(SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off, primary = true) to { sendOne(c) }) }
-    }
+    // own words; the template only on a card that shows the template
+    if (c.cardSend(now()) != null) send?.let { add(SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off, primary = true) to { sendOne(c) }) }
     (said("suggestion.edit") ?: w("edit"))?.let { add(SusChipsView.Chip(R.drawable.baseline_edit_24, it, off = off) to { navigateTo(SusAskEditController(context(), tdlib, c, answer)) }) }
-    decline()?.let { add(SusChipsView.Chip(R.drawable.baseline_close_24, it, off = c.ask() in checking) to { decline(c) }) }
+    decline()?.let { add(SusChipsView.Chip(R.drawable.baseline_close_24, it) to { decline(c) }) }
     val on = !SusCirclesStore.stopHolds(context())
     if (c.holdToRelease()) w("releaseHold")?.let { add(SusChipsView.Chip(R.drawable.baseline_undo_24, it) to { releaseHold(c) }) }
     if (c.readyCode == "suspended") w("liftSuspension")?.let { add(SusChipsView.Chip(R.drawable.baseline_undo_24, it) to { liftSuspension(c) }) }
@@ -565,12 +559,14 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   // ---------------------------------------------------------------- deciding
 
   /**
-   * Send, as the card shows it: the template's very text, its preview and the parts it leaves out are on the card above
-   * the button. Only [AskCard.cardSend]'s template send: never on a card that shows what Suslik wrote.
+   * Send, as the card shows it ([AskCard.cardSend]): what Suslik wrote, as his own words (`kind: "owner"`, the draft's
+   * exact text, suslik#245), or the template's very text, its preview and the parts it leaves out. Either is on the card
+   * above the button, and is signed and posted at once: nothing checks it first.
    */
   private fun sendOne(c: AskCard) {
-    val send = c.cardSend(now())?.takeIf { it.kind == "template" } ?: return
-    signed(w("send") ?: "", "POST", Circles.DECISIONS, c.ask(), read = SusCirclesStore.Read.ON_PAGE, done = { json -> decided(json, c, send) }) { it.decision(c, send) }
+    val send = c.cardSend(now()) ?: return
+    if (send.kind == "owner") sendOwn(c, send, SusCirclesStore.Read.ON_PAGE) { json -> decided(json, c, send) }
+    else signed(w("send") ?: "", "POST", Circles.DECISIONS, c.ask(), read = SusCirclesStore.Read.ON_PAGE, done = { json -> decided(json, c, send) }) { it.decision(c, send) }
   }
 
   /** "Send the parts I can answer" and "Polite no": no page shows their text, so it stands on a sheet before the fingerprint. */
@@ -579,23 +575,6 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
 
   private fun sendParts(c: AskCard) {
     sendOther(c, w("sendPartsICan") ?: return, c.partial() ?: return)
-  }
-
-  /**
-   * Send what Suslik wrote: his own words (`kind: "owner"`, the draft's exact text), so draft-check reads them first and
-   * its verdict goes with them (suslik#245); proceed signs the decision, held opens its screen. The text is on the card.
-   */
-  private fun sendSuggestion(c: AskCard) {
-    // the very text the card shows, as his own words ([AskCard.cardSend]); its draft check's verdict goes with it
-    val send = c.cardSend(now())?.takeIf { it.kind == "owner" } ?: return
-    val lang = c.suggestion()?.lang ?: return
-    if (!checking.add(c.ask())) return
-    rebuild()
-    val idle = { checking.remove(c.ask()); rebuild() }
-    checkOwn(c, send.ownerText, lang, SusCirclesStore.Read.ON_PAGE, live = { c.ask() in checking }, idle = idle) { obj ->
-      send.check = AskCard.checkSha(obj)
-      afterCheck(c, send.ownerText, obj, send, SusCirclesStore.Read.ON_PAGE, idle) { checking.remove(c.ask()); decided(null, c, send); load() }
-    }
   }
 
   /** [ms] as the phone shows a time of day (core When: its own zone, its own 12 or 24 hours, one unbreakable unit). */
@@ -748,12 +727,11 @@ class SusAsksBatchController(context: Context, tdlib: Tdlib, private val batch: 
 /**
  * Edit (§8.3): the answer as the card shows it, ready to change (what Suslik wrote, or the template's text), under the
  * question and above what it used; never an empty field to write from scratch. With [addSentence] it is "Add a
- * sentence": the draft stays the body and his sentence follows it. The text is put in its canonical form, signed as a
- * text leaf (op draft.check) and checked by draft-check (needs the server: "checking when online"); a held verdict opens
- * its own screen (SusAskHeldController), whose button alone confirms it; then the body is signed on its own, never in a
- * batch. What he types is kept ([OwnTexts]) until his answer is sent. The card can be drafted again meanwhile: one that
- * reads the same takes its place unseen, and after any other he is told, his check is void and his next tap sends
- * nothing ([cardNow]). There is no "Write again": desk-core drafts again by itself when the facts change (suslik#245).
+ * sentence": the draft stays the body and his sentence follows it. The text is put in its canonical form and signed on its
+ * own, never in a batch, and posted at once: nothing checks it first. What he types is kept ([OwnTexts]) until his
+ * answer is sent. The card can be drafted again meanwhile: one that reads the same takes its place unseen, and after any
+ * other he is told and his next tap sends nothing ([cardNow]). There is no "Write again": desk-core drafts again by
+ * itself when the facts change (suslik#245).
  */
 // feature: asks.decide
 class SusAskEditController(context: Context, tdlib: Tdlib, private var card: AskCard, words: JSONObject?, private var addSentence: Boolean = false) : SusCirclesBase(context, tdlib) {
@@ -798,9 +776,8 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private var card: Ask
     if (!edit.editText.hasFocus()) edit.editText.setSelection(0)
   }
 
-  private var checking = false
-  /** A check begun before the card changed is not the one he waits for. */
-  private var round = 0
+  /** His Send is on its way to the fingerprint (the card read once more first): another tap waits. */
+  private var sending = false
   /** He has not looked since the card changed: his next tap only shows that he has. */
   private var unread = false
 
@@ -838,8 +815,6 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private var card: Ask
         retitle()
       }
       unread = true
-      checking = false
-      round++
       rebuild()
       next(false)
     }
@@ -859,7 +834,6 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private var card: Ask
     // the field's label is what its text is: the answer they will see ("Dana will see this"), never "Write my own" over Suslik's draft
     field.setString(w("askerWillSee", "person" to firstName(person)).orEmpty())
     addCard(listOf(field))
-    if (checking) w("checking")?.let { text(it) }
     // what Suslik wrote it from, and what this circle does not share (design 08: "What it used")
     card.suggestion()?.takeIf { card.showsSuggestion(System.currentTimeMillis()) && !addSentence }?.let { s ->
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -874,99 +848,30 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private var card: Ask
   }
 
   override fun onClick(v: View) {
-    if (v.id != R.id.btn_suslikAskEditSend || checking || card.awaitsConfirm()) return
+    if (v.id != R.id.btn_suslikAskEditSend || sending || card.awaitsConfirm()) return
     if (unread) {
       unread = false
       return
     }
     val text = Canonical.form(field.stringValue.orEmpty())
     if (text.isEmpty() || addSentence && !card.daysChecked(System.currentTimeMillis())) return
-    val mine = ++round
-    // in the language of what Suslik wrote, which the field starts with, else the asker's
-    val lang = card.suggestion()?.takeIf { card.showsSuggestion(System.currentTimeMillis()) && !addSentence }?.lang ?: card.askObj()["lang"] as? String ?: "en"
-    checking = true
-    rebuild()
-    val idle = { checking = false; rebuild() }
-    checkOwn(card, text, lang, SusCirclesStore.Read.ON_PAGE, live = { mine == round }, idle = idle, before = { go -> cardNow(go) }) { obj ->
-      // Edit: the owner's body alone; Add a sentence: the template body, a blank line, his checked sentence
+    sending = true
+    // the card as the server has it now: what he read must still stand, else nothing is signed
+    cardNow { same ->
+      sending = false
+      if (!same || card.awaitsConfirm()) return@cardNow
+      // Edit: the owner's body alone; Add a sentence: the template body, a blank line, his sentence
       val s = AskCard.Send().apply {
         if (addSentence) sentence = text else {
           kind = "owner"
           ownerText = text
         }
-        check = AskCard.checkSha(obj)
       }
       // his own words are on this page; with "Add a sentence" the whole answer is not, so it is read first
-      afterCheck(card, text, obj, s, if (addSentence) SusCirclesStore.Read.SHEET else SusCirclesStore.Read.FITS, idle) { navigateBack() }
+      sendOwn(card, s, if (addSentence) SusCirclesStore.Read.SHEET else SusCirclesStore.Read.FITS) { navigateBack() }
     }
   }
 
   /** Names and heads come from the replayed log: bring it up to date, then the card. */
   override fun load() = SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) { rebuild(); cardNow {} } }
-}
-
-/**
- * A held draft check (PROTOCOL.md §10): the question, his body, and why it was held (the verdict's detail, opened with
- * the audit key: names someone else, the contours it touches). Only this screen's button confirms it, which signs the
- * body with `second: true` on its own; going back sends nothing.
- */
-// feature: asks.decide
-class SusAskHeldController(
-  context: Context, tdlib: Tdlib, private val card: AskCard, words: JSONObject?, private val text: String,
-  private val send: AskCard.Send, private val held: AskCard.Held,
-) : SusCirclesBase(context, tdlib) {
-  init {
-    answer = words
-  }
-
-  override fun getId(): Int = R.id.controller_suslikAskHeld
-  override fun getName(): CharSequence = w("held").orEmpty()
-  override val pageLoads: Boolean get() = false
-
-  /** Contour id → the server's own name (the trust circles answer): shown marked unverified when there is no signed one. */
-  private var contourHints: Map<String, String> = emptyMap()
-
-  override fun items(): List<ListItem> = buildList {
-    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    val person = personName(card.person())
-    addCard(listOf(foreign(R.id.btn_suslikAsksQuestionText, person, card.questionText(), null)))
-    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    // the whole answer as it goes, "Add a sentence" included: the very text under the signature
-    addCard(listOf(textBlock(R.id.btn_suslikAsksBody, w("askerWillSee", "person" to person), card.texts(send)[0])))
-    val reasons = ArrayList<ListItem>()
-    val names = held.names()
-    if (names.isNotEmpty()) w("namesSomeone")?.let { reasons += textBlock(R.id.btn_suslikAskHeldReason, it, names.joinToString(", "), labelTone = SusTextBlock.Tone.BAD) }
-    val contours = held.contours().map { contourName(it, contourHints[it]) }
-    if (contours.isNotEmpty()) w("touches", "contours" to contours.joinToString(", "))?.let { reasons += textBlock(R.id.btn_suslikAskHeldReason, null, it) }
-    if (held.hidden()) said("held.unlabelled")?.let { reasons += textBlock(R.id.btn_suslikAskHeldReason, null, it) }
-    // why it was held cannot be read here: then nothing on this page sends it
-    if (!held.readable()) said("held.unreadable")?.let { reasons += note(R.id.btn_suslikAskHeldReason, it, SusTextBlock.Tone.BAD) }
-    w("held")?.let { addHeader(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    addCard(reasons)
-    // the reason is on screen: from here on its button may confirm it
-    held.shown()
-    if (held.readable()) w("confirmHeld")?.let {
-      add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-      addCard(listOf(button(R.id.btn_suslikAskHeldSend, R.drawable.baseline_send_24, it, SusMemoryRows.RED)))
-    }
-  }
-
-  override fun onClick(v: View) {
-    if (v.id != R.id.btn_suslikAskHeldSend) return
-    send.confirmHeld(held)
-    signed(w("confirmHeld") ?: "", "POST", Circles.DECISIONS, card.ask(), read = SusCirclesStore.Read.FITS, done = {
-      SusCirclesStore.keepSigned(context(), listOf(card), listOf(send))
-      destroyStackItemById(R.id.controller_suslikAskEdit)
-      navigateBack()
-    }) { it.decision(card, send) }
-  }
-
-  override fun load() {
-    SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) rebuild() }
-    api("GET", Circles.TRUST_CIRCLES) { o ->
-      val cs = o.optJSONArray("contours") ?: return@api
-      contourHints = (0 until cs.length()).mapNotNull { cs.optJSONObject(it) }.mapNotNull { c -> contourHint(c)?.let { c.optString("id") to it } }.toMap()
-      rebuild()
-    }
-  }
 }

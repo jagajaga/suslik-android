@@ -204,21 +204,12 @@ public class DigestKindsTest {
     JSONObject card = AsksFlowTest.get(Circles.ASKS).getJSONArray("cards").getJSONObject(0);
     assertEquals(AskCard.Failure.NONE, AskCard.verify(card, log, new AsksFlowTest().keys(), System.currentTimeMillis(), "2027-01-11").failure);
     Map<String, Object> obj = AskCard.map(Dcbor.map(Dcbor.fromJsonValue(card.getJSONObject("card")), "card").get("obj"));
-    Map<String, Object> verdict = DemoCircles.heldVerdict("Text");
-    String sha = (String) verdict.get("body_sha256");
-    assertEquals(verdict, AskCard.verdict(log, DemoCircles.signedObj("draft-check", "verdict", verdict), sha));
-    Map<String, Object> renamed = new java.util.LinkedHashMap<>(DemoCircles.signedObj("draft-check", "verdict", verdict));
-    renamed.put("by", "desk-gate");
-    assertEquals("draft-check's own, called another's", null, AskCard.verdict(log, renamed, sha));
     for (String other : new String[] {"desk-gate", "day-signer", "desk-export"}) for (String as : new String[] {other, "desk-core", "draft-check"}) {
       JSONObject c = new JSONObject(card.toString());
       Map<String, Object> signed = new java.util.LinkedHashMap<>(DemoCircles.signedObj(other, "card", obj));
       signed.put("by", as);
       c.put("card", Dcbor.toJson(signed));
       assertEquals(other + " as " + as, AskCard.Failure.CARD_SIGNATURE, AskCard.verify(c, log, new AsksFlowTest().keys(), System.currentTimeMillis(), "2027-01-11").failure);
-      signed = new java.util.LinkedHashMap<>(DemoCircles.signedObj(other, "verdict", verdict));
-      signed.put("by", as);
-      assertEquals(other + " as " + as, null, AskCard.verdict(log, signed, sha));
     }
   }
 }

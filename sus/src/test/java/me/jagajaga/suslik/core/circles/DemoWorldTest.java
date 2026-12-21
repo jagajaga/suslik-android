@@ -110,7 +110,7 @@ public class DemoWorldTest {
   }
 
   @Test public void aStateHeOpenedStaysAndOffTakesNothing () throws Exception {
-    assertTrue(DemoCircles.setState("held"));
+    assertTrue(DemoCircles.setState("suspended"));
     assertEquals("a new world each time", 1, fresh);
     String before = history();
     assertTrue(DemoCircles.setState("off"));

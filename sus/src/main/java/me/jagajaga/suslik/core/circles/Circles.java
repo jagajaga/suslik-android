@@ -850,7 +850,6 @@ public final class Circles {
 
   // ------------------------------------------------------------------------------------------ text leaves
 
-  /** {t: "text", salt, sha256}: an owner signature over one text that is no record (op preview or draft.check). */
   /**
    * The op for a decision's [leaves], by how many cards they decide (their decision.sender leaves): one is asks.decide1;
    * a batch is asks.decide and must carry no change leaf and no owner-written body (the servers refuse both under it).
@@ -891,8 +890,8 @@ public final class Circles {
   }
 
   /**
-   * Whether [leaves] may go under asks.decide: decision leaves only, none of them an owner-written body, a body with
-   * its check, or a held verdict's confirmation (second).
+   * Whether [leaves] may go under asks.decide: decision leaves only, none of them an owner-written body (nor the
+   * `check` or `second` an older app put beside one).
    */
   public static boolean batchable (List<Map<String, Object>> leaves) {
     for (Map<String, Object> leaf : leaves) {
@@ -903,6 +902,7 @@ public final class Circles {
     return true;
   }
 
+  /** {t: "text", salt, sha256}: an owner signature over one text that is no record (op preview). */
   public static Map<String, Object> textLeaf (String sha256) {
     Proto.unhex32(sha256);
     return m("t", "text", "salt", Proto.salt(), "sha256", sha256);

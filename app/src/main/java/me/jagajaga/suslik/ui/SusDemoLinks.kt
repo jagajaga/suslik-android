@@ -108,9 +108,9 @@ object SusDemoLinks {
     // picker), editTrip (the candidate trip's page), reinvited (People who can ask after Re-invite
     // everyone), settingsHome (Settings ▸ Circles down at his name and zone; -in-unnamed: neither signed yet),
     // setUpNumber (Settings ▸ Circles down at the set-up number), settingsPause (down at Pause all answers), pause (Pause
-    // all answers asked), summary (the daily summary's sheet), quiet (the quiet hours' sheet), quietPicker (their first time picker), ownerHome (the set-up's last step), timeZone (its list), history (Dana's asks and answers), declined (Dana's first card declined just now: Tell Dana no), preview (What would Dana get?), held (Edit's held check, its second step).
-    // members (the circle's list to tick), editChanged (his text, and the draft that changed under it), heldUnreadable (a
-    // check whose reason this device can't read), stuck (a change the server keeps failing on). With -in-<state> a screen
+    // all answers asked), summary (the daily summary's sheet), quiet (the quiet hours' sheet), quietPicker (their first time picker), ownerHome (the set-up's last step), timeZone (its list), history (Dana's asks and answers), declined (Dana's first card declined just now: Tell Dana no), preview (What would Dana get?).
+    // members (the circle's list to tick), editChanged (his text, and the draft that changed under it),
+    // stuck (a change the server keeps failing on). With -in-<state> a screen
     // opens in that state: demo-circles-open-circle-in-nonames.
     // a sheet or field another capture left open would sit over the next screen
     if (page.startsWith("demo-circles-open-") || page.startsWith("demo-circles-show-")) {
@@ -383,7 +383,7 @@ object SusDemoLinks {
         "trip", "addTrip", "editTrip" -> me.jagajaga.suslik.circles.SusTravelController(activity, tdlib, screen)
         "history" -> me.jagajaga.suslik.circles.SusAskerHistoryController(activity, tdlib, dana)
         "reinvited" -> me.jagajaga.suslik.circles.SusAskersController(activity, tdlib, me.jagajaga.suslik.core.circles.DemoCircles.reinviteLinks())
-        "batch", "edit", "editChanged", "preview", "held", "heldUnreadable" -> {
+        "batch", "edit", "editChanged", "preview" -> {
           val today = me.jagajaga.suslik.core.When.today()
           val cards = me.jagajaga.suslik.core.circles.DemoCircles.verifiedCards(today)
           val words = me.jagajaga.suslik.core.circles.DemoCircles.asksAnswer()
@@ -396,18 +396,6 @@ object SusDemoLinks {
               me.jagajaga.suslik.core.circles.DemoCircles.setState("days")
               me.jagajaga.suslik.circles.SusCirclesStore.ownTexts(activity).put(ask, me.jagajaga.suslik.core.circles.OwnTexts.Kind.WHOLE, "Yes, after lunch suits me best.", System.currentTimeMillis())
               me.jagajaga.suslik.circles.SusAskEditController(activity, tdlib, was, words)
-            }
-            "held", "heldUnreadable" -> {
-              val dana = cards.firstOrNull { it.ask() == "ak_DANAAVAIL00000001" } ?: return false
-              val text = me.jagajaga.suslik.core.circles.DemoCircles.HELD_TEXT
-              val verdict = me.jagajaga.suslik.core.circles.DemoCircles.heldVerdict(text)
-              val send = me.jagajaga.suslik.core.circles.AskCard.Send().apply {
-                kind = "owner"
-                ownerText = text
-                check = me.jagajaga.suslik.core.circles.AskCard.checkSha(verdict)
-              }
-              val held = me.jagajaga.suslik.core.circles.AskCard.Held.open(verdict, if (screen == "held") me.jagajaga.suslik.circles.SusApproverKey.auditSeeds(activity) else emptyList())
-              me.jagajaga.suslik.circles.SusAskHeldController(activity, tdlib, dana, words, text, send, held)
             }
             else -> me.jagajaga.suslik.circles.SusAskPreviewController(activity, tdlib, me.jagajaga.suslik.core.circles.DemoCircles.previewAnswer(), words)
           }

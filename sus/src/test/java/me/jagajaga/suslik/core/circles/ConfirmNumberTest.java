@@ -291,7 +291,6 @@ public class ConfirmNumberTest {
     AskCard.Send own = new AskCard.Send();
     own.kind = "owner";
     own.ownerText = "A book.";
-    own.check = "00";
     for (AskCard.Send s : new AskCard.Send[] {new AskCard.Send(), own}) {
       try {
         TestLog.signing(log).decision(ines, s);

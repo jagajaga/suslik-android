@@ -143,18 +143,6 @@ public final class AskCard {
     return card.get("body") instanceof Map;
   }
 
-  /**
-   * Whether this card's last draft check came back held (the item's `check`, PROTOCOL.md §10): it is never ready, never
-   * in a batch and never sent in one tap; only Edit's second step, after the held reason was shown, may confirm it.
-   */
-  public boolean held () {
-    if (!(item.get("check") instanceof Map)) return false;
-    Map<String, Object> check = map(item.get("check"));
-    if (!(check.get("verdict") instanceof Map)) return false;
-    Map<String, Object> v = map(check.get("verdict"));
-    return v.get("obj") instanceof Map && "held".equals(map(v.get("obj")).get("class"));
-  }
-
   /** Ready codes that hold a whole card, not a part (PROTOCOL.md 8.4): the card says why in a reason row. */
   public static final Set<String> HELD_WHOLE = Proto.set("suspended", "no_approval");
 
@@ -170,8 +158,7 @@ public final class AskCard {
   /**
    * What the card's Send signs, or null when it has no Send: the answer the card shows is the answer signed, never
    * another. A card that shows a ready suggestion ({@link #showsSuggestion}) sends exactly its text as his own words
-   * (kind owner, draft-checked before it is signed: {@link Send#check} is added then), or nothing while it is held, on
-   * hold or its days are not checked; never the template underneath it. Any other card sends the template it shows
+   * (kind owner, signed and sent at once), or nothing while it is held, on hold or its days are not checked; never the template underneath it. Any other card sends the template it shows
    * ({@link #sendableInOneTap}).
    */
   public Send cardSend (long nowMs) {
@@ -197,7 +184,6 @@ public final class AskCard {
    * hold or waiting for its first standard answer (no_approval), every part a template intent whose automatic answers
    * its circle switched on ([log]'s autoOn). What goes is Suslik's draft, and only desk-core knows whether and when
    * ({@link #autoReleaseAt}); "may" is this app's own, wider reckoning, so a card that can not go is never said safe.
-   * A held draft check is not this card's to judge: desk-core blocks a held check itself.
    */
   public boolean mayGoAutomatically (CircleLog log) {
     if (log == null || !ok() || !open() || !hasBody() || HELD_WHOLE.contains(readyCode) || "hold".equals(readyCode)) return false;
@@ -275,9 +261,9 @@ public final class AskCard {
     return ok() && !"preview".equals(ask()) && !deviceConfirmed;
   }
 
-  /** The Send chip: an open, verified card whose body answers every part, its days checked, and not held (nor its asker suspended, nor its phone unconfirmed). */
+  /** The Send chip: an open, verified card whose body answers every part, its days checked (its asker not suspended, its phone not unconfirmed). */
   public boolean sendableInOneTap (long nowMs) {
-    if (!ok() || !open() || !hasBody() || held() || "suspended".equals(readyCode) || !daysChecked(nowMs) || awaitsConfirm()) return false;
+    if (!ok() || !open() || !hasBody() || "suspended".equals(readyCode) || !daysChecked(nowMs) || awaitsConfirm()) return false;
     for (Map<String, Object> p : parts()) if (!"draft".equals(p.get("status"))) return false;
     return true;
   }
@@ -363,11 +349,11 @@ public final class AskCard {
   }
 
   /**
-   * Whether it may go in one batch ("Send N ready"): open, ready, its days still checked, its check not held. One whose
-   * days carry a warning was never ready.
+   * Whether it may go in one batch ("Send N ready"): open, ready, its days still checked. One whose days carry a warning
+   * was never ready.
    */
   public boolean goesTogether (long nowMs) {
-    return ok() && open() && ready && !held() && daysChecked(nowMs) && !awaitsConfirm();
+    return ok() && open() && ready && daysChecked(nowMs) && !awaitsConfirm();
   }
 
   /** Nobody read it: it came over budget or under a hold, and is read and drafted only once the owner lets it through. */
@@ -606,10 +592,6 @@ public final class AskCard {
       readyCode = str(card, "ready_reason");
       return;
     }
-    if (held()) {
-      readyCode = "check_held";
-      return;
-    }
     if (ownerOnly()) {
       readyCode = "owner_only";
       return;
@@ -723,7 +705,7 @@ public final class AskCard {
 
   // ------------------------------------------------------------------------------------------ the decision leaves
 
-  /** hex(sha256(UTF-8 text)): a text leaf's sha256 for op draft.check, and quote.mark's fact hash. */
+  /** hex(sha256(UTF-8 text)): quote.mark's fact hash. */
   public static String textSha (String text) {
     return Proto.hx(text.getBytes(StandardCharsets.UTF_8));
   }
@@ -733,11 +715,6 @@ public final class AskCard {
     Map<String, Object> m = new LinkedHashMap<>();
     m.put("text", text == null ? "" : text);
     return Proto.dhash(m);
-  }
-
-  /** The decision's `check`: dhash(verdict.obj). */
-  public static String checkSha (Map<String, Object> verdictObj) {
-    return Proto.dhash(verdictObj);
   }
 
   public Map<String, Object> to () {
@@ -752,7 +729,7 @@ public final class AskCard {
    * The drafter's written reply for this question (PROTOCOL.md §10 `suggestion`, §9 Draft), or null: none written, or
    * one this app could not verify. A ready one is shown only when desk-llm-proxy's key signed it for this very ask and
    * asker, and its text and preview are canonical (§11) and within 1200 characters, as desk-core checks it again; it
-   * leaves only as his own words ({@link Send#kind} owner, its draft check first), never as a draft.
+   * leaves only as his own words ({@link Send#kind} owner), never as a draft.
    */
   public Suggestion suggestion () {
     return suggestion;
@@ -877,28 +854,11 @@ public final class AskCard {
     }
   }
 
-  /** What a send decides: the template as shown, or an owner-written body with its verdict, or a narrowing of parts. */
+  /** What a send decides: the template as shown, or an owner-written body, or a narrowing of parts. */
   public static final class Send {
     public String kind = "template";
-    /** kind owner: the canonical body the server answered, and hex sha256(dCBOR(verdict obj)). */
-    public String ownerText, check;
-    /** A held verdict confirmed in a second step: set only by {@link #confirmHeld}, never in a batch. */
-    private boolean second;
-
-    public boolean second () {
-      return second;
-    }
-
-    /**
-     * The owner confirmed [held] after its screen showed him why it was held ({@link Held#shown}): this send's body is
-     * the one that verdict checked, so it may go with `second: true`.
-     */
-    public void confirmHeld (Held held) {
-      if (held == null || !held.wasShown()) throw new IllegalStateException("a held verdict is confirmed only after its reason was shown");
-      if (!"held".equals(held.verdict.get("class"))) throw new IllegalStateException("only a held verdict needs a second step");
-      if (check == null || !check.equals(checkSha(held.verdict))) throw new IllegalStateException("the confirmation is for another check");
-      second = true;
-    }
+    /** kind owner: his canonical body. */
+    public String ownerText;
     /** "Send the parts I can answer" and Adjust: [{n, precision?, range?}], narrowing only. */
     public List<Object> parts;
     /** Remember / "Send at this precision once": the change leaf it carries (single card only). */
@@ -908,8 +868,8 @@ public final class AskCard {
     /** The body and preview this send binds when they are not the card's (the partial body, the refusal). */
     public String text, preview;
     /**
-     * "Add a sentence": the owner's canonical sentence alone (checked first, its verdict hash in [check]); the signed
-     * body is the template body, a blank line, then the sentence, and so is the preview.
+     * "Add a sentence": the owner's canonical sentence alone; the signed body is the template body, a blank line, then
+     * the sentence, and so is the preview.
      */
     public String sentence;
   }
@@ -1013,13 +973,11 @@ public final class AskCard {
     sender.put("body_sha256", bodySha);
     sender.put("preview_sha256", bodySha(previewText));
     sender.put("page_leaf", Proto.hex(Proto.leafHash(page)));
-    if ("owner".equals(s.kind) || s.check != null) {
-      // an owner-written body, or "Add a sentence" (a template decision carrying its body and the check)
+    if ("owner".equals(s.kind) || s.sentence != null) {
+      // an owner-written body, or "Add a sentence" (a template decision carrying his sentence): no draft check goes with it
       Map<String, Object> b = new LinkedHashMap<>();
-      b.put("text", "owner".equals(s.kind) ? s.ownerText : s.sentence != null ? s.sentence : bodyText);
+      b.put("text", "owner".equals(s.kind) ? s.ownerText : s.sentence);
       sender.put("body", b);
-      sender.put("check", s.check);
-      if (s.second) sender.put("second", true);
     }
     if (s.parts != null) sender.put("parts", s.parts);
     if (days == Days.WARNED) sender.put("flagged", true);
@@ -1101,79 +1059,5 @@ public final class AskCard {
     Set<String> out = new HashSet<>();
     for (AskCard c : cards) out.add(c.ask());
     return out;
-  }
-
-  /** draft-check's signed verdict {obj, sig, by} about the body that hashes to [bodySha], under its pinned key; null otherwise. */
-  public static Map<String, Object> verdict (CircleLog log, Map<String, Object> signed, String bodySha) {
-    if (log == null || !log.verified() || signed == null || !"draft-check".equals(signed.get("by"))) return null;
-    String pub = key(log.state(), "draft-check");
-    Map<String, Object> obj = map(signed.get("obj"));
-    if (pub == null || !bodySha.equals(obj.get("body_sha256")) || !Proto.componentVerify(pub, "draft-check", "verdict", obj, str(signed, "sig"))) return null;
-    return obj;
-  }
-
-  /**
-   * A held verdict and its opened detail (PROTOCOL.md §10: sealed to the audit key, purpose `verdict`): names it
-   * found, the contours it touches, how many notes, and whether hidden events are involved. Its screen marks it
-   * shown once the reason is on screen; only then can a send confirm it.
-   */
-  public static final class Held {
-    public final Map<String, Object> verdict;
-    /** The opened detail, or null when it does not open on this device (the screen then says only that it was held). */
-    public final Map<String, Object> detail;
-    private boolean shown;
-
-    public Held (Map<String, Object> verdict, Map<String, Object> detail) {
-      this.verdict = verdict;
-      this.detail = detail;
-    }
-
-    /** Opens [verdict]'s sealed detail with the audit seeds; the detail is null when it does not open. */
-    public static Held open (Map<String, Object> verdict, List<byte[]> auditSeeds) {
-      Map<String, Object> d = null;
-      if (verdict.get("detail") instanceof String) {
-        try {
-          d = Dcbor.map(Dcbor.decode(Seal.openAny(auditSeeds, "verdict", (String) verdict.get("detail"))), "a verdict's detail");
-        } catch (RuntimeException e) {
-          d = null;
-        }
-      }
-      return new Held(verdict, d);
-    }
-
-    @SuppressWarnings("unchecked")
-    public List<String> names () {
-      return detail != null && detail.get("names") instanceof List ? strings((List<Object>) detail.get("names")) : Collections.emptyList();
-    }
-
-    @SuppressWarnings("unchecked")
-    public List<String> contours () {
-      return detail != null && detail.get("contours") instanceof List ? strings((List<Object>) detail.get("contours")) : Collections.emptyList();
-    }
-
-    public boolean hidden () {
-      // draft-check counts them (frontdesk/draftcheck.py)
-      return detail != null && (detail.get("hidden") instanceof Long && (Long) detail.get("hidden") > 0 || Boolean.TRUE.equals(detail.get("hidden")));
-    }
-
-    /** Whether there is a reason he can read here: without one nothing confirms it. */
-    public boolean readable () {
-      return !names().isEmpty() || !contours().isEmpty() || hidden();
-    }
-
-    private static List<String> strings (List<Object> l) {
-      List<String> out = new ArrayList<>();
-      for (Object o : l) if (o instanceof String) out.add((String) o);
-      return out;
-    }
-
-    /** The held reason is on screen, when there is one to show. */
-    public void shown () {
-      shown = readable();
-    }
-
-    public boolean wasShown () {
-      return shown;
-    }
   }
 }

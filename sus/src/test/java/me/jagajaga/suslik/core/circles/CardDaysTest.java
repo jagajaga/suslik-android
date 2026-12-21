@@ -85,7 +85,6 @@ public class CardDaysTest {
     AskCard.Send own = new AskCard.Send();
     own.kind = "owner";
     own.ownerText = "I will tell you on Monday.";
-    own.check = "c0";
     assertFalse(sender(c, own, at).containsKey("flagged"));
     if (c.refusal() != null) assertFalse(sender(c, c.refusal(), at).containsKey("flagged"));
   }
@@ -352,7 +351,6 @@ public class CardDaysTest {
     AskCard.Send own = new AskCard.Send();
     own.kind = "owner";
     own.ownerText = "I will tell you on Monday.";
-    own.check = "c0";
     assertEquals(2, c.leaves(own, "h", now).size());
   }
 
@@ -381,7 +379,6 @@ public class CardDaysTest {
       AskCard.Send own = new AskCard.Send();
       own.kind = "owner";
       own.ownerText = "I will tell you on Monday.";
-      own.check = "c0";
       assertEquals("his own words go", "owner", sender(c, own, now).get("kind"));
     }
   }

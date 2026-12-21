@@ -81,7 +81,7 @@ public class CardSendTest {
       assertNull(x[0] + ": a draft it may not send is not sent, nor the template under it", c.cardSend(now));
     }
     // and never another way round: whenever a draft is shown, Send is that draft or nothing
-    for (String state : new String[] {"ready", "days", "parts", "held", "unread", "hold", "suspended", "no_approval", "automatic"}) {
+    for (String state : new String[] {"ready", "days", "parts", "unread", "hold", "suspended", "no_approval", "automatic"}) {
       DemoCircles.setState(state);
       log = new CircleLog(DemoCircles.fingerprint());
       log.merge(AsksFlowTest.get(Circles.LOGS));
@@ -253,7 +253,7 @@ public class CardSendTest {
     assertTrue("he sent the template: its lines", dana.showsTemplate(true, true, now));
     assertFalse("he sent the draft or his own words: none", dana.showsTemplate(true, false, now));
     boolean sawTemplate = false;
-    for (String state : new String[] {"ready", "days", "parts", "held", "unread", "hold", "suspended", "no_approval", "automatic"}) {
+    for (String state : new String[] {"ready", "days", "parts", "unread", "hold", "suspended", "no_approval", "automatic"}) {
       for (AskCard c : cards(state, null)) {
         if (!c.ok() || !c.open()) continue;
         assertEquals(state + " " + c.ask() + ": template lines only under the template", !c.showsSuggestion(now), c.showsTemplate(false, false, now));
