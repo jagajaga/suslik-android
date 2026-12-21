@@ -91,12 +91,16 @@ public class CirclesScreensGuardTest {
     assertTrue(sheet.contains("cancel(c.context())?.let { b.setCancelStr(it) }"));
     assertTrue(key.contains("arrayOf(title, SusSignSheet.cancel(c.context()) ?: c.context().getString(R.string.Cancel))"));
     assertEquals("Отмена", CircleWords.of("ru").said("cancel"));
+    // a long sheet stops between a row's title and its line below: never through a word, never at a row's edge
     assertTrue(sheet.contains("shown.recyclerView?.let { showMore(it) }")
       && sheet.contains("if (list.childCount > 0 && list.height != height) { height = list.height; list.post { nudge(list) } }")
-      && sheet.contains("hidden <= org.thunderdog.challegram.tool.Screen.dp(PADDING) -> hidden + shows")
-      && sheet.contains("inSight < shows - org.thunderdog.challegram.tool.Screen.dp(6f) -> shows - inSight")
-      && sheet.contains("if (dy > 0) list.scrollBy(0, dy)")
-      && sheet.contains("private const val SHOWS = 46f") && sheet.contains("private const val PADDING = 18f"));
+      && sheet.contains("val stop = kids.mapNotNull { stopIn(it) }.filter { it >= edge - moved }.minOrNull()")
+      && sheet.contains("if (stop != edge) list.scrollBy(0, stop - edge)")
+      && sheet.contains("return row.top + if (gap[1] > gap[0]) (gap[0] + gap[1]) / 2 else minOf(gap[0] + org.thunderdog.challegram.tool.Screen.dp(4f), row.height)"));
+    String row = code(read(DIR.resolve("../../../../org/thunderdog/challegram/component/base/SettingView.java"))).replaceAll("\\s+", " ");
+    assertTrue("the gap as onDraw draws the title and the line below", row.contains("int titleBottom = (int) pDataTop - Screen.dp(13f) + text.getHeight();")
+      && row.contains("float top = (int) pDataTop - Screen.dp(13f) + text.getHeight() + Screen.dp(17f) + suslikProgressSpace(); return new int[] {titleBottom, (int) (top - Screen.dp(12f))};")
+      && row.contains("float top = (int) pDataTop - Screen.dp(13f) + text.getHeight() + Screen.dp(17f) + bar; drawText(c, displayItemName, displayItemNameLayout, pLeft, (int) pDataTop - Screen.dp(13f) + text.getHeight() + Screen.dp(15f) + bar, (int) (top - Screen.dp(12f)),"));
   }
 
   /** A word with {n} has only its plural forms (suslik#301): the set-up's step is counted, never said whole, or it shows nothing. */

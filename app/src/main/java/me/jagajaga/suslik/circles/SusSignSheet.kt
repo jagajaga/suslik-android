@@ -40,11 +40,10 @@ internal object SusSignSheet {
   }
 
   /**
-   * A list longer than the sheet never stops at a row's edge: at some heights (720 px wide, a long policy) its rows ended
-   * at Save and Cancel with every word of the last one in sight, and nothing said there was more below (review of #79).
-   * The cut can fall in the last row's bottom padding (only blank space hidden) or in the next row's top padding (only
-   * a divider and a blank strip in sight). Either way the sheet opens further on, until [SHOWS] of the next row is in
-   * sight: its title and the top of its detail, cut. A list that fits, or one already cut through a row's text, stays.
+   * Where a long sheet's list stops at first, above Save and Cancel (reviews of #79 and #81): never through a word, and
+   * never at a row's edge, where nothing says there is more below. It stops between a row's title and its line below,
+   * the title whole, the line hidden: the nearest such place at or below where it stands, so it only ever opens further
+   * on. A row with no line below stops just under its title. A list that fits stays as it is.
    *
    * It looks again whenever the list's height changes (a page without the stack's bottom inset gets it later), from
    * the rows where they are then, until the person drags the list himself.
@@ -65,25 +64,34 @@ internal object SusSignSheet {
   }
 
   private fun nudge(list: androidx.recyclerview.widget.RecyclerView) {
-    val bottom = list.height - list.paddingBottom
-    // the last row that starts above the edge: cut by it, or ending at it
-    val last = (0 until list.childCount).map { list.getChildAt(it) }.filter { it.top < bottom }.maxByOrNull { it.bottom } ?: return
-    val more = last.bottom > bottom || list.getChildAdapterPosition(last) < (list.adapter?.itemCount ?: 0) - 1
-    if (!more) return
-    val hidden = last.bottom - bottom
-    val inSight = bottom - last.top
-    val shows = org.thunderdog.challegram.tool.Screen.dp(SHOWS)
-    val dy = when {
-      hidden <= org.thunderdog.challegram.tool.Screen.dp(PADDING) -> hidden + shows // only its bottom padding is hidden
-      inSight < shows - org.thunderdog.challegram.tool.Screen.dp(6f) -> shows - inSight // only its top padding shows
-      else -> 0 // cut through its words: that says more already
+    val edge = list.height - list.paddingBottom
+    var moved = 0 // how far it went looking: a stop at y now stood at y + moved
+    repeat(LOOKS) {
+      val kids = (0 until list.childCount).map { list.getChildAt(it) }
+      val last = kids.maxByOrNull { it.bottom } ?: return
+      val more = last.bottom > edge || list.getChildAdapterPosition(last) < (list.adapter?.itemCount ?: 0) - 1
+      if (!more) return // all of it in sight: nothing cut
+      val stop = kids.mapNotNull { stopIn(it) }.filter { it >= edge - moved }.minOrNull()
+      if (stop != null) {
+        if (stop != edge) list.scrollBy(0, stop - edge)
+        return
+      }
+      // the next row is not laid out yet: go a little further and look again
+      val before = last.top
+      list.scrollBy(0, org.thunderdog.challegram.tool.Screen.dp(24f))
+      val went = before - last.top
+      if (went <= 0) return
+      moved += went
     }
-    if (dy > 0) list.scrollBy(0, dy)
   }
 
-  /** How much of the next row a long sheet shows at first, in dp: its top padding, its title and a cut line of detail. */
-  private const val SHOWS = 46f
+  /** Where in [row] (list pixels) the list may stop: between its title and its line below, or just under a lone title. */
+  private fun stopIn(row: android.view.View): Int? {
+    val gap = (row as? org.thunderdog.challegram.component.base.SettingView)?.suslikTextGap() ?: return null
+    if (gap[0] < 0) return null
+    return row.top + if (gap[1] > gap[0]) (gap[0] + gap[1]) / 2 else minOf(gap[0] + org.thunderdog.challegram.tool.Screen.dp(4f), row.height)
+  }
 
-  /** A row's bottom padding, in dp: a cut this close to its end hides none of its words. */
-  private const val PADDING = 18f
+  /** How many times it looks further for a row not laid out yet, 24 dp each. */
+  private const val LOOKS = 12
 }
