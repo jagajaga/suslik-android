@@ -14,7 +14,8 @@
    "recoveryCopied": "Copied. Paste it into your password manager.",
    "tripLeadDays": "Days before a trip shows",
    "whatTheyCanAsk": "What they can ask",
-   "whereFrom": "Where trips and quotes may come from"
+   "whereFrom": "Where trips and quotes may come from",
+   "widenings.held": "Held while a circle blocks them: none of this goes to them"
   },
   "ru": {
    "circle.blocking.line#few": "{people} ничего не будут получать ни от одного круга",
@@ -33,7 +34,8 @@
    "recoveryCopied": "Скопировано. Вставьте его в менеджер паролей.",
    "tripLeadDays": "За сколько дней видна поездка",
    "whatTheyCanAsk": "О чём можно спрашивать",
-   "whereFrom": "Откуда могут быть поездки и цитаты"
+   "whereFrom": "Откуда могут быть поездки и цитаты",
+   "widenings.held": "Задержано, пока круг блокирует этого человека: ничего из этого не уходит"
   }
  }
 }

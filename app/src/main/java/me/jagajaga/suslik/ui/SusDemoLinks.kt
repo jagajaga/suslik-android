@@ -192,6 +192,7 @@ object SusDemoLinks {
         "auto" -> me.jagajaga.suslik.circles.SusCircleAutoController(activity, tdlib, "tc_close3fr")
         "people" -> me.jagajaga.suslik.circles.SusAskersController(activity, tdlib)
         "person" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, dana)
+        // Tomas, on Blocked (-in-blocking); -in-blockwiden: with "Share more" remembered for him, shown held
         "tomas" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, "pe_tomas7ve")
         // Tomas' page with his copied passkey's row tapped once the page has its devices: Revoke and Re-invite
         "tomasCopied" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, "pe_tomas7ve").also { c ->

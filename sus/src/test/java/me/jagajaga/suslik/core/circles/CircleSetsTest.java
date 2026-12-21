@@ -618,6 +618,24 @@ public class CircleSetsTest {
     assertEquals("just now", CircleWords.of("en").ago(0, 1000));
   }
 
+  /**
+   * The demo's blocked person with "Share more" remembered (-in-blockwiden, rule U5): Tomas, whom Blocked blocks, has a
+   * standing widening, which his page shows held; once no circle blocks him it is his again, as signed.
+   */
+  @Test public void aBlockedPersonKeepsHisWideningsHeld () throws Exception {
+    world("blockwiden");
+    String t = DemoCircles.TOMAS;
+    assertEquals(List.of(DemoCircles.BLOCKED), log.blockedBy(t));
+    assertEquals(1, log.widenings(t).size());
+    assertEquals("availability", log.widenings(t).get(0).body().get("intent"));
+    // taken off Blocked: still remembered, and no longer held (no circle blocks him)
+    assertTrue(post(Circles.CHANGES, Save.members(log, DemoCircles.BLOCKED, List.of())) instanceof String);
+    assertEquals(List.of(), log.blockedBy(t));
+    assertEquals(1, log.widenings(t).size());
+    world("blocking");
+    assertEquals(List.of(), log.widenings(t));
+  }
+
   // ------------------------------------------------------------------------------------------ long name lists (rule U7)
 
   /** A list of names is capped visibly: up to three in full, past that the first two and how many more, never cut silently. */

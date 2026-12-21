@@ -80,6 +80,24 @@ public class CircleSetsScreensGuardTest {
       "\"proposal.leftOut\", \"people\" to names(b)", "val suggested = names(people)"}) assertTrue(use, page.contains(use));
   }
 
+  /**
+   * Rule U5: a blocked person's "Share more" widenings show as held while a circle blocks them: the card says so first,
+   * and each row says Held, in grey, not in the colour of a live one. Unblocked, they read as before.
+   */
+  @Test public void aBlockedPersonsWideningsShowAsHeld () throws IOException {
+    String page = flat("SusAskersController.kt");
+    String card = page.substring(page.indexOf("val widenings = log.widenings(pe)"), page.indexOf("w(\"previewAsk\""));
+    assertTrue(card, card.contains("val held = log.blockedBy(pe).isNotEmpty() val heldWord = if (held) said(\"held\") else null"));
+    assertTrue(card, card.contains("addCard(listOfNotNull(if (held) said(\"widenings.held\")?.let { note(R.id.btn_suslikAskerWideningsHeld, it, SusTextBlock.Tone.BAD) } else null) + widenings.map { r ->"));
+    assertTrue(card, card.contains("val tone = if (held) SusMemoryRows.GREY else SusMemoryRows.PURPLE"));
+    assertTrue(card, card.contains("cw.get(\"widen.contour\", \"contour\", contourName(contour, null)).orEmpty(), heldWord, tone, r)"));
+    assertTrue(card, card.contains("listOfNotNull(cw.precision(b[\"precision\"] as? String ?: \"none\"), heldWord).joinToString(\" · \"), tone, r)"));
+    assertFalse("no row in a live colour of its own", card.contains("SusMemoryRows.PURPLE, r)"));
+    for (String lang : new String[] {"en", "ru"}) {
+      assertTrue(lang, CircleWords.of(lang).said("widenings.held") != null && CircleWords.of(lang).said("held") != null);
+    }
+  }
+
   /** Rule S5: the members sheet's list is Save.picked's (tested: keeps whom the sheet does not show), never its own. */
   @Test public void theMembersSheetKeepsWhomItDoesNotShow () throws IOException {
     String form = flat("SusCircleController.kt");

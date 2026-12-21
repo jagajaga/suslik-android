@@ -182,15 +182,20 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     val widenings = log.widenings(pe)
     if (widenings.isNotEmpty()) {
       w("widenings")?.let { addHeader(it) }
-      addCard(widenings.map { r ->
+      // a circle blocks them: none of it goes while it does (Blocked wins over everything, rule U5), so the card says
+      // so first and each row is held, in grey; it goes again only once no circle blocks them
+      val held = log.blockedBy(pe).isNotEmpty()
+      val heldWord = if (held) said("held") else null
+      addCard(listOfNotNull(if (held) said("widenings.held")?.let { note(R.id.btn_suslikAskerWideningsHeld, it, SusTextBlock.Tone.BAD) } else null) + widenings.map { r ->
         val b = r.body()
         // under "Remembered for them", shaped as the policy rows above: the intent and its precision (a contour: its
         // widen.contour line); the remove icon revokes it
         val contour = b["contour"] as? String
+        val tone = if (held) SusMemoryRows.GREY else SusMemoryRows.PURPLE
         if (contour != null) row(R.id.btn_suslikAskerWidening, R.drawable.baseline_remove_circle_24,
-          cw.get("widen.contour", "contour", contourName(contour, null)).orEmpty(), null, SusMemoryRows.PURPLE, r)
+          cw.get("widen.contour", "contour", contourName(contour, null)).orEmpty(), heldWord, tone, r)
         else row(R.id.btn_suslikAskerWidening, R.drawable.baseline_remove_circle_24, cw.intent(b["intent"] as? String ?: "").orEmpty(),
-          cw.precision(b["precision"] as? String ?: "none"), SusMemoryRows.PURPLE, r)
+          listOfNotNull(cw.precision(b["precision"] as? String ?: "none"), heldWord).joinToString(" · "), tone, r)
       })
     }
     w("previewAsk", "person" to personName(pe))?.let { add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL)); addCard(listOf(button(R.id.btn_suslikAskerPreview, R.drawable.baseline_visibility_24, it))) }

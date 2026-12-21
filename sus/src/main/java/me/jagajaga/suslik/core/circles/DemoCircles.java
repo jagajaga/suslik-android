@@ -376,10 +376,12 @@ public final class DemoCircles {
         return true;
       case "blocking":
       case "blockurgent":
+      case "blockwiden":
         enabled = true;
         reset("ready");
         try {
           seedBlocking("blockurgent".equals(s));
+          if ("blockwiden".equals(s)) seedWidening(TOMAS);
         } catch (Exception e) {
           throw new IllegalStateException(e);
         }
@@ -2034,6 +2036,24 @@ public final class DemoCircles {
     a.add(Circles.policy2(log, BLOCKED, new Ticks.Choice(null, null, true)));
     a.add(Circles.members(log, BLOCKED, l2(TOMAS)));
     sign(a, null);
+  }
+
+  /**
+   * "Share more" remembered for [person] (-in-blockwiden: Tomas, whom Blocked blocks): availability at the day's free or
+   * busy, as a Remember on one of his cards signs it. Held while a circle blocks them (rule U5).
+   */
+  private static void seedWidening (String person) throws Exception {
+    CircleLog log = log();
+    String obj = "widen:" + person + ":availability";
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("person", person);
+    body.put("intent", "availability");
+    body.put("contour", null);
+    body.put("precision", "free_busy_day");
+    body.put("from_ask", "ak_TOMASWIDEN000001");
+    body.put("once", false);
+    body.put("void", false);
+    sign(l3(Proto.changeLeaf("release", "policy.widen", obj, log.version("release", obj), body)), null);
   }
 
   static final String OLD_BLOCK = "tc_oldbk4ex";
