@@ -390,7 +390,8 @@ public final class Signing {
     for (String p : people) names.add(person(p, grants));
     String line = cw.counted(key, people.size());
     if (line == null) throw new Refused(NO_WORDS, key);
-    return line.replace("{people}", String.join(", ", names));
+    // counted first, then the first names and how many more (rule U7); every name is still signed before it grants
+    return line.replace("{people}", cw.names(names));
   }
 
   /** Who the envelope being read puts under a block: on no circle that blocks them now, and on one once it is signed. */
@@ -405,7 +406,7 @@ public final class Signing {
       String named = made.get("person:" + p);
       names.add(named != null ? named : person(p, false));
     }
-    return new Line(title, line.replace("{people}", String.join(", ", names)));
+    return new Line(title, line.replace("{people}", cw.names(names)));
   }
 
   /** Where the Blocked marker's own line is in [lines], else just before the end. */

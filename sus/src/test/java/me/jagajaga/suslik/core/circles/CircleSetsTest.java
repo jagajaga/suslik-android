@@ -617,4 +617,42 @@ public class CircleSetsTest {
     assertEquals("3\u00a0h ago", CircleWords.of("en").ago(0, 3 * 60 * min));
     assertEquals("just now", CircleWords.of("en").ago(0, 1000));
   }
+
+  // ------------------------------------------------------------------------------------------ long name lists (rule U7)
+
+  /** A list of names is capped visibly: up to three in full, past that the first two and how many more, never cut silently. */
+  @Test public void aLongListOfNamesSaysHowManyMore () {
+    CircleWords en = CircleWords.of("en"), ru = CircleWords.of("ru");
+    assertEquals("", en.names(List.of()));
+    assertEquals("A, B, C", en.names(List.of("A", "B", "C")));
+    assertEquals("A, B and 2\u00a0more", en.names(List.of("A", "B", "C", "D")));
+    assertEquals("A, B and 5\u00a0more", en.names(List.of("A", "B", "C", "D", "E", "F", "G")));
+    assertEquals("A, B и ещё\u00a02", ru.names(List.of("A", "B", "C", "D")));
+    assertEquals("A, B и ещё\u00a019", ru.names(java.util.stream.IntStream.range(0, 21).mapToObj(i -> i < 2 ? String.valueOf((char) ('A' + i)) : "x" + i).collect(java.util.stream.Collectors.toList())));
+    for (String lang : new String[] {"en", "ru"}) for (long n : new long[] {1, 2, 5, 21}) assertTrue(lang + " " + n, CircleWords.of(lang).counted("people.more", n).contains("{people}"));
+  }
+
+  /**
+   * On the sheet: putting five people on Blocked, and taking them off again, counts them and names the first two, then
+   * how many more. Every one of them is still on the list it signs.
+   */
+  @Test public void aSheetNamingManyPeopleCountsThemAndCapsTheNames () throws Exception {
+    world("blocking");
+    String b = DemoCircles.BLOCKED;
+    List<String> many = new ArrayList<>();
+    for (int i = 0; i < 5; i++) {
+      String id = "pe_many" + i + "abc";
+      assertTrue(post(Circles.CHANGES, Save.newPerson(log, id, "Person " + i, null)) instanceof String);
+      many.add(id);
+    }
+    List<String> all = new ArrayList<>(List.of(DemoCircles.TOMAS));
+    all.addAll(many);
+    Save on = Save.members(log, b, all);
+    assertEquals(List.of("Blocked | Person 0, Person 1 and 3\u00a0more will get nothing from any circle"), blocksStart(on));
+    assertEquals(all, Dcbor.map(on.leaves.get(0).get("body"), "body").get("people"));
+    assertEquals(List.of(), unblocks(on));
+    assertTrue(post(Circles.CHANGES, on) instanceof String);
+    Save off = Save.members(log, b, List.of(DemoCircles.TOMAS));
+    assertEquals(List.of("No longer Blocked | 5\u00a0people in no circle get nothing, and their questions wait until you choose a circle: Person 0, Person 1 and 3\u00a0more"), unblocks(off));
+  }
 }

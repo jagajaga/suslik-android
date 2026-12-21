@@ -63,6 +63,23 @@ public class CircleSetsScreensGuardTest {
       form.contains("if (choice.blocked) null else w(\"autoSwitch\")?.let { " + row));
   }
 
+  /**
+   * Rule U7: every list of people's names on the circles pages is capped visibly (CircleWords.names, tested), never
+   * joined whole: the People row, a circle's people, who a circle blocks, a proposal's people and who it leaves out.
+   */
+  @Test public void peoplesNamesAreCappedVisibly () throws IOException {
+    for (java.nio.file.Path p : (Iterable<java.nio.file.Path>) java.nio.file.Files.list(DIR)::iterator) {
+      if (!p.toString().endsWith(".kt")) continue;
+      String c = code(read(p)).replaceAll("\\s+", " ");
+      assertFalse(p + " joins people's names whole", c.matches("(?s).*joinToString\\(\", \"\\) \\{ (\\w+ -> )?personName\\(.*"));
+    }
+    String page = flat("SusCirclesController.kt");
+    assertTrue(page.contains("private fun names(people: List<String>): String = cw.names(people.map { personName(it) })"));
+    assertTrue(page.contains("cw.counted(\"circle.count\", people.size.toLong())?.let { n -> if (people.isEmpty()) n else n + \": \" + names(people) }"));
+    for (String use : new String[] {"peopleLine(log.people())", "val who = peopleLine(members)", "\"circle.blockedPeople.line\", \"people\" to names(b)",
+      "\"proposal.leftOut\", \"people\" to names(b)", "val suggested = names(people)"}) assertTrue(use, page.contains(use));
+  }
+
   /** Rule S5: the members sheet's list is Save.picked's (tested: keeps whom the sheet does not show), never its own. */
   @Test public void theMembersSheetKeepsWhomItDoesNotShow () throws IOException {
     String form = flat("SusCircleController.kt");

@@ -251,6 +251,19 @@ public final class CircleWords {
     return counted("ago.d", m / (24 * 60));
   }
 
+  /** How many names a list gives (rule U7): past that, the first ones and how many more ({@link #names}). */
+  public static final int MOST_NAMES = 3;
+
+  /**
+   * [names] as one list ("Dana Kirsch, Ines Ortega"), capped visibly (rule U7): more than {@link #MOST_NAMES}, the first
+   * ones and how many more ("Dana Kirsch, Ines Ortega and 3 more"). Without that word, every name: never cut silently.
+   */
+  public String names (java.util.List<String> names) {
+    if (names.size() <= MOST_NAMES) return String.join(", ", names);
+    String w = counted("people.more", names.size() - (MOST_NAMES - 1));
+    return w == null ? String.join(", ", names) : w.replace("{people}", String.join(", ", names.subList(0, MOST_NAMES - 1)));
+  }
+
   /** The first name of a display name, as the cards say it ("Dana asks", "Tell Dana no"): its first word; the whole name if it has one. */
   public static String firstName (String name) {
     if (name == null) return null;
