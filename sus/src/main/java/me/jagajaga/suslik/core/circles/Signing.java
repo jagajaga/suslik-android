@@ -390,14 +390,19 @@ public final class Signing {
     for (String p : people) names.add(person(p, grants));
     String line = cw.counted(key, people.size());
     if (line == null) throw new Refused(NO_WORDS, key);
-    // counted first, then the first names and how many more (rule U7); every name is still signed before it grants
-    return line.replace("{people}", cw.names(names));
+    // counted, then every name: he consents for each person, and the sheet scrolls (review of #81). Lists on pages
+    // cap their names (rule U7, CircleWords.names); a long sheet never goes into the short prompt (SusSignSheet.fits)
+    return line.replace("{people}", String.join(", ", names));
   }
 
   /** Who the envelope being read puts under a block: on no circle that blocks them now, and on one once it is signed. */
   private Set<String> blocking = Collections.emptySet();
 
-  /** The block starts for [people]: "Blocked | Ines Ortega will get nothing from any circle", each by the name this envelope signs for them, else their own. */
+  /**
+   * The block starts for [people]: "Blocked | 1 person will get nothing from any circle: Ines Ortega", counted as the
+   * line of a block ending is, and every one of them named (as [named]), each by the name this envelope signs for them,
+   * else their own.
+   */
   private Line blocked (Set<String> people, Map<String, String> made) {
     String title = Ticks.word(cw.lang, "circle.blocked"), line = cw.counted("circle.blocking.line", people.size());
     if (title == null || line == null) throw new Refused(NO_WORDS, "circle.blocking.line");
@@ -406,7 +411,7 @@ public final class Signing {
       String named = made.get("person:" + p);
       names.add(named != null ? named : person(p, false));
     }
-    return new Line(title, line.replace("{people}", cw.names(names)));
+    return new Line(title, line.replace("{people}", String.join(", ", names)));
   }
 
   /** Where the Blocked marker's own line is in [lines], else just before the end. */

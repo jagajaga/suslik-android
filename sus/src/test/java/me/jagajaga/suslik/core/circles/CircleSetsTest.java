@@ -501,8 +501,13 @@ public class CircleSetsTest {
   /** The lines that say a block starts for someone, of any envelope. */
   List<String> blocksStart (Save s) {
     List<String> out = new ArrayList<>();
-    for (String l : lines(s)) if (l.startsWith("Blocked | ") && l.endsWith("will get nothing from any circle")) out.add(l);
+    for (String l : lines(s)) if (l.startsWith("Blocked | ") && l.contains(" will get nothing from any circle: ")) out.add(l);
     return out;
+  }
+
+  /** The line of a block starting for [names], counted as the line of a block ending is. */
+  static String nothing (String... names) {
+    return "Blocked | " + names.length + "\u00a0" + (names.length == 1 ? "person" : "people") + " will get nothing from any circle: " + String.join(", ", names);
   }
 
   /**
@@ -514,10 +519,10 @@ public class CircleSetsTest {
     world("blocking");
     String b = DemoCircles.BLOCKED, t = DemoCircles.TOMAS, i = DemoCircles.INES, d = DemoCircles.DANA;
     String ines = log.personName(i), dana = log.personName(d);
-    assertEquals(List.of("Blocked | " + dana + " will get nothing from any circle"), blocksStart(Save.members(log, b, List.of(t, d))));
-    assertEquals("from the person page", List.of("Blocked | " + ines + " will get nothing from any circle"),
+    assertEquals(List.of(nothing(dana)), blocksStart(Save.members(log, b, List.of(t, d))));
+    assertEquals("from the person page", List.of(nothing(ines)),
       blocksStart(Save.personCircles(log, i, List.of(DemoCircles.WORK, b))));
-    assertEquals("two at once: one line", List.of("Blocked | " + dana + ", " + ines + " will get nothing from any circle"),
+    assertEquals("two at once: one line", List.of(nothing(dana, ines)),
       blocksStart(Save.members(log, b, List.of(t, i, d))));
     // Tomas is on Blocked already; Dana into Work blocks nobody
     assertEquals(List.of(), blocksStart(Save.members(log, DemoCircles.WORK, List.of(t, i, d))));
@@ -525,18 +530,19 @@ public class CircleSetsTest {
     // a circle of his own marked Blocked, with people in it: each of them, Tomas (blocked already) left out
     String w = DemoCircles.WORK;
     Save mark = Save.circleForm(log, w, false, null, log.circleUrgent(w), Save.formChoice(log, w, false, true, NONE, NONE), null);
-    assertEquals(lines(mark).toString(), List.of("Blocked | " + ines + " will get nothing from any circle"), blocksStart(mark));
+    assertEquals(lines(mark).toString(), List.of(nothing(ines)), blocksStart(mark));
     // right under the marker's own line, not after the rest of a long policy
     List<String> marked = lines(mark);
-    int at = marked.indexOf("Blocked | " + ines + " will get nothing from any circle");
+    int at = marked.indexOf(nothing(ines));
     assertTrue(marked.toString(), at > 0 && marked.get(at - 1).equals("Blocked | " + Ticks.word("en", "circle.blocked.line")));
     // a new circle marked Blocked with someone in it
     Save made = Save.circleForm(log, "tc_block4te", true, "Not now", false, new Ticks.Choice(null, null, true), List.of(d));
-    assertEquals(List.of("Blocked | " + dana + " will get nothing from any circle"), blocksStart(made));
+    assertEquals(List.of(nothing(dana)), blocksStart(made));
     // taking someone off Blocked starts nothing
     assertEquals(List.of(), blocksStart(Save.members(log, b, List.of())));
-    assertTrue(CircleWords.of("ru").counted("circle.blocking.line", 2).contains("не будут"));
-    assertTrue(CircleWords.of("ru").counted("circle.blocking.line", 1).contains("не будет"));
+    assertTrue(CircleWords.of("ru").counted("circle.blocking.line", 2).startsWith("2\u00a0человека ничего не будут"));
+    assertTrue(CircleWords.of("ru").counted("circle.blocking.line", 5).startsWith("5\u00a0человек ничего не будут"));
+    assertTrue(CircleWords.of("ru").counted("circle.blocking.line", 1).startsWith("1\u00a0человек ничего не будет"));
   }
 
   /** The leaf of [s] with [op] about [intent] (null: any), or null. */
@@ -651,26 +657,35 @@ public class CircleSetsTest {
   }
 
   /**
-   * On the sheet: putting five people on Blocked, and taking them off again, counts them and names the first two, then
-   * how many more. Every one of them is still on the list it signs.
+   * On the sheet he signs, everyone a line frees or blocks is named, however many (review of #81): he consents for each
+   * of them, and the sheet scrolls. Lists on pages cap theirs (rule U7). Every one of them is on the list it signs.
    */
-  @Test public void aSheetNamingManyPeopleCountsThemAndCapsTheNames () throws Exception {
+  @Test public void aSheetNamesEveryoneItFreesOrBlocks () throws Exception {
     world("blocking");
     String b = DemoCircles.BLOCKED;
-    List<String> many = new ArrayList<>();
+    List<String> many = new ArrayList<>(), names = new ArrayList<>();
     for (int i = 0; i < 5; i++) {
       String id = "pe_many" + i + "abc";
       assertTrue(post(Circles.CHANGES, Save.newPerson(log, id, "Person " + i, null)) instanceof String);
       many.add(id);
+      names.add("Person " + i);
     }
     List<String> all = new ArrayList<>(List.of(DemoCircles.TOMAS));
     all.addAll(many);
     Save on = Save.members(log, b, all);
-    assertEquals(List.of("Blocked | Person 0, Person 1 and 3\u00a0more will get nothing from any circle"), blocksStart(on));
+    assertEquals(List.of(nothing(names.toArray(new String[0]))), blocksStart(on));
     assertEquals(all, Dcbor.map(on.leaves.get(0).get("body"), "body").get("people"));
     assertEquals(List.of(), unblocks(on));
     assertTrue(post(Circles.CHANGES, on) instanceof String);
     Save off = Save.members(log, b, List.of(DemoCircles.TOMAS));
-    assertEquals(List.of("No longer Blocked | 5\u00a0people in no circle get nothing, and their questions wait until you choose a circle: Person 0, Person 1 and 3\u00a0more"), unblocks(off));
+    assertEquals(List.of("No longer Blocked | 5\u00a0people in no circle get nothing, and their questions wait until you choose a circle: " + String.join(", ", names)), unblocks(off));
+    // and the circle itself unmarked: all six, Tomas with them
+    Save open = Save.circleForm(log, b, false, null, false, Save.formChoice(log, b, false, false, NONE, NONE), null);
+    List<String> six = new ArrayList<>(List.of(log.personName(DemoCircles.TOMAS)));
+    six.addAll(names);
+    String freed = String.join("\n", unblocks(open));
+    for (String n : six) assertTrue(freed + " names " + n, freed.contains(n));
+    assertTrue(lines(open).toString(), lines(open).stream().noneMatch(l -> l.contains("more")));
   }
+
 }
