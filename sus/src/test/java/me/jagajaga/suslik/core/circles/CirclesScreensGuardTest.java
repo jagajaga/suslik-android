@@ -91,7 +91,9 @@ public class CirclesScreensGuardTest {
     assertTrue(sheet.contains("cancel(c.context())?.let { b.setCancelStr(it) }"));
     assertTrue(key.contains("arrayOf(title, SusSignSheet.cancel(c.context()) ?: c.context().getString(R.string.Cancel))"));
     assertEquals("Отмена", CircleWords.of("ru").said("cancel"));
-    assertTrue(sheet.contains("shown.recyclerView?.let { showMore(it) }") && sheet.contains("if (atEdge && list.canScrollVertically(1)) list.post { list.scrollBy("));
+    assertTrue(sheet.contains("shown.recyclerView?.let { showMore(it) }") && sheet.contains("val inSight = if (next != null) bottom - next.top else bottom - children.maxOf { it.bottom }")
+      && sheet.contains("if (inSight < shows - org.thunderdog.challegram.tool.Screen.dp(6f) && list.canScrollVertically(1)) list.post { list.scrollBy(0, shows - inSight) }")
+      && sheet.contains("private const val SHOWS = 46f"));
   }
 
   /** A word with {n} has only its plural forms (suslik#301): the set-up's step is counted, never said whole, or it shows nothing. */

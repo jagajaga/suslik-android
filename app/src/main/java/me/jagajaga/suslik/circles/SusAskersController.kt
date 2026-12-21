@@ -195,7 +195,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
         if (contour != null) row(R.id.btn_suslikAskerWidening, R.drawable.baseline_remove_circle_24,
           cw.get("widen.contour", "contour", contourName(contour, null)).orEmpty(), heldWord, tone, r)
         else row(R.id.btn_suslikAskerWidening, R.drawable.baseline_remove_circle_24, cw.intent(b["intent"] as? String ?: "").orEmpty(),
-          listOfNotNull(cw.precision(b["precision"] as? String ?: "none"), heldWord).joinToString(" · "), tone, r)
+          listOfNotNull(cw.precision(b["precision"] as? String ?: "none"), heldWord).joinToString("\u00a0· "), tone, r)
       })
     }
     w("previewAsk", "person" to personName(pe))?.let { add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL)); addCard(listOf(button(R.id.btn_suslikAskerPreview, R.drawable.baseline_visibility_24, it))) }

@@ -41,8 +41,10 @@ internal object SusSignSheet {
 
   /**
    * A list longer than the sheet never stops at a row's edge: at some heights (720 px wide, a long policy) its rows ended
-   * exactly at Save and Cancel, and nothing said there was more below (review of #79). Then it opens a little further on,
-   * so the next row shows cut. A list that fits, or one already cut mid-row, stays as it is.
+   * exactly at Save and Cancel, and nothing said there was more below (review of #79). A row cut inside its top padding
+   * says no more: only a divider and an empty strip show. So when less than [SHOWS] of the next row is in sight, the
+   * sheet opens further on, until [SHOWS] of it is: its title and the top of its detail, cut. A list that fits, or one
+   * already cut through a row's text, stays as it is.
    */
   private fun showMore(list: androidx.recyclerview.widget.RecyclerView) {
     list.addOnLayoutChangeListener(object : android.view.View.OnLayoutChangeListener {
@@ -50,10 +52,15 @@ internal object SusSignSheet {
         if (list.childCount == 0) return
         list.removeOnLayoutChangeListener(this)
         val bottom = list.height - list.paddingBottom
-        val near = org.thunderdog.challegram.tool.Screen.dp(12f)
-        val atEdge = (0 until list.childCount).any { kotlin.math.abs(list.getChildAt(it).bottom - bottom) < near }
-        if (atEdge && list.canScrollVertically(1)) list.post { list.scrollBy(0, org.thunderdog.challegram.tool.Screen.dp(28f)) }
+        val children = (0 until list.childCount).map { list.getChildAt(it) }
+        val next = children.filter { it.bottom > bottom }.minByOrNull { it.top }
+        val inSight = if (next != null) bottom - next.top else bottom - children.maxOf { it.bottom }
+        val shows = org.thunderdog.challegram.tool.Screen.dp(SHOWS)
+        if (inSight < shows - org.thunderdog.challegram.tool.Screen.dp(6f) && list.canScrollVertically(1)) list.post { list.scrollBy(0, shows - inSight) }
       }
     })
   }
+
+  /** How much of the next row a long sheet shows at first, in dp: its top padding, its title and a cut line of detail. */
+  private const val SHOWS = 46f
 }

@@ -91,7 +91,7 @@ public class CircleSetsScreensGuardTest {
     assertTrue(card, card.contains("addCard(listOfNotNull(if (held) said(\"widenings.held\")?.let { note(R.id.btn_suslikAskerWideningsHeld, it, SusTextBlock.Tone.BAD) } else null) + widenings.map { r ->"));
     assertTrue(card, card.contains("val tone = if (held) SusMemoryRows.GREY else SusMemoryRows.PURPLE"));
     assertTrue(card, card.contains("cw.get(\"widen.contour\", \"contour\", contourName(contour, null)).orEmpty(), heldWord, tone, r)"));
-    assertTrue(card, card.contains("listOfNotNull(cw.precision(b[\"precision\"] as? String ?: \"none\"), heldWord).joinToString(\" · \"), tone, r)"));
+    assertTrue(card, card.contains("listOfNotNull(cw.precision(b[\"precision\"] as? String ?: \"none\"), heldWord).joinToString(\"\\u00a0· \"), tone, r)"));
     assertFalse("no row in a live colour of its own", card.contains("SusMemoryRows.PURPLE, r)"));
     for (String lang : new String[] {"en", "ru"}) {
       assertTrue(lang, CircleWords.of(lang).said("widenings.held") != null && CircleWords.of(lang).said("held") != null);
