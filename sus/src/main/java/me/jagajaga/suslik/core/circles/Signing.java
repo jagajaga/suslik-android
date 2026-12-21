@@ -328,8 +328,10 @@ public final class Signing {
       // Save signs it off with the block's end; any other envelope that ends the block leaves it on, and says so
       if (newCircle == null && log.circleUrgent(id)) out.add(new Line(word("urgent"), word("on")));
     }
+    // each kind as the form's switch has it: at its level, or Off (signed "ask": none of it goes to this circle's people)
     for (String k : Ticks.kinds("kind")) {
-      String kind = Ticks.kindWord(lang, k), level = Ticks.levelWord(lang, k, read.levels.get(k));
+      Object v = read.levels.get(k);
+      String kind = Ticks.kindWord(lang, k), level = Ticks.levelWord(lang, k, Ticks.on(v) ? v : Ticks.OFF);
       if (kind == null || level == null) throw new Refused(NO_WORDS, k);
       out.add(new Line(kind, level));
     }

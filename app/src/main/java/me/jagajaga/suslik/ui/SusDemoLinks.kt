@@ -149,6 +149,15 @@ object SusDemoLinks {
         "workCircle" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_work5col")
         "newCircle" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_neigh4bo", if (java.util.Locale.getDefault().language == "ru") "Соседи" else "Neighbours")
         "blockedCircle" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_block9ed")
+        // the new circle with its Availability switch tapped on: what it signs (its most detailed enforced level), said under it
+        "newCircleAvailability" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_neigh4bo", if (java.util.Locale.getDefault().language == "ru") "Соседи" else "Neighbours").also { c ->
+          var tries = 0
+          fun tap() {
+            if (c.isDestroyed || gen != circlesGen) return
+            if (!c.demoSwitchKind("availability") && ++tries < 30) org.thunderdog.challegram.tool.UI.post({ tap() }, 300)
+          }
+          org.thunderdog.challegram.tool.UI.post({ tap() }, 1500)
+        }
         // the old-form circle that shares nothing (-in-oldblock): its form, saying why it blocks
         "oldBlock" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_oldbk4ex")
         // the signing sheets: Blocked switched off (-in-blocking; -in-blockurgent: with "Tell me right away" still on as

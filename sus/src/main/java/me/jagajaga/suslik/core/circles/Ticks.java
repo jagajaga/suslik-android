@@ -421,6 +421,17 @@ public final class Ticks {
     return new Choice(levels, parts, blocks(op, policy));
   }
 
+  /**
+   * The level a kind of one level a circle ([kinds] "kind") takes when he switches it on: its most detailed level the
+   * server keeps to (availability: 2, "segments"), never one it does not enforce. [ASK] when it has none yet: there is
+   * nothing to switch on.
+   */
+  public static Object kindOn (String kind) {
+    long best = 0;
+    for (Level l : levels(kind)) if (l.enforced) best = Math.max(best, l.n);
+    return best == 0 ? ASK : (Object) best;
+  }
+
   /** The level a part takes when he switches it on: the level the registry proposes for its kind, else the coarsest. */
   public static Object partOn (String part, Map<String, Map<String, Object>> contours) {
     String k = partKind(part, contours);
