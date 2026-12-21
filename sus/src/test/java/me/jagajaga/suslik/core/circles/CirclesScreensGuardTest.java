@@ -21,6 +21,7 @@ import java.util.stream.Stream;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -91,6 +92,15 @@ public class CirclesScreensGuardTest {
     assertTrue(key.contains("arrayOf(title, SusSignSheet.cancel(c.context()) ?: c.context().getString(R.string.Cancel))"));
     assertEquals("Отмена", CircleWords.of("ru").said("cancel"));
     assertTrue(sheet.contains("shown.recyclerView?.let { markScroll(it) }") && sheet.contains("list.isScrollbarFadingEnabled = false"));
+  }
+
+  /** A word with {n} has only its plural forms (suslik#301): the set-up's step is counted, never said whole, or it shows nothing. */
+  @Test public void theSetUpStepIsCounted () throws IOException {
+    String enrol = code(read(DIR.resolve("SusCirclesEnrolController.kt"))), home = code(read(DIR.resolve("SusOwnerHomeController.kt")));
+    assertTrue(enrol.contains("counted(\"setup.step\", if (saving()) 2 else 1, \"total\" to \"3\")"));
+    assertTrue(home.contains("counted(\"setup.step\", 3, \"total\" to \"3\")"));
+    assertFalse((enrol + home).contains("said(\"setup.step\""));
+    for (String lang : new String[] {"en", "ru"}) assertNotNull(lang, CircleWords.of(lang).counted("setup.step", 2));
   }
 
   @Test public void noWordsOfTheirOwn () throws IOException {
@@ -503,10 +513,11 @@ public class CirclesScreensGuardTest {
   // with suslik#291's word changes (Questions, Pause all answers, Суслик), experimental's `urgent` (532528bc) and the
   // words suslik#298 added or changed for the circle editor (experimental 20451e40) and suslik#300's line.device.pending
   // (experimental 1526fff7), each as experimental has it, then the phone-confirm words (confirm.title, confirm.line.none,
-  // confirm.button, sendNumber) and line.device.nonce_sent as experimental 1526fff7 has them, and without the sheet words
-  // #249 dropped (presets, whatTheyCanAsk, whereFrom, tripLeadDays, quotesAuto: the last four are the app's own now):
-  // re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
-  static final String CORE_WORDS_SHA256 = "76211f9751586fe5c4882356fddaf785fbe7e13cd5d3115d1b38bdb010a51037";
+  // confirm.button, sendNumber) and line.device.nonce_sent as experimental 1526fff7 has them, every word suslik#301 added
+  // or changed (the apps' pending words, members.takeOut, the counted ago.* and setup.step; experimental 54ab7dc1), and
+  // without the sheet words #249 dropped (presets, whatTheyCanAsk, whereFrom, tripLeadDays, quotesAuto: the last four
+  // are the app's own now): re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
+  static final String CORE_WORDS_SHA256 = "41f4e9569ffb4ac99cf67a3fdac82aeaf344194e8116950040f2fa6ff97ad820";
 
   // desk-core's language packs (the demo renders answers, previews, days and its own trip question with them) are
   // jagajaga/suslik frontdesk/lang/<lang>.json at fix/circles-core-decide-lock, byte for byte
@@ -725,7 +736,12 @@ public class CirclesScreensGuardTest {
     assertTrue("never the same start and end", quiet.contains("if (to == from) end() else setting(\"quiet\", mapOf(\"from\" to from, \"to\" to to))"));
     assertTrue("and off is one tap", quiet.contains("setting(\"quiet\", null)"));
     assertTrue("the picker keeps the time as desk-core does, on the phone's clock", base.contains("done(me.jagajaga.suslik.core.circles.SettingsTimes.wire(h, m))") && base.contains("t[0], t[1], !UI.needAmPm())"));
-    assertTrue("the page says them on the phone's clock", settings.contains("SettingsTimes.line(SettingsTimes.summary(s.optJSONObject(\"digest\")), When.local(), said(\"list.and\") ?: return null)"));
+    assertTrue("the page says them on the phone's clock", settings.contains("SettingsTimes.line(SettingsTimes.summary(s.optJSONObject(\"digest\")), When.local(), template(\"list.and\") ?: cw.template(\"list.and\") ?: return null)"));
+    // "{a} and {b}" is filled by SettingsTimes: read whole, as said() gives nothing for a word with holes it leaves
+    // (list.and is desk-core's since suslik#301, no longer the app's own)
+    assertNull(CircleWords.of("en").said("list.and"));
+    assertEquals("{a} and {b}", CircleWords.of("en").template("list.and"));
+    assertEquals("{a} и {b}", CircleWords.of("ru").template("list.and"));
     // Pause all answers: asked first, and only then signed
     assertTrue(settings.contains("R.id.btn_suslikCirclesStopAll -> pause()") && settings.contains("R.id.btn_suslikCirclesResume -> resumeAnswers()"));
     String pause = settings.substring(settings.indexOf("private fun pause()"), settings.indexOf("private fun summary()"));
@@ -740,7 +756,7 @@ public class CirclesScreensGuardTest {
       int k = settings.indexOf("said(\"settings." + h + "\")?.let { addHeader(it) }");
       assertTrue("a heading over " + h + ", after the one before it", k > at);
       at = k;
-      for (String lang : new String[] {"en", "ru"}) assertNotNull(lang + " settings." + h, CircleWords.of(lang).get("settings." + h));
+      for (String lang : new String[] {"en", "ru"}) assertNotNull(lang + " settings." + h, CircleWords.of(lang).said("settings." + h));
     }
     // no intro line: the server's text.settings names the old page's rows; the group headers say what each part is
     assertFalse("no old intro", settings.contains("line(settings, \"text\")"));
@@ -849,15 +865,15 @@ public class CirclesScreensGuardTest {
   @Test public void eachCodeIsNamedByWhereItIs () throws IOException {
     String enrol = code(read(DIR.resolve("SusCirclesEnrolController.kt")));
     assertFalse(enrol.contains("\"typeCode\""));
-    assertTrue(enrol.contains("askCode(cw.get(\"genesis.typeCode\")"));
-    assertEquals("Type the code from your terminal", CircleWords.of("en").get("genesis.typeCode"));
-    assertEquals("Введите код из терминала", CircleWords.of("ru").get("genesis.typeCode"));
+    assertTrue(enrol.contains("askCode(cw.said(\"genesis.typeCode\")"));
+    assertEquals("Type the code from your terminal", CircleWords.of("en").said("genesis.typeCode"));
+    assertEquals("Введите код из терминала", CircleWords.of("ru").said("genesis.typeCode"));
     // "Add a device": the code is on his own other device
     String devices = code(read(DIR.resolve("SusApproversController.kt")));
     assertFalse(devices.contains("\"typeCode\""));
-    assertTrue(devices.contains("cw.get(\"device.typeCode\")?.let { it to { askCode(it)"));
-    assertEquals("Type the code from the other device", CircleWords.of("en").get("device.typeCode"));
-    assertEquals("Введите код с другого устройства", CircleWords.of("ru").get("device.typeCode"));
+    assertTrue(devices.contains("cw.said(\"device.typeCode\")?.let { it to { askCode(it)"));
+    assertEquals("Type the code from the other device", CircleWords.of("en").said("device.typeCode"));
+    assertEquals("Введите код с другого устройства", CircleWords.of("ru").said("device.typeCode"));
   }
 
   // a field kept over a rebuild takes its label from the words there are now: the phone's copy may be in his last language
@@ -1001,7 +1017,7 @@ public class CirclesScreensGuardTest {
     assertTrue("the hub's title is the app's", hub.contains("override fun getName(): CharSequence = title().orEmpty()"));
     assertTrue("its tabs are Questions and Circles", hub.contains("Tab.QUESTIONS -> SusAsksController(") && hub.contains("Tab.CIRCLES -> SusCirclesController(context(), tdlib, part = SusCirclesController.Part.CIRCLES)"));
     assertTrue("the gear opens Circles settings", hub.contains("navigateTo(SusCirclesController(context(), tdlib, part = SusCirclesController.Part.SETTINGS))"));
-    for (String k : new String[] {"hub.title", "hub.questions", "hub.settings"}) assertTrue(k, hub.contains("cw.get(\"" + k + "\")"));
+    for (String k : new String[] {"hub.title", "hub.questions", "hub.settings"}) assertTrue(k, hub.contains("cw.said(\"" + k + "\")"));
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
     assertTrue("Questions is the app's name", asks.contains("override fun getName(): CharSequence = SusCirclesHubController.questions().orEmpty()"));
     String circles = code(read(DIR.resolve("SusCirclesController.kt")));
@@ -1179,7 +1195,8 @@ public class CirclesScreensGuardTest {
     assertTrue("words are filled the same way", base.contains("return Circles.filled(template(key), *fill(args))") && base.contains("?.let { Circles.filled(it, *fill(args)) }"));
     List<String> templates = new ArrayList<>();
     for (Path p : screens()) for (String c : calls(code(read(p)), "template(")) if (!c.startsWith("(key")) templates.add(c);
-    assertEquals("a raw word is only for what fills it itself", List.of("(\"device.passkey\")", "(\"device.passkey\")"), templates);
+    // device.passkey (Circles.deviceRow), and list.and, server's and app's: SettingsTimes.line fills its {a} and {b}
+    assertEquals("a raw word is only for what fills it itself", List.of("(\"device.passkey\")", "(\"device.passkey\")", "(\"list.and\")", "(\"list.and\")"), templates);
   }
 
   /** Each call of [name] ("signedChange(") in [src]: its text from the parenthesis to the one that closes it. */
@@ -1213,13 +1230,13 @@ public class CirclesScreensGuardTest {
     assertTrue("answered: on its way, or its decision waits here", rows.contains("val answered = c.answered() || SignedAnswers.deciding(c, waiting)")
       && rows.contains("val drafted = if (answered) mine?.drafted == true else true"));
     assertTrue("the draft, what he signed, or one plain line", rows.contains("if (!answered) rows += draftRows(c, person) else if (mine != null) rows += answerRows(mine, person, c)"
-      + " else cw.get(\"answer.notHere\", \"device\", cw.get(if (UI.isTablet()) \"answer.onTablet\" else \"answer.onPhone\"))?.let { rows += note(R.id.btn_suslikAsksBody, it, payload = c) }"));
+      + " else cw.said(\"answer.notHere\", \"device\", cw.said(if (UI.isTablet()) \"answer.onTablet\" else \"answer.onPhone\"))?.let { rows += note(R.id.btn_suslikAsksBody, it, payload = c) }"));
     assertTrue("the draft is what Suslik wrote, else the template's text", rows.contains("if (c.showsSuggestion(now())) return suggestionRows(c, c) val rows = ArrayList<ListItem>(answerRows(c, person, c))"));
     String[][] here = {{"en", "Answered. The text isn't on this phone.", "Answered. The text isn't on this tablet."}, {"ru", "Ответ дан. Текста нет на этом телефоне.", "Ответ дан. Текста нет на этом планшете."}};
     for (String[] l : here) {
       CircleWords w = CircleWords.of(l[0]);
-      assertEquals(l[1], w.get("answer.notHere", "device", w.get("answer.onPhone")));
-      assertEquals(l[2], w.get("answer.notHere", "device", w.get("answer.onTablet")));
+      assertEquals(l[1], w.said("answer.notHere", "device", w.said("answer.onPhone")));
+      assertEquals(l[2], w.said("answer.notHere", "device", w.said("answer.onTablet")));
     }
     for (String draft : new String[] {"if (drafted && c.readyCode in HELD_WHOLE", "if (drafted) warningRow(c, person)", "c.risks().filter { drafted && ",
       "if (drafted) c.widen()?.let"}) assertTrue("only with the draft: " + draft, rows.contains(draft));
@@ -1302,7 +1319,7 @@ public class CirclesScreensGuardTest {
   @Test public void whatHoldsAnswersBackIsSaid () throws IOException {
     String asks = code(read(DIR.resolve("SusAsksController.kt"))), person = code(read(DIR.resolve("SusAskersController.kt"))), page = code(read(DIR.resolve("SusCirclesController.kt")));
     assertTrue("their other questions open, as they came", asks.contains("R.id.btn_suslikAsksCollapsed -> ((payload(v.tag as? ListItem) as? JSONObject)?.opt(\"person\") as? String)?.let { navigateTo(SusAskerHistoryController(context(), tdlib, it)) }"));
-    assertTrue("on hold, first on their page", person.contains("addCard(listOfNotNull(\n      if (me()?.optBoolean(\"held\") == true) cw.get(\"hold.line\")?.let { note("));
+    assertTrue("on hold, first on their page", person.contains("addCard(listOfNotNull(\n      if (me()?.optBoolean(\"held\") == true) cw.said(\"hold.line\")?.let { note("));
     String late = page.substring(page.indexOf("private fun MutableList<ListItem>.lateJobs("), page.indexOf("private var othersSignedIn"));
     assertTrue("only a late one, in the server's words, as text", late.contains(".filter { it.optString(\"state\") == \"late\" }") && late.contains("if (late.isEmpty()) return") && late.contains("textBlock(R.id.btn_suslikCirclesLate, null, it.optString(\"name\"), line(it, \"line\")"));
     assertTrue(page.contains("    lateJobs(st.optJSONArray(\"jobs\"))\n"));

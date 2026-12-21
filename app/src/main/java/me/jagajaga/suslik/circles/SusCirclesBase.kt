@@ -64,6 +64,9 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   /** [w], else the word kept here: for what only this app knows of (a write that waits, a text of his it keeps). */
   protected fun said(key: String, vararg args: Pair<String, String>): String? = w(key, *args) ?: cw.said(key, *fill(args))
 
+  /** A word with {n} in the form [n] takes in his language ([CircleWords.counted]), its other placeholders filled from [args]. */
+  protected fun counted(key: String, n: Long, vararg args: Pair<String, String>): String? = cw.counted(key, n)?.let { Circles.filled(it, *fill(args)) }
+
   /** A word as the server sent it, {placeholders} and all: only for what fills it itself ([Circles.deviceRow]). */
   protected fun template(key: String): String? = answer?.optJSONObject("words")?.optString(key)?.takeIf { it.isNotBlank() }
 

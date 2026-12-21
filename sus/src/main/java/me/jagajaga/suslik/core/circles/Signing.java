@@ -164,7 +164,7 @@ public final class Signing {
    * without is a server that does not take the change.
    */
   private String own (String key, String server) {
-    String w = word(server), mine = cw.get(key);
+    String w = word(server), mine = cw.said(key);
     return mine == null ? w : mine;
   }
 
@@ -353,14 +353,14 @@ public final class Signing {
   private List<Line> lifted (String circle) {
     List<String> people = log.members(circle);
     if (people.isEmpty() && afterLists.getOrDefault(circle, Collections.emptyList()).isEmpty()) {
-      String title = cw.get("circle.unblocked"), what = cw.get("circle.unblocked.nobody");
+      String title = cw.said("circle.unblocked"), what = cw.said("circle.unblocked.nobody");
       if (title == null || what == null) throw new Refused(NO_WORDS, "circle.unblocked");
       return Collections.singletonList(new Line(title, what));
     }
     // only those it frees: someone another circle still blocks gets nothing still, and is not named here
     people.retainAll(freed);
     if (people.isEmpty()) {
-      String title = cw.get("circle.unblocked");
+      String title = cw.said("circle.unblocked");
       if (title == null) throw new Refused(NO_WORDS, "circle.unblocked");
       return Collections.singletonList(new Line(title, null));
     }
@@ -372,7 +372,7 @@ public final class Signing {
    * signed names (it grants to them); those on none wait, and get nothing. Each is said once per envelope.
    */
   private List<Line> unblocked (List<String> people) {
-    String title = cw.get("circle.unblocked");
+    String title = cw.said("circle.unblocked");
     if (title == null) throw new Refused(NO_WORDS, "circle.unblocked");
     List<String> get = new ArrayList<>(), wait = new ArrayList<>();
     for (String p : people) {
@@ -736,7 +736,7 @@ public final class Signing {
           if (place == null || days == null) throw new Refused(NO_LINE, "a found trip whose days and country are not here");
           // the card named its city: so does the sheet, before the country that is signed
           String city = beside == null ? null : AskText.line(String.valueOf(beside.foundCities.getOrDefault(String.valueOf(b.get("trip")), "")));
-          return one((city == null || city.isEmpty() ? "" : city + ", ") + place + ", " + days, cw.get("trip.notRight.sign"));
+          return one((city == null || city.isEmpty() ? "" : city + ", ") + place + ", " + days, cw.said("trip.notRight.sign"));
         }
         exact(b, "trip", "sha", "contours", "deleted");
         boolean deleted = Boolean.TRUE.equals(b.get("deleted"));
@@ -750,7 +750,7 @@ public final class Signing {
       }
       case "stop.all":
         if (!b.equals(Circles.m("on", true))) throw new Refused(WRONG_CHANGE, "a stop that stops nothing");
-        return one(word("stopAll"), cw.get("stop.detail"));
+        return one(word("stopAll"), cw.said("stop.detail"));
       case "lift.stop":
         exact(b, "stop");
         // the asker page takes the hash of any narrowing: one that is no stop would lift a removal
@@ -839,7 +839,9 @@ public final class Signing {
       people.add(new Line(name != null ? name : person(p, added), word("members")));
     }
     for (String p : had) if (!Dcbor.list(b.get("people"), "people").contains(p)) {
-      String gone = words.get("removePerson");   // who leaves is said even without the word: taking someone out is never refused for it
+      // who leaves is said even without the word: taking someone out is never refused for it
+      String gone = words.get("members.takeOut");
+      if (gone == null) gone = cw.said("members.takeOut");
       people.add(new Line(person(p, false), gone == null ? cw.precision("none") : gone));
     }
     String named = made.get("circle:" + id);
@@ -861,7 +863,7 @@ public final class Signing {
       }
       case "quiet": {
         // none: quiet hours turned off (desk-core keeps no quiet hours for a value that is not a map)
-        if (v == null) return one(word("quietHours"), cw.get("settings.quiet.off"));
+        if (v == null) return one(word("quietHours"), cw.said("settings.quiet.off"));
         Map<String, Object> q = Dcbor.map(v, "quiet");
         exact(q, "from", "to");
         return one(word("quietHours"), AskText.line((String) q.get("from")) + "–" + AskText.line((String) q.get("to")));

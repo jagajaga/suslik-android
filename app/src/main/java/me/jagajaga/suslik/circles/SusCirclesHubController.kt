@@ -101,11 +101,11 @@ class SusCirclesHubController(context: Context, tdlib: Tdlib, private val start:
     private val cw get() = SusCirclesStore.words
 
     /** The app's own words for the hub, its Questions tab and its settings page (app-local, in his language). */
-    @JvmStatic fun title(): String? = cw.get("hub.title")
+    @JvmStatic fun title(): String? = cw.said("hub.title")
 
-    @JvmStatic fun questions(): String? = cw.get("hub.questions")
+    @JvmStatic fun questions(): String? = cw.said("hub.questions")
 
-    @JvmStatic fun settingsTitle(): String? = cw.get("hub.settings")
+    @JvmStatic fun settingsTitle(): String? = cw.said("hub.settings")
 
     /**
      * Opens Circles as the side menu does (a top-level section): the hub on [tab] (null: Questions when anything waits

@@ -71,7 +71,7 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib, private val oneT
   private fun header() {
     val h = headerCell ?: return
     h.setTitle(said(if (saving()) "setup.turning" else "setup.title").orEmpty())
-    h.setSubtitle(said("setup.step", "n" to (if (saving()) "2" else "1"), "total" to "3").orEmpty())
+    h.setSubtitle(counted("setup.step", if (saving()) 2 else 1, "total" to "3").orEmpty())
   }
 
   /** The first set-up on this device: where it is, and what it needs next. */
@@ -112,13 +112,13 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib, private val oneT
     }
     when (setUp.step()) {
       SetUp.Step.START, SetUp.Step.ENDED -> {
-        text(if (setUp.codeEnded()) cw.get("genesis.codeEnded") else line(g, "text"))
-        if (setUp.hasCode() && state != "done") text(cw.get("genesis.sameRecovery"))
+        text(if (setUp.codeEnded()) cw.said("genesis.codeEnded") else line(g, "text"))
+        if (setUp.hasCode() && state != "done") text(cw.said("genesis.sameRecovery"))
         val rows = ArrayList<ListItem>()
         // what he sees may be a run that is over: the code he scans is checked against the state as it is then
         if (if (g.optString("path") == "app") state == "waiting" else state != "done") {
           w("scan")?.let { rows += button(R.id.btn_suslikEnrolScan, R.drawable.xt3000_baseline_qrcode_scan_24, it, SusMemoryRows.GREEN) }
-          cw.get("genesis.typeCode")?.let { rows += button(R.id.btn_suslikEnrolType, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.BLUE) }
+          cw.said("genesis.typeCode")?.let { rows += button(R.id.btn_suslikEnrolType, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.BLUE) }
         }
         if (state == "done" || !setUp.hasCode() && SusCirclesStore.pinned(context()) == null) {
           w("addDevice")?.let { rows += button(R.id.btn_suslikEnrolNewDevice, R.drawable.baseline_fingerprint_24, it, SusMemoryRows.PURPLE) }
@@ -126,8 +126,8 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib, private val oneT
         }
         addCard(rows)
       }
-      SetUp.Step.UPDATE_SERVER -> text(cw.get("genesis.updateServer"), true)
-      SetUp.Step.UPDATE_APP -> text(cw.get("genesis.updateApp"), true)
+      SetUp.Step.UPDATE_SERVER -> text(cw.said("genesis.updateServer"), true)
+      SetUp.Step.UPDATE_APP -> text(cw.said("genesis.updateApp"), true)
       SetUp.Step.TOFU -> {
         addCard(listOf(textBlock(R.id.btn_suslikEnrolTofu, null, cw.get("tofu.title").orEmpty(), cw.get("tofu.text"), wide = true, style = SusTextBlock.Style.HEADING)))
         add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -138,8 +138,8 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib, private val oneT
       }
       SetUp.Step.PAPER -> {
         addCard(listOfNotNull(
-          cw.get("genesis.typeWritten")?.let { button(R.id.btn_suslikEnrolPaper, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.GREEN) },
-          cw.get("genesis.makeNew")?.let { row(R.id.btn_suslikEnrolMakeNew, R.drawable.baseline_autorenew_24, it, cw.get("genesis.oldVoid"), SusMemoryRows.AMBER) },
+          cw.said("genesis.typeWritten")?.let { button(R.id.btn_suslikEnrolPaper, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.GREEN) },
+          cw.said("genesis.makeNew")?.let { row(R.id.btn_suslikEnrolMakeNew, R.drawable.baseline_autorenew_24, it, cw.said("genesis.oldVoid"), SusMemoryRows.AMBER) },
         ))
       }
       SetUp.Step.CODE -> codeRows()
@@ -181,7 +181,7 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib, private val oneT
       }
       SetUp.Step.PAPER -> if (!busy) {
         // a code made before the app was closed and never sent: never typed back, so a new one, and the old one is void
-        addCard(listOfNotNull(cw.get("genesis.makeNew")?.let { row(R.id.btn_suslikEnrolMakeNew, R.drawable.baseline_autorenew_24, it, cw.get("genesis.oldVoid"), SusMemoryRows.AMBER) }))
+        addCard(listOfNotNull(cw.said("genesis.makeNew")?.let { row(R.id.btn_suslikEnrolMakeNew, R.drawable.baseline_autorenew_24, it, cw.said("genesis.oldVoid"), SusMemoryRows.AMBER) }))
         return true
       }
       SetUp.Step.CODE -> return true.also { codeRows() }
@@ -224,10 +224,10 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib, private val oneT
       }
       R.id.btn_suslikEnrolContinue -> if (savedIt && setUp.saved()) next()
       R.id.btn_suslikEnrolScan -> SusQr.scan(this, v) { text -> took(text) }
-      R.id.btn_suslikEnrolType -> askCode(cw.get("genesis.typeCode") ?: return) { typed -> runCatching { Enrolment.parse(typed) }.isSuccess.also { ok -> if (ok) took(typed) } }
+      R.id.btn_suslikEnrolType -> askCode(cw.said("genesis.typeCode") ?: return) { typed -> runCatching { Enrolment.parse(typed) }.isSuccess.also { ok -> if (ok) took(typed) } }
       R.id.btn_suslikEnrolTofuContinue -> fresh { setUp.trust() }
       R.id.btn_suslikEnrolTofuTerminal -> { setUp.decline(); rebuild() }
-      R.id.btn_suslikEnrolPaper -> askCode(cw.get("genesis.typeWritten") ?: return) { typed -> runCatching { Proto.untypedCode(typed) }.isSuccess.also { ok -> if (ok) fromPaper(typed) } }
+      R.id.btn_suslikEnrolPaper -> askCode(cw.said("genesis.typeWritten") ?: return) { typed -> runCatching { Proto.untypedCode(typed) }.isSuccess.also { ok -> if (ok) fromPaper(typed) } }
       R.id.btn_suslikEnrolMakeNew -> fresh { setUp.makeNew() }
       R.id.btn_suslikEnrolSend -> next()
       R.id.btn_suslikEnrolNewDevice -> newDevice()
@@ -308,7 +308,7 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib, private val oneT
   private fun make() = keys({ if (SusDemo.isActive) me.jagajaga.suslik.core.circles.DemoCircles.setUpMaterial() else Enrolment.material() }) { m -> setUp.made(m, System.currentTimeMillis()) }
 
   private fun fromPaper(typed: String) = keys({ setUp.fromPaper(typed) }) { m ->
-    if (m == null) UI.showToast(cw.get("genesis.wrongCode").orEmpty(), Toast.LENGTH_LONG) else setUp.written(m)
+    if (m == null) UI.showToast(cw.said("genesis.wrongCode").orEmpty(), Toast.LENGTH_LONG) else setUp.written(m)
   }
 
   /** Argon2id takes a phone a second or more: off the main thread. */

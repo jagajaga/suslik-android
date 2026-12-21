@@ -181,6 +181,6 @@ public class ConfirmPhoneScreensGuardTest {
       for (String lang : new String[] {"en", "ru"}) assertNotNull(lang + ": " + k, CircleWords.of(lang).said(k));
     assertTrue(CirclesScreensGuardTest.ownWords("SusConfirmPhoneController.kt", read(DIR.resolve("SusConfirmPhoneController.kt"))).isEmpty());
     assertEquals("Confirm it's Ines", CircleWords.of("en").said("confirm.button", "person", "Ines"));
-    assertEquals("Tap the same number here", CircleWords.of("en").get("confirm.tap"));
+    assertEquals("Tap the same number here", CircleWords.of("en").said("confirm.tap"));
   }
 }

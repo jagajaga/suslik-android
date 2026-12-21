@@ -110,9 +110,9 @@ class SusTravelController(context: Context, tdlib: Tdlib, private var demoOpen: 
     private val cw get() = SusCirclesStore.words
 
     /** The page's name and what is on it, the app's own words: the Memory page's row and this page say the same. */
-    @JvmStatic fun title(): String? = cw.get("travel.title")
+    @JvmStatic fun title(): String? = cw.said("travel.title")
 
-    @JvmStatic fun rowLine(): String? = cw.get("travel.line")
+    @JvmStatic fun rowLine(): String? = cw.said("travel.line")
 
     /** The Memory page's row opens Travel only where circles is set up on this phone: trips are circles' (trip.confirm). */
     @JvmStatic fun shown(c: Context): Boolean = SusCirclesStore.joined(c)

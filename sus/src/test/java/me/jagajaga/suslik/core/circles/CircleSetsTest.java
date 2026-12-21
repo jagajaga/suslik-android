@@ -255,7 +255,7 @@ public class CircleSetsTest {
     Save s = Save.circleForm(log, b, false, null, log.circleUrgent(b), off, null);
     assertTrue("the marker alone going is a change to sign", s != null && policyBody(s) != null);
     assertFalse(policyBody(s).containsKey("blocked"));
-    assertTrue(lines(s).toString(), lines(s).contains("No longer Blocked | Tomas Vell gets what their circles share again"));
+    assertTrue(lines(s).toString(), lines(s).contains("No longer Blocked | 1\u00a0person gets what their circles share again: Tomas Vell"));
     assertTrue("lifting a block widens", signing().widens2(b, false, Ticks.derive(policyBody(s), log.contours())));
     assertFalse("kept Blocked: nothing widens", signing().widens2(b, true, Ticks.derive(policyBody(s), log.contours())));
     // as it is: nothing to save; marked again: no such line
@@ -284,7 +284,7 @@ public class CircleSetsTest {
     for (String l : lines(keep)) assertFalse(l, l.startsWith("No longer Blocked"));
     Save off = Save.circleForm(log, o, false, null, log.circleUrgent(o), Save.formChoice(log, o, false, false, NONE, NONE), null);
     assertFalse(policyBody(off).containsKey("blocked"));
-    assertTrue(lines(off).toString(), lines(off).contains("No longer Blocked | Tomas Vell gets what their circles share again"));
+    assertTrue(lines(off).toString(), lines(off).contains("No longer Blocked | 1\u00a0person gets what their circles share again: Tomas Vell"));
     assertTrue(signing().widens2(o, false, Ticks.derive(policyBody(off), log.contours())));
   }
 
@@ -401,7 +401,7 @@ public class CircleSetsTest {
     return out;
   }
 
-  static final String FREED = "No longer Blocked | Tomas Vell gets what their circles share again";
+  static final String FREED = "No longer Blocked | 1\u00a0person gets what their circles share again: Tomas Vell";
 
   /**
    * Taking someone off a circle that blocks them ends the block for them as surely as switching Blocked off: the members
@@ -427,7 +427,7 @@ public class CircleSetsTest {
   /** Out of Blocked and on no circle at all: the block ends, and the sheet says they wait and get nothing. */
   @Test public void takenOutOfEveryCircleTheyWait () throws Exception {
     world("blocking");
-    assertEquals(List.of("No longer Blocked | Tomas Vell is in no circle: gets nothing, and their questions wait until you choose a circle"),
+    assertEquals(List.of("No longer Blocked | 1\u00a0person in no circle gets nothing, and their questions wait until you choose a circle: Tomas Vell"),
       unblocks(Save.personCircles(log, DemoCircles.TOMAS, List.of())));
   }
 
@@ -533,6 +533,15 @@ public class CircleSetsTest {
   @Test public void countedWordsAreFoundInTheCoreWordsToo () {
     assertEquals("2\u00a0people", CircleWords.of("en").counted("circle.count", 2));
     assertEquals("1\u00a0человек", CircleWords.of("ru").counted("circle.count", 1));
-    assertEquals("{people} get what their circles share again", CircleWords.of("en").counted("circle.unblocked.line", 3));
+    assertEquals("3\u00a0people get what their circles share again: {people}", CircleWords.of("en").counted("circle.unblocked.line", 3));
+    assertEquals("2\u00a0человека снова получают от своих кругов то, чем они делятся: {people}", CircleWords.of("ru").counted("circle.unblocked.line", 2));
+    // "ago" in each language's own form for its number (suslik#301 made them counted words)
+    long min = 60_000, day = 24 * 60 * min;
+    assertEquals("1\u00a0день назад", CircleWords.of("ru").ago(0, day));
+    assertEquals("2\u00a0дня назад", CircleWords.of("ru").ago(0, 2 * day));
+    assertEquals("5\u00a0дней назад", CircleWords.of("ru").ago(0, 5 * day));
+    assertEquals("21\u00a0мин назад", CircleWords.of("ru").ago(0, 21 * min));
+    assertEquals("3\u00a0h ago", CircleWords.of("en").ago(0, 3 * 60 * min));
+    assertEquals("just now", CircleWords.of("en").ago(0, 1000));
   }
 }

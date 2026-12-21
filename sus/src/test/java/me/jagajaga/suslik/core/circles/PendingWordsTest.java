@@ -60,6 +60,6 @@ public class PendingWordsTest {
       }
       for (String k : words.getJSONObject(lang).keySet()) assertEquals(words.getJSONObject(lang).getString(k), CircleWords.of(lang).get(k));
     }
-    assertTrue(CircleWords.of("ru").get("days.checking").startsWith("Дни"));
+    assertTrue(CircleWords.of("ru").said("days.checking").startsWith("Дни"));
   }
 }

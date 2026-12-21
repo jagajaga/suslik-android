@@ -181,9 +181,12 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
 
   /** The genesis answer says the one tap is open now (the start page's own [start]); else the set-up goes by the terminal. */
   private fun oneTap(): Boolean = genesis?.let { g -> SetUp.oneTap(g) } == true
-  /** The daily summary's times as one line ("9:00 and 19:00"), in the phone's 12/24-hour clock. */
+  /**
+   * The daily summary's times as one line ("9:00 and 19:00"), in the phone's 12/24-hour clock. "{a} and {b}" is filled
+   * here, so it is read as a template: said() gives nothing for a word whose holes it does not fill.
+   */
   private fun summaryLine(s: JSONObject): String? =
-    SettingsTimes.line(SettingsTimes.summary(s.optJSONObject("digest")), When.local(), said("list.and") ?: return null)
+    SettingsTimes.line(SettingsTimes.summary(s.optJSONObject("digest")), When.local(), template("list.and") ?: cw.template("list.and") ?: return null)
 
   /** "22:00–8:00: notifications wait until 8:00", or that there are none. */
   private fun quietLine(s: JSONObject): String? = SettingsTimes.quiet(s.optJSONObject("quiet"))?.let { (from, to) ->

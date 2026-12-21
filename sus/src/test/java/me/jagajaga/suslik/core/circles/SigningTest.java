@@ -227,12 +227,12 @@ public class SigningTest {
   // ------------------------------------------------------------------------------------------ people, devices, contours
 
   @Test public void whoComesAndWhoLeavesIsSaid () throws Exception {
-    assertEquals(Arrays.asList("Close friends: Members", "Ines Ortega: Members", "Tomas Vell: Members", "Dana Kirsch: Remove person"),
+    assertEquals(Arrays.asList("Close friends: Members", "Ines Ortega: Members", "Tomas Vell: Members", "Dana Kirsch: Take out of this circle"),
       texts(TestLog.signing(log).change(Circles.members(log, DemoCircles.CLOSE, Arrays.asList(DemoCircles.INES, DemoCircles.TOMAS)))));
     refused(Signing.UNSIGNED_NAME, "adding someone nobody named", () -> TestLog.signing(log).change(Circles.members(log, DemoCircles.CLOSE, Arrays.asList(DemoCircles.DANA, "pe_nobody"))));
     // leaving is never refused for want of a word
     Map<String, String> less = TestLog.words();
-    less.remove("removePerson");
+    less.remove("members.takeOut");
     assertEquals(3, new Signing(log, CircleWords.of("en"), less::get).change(Circles.members(log, DemoCircles.CLOSE, Collections.singletonList(DemoCircles.INES))).lines.size());
   }
 

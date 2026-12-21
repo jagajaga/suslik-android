@@ -34,12 +34,12 @@ public class QuestionsWordsTest {
   @Test public void whenAQuestionCameIsHowLongAgo () {
     long now = 1_800_000_000_000L;
     assertEquals("just now", en.ago(now - 20_000, now));
-    assertEquals("12 min ago", en.ago(now - 12 * 60_000, now));
-    assertEquals("1 h ago", en.ago(now - 61 * 60_000, now));
-    assertEquals("23 h ago", en.ago(now - (23 * 60 + 59) * 60_000L, now));
-    assertEquals("2 d ago", en.ago(now - 49 * 3_600_000L, now));
+    assertEquals("12\u00a0min ago", en.ago(now - 12 * 60_000, now));
+    assertEquals("1\u00a0h ago", en.ago(now - 61 * 60_000, now));
+    assertEquals("23\u00a0h ago", en.ago(now - (23 * 60 + 59) * 60_000L, now));
+    assertEquals("2\u00a0d ago", en.ago(now - 49 * 3_600_000L, now));
     assertEquals("a clock ahead reads as now", "just now", en.ago(now + 60_000, now));
-    assertEquals("12 мин назад", ru.ago(now - 12 * 60_000, now));
+    assertEquals("12\u00a0мин назад", ru.ago(now - 12 * 60_000, now));
   }
 
   @Test public void aCardSpeaksOfTheFirstName () {
@@ -54,8 +54,9 @@ public class QuestionsWordsTest {
     assertEquals("You're in Varmond, 21–27 Dec (from your calendar).", plain(en.said("found.trip.from", "place", "Varmond", "dates", en.span("2026-12-21", "2026-12-27", "2026-12-19"), "from", en.said("found.from.calendar"))));
     assertEquals("You're in Varmond, 21–27 Dec (from your notes).", plain(en.said("found.trip.from", "place", "Varmond", "dates", en.span("2026-12-21", "2026-12-27", "2026-12-19"), "from", en.said("found.from.notes"))));
     assertEquals("a trip whose row does not say where it was found says nothing of it", "You're in Varmond, 21–27 Dec.", plain(en.said("found.trip", "place", "Varmond", "dates", en.span("2026-12-21", "2026-12-27", "2026-12-19"))));
-    assertEquals("Circles that can learn your whereabouts are told “in Varmond”. The others aren’t told where you are.", en.said("found.told", "place", "Varmond"));
-    assertEquals("Suslik wrote an answer to each question. Nothing goes out until you tap Send.", en.said("asks.intro"));
+    assertEquals("Circles that can learn your whereabouts are told “in Varmond”. The others aren't told where you are.", en.said("found.told", "place", "Varmond"));
+    // suslik#301: true of automatic circles too
+    assertEquals("Suslik wrote an answer to each question. Nothing goes out until you tap Send, except in circles you set to answer automatically: there it goes at the time shown unless you answer first.", en.said("asks.intro"));
     assertEquals("Suslik wrote this from your calendar", en.said("suggestion.from", "from", en.said("suggestion.from.calendar")));
     assertEquals("Suslik wrote this from your whereabouts", en.said("suggestion.from", "from", en.said("suggestion.from.travel")));
   }

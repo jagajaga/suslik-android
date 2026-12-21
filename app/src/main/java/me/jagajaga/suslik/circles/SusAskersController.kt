@@ -174,7 +174,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     // their circles, all of them (circles are sets: a person may be in several), and what they get from all of them
     val circles = log.circlesOf(pe)
     addCard(listOfNotNull(
-      if (me()?.optBoolean("held") == true) cw.get("hold.line")?.let { note(R.id.btn_suslikAskerHeld, it, SusTextBlock.Tone.BAD) } else null,
+      if (me()?.optBoolean("held") == true) cw.said("hold.line")?.let { note(R.id.btn_suslikAskerHeld, it, SusTextBlock.Tone.BAD) } else null,
       (said("person.circles") ?: w("circle"))?.let { row(R.id.btn_suslikAskerCircle, R.drawable.baseline_group_24, it, circlesLine(pe) ?: w("noCircle"),
         if (circles.isEmpty() || log.blockedBy(pe).isNotEmpty()) SusMemoryRows.AMBER else SusMemoryRows.BLUE) },
     ))
