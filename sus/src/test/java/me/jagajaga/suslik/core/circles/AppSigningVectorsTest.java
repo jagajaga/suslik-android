@@ -72,14 +72,12 @@ public class AppSigningVectorsTest {
       send.kind = s(want.get("kind"));
       if ("owner".equals(send.kind)) {
         send.ownerText = s(shown.get("text"));
-        send.check = "c0";
       } else {
         send.text = s(shown.get("text"));
         send.preview = s(shown.get("preview"));
         if (shown.get("parts") != null) send.parts = l(shown.get("parts"));
         if (c.get("sentence") != null) {
           send.sentence = s(c.get("sentence"));
-          send.check = "c0";
         }
       }
       // the two strings on screen are the two the leaf binds
@@ -237,7 +235,7 @@ public class AppSigningVectorsTest {
     Map<String, Object> v = section("objects");
     List<byte[]> seed = Collections.singletonList(Proto.unhex(s(v.get("audit_seed_hex"))));
     CircleLog log = logOf(m(v.get("components")));
-    int questions = 0, refused = 0, verdicts = 0, cards = 0;
+    int questions = 0, refused = 0, cards = 0;
     JSONArray served = new JSONArray();
     for (Object o : l(v.get("cases"))) {
       Map<String, Object> c = m(o), item = m(c.get("item"));
@@ -258,25 +256,9 @@ public class AppSigningVectorsTest {
           } else refused++;
           break;
         }
-        case "verdict": {
-          String sha = s(m(item.get("obj")).get("body_sha256"));
-          Map<String, Object> verdict = AskCard.verdict(log, item, sha);
-          if (Boolean.FALSE.equals(c.get("ok"))) {
-            assertNull(name, verdict);
-            refused++;
-            break;
-          }
-          assertNotNull(name, verdict);
-          assertNull("another text's verdict", AskCard.verdict(log, item, Proto.hx(new byte[] {1})));
-          AskCard.Held held = AskCard.Held.open(verdict, seed);
-          Map<String, Object> opened = m(c.get("opened"));
-          assertEquals(name, opened, held.detail);
-          assertEquals(opened.get("names"), held.names());
-          assertEquals(opened.get("contours"), held.contours());
-          assertEquals(name + ": hidden events are counted", (Long) opened.get("hidden") > 0, held.hidden());
-          verdicts++;
+        case "verdict":
+          // draft-check is gone: no app reads a verdict any more (its vectors stay the server's until it drops them)
           break;
-        }
         case "card": {
           AskCard card = AskCard.verify(new JSONObject().put("card", Dcbor.toJson(item)), log, new AsksFlowTest().keys(), System.currentTimeMillis(), "2027-01-11");
           if (Boolean.FALSE.equals(c.get("ok"))) {
@@ -306,7 +288,6 @@ public class AppSigningVectorsTest {
     }
     assertEquals(3, questions);
     assertTrue("refused " + refused, refused >= 4);
-    assertEquals(1, verdicts);
     assertEquals(1, cards);
     // all of one digest together
     assertEquals(3, Digest.openAll(log, served, seed, new Digest.Memory()).questions.size());

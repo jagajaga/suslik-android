@@ -21,8 +21,11 @@ import java.util.Map;
  */
 public final class Readers {
   public static final String GATE = "desk-gate";
-  /** Always listed: one that is missing has not started, and never passes for healthy. */
-  private static final List<String> ALWAYS = Arrays.asList(GATE, "day-signer", "desk-export", "draft-check");
+  /**
+   * Always listed: one that is missing has not started, and never passes for healthy. draft-check is not one: a server
+   * without it (suslik's draft-check removal) lists none, and one that still lists it is checked as it says.
+   */
+  private static final List<String> ALWAYS = Arrays.asList(GATE, "day-signer", "desk-export");
 
   public enum Kind {
     /** The server's own word: it waits for a signature, refuses the log, has not started, or cannot be reached. */

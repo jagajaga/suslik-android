@@ -100,9 +100,9 @@ public class ConfirmPhoneScreensGuardTest {
     String actions = fn(asks, "actions").replaceAll("\\s+", " ");
     String first = actions.substring(actions.indexOf("buildList {") + "buildList {".length(), actions.indexOf("return@buildList }") + "return@buildList }".length()).trim();
     assertEquals("val person = personName(c.person()) if (c.awaitsConfirm()) { said(\"confirm.button\", \"person\" to firstName(person))?.let { add(SusChipsView.Chip(R.drawable.baseline_check_24, it, primary = true) to { confirmPhone(c) }) } "
-      + "decline()?.let { add(SusChipsView.Chip(R.drawable.baseline_close_24, it, off = c.ask() in checking) to { decline(c) }) } return@buildList }", first);
+      + "decline()?.let { add(SusChipsView.Chip(R.drawable.baseline_close_24, it) to { decline(c) }) } return@buildList }", first);
     assertFalse("no chip by the ready code \"unconfirmed\"", asks.contains("readyCode == \"unconfirmed\""));
-    assertTrue("nor Send in Edit", flat.contains("if (!card.awaitsConfirm()) w(\"send\")?.let {") && flat.contains("if (v.id != R.id.btn_suslikAskEditSend || checking || card.awaitsConfirm()) return"));
+    assertTrue("nor Send in Edit", flat.contains("if (!card.awaitsConfirm()) w(\"send\")?.let {") && flat.contains("if (v.id != R.id.btn_suslikAskEditSend || sending || card.awaitsConfirm()) return"));
     assertTrue("the to-do's chip", fn(asks, "toConfirm").contains("to { confirmPhone(p.asker, p.credSha, p.credPub) }"));
     assertTrue("both send the first number", flat.contains("navigateTo(SusConfirmPhoneController(context(), tdlib, asker, credSha, credPub, sendFirst = true))"));
     assertTrue("the to-dos come from to_confirm, checked by core", fn(asks, "toConfirm").contains("answer?.optJSONArray(\"to_confirm\")")

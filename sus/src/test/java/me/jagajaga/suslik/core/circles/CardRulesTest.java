@@ -95,20 +95,27 @@ public class CardRulesTest {
 
   // ------------------------------------------------------------------------------------------ cards
 
-  // ------------------------------------------------------------------------------------------ held checks (spec #94)
+  // ------------------------------------------------------------------------------------------ his own words, unchecked
 
-  /** A card whose draft check came back held is not ready, not in "Send N ready", and has no one-tap Send. */
-  @Test public void aHeldCardIsNeverReadyNorSentInOneTap () throws Exception {
-    AskCard plain = verify(item("ak_DANAAVAIL00000001"), null);
-    assertTrue(plain.ready);
-    assertTrue(plain.sendableInOneTap(System.currentTimeMillis()));
-    assertTrue(DemoCircles.setState("held"));
-    AskCard held = verify(item("ak_DANAAVAIL00000001"), null);
-    assertTrue(held.ok());
-    assertTrue(held.held());
-    assertFalse(held.ready);
-    assertEquals("check_held", held.readyCode);
-    assertFalse(held.sendableInOneTap(System.currentTimeMillis()));
+  /**
+   * draft-check is gone: his own words (Send of what Suslik wrote, Edit) are one decision with their body and nothing
+   * else, no `check` and no `second`, and a card is ready without any check of its text.
+   */
+  @Test public void hisOwnWordsGoWithNoCheck () throws Exception {
+    AskCard dana = verify(item("ak_DANAAVAIL00000001"), null);
+    assertTrue(dana.ready);
+    assertTrue(dana.sendableInOneTap(System.currentTimeMillis()));
+    AskCard.Send s = new AskCard.Send();
+    s.kind = "owner";
+    s.ownerText = "Free on Thursday evening.";
+    List<Map<String, Object>> leaves = dana.leaves(s, log.heads().get("approvers"), System.currentTimeMillis());
+    Map<String, Object> sender = leaves.get(1);
+    assertEquals("owner", sender.get("kind"));
+    assertEquals(Collections.singletonMap("text", "Free on Thursday evening."), sender.get("body"));
+    assertEquals(AskCard.bodySha("Free on Thursday evening."), sender.get("body_sha256"));
+    assertFalse("no check goes with it", sender.containsKey("check"));
+    assertFalse(sender.containsKey("second"));
+    assertEquals(Circles.DECIDE1, Circles.decideOp(leaves));
   }
 
   /** A batch (asks.decide) is plain sends: a change leaf, an owner body, a body with its check, or second refuse it. */
@@ -142,55 +149,6 @@ public class CardRulesTest {
       } catch (ProtoException expected) { /* refused */ }
     }
   }
-
-  /** second: true is set only by confirming a held verdict whose reason its screen showed, for that very check. */
-  @Test public void secondIsSetOnlyAfterTheHeldReasonWasShown () throws Exception {
-    AskCard dana = verify(item("ak_DANAAVAIL00000001"), null);
-    Map<String, Object> verdict = DemoCircles.heldVerdict(DemoCircles.HELD_TEXT);
-    AskCard.Send s = new AskCard.Send();
-    s.kind = "owner";
-    s.ownerText = DemoCircles.HELD_TEXT;
-    s.check = AskCard.checkSha(verdict);
-    AskCard.Held held = AskCard.Held.open(verdict, DemoCircles.auditSeeds());
-    assertEquals(Collections.singletonList("Ines Ortega"), held.names());
-    assertEquals(Collections.singletonList("ct_fa2lk6xe"), held.contours());
-    try {
-      s.confirmHeld(held);
-      fail("confirmed before the reason was shown");
-    } catch (IllegalStateException expected) { /* refused */ }
-    assertFalse(s.second());
-    assertFalse(dana.leaves(s, log.heads().get("approvers"), System.currentTimeMillis()).get(1).containsKey("second"));
-    AskCard.Held unread = AskCard.Held.open(verdict, Collections.emptyList());
-    unread.shown();
-    assertFalse("a reason this device cannot read was not shown", unread.wasShown());
-    assertTrue("what draft-check hid is a reason too", new AskCard.Held(verdict, DemoCircles.m("hidden", 2L)).readable());
-    assertFalse(new AskCard.Held(verdict, DemoCircles.m("hidden", 0L)).readable());
-    held.shown();
-    // another check's confirmation, or a verdict that was not held, confirms nothing
-    AskCard.Send other = new AskCard.Send();
-    other.kind = "owner";
-    other.check = "00";
-    try {
-      other.confirmHeld(held);
-      fail("confirmed another check");
-    } catch (IllegalStateException expected) { /* refused */ }
-    Map<String, Object> proceed = new LinkedHashMap<>(verdict);
-    proceed.put("class", "proceed");
-    AskCard.Held notHeld = new AskCard.Held(proceed, null);
-    notHeld.shown();
-    AskCard.Send p = new AskCard.Send();
-    p.check = AskCard.checkSha(proceed);
-    try {
-      p.confirmHeld(notHeld);
-      fail("confirmed a proceed verdict");
-    } catch (IllegalStateException expected) { /* refused */ }
-    s.confirmHeld(held);
-    assertTrue(s.second());
-    List<Map<String, Object>> leaves = dana.leaves(s, log.heads().get("approvers"), System.currentTimeMillis());
-    assertEquals(Boolean.TRUE, leaves.get(1).get("second"));
-    assertEquals(Circles.DECIDE1, Circles.decideOp(leaves));
-  }
-
 
   @Test public void aQuestionHashThatIsNotTheAsksIsRefused () throws Exception {
     JSONObject it = item("ak_DANAAVAIL00000001");
@@ -458,7 +416,7 @@ public class CardRulesTest {
    * row's counts and lines are the digest's, and after a lift too.
    */
   @Test public void theAsksRowIsTheDigestsCounts () throws Exception {
-    for (String state : List.of("ready", "held", "suspended", "no_approval", "hold", "lift")) {
+    for (String state : List.of("ready", "suspended", "no_approval", "hold", "lift")) {
       assertTrue(DemoCircles.setState("lift".equals(state) ? "suspended" : state));
       log = new CircleLog(DemoCircles.fingerprint());
       log.merge(AsksFlowTest.get(Circles.LOGS));
@@ -481,7 +439,6 @@ public class CardRulesTest {
       JSONObject counts = digest.getJSONObject("counts");
       Map<String, Integer> want = new LinkedHashMap<>();
       for (String k : List.of("ready", "no_draft", "review", "held")) want.put(k, counts.getInt(k));
-      if ("held".equals(state)) assertTrue(state + " " + by, by.get(DigestGroups.HELD) > 0);    // check_held: held, as desk-core counts it
       assertEquals(state, want, DigestGroups.digestCounts(by));
       List<String> lines = new ArrayList<>();
       JSONArray dl = digest.getJSONArray("lines");
@@ -678,7 +635,6 @@ public class CardRulesTest {
     AskCard c = AskCard.verify(item("ak_DANAAVAIL00000001"), log, keys(null), System.currentTimeMillis(), today);
     AskCard.Send s = new AskCard.Send();
     s.sentence = "Bring the board game.";
-    s.check = Proto.hex(new byte[32]);
     List<Map<String, Object>> leaves = c.leaves(s, log.heads().get("approvers"), System.currentTimeMillis());
     Map<String, Object> page = leaves.get(0), sender = leaves.get(1);
     String body = c.bodyText() + "\n\nBring the board game.";
@@ -687,7 +643,7 @@ public class CardRulesTest {
     assertEquals(AskCard.bodySha(c.preview() + "\n\nBring the board game."), sender.get("preview_sha256"));
     assertEquals("template", sender.get("kind"));
     assertEquals("Bring the board game.", Dcbor.map(sender.get("body"), "body").get("text"));
-    assertEquals(s.check, sender.get("check"));
+    assertFalse("no check goes with it", sender.containsKey("check"));
   }
 
   // ------------------------------------------------------------------------------------------ assertions

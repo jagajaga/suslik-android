@@ -639,73 +639,21 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
       { e -> if (!isDestroyed) { stopped(); refusedWrite(e) } }, { if (!isDestroyed) stopped() }, remake) { json -> if (!isDestroyed) done(json) }
   }
 
-  // ---------------------------------------------------------------- his own words, checked before they leave
+  // ---------------------------------------------------------------- his own words
 
   /**
-   * His own words leave only once draft-check has read them (PROTOCOL.md §10, `kind: "owner"`): [text] (canonical) is
-   * signed as a text leaf (op draft.check) and posted to the ask's check (needs the server), the check is polled, [before]
-   * may look at the card once more (false: it changed, nothing is sent), and [checked] gets the verified verdict.
-   * [live] false: a newer check took its place. [idle]: nothing more happens, the page may say so. [read]: where the
-   * page shows the text he signs (the calling page says).
+   * His own words (Send of what Suslik wrote, Edit, Add a sentence: PROTOCOL.md §10, `kind: "owner"` or a template with
+   * his sentence): the decision is signed and posted at once, as every other send, where he reads it as [read]. Nothing
+   * checks the text first: draft-check is gone. [idle]: nothing was signed or it was refused; [sent]: it was posted, or
+   * queued while offline.
    */
-  protected fun checkOwn(
-    card: me.jagajaga.suslik.core.circles.AskCard, text: String, lang: String, read: SusCirclesStore.Read, live: () -> Boolean, idle: () -> Unit,
-    before: ((Boolean) -> Unit) -> Unit = { it(true) }, checked: (Map<String, Any?>) -> Unit,
-  ) {
-    val sha = me.jagajaga.suslik.core.circles.AskCard.bodySha(text)
-    signed(w("send") ?: "", "POST", Circles.ASKS + "/" + card.ask() + "/check", card.ask(), needsServer = true, read = read, stopped = idle, done = { json ->
-      val o = json?.let { runCatching { JSONObject(it) }.getOrNull() }
-      if (!live()) return@signed
-      // the server's canonical form must be the text this device signed
-      if (o == null || o.optString("body") != text || o.optString("body_sha256") != sha) {
-        UI.showToast(cw.get("card.failed").orEmpty(), Toast.LENGTH_LONG)
-        idle()
-      } else pollCheck(card.ask(), sha, live, idle, before, checked)
-    }) { it.text("draft.check", Circles.textLeaf(sha), mapOf("text" to text, "lang" to lang)) }
-  }
-
-  private fun pollCheck(ask: String, sha: String, live: () -> Boolean, idle: () -> Unit, before: ((Boolean) -> Unit) -> Unit, checked: (Map<String, Any?>) -> Unit) {
-    SusCirclesStore.send(tdlib, "GET", Circles.ASKS + "/" + ask + "/check", null, null) { json, _ ->
-      if (isDestroyed || !live()) return@send
-      val o = json?.let { runCatching { JSONObject(it) }.getOrNull() }
-      when (o?.optString("state")) {
-        "done" -> before { same ->
-          if (!same || !live()) return@before
-          val v = o.optJSONObject("verdict")
-          val obj = me.jagajaga.suslik.core.circles.AskCard.verdict(SusCirclesStore.log(context()),
-            v?.let { runCatching { me.jagajaga.suslik.core.circles.Dcbor.map(me.jagajaga.suslik.core.circles.Dcbor.fromJsonValue(it), "verdict") }.getOrNull() }, sha)
-          if (obj == null) {
-            UI.showToast(cw.get("card.failed").orEmpty(), Toast.LENGTH_LONG)
-            idle()
-          } else checked(obj)
-        }
-        "failed" -> { idle(); UI.showToast(w("checkFailed") ?: cw.get("card.failed").orEmpty(), Toast.LENGTH_LONG) }
-        else -> UI.post({ if (!isDestroyed) pollCheck(ask, sha, live, idle, before, checked) }, 3000)
-      }
-    }
-  }
-
-  /**
-   * After a verified verdict over [text]: proceed signs [send] (its decision alone, where he reads it as [read]); held
-   * opens its own screen, whose button alone confirms it ([SusAskHeldController]); anything else says the check failed.
-   */
-  protected fun afterCheck(
-    card: me.jagajaga.suslik.core.circles.AskCard, text: String, verdict: Map<String, Any?>, send: me.jagajaga.suslik.core.circles.AskCard.Send,
-    read: SusCirclesStore.Read, idle: () -> Unit, sent: () -> Unit,
-  ) {
-    when (verdict["class"]) {
-      "proceed" -> signed(w("send") ?: "", "POST", Circles.DECISIONS, card.ask(), read = read, stopped = idle, done = {
-        SusCirclesStore.keepSigned(context(), listOf(card), listOf(send))
-        sent()
-      }) { it.decision(card, send) }
-      "held" -> {
-        idle()
-        navigateTo(SusAskHeldController(context(), tdlib, card, answer, text, send,
-          me.jagajaga.suslik.core.circles.AskCard.Held.open(verdict, SusCirclesStore.auditSeeds(context()))))
-      }
-      else -> { idle(); UI.showToast(w("checkFailed") ?: "", Toast.LENGTH_LONG) }
-    }
-  }
+  protected fun sendOwn(
+    card: me.jagajaga.suslik.core.circles.AskCard, send: me.jagajaga.suslik.core.circles.AskCard.Send,
+    read: SusCirclesStore.Read, idle: () -> Unit = {}, sent: (String?) -> Unit,
+  ) = signed(w("send") ?: "", "POST", Circles.DECISIONS, card.ask(), read = read, stopped = idle, done = { json ->
+    SusCirclesStore.keepSigned(context(), listOf(card), listOf(send))
+    sent(json)
+  }) { it.decision(card, send) }
 
   /** The usual [signed]: one change (or several leaves of one kind) under [op], posted to [path]. */
   protected fun signedChange(

@@ -87,9 +87,9 @@ public class ReadersTest {
     assertEquals("one that has not finished a run yet", new ArrayList<String>(), found(s, now + 60 * MIN));
     s = state();
     s.put("readers", new JSONArray().put(reader(s, "desk-gate")).put(reader(s, "day-signer")).put(reader(s, "desk-export")));
-    assertEquals(only("draft-check STOPPED"), found(s, now));
+    assertEquals("draft-check is gone: a server without it lists none", new ArrayList<String>(), found(s, now));
     s.put("readers", new JSONArray());
-    assertEquals(4, found(s, now).size());
+    assertEquals(3, found(s, now).size());
     s.remove("readers");
     assertEquals("a server from before this list", new ArrayList<String>(), found(s, now));
   }

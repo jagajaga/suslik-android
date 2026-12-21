@@ -1042,20 +1042,13 @@ public final class Signing {
 
   // ------------------------------------------------------------------------------------------ texts and decisions
 
-  /** A text he wrote, signed to be checked or tried (a text leaf): the leaf must be this very text's. */
+  /** A text he signed to be tried (a text leaf, op preview): the leaf must be this very text's. */
   public Approved text (String op, Map<String, Object> leaf, Map<String, Object> extra) {
-    String text;
-    Object sha;
-    if ("draft.check".equals(op)) {
-      exact(extra, "text", "lang");
-      text = (String) extra.get("text");
-      sha = AskCard.bodySha(text);
-    } else if ("preview".equals(op)) {
-      exact(extra, "ask");
-      Map<String, Object> ask = Dcbor.map(extra.get("ask"), "ask");
-      text = (String) ask.get("text");
-      sha = Proto.askSha256(ask);
-    } else throw new Refused(WRONG_CHANGE, op);
+    if (!"preview".equals(op)) throw new Refused(WRONG_CHANGE, op);
+    exact(extra, "ask");
+    Map<String, Object> ask = Dcbor.map(extra.get("ask"), "ask");
+    String text = (String) ask.get("text");
+    Object sha = Proto.askSha256(ask);
     if (!"text".equals(leaf.get("t")) || !sha.equals(leaf.get("sha256"))) throw new Refused(WRONG_CHANGE, "another text");
     return new Approved(op, Collections.singletonList(leaf), extra, one(signed(text, "his text"), null));
   }
