@@ -45,20 +45,33 @@ internal object SusSignSheet {
    * says no more: only a divider and an empty strip show. So when less than [SHOWS] of the next row is in sight, the
    * sheet opens further on, until [SHOWS] of it is: its title and the top of its detail, cut. A list that fits, or one
    * already cut through a row's text, stays as it is.
+   *
+   * The sheet's height settles only after its first layout (the bottom inset comes later), so this looks again each
+   * time the list's height changes, from the rows where they are then, until the person scrolls it himself.
    */
   private fun showMore(list: androidx.recyclerview.widget.RecyclerView) {
-    list.addOnLayoutChangeListener(object : android.view.View.OnLayoutChangeListener {
-      override fun onLayoutChange(v: android.view.View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
-        if (list.childCount == 0) return
-        list.removeOnLayoutChangeListener(this)
-        val bottom = list.height - list.paddingBottom
-        val children = (0 until list.childCount).map { list.getChildAt(it) }
-        val next = children.filter { it.bottom > bottom }.minByOrNull { it.top }
-        val inSight = if (next != null) bottom - next.top else bottom - children.maxOf { it.bottom }
-        val shows = org.thunderdog.challegram.tool.Screen.dp(SHOWS)
-        if (inSight < shows - org.thunderdog.challegram.tool.Screen.dp(6f) && list.canScrollVertically(1)) list.post { list.scrollBy(0, shows - inSight) }
+    var height = -1
+    val layout = android.view.View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+      if (list.childCount > 0 && list.height != height) { height = list.height; list.post { nudge(list) } }
+    }
+    list.addOnLayoutChangeListener(layout)
+    list.addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
+      override fun onScrollStateChanged(rv: androidx.recyclerview.widget.RecyclerView, state: Int) {
+        if (state != androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_DRAGGING) return
+        list.removeOnLayoutChangeListener(layout)
+        list.removeOnScrollListener(this)
       }
     })
+  }
+
+  private fun nudge(list: androidx.recyclerview.widget.RecyclerView) {
+    if (list.childCount == 0 || !list.canScrollVertically(1)) return
+    val bottom = list.height - list.paddingBottom
+    val children = (0 until list.childCount).map { list.getChildAt(it) }
+    val next = children.filter { it.bottom > bottom }.minByOrNull { it.top }
+    val inSight = if (next != null) bottom - next.top else bottom - children.maxOf { it.bottom }
+    val shows = org.thunderdog.challegram.tool.Screen.dp(SHOWS)
+    if (inSight < shows - org.thunderdog.challegram.tool.Screen.dp(6f)) list.scrollBy(0, shows - inSight)
   }
 
   /** How much of the next row a long sheet shows at first, in dp: its top padding, its title and a cut line of detail. */
