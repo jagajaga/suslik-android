@@ -1,6 +1,6 @@
 # The front desk's shared test vectors, copied byte for byte from jagajaga/suslik frontdesk/vectors/
 # (scripts/sync-circles-vectors.sh writes this file; CirclesVectorsTest fails when a copy differs from its sha256).
-ref experimental 54ab7dc1
+ref experimental 2c3e3ab9
 from app-signing.json 60ab2bfdc7d46d583a21811ce8d427c1989d1e5b
 sha256 approvers-fold.json d9ff563f0945252757e24d0c6cc5fcf154a3be825ab8825167d37ceca6ebd9e7
 sha256 app-signing.json 7417898ef9157798ea40c2d79cdcdf5cbe0900c90199dd34c6319637a3bb9a8a
@@ -19,7 +19,7 @@ sha256 invite_name.json 79460ef8fb0a3fbe282d8d2b6fb3c88890a00990a8e0b2eef68aeea9
 sha256 keys.json 4098272e3309464d1138fc803affeae16f6b78600095bb46af7c501b1913e702
 sha256 render.json 74a85570b1f38a3dc4f617e1e14b9c3e2bbc75b8de93d225e0b26f4b28ef1970
 sha256 seal.json 2491692522b0a6abf30e6a9d590eda3ba3eacb8ec89249fee72337eae9055a65
-sha256 sender-checks.json d359e279e1a2f179197af1f28dba79470297d18f2b7602344ff346eadf265653
+sha256 sender-checks.json 7894d5168e3a8e247a77b6f0e5f8bc9ee4d59e9139aae57a094d9f6ac1982f0f
 sha256 ticks.json 9f993d43d913f4ab95cc71e8158dda91d59158fdde56d747c941927205e92b6a
 sha256 words.json df6cd60cae5c64c1a29963b297d2a5501125134d9dcceafb46ccc883666d3eba
 sha256 writes.json 920a448bf8effd3d76f4b61b121a0f0ba1e24d169f9145ada894a374f8b520a5
