@@ -727,7 +727,7 @@ object SusCirclesStore {
     if (removed(ctx)) return refused(null)
     // the senders refuse every answer while a stop holds, and one kept for later would come as a surprise
     if ((a.op == Circles.DECIDE || a.op == Circles.DECIDE1) && stopHolds(ctx)) {
-      words.get("stop.detail")?.let { UI.showToast(it, android.widget.Toast.LENGTH_LONG) }
+      words.said("stop.detail")?.let { UI.showToast(it, android.widget.Toast.LENGTH_LONG) }
       return stopped()
     }
     // an approver change is never queued: it goes now or is refused (Circles.signedAtSend)

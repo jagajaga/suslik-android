@@ -94,11 +94,65 @@ public class SigningTest {
     Dcbor.map(short_.get("body"), "body").remove("quotes_auto");
     refused(Signing.WRONG_CHANGE, "quotes_auto left out", () -> TestLog.signing(log).change(short_));
     Map<String, String> words = TestLog.words();
-    for (String w : new String[] {"tripLeadDays", "quotesAuto", "on", "whereFrom", "policy"}) {
+    for (String w : new String[] {"on", "policy"}) {
       Map<String, String> less = new HashMap<>(words);
       less.remove(w);
       refused(Signing.NO_WORDS, "without the word " + w, () -> new Signing(log, CircleWords.of("en"), less::get).change(with(leaf, "quotes_auto", true)));
     }
+    // the words desk-core dropped (suslik #249) are the app's own: the server's when it still sends them, else the app's
+    Map<String, String> older = new HashMap<>(words);
+    older.put("tripLeadDays", "Lead days (the server's)");
+    assertTrue(texts(new Signing(log, CircleWords.of("en"), older::get).change(leaf)).contains("Lead days (the server's): 3"));
+  }
+
+  /** The sheet words desk-core no longer sends (suslik #249): the app's own copy, in en and ru. */
+  static final String[] DROPPED = {"whatTheyCanAsk", "whereFrom", "tripLeadDays", "quotesAuto"};
+
+  /** A current server's words in [lang]: desk-core's core_words as vendored, with nothing kept from an older server. */
+  static Map<String, String> currentServer (String lang) throws Exception {
+    org.json.JSONObject core = DemoCircles.coreWords().getJSONObject(lang);
+    Map<String, String> out = new HashMap<>();
+    for (String k : core.keySet()) if (core.opt(k) instanceof String) out.put(k, core.getString(k));
+    for (String f : new String[] {"never_out", "quotable_ok", "separate_storage", "deleted"}) out.put("contour." + f, "contour " + f);
+    return out;
+  }
+
+  /**
+   * A fresh device on a current server (one that never kept the words suslik #249 dropped) opens each sheet that
+   * shows them: a circle's policy, a new circle with its policy, a trip and a quote, in en and ru, each line in the
+   * app's own words (review of #79: these refused with no_words).
+   */
+  @Test public void aFreshDeviceOnACurrentServerOpensTheSheetsOfTheDroppedWords () throws Exception {
+    for (String lang : new String[] {"en", "ru"}) {
+      Map<String, String> server = currentServer(lang);
+      CircleWords cw = CircleWords.of(lang);
+      for (String w : DROPPED) {
+        assertFalse(lang + ": a current server sends no " + w, server.containsKey(w));
+        assertTrue(lang + ": the app has its own " + w, cw.has(w));
+      }
+      Signing s = new Signing(log, cw, server::get);
+      // a circle's policy: where from, lead days, quotes
+      List<String> policy = texts(s.change(Circles.policy(log, DemoCircles.CLOSE, Arrays.asList(TRAVEL, WORKS), intents("availability", "segments"), 5, true)));
+      assertTrue(lang + " " + policy, policy.contains(log.contourName(TRAVEL) + ": " + cw.get("whereFrom")));
+      assertTrue(lang + " " + policy, policy.contains(cw.get("tripLeadDays") + ": 5"));
+      assertTrue(lang + " " + policy, policy.contains(cw.get("quotesAuto") + ": " + server.get("on")));
+      // a new circle with a policy that lets them ask nothing: what they can ask
+      Circles.Named n = Circles.circleName(log, "tc_fresh1te", "Neighbours", false);
+      List<String> made = texts(s.change("circle.name", Arrays.asList(n.leaf, Circles.policy(log, "tc_fresh1te", Collections.emptyList(), intents(), 0, false)),
+        content(n.hash, n.row), null));
+      assertTrue(lang + " " + made, made.contains(cw.get("whatTheyCanAsk") + ": " + cw.precision("none")));
+      // a trip and a quote, each from a part
+      Map.Entry<String, Map<String, Object>> row = CircleLog.newContent("{\"from\":\"2027-03-04\",\"to\":\"2027-03-09\",\"country\":\"Marvelia\",\"city\":\"Port Ostrin\"}");
+      Map<String, Object> trip = Circles.tripConfirm(log, "tr_1", row.getKey(), false);
+      Dcbor.map(trip.get("body"), "body").put("contours", new java.util.ArrayList<Object>(Collections.singletonList(TRAVEL)));
+      List<String> trips = texts(s.change("trip.confirm", Collections.singletonList(trip), content(row.getKey(), row.getValue()), null));
+      assertTrue(lang + " " + trips, trips.contains(log.contourName(TRAVEL) + ": " + cw.get("whereFrom")));
+      String text = "Alex likes Ilse Varnholm.";
+      List<String> quote = texts(s.change("quote.mark", Collections.singletonList(Circles.quoteMark(log, "edge:1", text, Collections.singletonList(FAMILY),
+        Collections.singletonList(DemoCircles.CLOSE), Collections.emptyList())), null, new Signing.Beside().text(text)));
+      assertTrue(lang + " " + quote, quote.contains(log.contourName(FAMILY) + ": " + cw.get("whereFrom")));
+    }
+    assertEquals("Откуда могут быть поездки и цитаты", CircleWords.of("ru").get("whereFrom"));
   }
 
   /** A contour nobody signed a name for: in a policy only while that policy lets nobody learn more, field by field. */
@@ -173,12 +227,12 @@ public class SigningTest {
   // ------------------------------------------------------------------------------------------ people, devices, contours
 
   @Test public void whoComesAndWhoLeavesIsSaid () throws Exception {
-    assertEquals(Arrays.asList("Close friends: Members", "Ines Ortega: Members", "Tomas Vell: Members", "Dana Kirsch: Remove person"),
+    assertEquals(Arrays.asList("Close friends: Members", "Ines Ortega: Members", "Tomas Vell: Members", "Dana Kirsch: Take out of this circle"),
       texts(TestLog.signing(log).change(Circles.members(log, DemoCircles.CLOSE, Arrays.asList(DemoCircles.INES, DemoCircles.TOMAS)))));
     refused(Signing.UNSIGNED_NAME, "adding someone nobody named", () -> TestLog.signing(log).change(Circles.members(log, DemoCircles.CLOSE, Arrays.asList(DemoCircles.DANA, "pe_nobody"))));
     // leaving is never refused for want of a word
     Map<String, String> less = TestLog.words();
-    less.remove("removePerson");
+    less.remove("members.takeOut");
     assertEquals(3, new Signing(log, CircleWords.of("en"), less::get).change(Circles.members(log, DemoCircles.CLOSE, Collections.singletonList(DemoCircles.INES))).lines.size());
   }
 

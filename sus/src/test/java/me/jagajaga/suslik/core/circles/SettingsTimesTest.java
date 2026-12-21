@@ -23,7 +23,7 @@ import me.jagajaga.suslik.core.When;
 public class SettingsTimesTest {
   static final When.Style H24 = new When.Style(ZoneId.of("Europe/Lisbon"), Locale.ENGLISH, true, "d MMM", "d MMM y");
   static final When.Style H12 = H24.with(ZoneId.of("Europe/Lisbon"), false);
-  static final String AND = CircleWords.of("en").get("list.and");
+  static final String AND = CircleWords.of("en").template("list.and");
 
   @Test public void aPickedTimeIsKeptAsDeskCoreKeepsIt () {
     assertEquals("09:05", SettingsTimes.wire(9, 5));
@@ -51,7 +51,7 @@ public class SettingsTimesTest {
     assertEquals("9:00", SettingsTimes.line(List.of("09:00"), H24, AND));
     assertNull(SettingsTimes.line(List.of(), H24, AND));
     assertEquals("9:00\u00a0AM and 7:00\u00a0PM", SettingsTimes.line(List.of("09:00", "19:00"), H12, AND));
-    assertEquals("9:00 и 19:00", SettingsTimes.line(List.of("09:00", "19:00"), H24, CircleWords.of("ru").get("list.and")));
+    assertEquals("9:00 и 19:00", SettingsTimes.line(List.of("09:00", "19:00"), H24, CircleWords.of("ru").template("list.and")));
   }
 
   @Test public void quietHoursAreTwoDifferentTimesOrNone () throws Exception {
@@ -59,6 +59,6 @@ public class SettingsTimesTest {
     assertNull("turned off", SettingsTimes.quiet(null));
     assertNull("the same start and end are never quiet to desk-core", SettingsTimes.quiet(new JSONObject().put("from", "22:00").put("to", "22:00")));
     assertNull(SettingsTimes.quiet(new JSONObject().put("from", "22:00")));
-    assertEquals("22:00–7:00: notifications wait until 7:00", CircleWords.of("en").get("settings.quiet.line", "from", SettingsTimes.shown("22:00", H24), "to", SettingsTimes.shown("07:00", H24)));
+    assertEquals("22:00–7:00: notifications wait until 7:00", CircleWords.of("en").said("settings.quiet.line", "from", SettingsTimes.shown("22:00", H24), "to", SettingsTimes.shown("07:00", H24)));
   }
 }

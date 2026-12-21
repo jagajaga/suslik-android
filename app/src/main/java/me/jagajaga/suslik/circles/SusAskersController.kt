@@ -174,7 +174,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     // their circles, all of them (circles are sets: a person may be in several), and what they get from all of them
     val circles = log.circlesOf(pe)
     addCard(listOfNotNull(
-      if (me()?.optBoolean("held") == true) cw.get("hold.line")?.let { note(R.id.btn_suslikAskerHeld, it, SusTextBlock.Tone.BAD) } else null,
+      if (me()?.optBoolean("held") == true) cw.said("hold.line")?.let { note(R.id.btn_suslikAskerHeld, it, SusTextBlock.Tone.BAD) } else null,
       (said("person.circles") ?: w("circle"))?.let { row(R.id.btn_suslikAskerCircle, R.drawable.baseline_group_24, it, circlesLine(pe) ?: w("noCircle"),
         if (circles.isEmpty() || log.blockedBy(pe).isNotEmpty()) SusMemoryRows.AMBER else SusMemoryRows.BLUE) },
     ))
@@ -182,15 +182,20 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     val widenings = log.widenings(pe)
     if (widenings.isNotEmpty()) {
       w("widenings")?.let { addHeader(it) }
-      addCard(widenings.map { r ->
+      // a circle blocks them: none of it goes while it does (Blocked wins over everything, rule U5), so the card says
+      // so first and each row is held, in grey; it goes again only once no circle blocks them
+      val held = log.blockedBy(pe).isNotEmpty()
+      val heldWord = if (held) said("held") else null
+      addCard(listOfNotNull(if (held) said("widenings.held")?.let { note(R.id.btn_suslikAskerWideningsHeld, it, SusTextBlock.Tone.BAD) } else null) + widenings.map { r ->
         val b = r.body()
         // under "Remembered for them", shaped as the policy rows above: the intent and its precision (a contour: its
         // widen.contour line); the remove icon revokes it
         val contour = b["contour"] as? String
+        val tone = if (held) SusMemoryRows.GREY else SusMemoryRows.PURPLE
         if (contour != null) row(R.id.btn_suslikAskerWidening, R.drawable.baseline_remove_circle_24,
-          cw.get("widen.contour", "contour", contourName(contour, null)).orEmpty(), null, SusMemoryRows.PURPLE, r)
+          cw.get("widen.contour", "contour", contourName(contour, null)).orEmpty(), heldWord, tone, r)
         else row(R.id.btn_suslikAskerWidening, R.drawable.baseline_remove_circle_24, cw.intent(b["intent"] as? String ?: "").orEmpty(),
-          cw.precision(b["precision"] as? String ?: "none"), SusMemoryRows.PURPLE, r)
+          listOfNotNull(cw.precision(b["precision"] as? String ?: "none"), heldWord).joinToString("\u00a0· "), tone, r)
       })
     }
     w("previewAsk", "person" to personName(pe))?.let { add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL)); addCard(listOf(button(R.id.btn_suslikAskerPreview, R.drawable.baseline_visibility_24, it))) }
@@ -199,8 +204,10 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     val rows = ArrayList<ListItem>()
     val invites = p?.optJSONArray("invites")
     if (invites != null) for (i in 0 until invites.length()) invites.optJSONObject(i)?.let { inv ->
-      // what became of the invite: text, nothing to tap (its link and QR are the rows that act)
-      rows += textBlock(R.id.btn_suslikAskerInvite, null, inviteLine(inv), inv.optLong("expires_at").takeIf { it > 0 && inv.optString("state") == "not_opened" }?.let { When.day(it / 1000) }, payload = inv)
+      // what became of the invite: text, nothing to tap (its link and QR are the rows that act), its grey icon in the
+      // card's icon column like the rows under it
+      val icon = if (inv.optString("state") == "used") R.drawable.baseline_check_circle_24 else R.drawable.baseline_schedule_24
+      rows += textBlock(R.id.btn_suslikAskerInvite, null, inviteLine(inv), inv.optLong("expires_at").takeIf { it > 0 && inv.optString("state") == "not_opened" }?.let { When.day(it / 1000) }, payload = inv, icon = icon)
     }
     link?.let { l ->
       rows += linkRow(l)
@@ -314,7 +321,8 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
    * blocks them from every circle ("In a circle that shares nothing (Blocked): gets nothing from any circle").
    */
   private fun MutableList<ListItem>.together(log: me.jagajaga.suslik.core.circles.CircleLog, pe: String, circles: List<String>) {
-    said("person.together")?.let { addHeader(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    // the Russian one is longer than a line at 720 and at 1080 (review of #81): it wraps, never ends in "…"
+    said("person.together")?.let { addHeader(it, wrap = true) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     val blocked = log.blockedBy(pe)
     if (circles.isEmpty() || blocked.isNotEmpty()) {
       val why = if (blocked.isNotEmpty()) said("person.blocked", "circles" to blocked.joinToString(", ") { circleName(it).orEmpty() }) else said("person.noCircle")

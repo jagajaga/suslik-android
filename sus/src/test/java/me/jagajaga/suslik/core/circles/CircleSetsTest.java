@@ -255,7 +255,7 @@ public class CircleSetsTest {
     Save s = Save.circleForm(log, b, false, null, log.circleUrgent(b), off, null);
     assertTrue("the marker alone going is a change to sign", s != null && policyBody(s) != null);
     assertFalse(policyBody(s).containsKey("blocked"));
-    assertTrue(lines(s).toString(), lines(s).contains("No longer Blocked | Tomas Vell gets what their circles share again"));
+    assertTrue(lines(s).toString(), lines(s).contains("No longer Blocked | 1\u00a0person gets what their circles share again: Tomas Vell"));
     assertTrue("lifting a block widens", signing().widens2(b, false, Ticks.derive(policyBody(s), log.contours())));
     assertFalse("kept Blocked: nothing widens", signing().widens2(b, true, Ticks.derive(policyBody(s), log.contours())));
     // as it is: nothing to save; marked again: no such line
@@ -284,7 +284,7 @@ public class CircleSetsTest {
     for (String l : lines(keep)) assertFalse(l, l.startsWith("No longer Blocked"));
     Save off = Save.circleForm(log, o, false, null, log.circleUrgent(o), Save.formChoice(log, o, false, false, NONE, NONE), null);
     assertFalse(policyBody(off).containsKey("blocked"));
-    assertTrue(lines(off).toString(), lines(off).contains("No longer Blocked | Tomas Vell gets what their circles share again"));
+    assertTrue(lines(off).toString(), lines(off).contains("No longer Blocked | 1\u00a0person gets what their circles share again: Tomas Vell"));
     assertTrue(signing().widens2(o, false, Ticks.derive(policyBody(off), log.contours())));
   }
 
@@ -375,6 +375,25 @@ public class CircleSetsTest {
     assertEquals("a proposal makes a new circle: it frees nobody", List.of(), unblocks(s));
   }
 
+  /** A proposal card says each part it shares at its level, as the sheet that adds it does (review of #78, low). */
+  @Test public void aProposalSaysEachPartAtItsLevel () throws Exception {
+    Map<String, Object> pr = Ticks.proposals(log.contours(), new ArrayList<>(), new ArrayList<>()).get(0);
+    Ticks.Choice t = (Ticks.Choice) pr.get("ticks");
+    String part = (String) pr.get("part"), name = log.contourName(part);
+    String level = Ticks.levelWord("en", Ticks.partKind(part, log.contours()), t.parts.get(part));
+    List<String> shares = Ticks.shares("en", t, log.contours(), log::contourName);
+    assertEquals(shares.toString(), 2, shares.size());
+    assertTrue(shares.toString(), shares.get(0).startsWith("Shares: ") && !shares.get(0).contains(name));
+    assertEquals(name + ": " + level, shares.get(1));
+    // the sheet that adds it says the same of the part
+    Save s = Save.acceptProposal(log, (String) pr.get("id"), "tc_prop2te", name, t, List.of());
+    assertTrue(lines(s).toString(), lines(s).contains(name + " | " + level));
+    assertEquals(name + ": " + Ticks.levelWord("ru", Ticks.partKind(part, log.contours()), t.parts.get(part)), Ticks.shares("ru", t, log.contours(), log::contourName).get(1));
+    // a proposal that shares no kind names its parts in its first line
+    Map<String, Object> none = new java.util.LinkedHashMap<>();
+    assertEquals(List.of("Shares: " + name, name + ": " + level), Ticks.shares("en", new Ticks.Choice(none, t.parts), log.contours(), log::contourName));
+  }
+
   /** The lines that say a block ends, of any envelope. */
   List<String> unblocks (Save s) {
     List<String> out = new ArrayList<>();
@@ -382,7 +401,7 @@ public class CircleSetsTest {
     return out;
   }
 
-  static final String FREED = "No longer Blocked | Tomas Vell gets what their circles share again";
+  static final String FREED = "No longer Blocked | 1\u00a0person gets what their circles share again: Tomas Vell";
 
   /**
    * Taking someone off a circle that blocks them ends the block for them as surely as switching Blocked off: the members
@@ -408,7 +427,7 @@ public class CircleSetsTest {
   /** Out of Blocked and on no circle at all: the block ends, and the sheet says they wait and get nothing. */
   @Test public void takenOutOfEveryCircleTheyWait () throws Exception {
     world("blocking");
-    assertEquals(List.of("No longer Blocked | Tomas Vell is in no circle: gets nothing, and their questions wait until you choose a circle"),
+    assertEquals(List.of("No longer Blocked | 1\u00a0person in no circle gets nothing, and their questions wait until you choose a circle: Tomas Vell"),
       unblocks(Save.personCircles(log, DemoCircles.TOMAS, List.of())));
   }
 
@@ -447,10 +466,239 @@ public class CircleSetsTest {
     assertEquals(1, unblocks(gone).size());
   }
 
+  // ------------------------------------------------------------------------------------------ members the editor does not show (rule S5)
+
+  /**
+   * Rule S5: re-signing a list never drops someone the members sheet does not show. The sheet lists the people with a
+   * signed name; someone on Blocked's list without one (the server's, or another app's) stays on Blocked, still
+   * blocked, when Tomas is taken off and Dana put on it, and on Work when Ines is taken off Work.
+   */
+  @Test public void reSigningAListKeepsWhomTheSheetDoesNotShow () throws Exception {
+    world("blocking");
+    String b = DemoCircles.BLOCKED, w = DemoCircles.WORK, ghost = "pe_ghost9no", t = DemoCircles.TOMAS, d = DemoCircles.DANA, i = DemoCircles.INES;
+    assertTrue(post(Circles.CHANGES, Save.members(log, b, List.of(t, ghost))) instanceof String);
+    assertTrue(post(Circles.CHANGES, Save.members(log, w, List.of(t, i, ghost))) instanceof String);
+    List<String> shown = log.people();
+    assertFalse("the sheet does not list them", shown.contains(ghost));
+    // Blocked's sheet: Tomas unticked, Dana ticked
+    List<String> next = Save.picked(shown, log.members(b), List.of(shown.indexOf(d)));
+    assertEquals(List.of(ghost, d), next);
+    Save s = Save.circleForm(log, b, false, null, false, Save.formChoice(log, b, false, null, NONE, NONE), next);
+    assertEquals(List.of(ghost, d), leaf(s, "circle.members", null).get("people"));
+    assertTrue(post(Circles.CHANGES, s) instanceof String);
+    assertEquals("still blocked", List.of(b), log.blockedBy(ghost));
+    // Work's sheet: Ines unticked; as it was when nothing changes
+    List<Integer> kept = List.of(shown.indexOf(t));
+    assertEquals(List.of(t, ghost), Save.picked(shown, log.members(w), kept));
+    List<Integer> all = new ArrayList<>();
+    for (String p : log.members(w)) if (shown.contains(p)) all.add(shown.indexOf(p));
+    assertEquals(log.members(w), Save.picked(shown, log.members(w), all));
+    assertNull("nothing to save", Save.circleForm(log, w, false, null, log.circleUrgent(w), log.ticks(w), Save.picked(shown, log.members(w), all)));
+  }
+
+  // ------------------------------------------------------------------------------------------ a block starting (review of #78, low)
+
+  /** The lines that say a block starts for someone, of any envelope. */
+  List<String> blocksStart (Save s) {
+    List<String> out = new ArrayList<>();
+    for (String l : lines(s)) if (l.startsWith("Blocked | ") && l.contains(" will get nothing from any circle: ")) out.add(l);
+    return out;
+  }
+
+  /** The line of a block starting for [names], counted as the line of a block ending is. */
+  static String nothing (String... names) {
+    return "Blocked | " + names.length + "\u00a0" + (names.length == 1 ? "person" : "people") + " will get nothing from any circle: " + String.join(", ", names);
+  }
+
+  /**
+   * Putting someone on a circle that blocks says so as plainly as taking them off does: on the members sheet, from the
+   * person page, and when a circle with people in it is marked Blocked, each under the name it has here. Someone a
+   * circle blocks already, and someone put on a circle that blocks nobody, get no such line.
+   */
+  @Test public void puttingSomeoneOnBlockedSaysTheyWillGetNothing () throws Exception {
+    world("blocking");
+    String b = DemoCircles.BLOCKED, t = DemoCircles.TOMAS, i = DemoCircles.INES, d = DemoCircles.DANA;
+    String ines = log.personName(i), dana = log.personName(d);
+    assertEquals(List.of(nothing(dana)), blocksStart(Save.members(log, b, List.of(t, d))));
+    assertEquals("from the person page", List.of(nothing(ines)),
+      blocksStart(Save.personCircles(log, i, List.of(DemoCircles.WORK, b))));
+    assertEquals("two at once: one line", List.of(nothing(dana, ines)),
+      blocksStart(Save.members(log, b, List.of(t, i, d))));
+    // Tomas is on Blocked already; Dana into Work blocks nobody
+    assertEquals(List.of(), blocksStart(Save.members(log, DemoCircles.WORK, List.of(t, i, d))));
+    assertEquals(List.of(), blocksStart(Save.personCircles(log, t, List.of(b))));
+    // a circle of his own marked Blocked, with people in it: each of them, Tomas (blocked already) left out
+    String w = DemoCircles.WORK;
+    Save mark = Save.circleForm(log, w, false, null, log.circleUrgent(w), Save.formChoice(log, w, false, true, NONE, NONE), null);
+    assertEquals(lines(mark).toString(), List.of(nothing(ines)), blocksStart(mark));
+    // right under the marker's own line, not after the rest of a long policy
+    List<String> marked = lines(mark);
+    int at = marked.indexOf(nothing(ines));
+    assertTrue(marked.toString(), at > 0 && marked.get(at - 1).equals("Blocked | " + Ticks.word("en", "circle.blocked.line")));
+    // a new circle marked Blocked with someone in it
+    Save made = Save.circleForm(log, "tc_block4te", true, "Not now", false, new Ticks.Choice(null, null, true), List.of(d));
+    assertEquals(List.of(nothing(dana)), blocksStart(made));
+    // taking someone off Blocked starts nothing
+    assertEquals(List.of(), blocksStart(Save.members(log, b, List.of())));
+    assertTrue(CircleWords.of("ru").counted("circle.blocking.line", 2).startsWith("2\u00a0человека ничего не будут"));
+    assertTrue(CircleWords.of("ru").counted("circle.blocking.line", 5).startsWith("5\u00a0человек ничего не будут"));
+    assertTrue(CircleWords.of("ru").counted("circle.blocking.line", 1).startsWith("1\u00a0человек ничего не будет"));
+  }
+
+  /** The leaf of [s] with [op] about [intent] (null: any), or null. */
+  static Map<String, Object> leaf (Save s, String op, String intent) {
+    for (Map<String, Object> l : s.leaves) if (op.equals(l.get("op")) && (intent == null || intent.equals(Dcbor.map(l.get("body"), "body").get("intent")))) return Dcbor.map(l.get("body"), "body");
+    return null;
+  }
+
+  /**
+   * Rule S4: marking a circle Blocked signs "Tell me right away" and every automatic-answer switch off in the same
+   * envelope, and ending a block never turns either back on by itself, also for a block signed while they stayed on
+   * (before this rule, or by another app). He may turn "Tell me right away" on in the Save that ends it; then it says so.
+   */
+  @Test public void blockingTurnsUrgentAndAutomaticAnswersOffAndUnblockingNeverBringsThemBack () throws Exception {
+    world("automatic");
+    String c = DemoCircles.CLOSE;
+    final String on = "Tell me right away | On", off = "Tell me right away | Off";
+    assertTrue(post(Circles.CHANGES, Save.urgent(log, c, true)) instanceof String);
+    assertTrue(log.circleUrgent(c) && log.autoOn(c, "availability") && !log.blocks(c));
+    Ticks.Choice was = log.ticks(c);
+    // marked Blocked: both go off, whatever "urgent" the caller passes
+    Ticks.Choice blocked = Save.formChoice(log, c, false, true, NONE, NONE);
+    assertFalse("the form shows it off on Blocked", Save.formUrgent(log, c, false, null, blocked));
+    assertFalse("even switched on before Blocked", Save.formUrgent(log, c, false, true, blocked));
+    Save mark = Save.circleForm(log, c, false, null, true, blocked, null);
+    assertEquals(Boolean.FALSE, leaf(mark, "circle.name", null).get("urgent"));
+    assertEquals(Boolean.FALSE, leaf(mark, "auto_switch.set", "availability").get("on"));
+    assertTrue(lines(mark).toString(), lines(mark).contains(off) && !lines(mark).contains(on));
+    assertTrue(post(Circles.CHANGES, mark) instanceof String);
+    assertTrue(log.blocks(c) && !log.circleUrgent(c) && !log.autoOn(c, "availability"));
+    // ended, with what it shared before ticked again: both stay off
+    Ticks.Choice lifted = Save.formChoice(log, c, false, false, new java.util.LinkedHashMap<>(was.levels), new java.util.LinkedHashMap<>(was.parts));
+    assertFalse(Save.formUrgent(log, c, false, null, lifted));
+    Save end = Save.circleForm(log, c, false, null, Save.formUrgent(log, c, false, null, lifted), lifted, null);
+    assertNull("nothing to switch off", leaf(end, "auto_switch.set", null));
+    assertNull(leaf(end, "circle.name", null));
+    assertFalse(lines(end).toString(), lines(end).contains(on));
+
+    // a block signed while both stayed on (another app's): ending it signs both off
+    world("automatic");
+    assertTrue(post(Circles.CHANGES, Save.urgent(log, c, true)) instanceof String);
+    assertTrue(post(Circles.CHANGES, Save.policy(c, Circles.policy2(log, c, new Ticks.Choice(null, null, true)))) instanceof String);
+    assertTrue(log.blocks(c) && log.circleUrgent(c) && log.autoOn(c, "availability"));
+    // opened and nothing touched: Save is there, it only signs urgent off, and the form says so above it (review of #81)
+    Ticks.Choice asSigned = Save.formChoice(log, c, false, null, NONE, NONE);
+    Save untouched = Save.circleForm(log, c, false, null, Save.formUrgent(log, c, false, null, asSigned), asSigned, null);
+    assertEquals(1, untouched.leaves.size());
+    assertEquals(Boolean.FALSE, leaf(untouched, "circle.name", null).get("urgent"));
+    assertTrue(Save.turnsUrgentOffUnseen(log, c, false, null, asSigned));
+    assertFalse("a new circle has nothing signed", Save.turnsUrgentOffUnseen(log, c, true, null, asSigned));
+    assertFalse("not Blocked on screen: the switch shows", Save.turnsUrgentOffUnseen(log, c, false, null,
+      Save.formChoice(log, c, false, false, new java.util.LinkedHashMap<>(was.levels), new java.util.LinkedHashMap<>(was.parts))));
+    for (String lang : new String[] {"en", "ru"}) {
+      String said = CircleWords.of(lang).said("circle.urgentOff", "switch", CircleWords.of(lang).said("urgent"));
+      assertTrue(lang + ": " + said, said != null && said.contains(CircleWords.of(lang).said("urgent")) && !said.contains("{"));
+    }
+    lifted = Save.formChoice(log, c, false, false, new java.util.LinkedHashMap<>(was.levels), new java.util.LinkedHashMap<>(was.parts));
+    boolean lets = false;
+    for (Map<String, Object> b : Ticks.autoBodies(c, lifted, true)) lets |= "availability".equals(b.get("intent")) && Boolean.TRUE.equals(b.get("on"));
+    assertTrue("what it shares again lets availability go by itself", lets);
+    assertFalse("shown off once the block is switched off", Save.formUrgent(log, c, false, null, lifted));
+    end = Save.circleForm(log, c, false, null, Save.formUrgent(log, c, false, null, lifted), lifted, null);
+    assertEquals(Boolean.FALSE, leaf(end, "circle.name", null).get("urgent"));
+    assertEquals("its switch goes off although the policy lets it go", Boolean.FALSE, leaf(end, "auto_switch.set", "availability").get("on"));
+    assertTrue(lines(end).toString(), lines(end).contains(off) && !lines(end).contains(on));
+    assertTrue(post(Circles.CHANGES, end) instanceof String);
+    assertTrue(!log.blocks(c) && !log.circleUrgent(c) && !log.autoOn(c, "availability"));
+
+    // switched on by him in the Save that ends the block: kept, and the sheet says it is on
+    world("automatic");
+    assertTrue(post(Circles.CHANGES, Save.urgent(log, c, true)) instanceof String);
+    assertTrue(post(Circles.CHANGES, Save.policy(c, Circles.policy2(log, c, new Ticks.Choice(null, null, true)))) instanceof String);
+    Ticks.Choice open = Save.formChoice(log, c, false, false, NONE, NONE);
+    assertTrue(Save.formUrgent(log, c, false, true, open));
+    Save mine = Save.circleForm(log, c, false, null, Save.formUrgent(log, c, false, true, open), open, null);
+    assertTrue(lines(mine).toString(), lines(mine).contains(on));
+  }
+
   /** A counted word the server vendored (circle.count, with its {n}) is found as well as the app's own ones. */
   @Test public void countedWordsAreFoundInTheCoreWordsToo () {
     assertEquals("2\u00a0people", CircleWords.of("en").counted("circle.count", 2));
     assertEquals("1\u00a0человек", CircleWords.of("ru").counted("circle.count", 1));
-    assertEquals("{people} get what their circles share again", CircleWords.of("en").counted("circle.unblocked.line", 3));
+    assertEquals("3\u00a0people get what their circles share again: {people}", CircleWords.of("en").counted("circle.unblocked.line", 3));
+    assertEquals("2\u00a0человека снова получают от своих кругов то, чем они делятся: {people}", CircleWords.of("ru").counted("circle.unblocked.line", 2));
+    // "ago" in each language's own form for its number (suslik#301 made them counted words)
+    long min = 60_000, day = 24 * 60 * min;
+    assertEquals("1\u00a0день назад", CircleWords.of("ru").ago(0, day));
+    assertEquals("2\u00a0дня назад", CircleWords.of("ru").ago(0, 2 * day));
+    assertEquals("5\u00a0дней назад", CircleWords.of("ru").ago(0, 5 * day));
+    assertEquals("21\u00a0мин назад", CircleWords.of("ru").ago(0, 21 * min));
+    assertEquals("3\u00a0h ago", CircleWords.of("en").ago(0, 3 * 60 * min));
+    assertEquals("just now", CircleWords.of("en").ago(0, 1000));
   }
+
+  /**
+   * The demo's blocked person with "Share more" remembered (-in-blockwiden, rule U5): Tomas, whom Blocked blocks, has a
+   * standing widening, which his page shows held; once no circle blocks him it is his again, as signed.
+   */
+  @Test public void aBlockedPersonKeepsHisWideningsHeld () throws Exception {
+    world("blockwiden");
+    String t = DemoCircles.TOMAS;
+    assertEquals(List.of(DemoCircles.BLOCKED), log.blockedBy(t));
+    assertEquals(1, log.widenings(t).size());
+    assertEquals("availability", log.widenings(t).get(0).body().get("intent"));
+    // taken off Blocked: still remembered, and no longer held (no circle blocks him)
+    assertTrue(post(Circles.CHANGES, Save.members(log, DemoCircles.BLOCKED, List.of())) instanceof String);
+    assertEquals(List.of(), log.blockedBy(t));
+    assertEquals(1, log.widenings(t).size());
+    world("blocking");
+    assertEquals(List.of(), log.widenings(t));
+  }
+
+  // ------------------------------------------------------------------------------------------ long name lists (rule U7)
+
+  /** A list of names is capped visibly: up to three in full, past that the first two and how many more, never cut silently. */
+  @Test public void aLongListOfNamesSaysHowManyMore () {
+    CircleWords en = CircleWords.of("en"), ru = CircleWords.of("ru");
+    assertEquals("", en.names(List.of()));
+    assertEquals("A, B, C", en.names(List.of("A", "B", "C")));
+    assertEquals("A, B and 2\u00a0more", en.names(List.of("A", "B", "C", "D")));
+    assertEquals("A, B and 5\u00a0more", en.names(List.of("A", "B", "C", "D", "E", "F", "G")));
+    assertEquals("A, B и ещё\u00a02", ru.names(List.of("A", "B", "C", "D")));
+    assertEquals("A, B и ещё\u00a019", ru.names(java.util.stream.IntStream.range(0, 21).mapToObj(i -> i < 2 ? String.valueOf((char) ('A' + i)) : "x" + i).collect(java.util.stream.Collectors.toList())));
+    for (String lang : new String[] {"en", "ru"}) for (long n : new long[] {1, 2, 5, 21}) assertTrue(lang + " " + n, CircleWords.of(lang).counted("people.more", n).contains("{people}"));
+  }
+
+  /**
+   * On the sheet he signs, everyone a line frees or blocks is named, however many (review of #81): he consents for each
+   * of them, and the sheet scrolls. Lists on pages cap theirs (rule U7). Every one of them is on the list it signs.
+   */
+  @Test public void aSheetNamesEveryoneItFreesOrBlocks () throws Exception {
+    world("blocking");
+    String b = DemoCircles.BLOCKED;
+    List<String> many = new ArrayList<>(), names = new ArrayList<>();
+    for (int i = 0; i < 5; i++) {
+      String id = "pe_many" + i + "abc";
+      assertTrue(post(Circles.CHANGES, Save.newPerson(log, id, "Person " + i, null)) instanceof String);
+      many.add(id);
+      names.add("Person " + i);
+    }
+    List<String> all = new ArrayList<>(List.of(DemoCircles.TOMAS));
+    all.addAll(many);
+    Save on = Save.members(log, b, all);
+    assertEquals(List.of(nothing(names.toArray(new String[0]))), blocksStart(on));
+    assertEquals(all, Dcbor.map(on.leaves.get(0).get("body"), "body").get("people"));
+    assertEquals(List.of(), unblocks(on));
+    assertTrue(post(Circles.CHANGES, on) instanceof String);
+    Save off = Save.members(log, b, List.of(DemoCircles.TOMAS));
+    assertEquals(List.of("No longer Blocked | 5\u00a0people in no circle get nothing, and their questions wait until you choose a circle: " + String.join(", ", names)), unblocks(off));
+    // and the circle itself unmarked: all six, Tomas with them
+    Save open = Save.circleForm(log, b, false, null, false, Save.formChoice(log, b, false, false, NONE, NONE), null);
+    List<String> six = new ArrayList<>(List.of(log.personName(DemoCircles.TOMAS)));
+    six.addAll(names);
+    String freed = String.join("\n", unblocks(open));
+    for (String n : six) assertTrue(freed + " names " + n, freed.contains(n));
+    assertTrue(lines(open).toString(), lines(open).stream().noneMatch(l -> l.contains("more")));
+  }
+
 }

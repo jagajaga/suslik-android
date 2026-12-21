@@ -94,6 +94,14 @@ public final class CircleWords {
     return Plural.word(k -> "lang".equals(k) ? lang : raw(k), key, n);
   }
 
+  /**
+   * [key]'s word as it is, {placeholders} and all, for a caller that fills them itself ("{a} and {b}"): this app's, else
+   * desk-core's vendored one; null when neither has it. {@link #said} gives null for such a word, its holes unfilled.
+   */
+  public String template (String key) {
+    return raw(key);
+  }
+
   /** [key]'s word as it is, {placeholders} and all: this app's, else desk-core's vendored one; null when neither has it. */
   private String raw (String key) {
     String own = words.get(key);
@@ -176,15 +184,19 @@ public final class CircleWords {
    * was read it can be "Stop all release" too, so nothing more is said there.
    */
   public String ready (AskCard c, String person) {
-    // a phone not confirmed holds the card first, whatever its ready code (a first ask stops before the device)
-    if (c.awaitsConfirm()) return ready("unconfirmed", person);
-    return "hold".equals(c.readyCode) && c.parts().isEmpty() ? get("hold.many") : ready(c.readyCode, person);
+    // a phone not confirmed holds the card first, whatever its ready code (a first ask stops before the device); said
+    // with "phone", as its chip and the screen it opens say it (desk-core's ready.unconfirmed says "device")
+    if (c.awaitsConfirm()) {
+      String w = get("confirm.first", "person", person);
+      return w != null ? w : ready("unconfirmed", person);
+    }
+    return "hold".equals(c.readyCode) && c.parts().isEmpty() ? said("hold.many") : ready(c.readyCode, person);
   }
 
   public String ready (String code, String person) {
-    if ("checking".equals(code)) return get("days.checking");
-    if ("checked_again".equals(code)) return get("days.checkedAgain");
-    if ("hold".equals(code)) return get("hold.line");
+    if ("checking".equals(code)) return said("days.checking");
+    if ("checked_again".equals(code)) return said("days.checkedAgain");
+    if ("hold".equals(code)) return said("hold.line");
     String w = get("ready." + code, "person", person);
     return w != null ? w : get("ready.no_draft", "person", person);
   }
@@ -234,9 +246,22 @@ public final class CircleWords {
   public String ago (long thenMs, long nowMs) {
     long m = Math.max(0, nowMs - thenMs) / 60_000;
     if (m < 1) return said("ago.now");
-    if (m < 60) return said("ago.min", "n", String.valueOf(m));
-    if (m < 24 * 60) return said("ago.h", "n", String.valueOf(m / 60));
-    return said("ago.d", "n", String.valueOf(m / (24 * 60)));
+    if (m < 60) return counted("ago.min", m);
+    if (m < 24 * 60) return counted("ago.h", m / 60);
+    return counted("ago.d", m / (24 * 60));
+  }
+
+  /** How many names a list gives (rule U7): past that, the first ones and how many more ({@link #names}). */
+  public static final int MOST_NAMES = 3;
+
+  /**
+   * [names] as one list ("Dana Kirsch, Ines Ortega"), capped visibly (rule U7): more than {@link #MOST_NAMES}, the first
+   * ones and how many more ("Dana Kirsch, Ines Ortega and 3 more"). Without that word, every name: never cut silently.
+   */
+  public String names (java.util.List<String> names) {
+    if (names.size() <= MOST_NAMES) return String.join(", ", names);
+    String w = counted("people.more", names.size() - (MOST_NAMES - 1));
+    return w == null ? String.join(", ", names) : w.replace("{people}", String.join(", ", names.subList(0, MOST_NAMES - 1)));
   }
 
   /** The first name of a display name, as the cards say it ("Dana asks", "Tell Dana no"): its first word; the whole name if it has one. */

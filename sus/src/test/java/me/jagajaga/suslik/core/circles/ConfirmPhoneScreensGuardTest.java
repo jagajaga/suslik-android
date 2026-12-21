@@ -121,6 +121,17 @@ public class ConfirmPhoneScreensGuardTest {
   }
 
   // an invite row looks the same wherever it is: the person-add icon on a green tile, here as on Circles and a person's page
+  /**
+   * The title asks "Confirm it's {person}" only while there is that to do: on a removed phone, or one whose key can't be
+   * confirmed here (another invite's, or not the one named), it is their name alone (review of #79).
+   */
+  @Test public void theTitleAsksOnlyWhileThereIsSomethingToConfirm () throws IOException {
+    String name = fn(screen(), "getName");
+    assertTrue(name, name.contains("val confirmable = p != null && log != null && stepOf(log, p) != ConfirmNumber.Step.REMOVED"));
+    assertTrue(name, name.contains("(if (confirmable) said(\"confirm.button\", \"person\" to firstName(personName(person))) else personName(person))"));
+    assertEquals("the title's one confirm.button", 2, name.split("confirm\\.button", -1).length);
+  }
+
   @Test public void reInviteIsTheInviteRow () throws IOException {
     for (String f : new String[] {"SusConfirmPhoneController.kt", "SusAskersController.kt", "SusCirclesController.kt"}) {
       Matcher m = Pattern.compile("R\\.drawable\\.baseline_person_add_24, [^\\n]*?SusMemoryRows\\.(\\w+)").matcher(code(read(DIR.resolve(f))));
@@ -145,6 +156,14 @@ public class ConfirmPhoneScreensGuardTest {
 
   // every word the screen and its to-do say: in English and Russian, from the server's words or pending_words.json,
   // never a sentence of the screen's own
+  static boolean coreHas (String lang, String key) {
+    try {
+      return DemoCircles.coreWords().getJSONObject(lang).has(key);
+    } catch (org.json.JSONException e) {
+      throw new AssertionError(e);
+    }
+  }
+
   @Test public void everyWordIsInBothLanguages () throws IOException {
     StringBuilder all = new StringBuilder(screen());
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
@@ -153,14 +172,15 @@ public class ConfirmPhoneScreensGuardTest {
     int n = 0;
     while (m.find()) {
       n++;
-      for (String lang : new String[] {"en", "ru"}) assertNotNull(lang + ": " + m.group(1), CircleWords.of(lang).get(m.group(1)));
+      // the app's own, or desk-core's as vendored (the confirm words moved there; said() falls back to them)
+      for (String lang : new String[] {"en", "ru"}) assertTrue(lang + ": " + m.group(1), CircleWords.of(lang).has(m.group(1)) || coreHas(lang, m.group(1)));
     }
     assertTrue("the screen's words are read through said()", n >= 20);
     // the words picked by the step
     for (String k : new String[] {"confirm.missed", "confirm.missed.note", "confirm.elsewhere", "confirm.elsewhere.note", "sendNumber"})
       for (String lang : new String[] {"en", "ru"}) assertNotNull(lang + ": " + k, CircleWords.of(lang).said(k));
     assertTrue(CirclesScreensGuardTest.ownWords("SusConfirmPhoneController.kt", read(DIR.resolve("SusConfirmPhoneController.kt"))).isEmpty());
-    assertEquals("Confirm it's {person}", CircleWords.of("en").get("confirm.button"));
-    assertEquals("Tap the same number here", CircleWords.of("en").get("confirm.tap"));
+    assertEquals("Confirm it's Ines", CircleWords.of("en").said("confirm.button", "person", "Ines"));
+    assertEquals("Tap the same number here", CircleWords.of("en").said("confirm.tap"));
   }
 }

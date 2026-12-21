@@ -428,6 +428,19 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
 
   private static final float SUSLIK_BAR_GAP_TOP = 8f, SUSLIK_BAR_HEIGHT = 4f, SUSLIK_BAR_GAP_BOTTOM = 6f;
 
+  /**
+   * Suslik (feature: circles, the signing sheet): where a TYPE_INFO_MULTILINE row's title ends and its line below
+   * starts, in the row's own pixels, as onDraw draws them: {-1, -1} for any other row, the second -1 when it has no line
+   * below. A list may stop between the two, never through a word.
+   */
+  public int[] suslikTextGap () {
+    if (type != TYPE_INFO_MULTILINE || text == null) return new int[] {-1, -1};
+    int titleBottom = (int) pDataTop - Screen.dp(13f) + text.getHeight();
+    if (displayItemName == null || displayItemName.length() == 0) return new int[] {titleBottom, -1};
+    float top = (int) pDataTop - Screen.dp(13f) + text.getHeight() + Screen.dp(17f) + suslikProgressSpace();
+    return new int[] {titleBottom, (int) (top - Screen.dp(12f))};
+  }
+
   private int getCurrentHeight () {
     int height;
     if (text != null) {

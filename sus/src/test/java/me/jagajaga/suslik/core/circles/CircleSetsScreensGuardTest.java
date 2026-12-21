@@ -63,11 +63,69 @@ public class CircleSetsScreensGuardTest {
       form.contains("if (choice.blocked) null else w(\"autoSwitch\")?.let { " + row));
   }
 
+  /**
+   * Rule U7: every list of people's names on the circles pages is capped visibly (CircleWords.names, tested), never
+   * joined whole: the People row, a circle's people, who a circle blocks, a proposal's people and who it leaves out.
+   */
+  @Test public void peoplesNamesAreCappedVisibly () throws IOException {
+    for (java.nio.file.Path p : (Iterable<java.nio.file.Path>) java.nio.file.Files.list(DIR)::iterator) {
+      if (!p.toString().endsWith(".kt")) continue;
+      String c = code(read(p)).replaceAll("\\s+", " ");
+      assertFalse(p + " joins people's names whole", c.matches("(?s).*joinToString\\(\", \"\\) \\{ (\\w+ -> )?personName\\(.*"));
+    }
+    String page = flat("SusCirclesController.kt");
+    assertTrue(page.contains("private fun names(people: List<String>): String = cw.names(people.map { personName(it) })"));
+    assertTrue(page.contains("cw.counted(\"circle.count\", people.size.toLong())?.let { n -> if (people.isEmpty()) n else n + \": \" + names(people) }"));
+    for (String use : new String[] {"peopleLine(log.people())", "val who = peopleLine(members)", "\"circle.blockedPeople.line\", \"people\" to names(b)",
+      "\"proposal.leftOut\", \"people\" to names(b)", "val suggested = names(people)"}) assertTrue(use, page.contains(use));
+  }
+
+  /**
+   * Rule U5: a blocked person's "Share more" widenings show as held while a circle blocks them: the card says so first,
+   * and each row says Held, in grey, not in the colour of a live one. Unblocked, they read as before.
+   */
+  @Test public void aBlockedPersonsWideningsShowAsHeld () throws IOException {
+    String page = flat("SusAskersController.kt");
+    // the header over what they get wraps: in Russian it is longer than a line (review of #81)
+    assertTrue(page.contains("said(\"person.together\")?.let { addHeader(it, wrap = true) }"));
+    String list = code(read(DIR.resolve("../settings/SusList.kt"))).replaceAll("\\s+", " ");
+    assertTrue(list.contains("add(ListItem(if (wrap) ListItem.TYPE_HEADER_MULTILINE else ListItem.TYPE_HEADER, 0, 0, text, false)"));
+    String card = page.substring(page.indexOf("val widenings = log.widenings(pe)"), page.indexOf("w(\"previewAsk\""));
+    assertTrue(card, card.contains("val held = log.blockedBy(pe).isNotEmpty() val heldWord = if (held) said(\"held\") else null"));
+    assertTrue(card, card.contains("addCard(listOfNotNull(if (held) said(\"widenings.held\")?.let { note(R.id.btn_suslikAskerWideningsHeld, it, SusTextBlock.Tone.BAD) } else null) + widenings.map { r ->"));
+    assertTrue(card, card.contains("val tone = if (held) SusMemoryRows.GREY else SusMemoryRows.PURPLE"));
+    assertTrue(card, card.contains("cw.get(\"widen.contour\", \"contour\", contourName(contour, null)).orEmpty(), heldWord, tone, r)"));
+    assertTrue(card, card.contains("listOfNotNull(cw.precision(b[\"precision\"] as? String ?: \"none\"), heldWord).joinToString(\"\\u00a0· \"), tone, r)"));
+    assertFalse("no row in a live colour of its own", card.contains("SusMemoryRows.PURPLE, r)"));
+    for (String lang : new String[] {"en", "ru"}) {
+      assertTrue(lang, CircleWords.of(lang).said("widenings.held") != null && CircleWords.of(lang).said("held") != null);
+    }
+  }
+
+  /** Rule S5: the members sheet's list is Save.picked's (tested: keeps whom the sheet does not show), never its own. */
+  @Test public void theMembersSheetKeepsWhomItDoesNotShow () throws IOException {
+    String form = flat("SusCircleController.kt");
+    String sheet = fun(form, "internal fun members()");
+    assertTrue(sheet, sheet.contains("peopleEdit = Save.picked(all, ticked, chosen)"));
+    assertFalse(sheet, sheet.contains("filter"));
+    // set only there, cleared after a Save, and by the demo's captures
+    assertTrue(form.split("peopleEdit = ", -1).length - 1 == 3 && form.contains("peopleEdit = null") && form.contains("if (people != null) peopleEdit = people"));
+  }
+
   /** Nor "Tell me right away": desk-core never makes a blocked person's question urgent (PROTOCOL §4). */
   @Test public void aBlockedCircleOffersNoUrgent () throws IOException {
     String form = flat("SusCircleController.kt");
     assertTrue("one urgent switch", form.split(java.util.regex.Pattern.quote("toggle(R.id.btn_suslikCircleUrgent,"), -1).length == 2);
     assertTrue("left out when the circle on screen is Blocked", form.contains("if (!choice.blocked) w(\"urgent\")?.let {"));
+    // shown and saved as Save.formUrgent has it (tested: off with Blocked, and off again when a block ends), never as signed
+    assertTrue(form.contains("private fun urgent(log: CircleLog): Boolean = Save.formUrgent(log, circle, isNew(), urgentEdit, choice(log))"));
+    assertFalse(form.contains("log.circleUrgent(circle)"));
+    assertTrue(form.contains("Save.circleForm(log, circle, isNew(), nameEdit ?: if (isNew()) newName else null, urgent(log), choice(log), peopleEdit)"));
+    // a Save that turns it off where no switch shows says so above Save (Save.turnsUrgentOffUnseen, tested)
+    String save = form.substring(form.indexOf("if (mayApprove() && pending(log) != null) w(\"save\")?.let {"));
+    save = save.substring(0, save.indexOf("SusMemoryRows.GREEN)))") + 1);
+    assertTrue(save, save.contains("val urgentOff = Save.turnsUrgentOffUnseen(log, circle, isNew(), urgentEdit, choice)"));
+    assertTrue(save, save.contains("addCard(listOfNotNull(if (urgentOff) said(\"circle.urgentOff\", \"switch\" to w(\"urgent\").orEmpty())?.let { note(R.id.btn_suslikCircleUrgentOff, it) } else null,"));
   }
 
   /**

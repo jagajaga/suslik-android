@@ -95,7 +95,7 @@ class SusOwnerHomeController(context: Context, tdlib: Tdlib, private val ask: As
     it.setThemedTextColor(this)
     it.initWithMargin(org.thunderdog.challegram.tool.Screen.dp(16f), true)
     it.setTitle(said("setup.title").orEmpty())
-    it.setSubtitle(said("setup.step", "n" to "3", "total" to "3").orEmpty())
+    it.setSubtitle(counted("setup.step", 3, "total" to "3").orEmpty())
     headerCell = it
   }
 
@@ -126,7 +126,7 @@ class SusOwnerHomeController(context: Context, tdlib: Tdlib, private val ask: As
           row(R.id.btn_suslikOwnerZone, R.drawable.baseline_public_24, it, zone?.let { z -> Zones.line(z, lang) } ?: w("homeTimeZone.unset"), if (zone == null) SusMemoryRows.AMBER else SusMemoryRows.BLUE)
         },
         phone?.takeIf { it != zone }?.let { z ->
-          cw.get("homeTimeZone.phone")?.let { row(R.id.btn_suslikOwnerPhoneZone, R.drawable.baseline_device_android_24, it, Zones.line(z, lang), SusMemoryRows.GREEN) }
+          cw.said("homeTimeZone.phone")?.let { row(R.id.btn_suslikOwnerPhoneZone, R.drawable.baseline_device_android_24, it, Zones.line(z, lang), SusMemoryRows.GREEN) }
         },
       ))
     }
@@ -328,7 +328,7 @@ class SusTimeZoneController(context: Context, tdlib: Tdlib, words: JSONObject?, 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     val top = if (query.isEmpty()) listOfNotNull(
-      phone?.let { p -> cw.get("homeTimeZone.phone")?.let { zone(p, it, Zones.line(p, cw.lang)) } },
+      phone?.let { p -> cw.said("homeTimeZone.phone")?.let { zone(p, it, Zones.line(p, cw.lang)) } },
       now?.takeIf { it != phone }?.let { if (OwnerHome.known(it)) zone(it to Zones.city(it, cw.lang)) else zone(it, Zones.city(it, cw.lang), it) },
     ) else emptyList()
     if (top.isNotEmpty()) {

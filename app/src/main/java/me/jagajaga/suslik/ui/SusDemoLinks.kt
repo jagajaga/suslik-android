@@ -151,16 +151,19 @@ object SusDemoLinks {
         "blockedCircle" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_block9ed")
         // the old-form circle that shares nothing (-in-oldblock): its form, saying why it blocks
         "oldBlock" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_oldbk4ex")
-        // the signing sheets: Blocked switched off (-in-blocking), Work marked Blocked, the old-form block switched off or
-        // saved as it reads (-in-oldblock); Tomas taken out of Blocked on its members sheet (-in-blocking); and Add this
-        // circle on a proposal that leaves Tomas out (-in-blocking)
-        "blockedOffSign", "workBlockedSign", "oldBlockOffSign", "oldBlockKeepSign", "blockedRemoveSign" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib,
-          when (screen) { "workBlockedSign" -> "tc_work5col"; "blockedOffSign", "blockedRemoveSign" -> "tc_block9ed"; else -> "tc_oldbk4ex" }).also { c ->
+        // the signing sheets: Blocked switched off (-in-blocking; -in-blockurgent: with "Tell me right away" still on as
+        // signed, which the Save signs off), Work
+        // marked Blocked, the old-form block switched off or saved as it reads (-in-oldblock); Tomas taken out of Blocked
+        // on its members sheet, Ines put on it beside him (-in-blocking); and Add this circle on a proposal that leaves
+        // Tomas out (-in-blocking)
+        "blockedOffSign", "workBlockedSign", "oldBlockOffSign", "oldBlockKeepSign", "blockedRemoveSign", "blockedAddSign" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib,
+          when (screen) { "workBlockedSign" -> "tc_work5col"; "blockedOffSign", "blockedRemoveSign", "blockedAddSign" -> "tc_block9ed"; else -> "tc_oldbk4ex" }).also { c ->
           var tries = 0
           fun sign() {
             if (c.isDestroyed || gen != circlesGen) return
-            val blocked = when (screen) { "workBlockedSign" -> true; "oldBlockKeepSign", "blockedRemoveSign" -> null; else -> false }
-            if (!c.demoSign(blocked, if (screen == "blockedRemoveSign") emptyList() else null) && ++tries < 30) org.thunderdog.challegram.tool.UI.post({ sign() }, 300)
+            val blocked = when (screen) { "workBlockedSign" -> true; "oldBlockKeepSign", "blockedRemoveSign", "blockedAddSign" -> null; else -> false }
+            val people = when (screen) { "blockedRemoveSign" -> emptyList(); "blockedAddSign" -> listOf("pe_tomas7ve", "pe_ines4ort"); else -> null }
+            if (!c.demoSign(blocked, people) && ++tries < 30) org.thunderdog.challegram.tool.UI.post({ sign() }, 300)
           }
           org.thunderdog.challegram.tool.UI.post({ sign() }, 1500)
         }
@@ -189,6 +192,7 @@ object SusDemoLinks {
         "auto" -> me.jagajaga.suslik.circles.SusCircleAutoController(activity, tdlib, "tc_close3fr")
         "people" -> me.jagajaga.suslik.circles.SusAskersController(activity, tdlib)
         "person" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, dana)
+        // Tomas, on Blocked (-in-blocking); -in-blockwiden: with "Share more" remembered for him, shown held
         "tomas" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, "pe_tomas7ve")
         // Tomas' page with his copied passkey's row tapped once the page has its devices: Revoke and Re-invite
         "tomasCopied" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, "pe_tomas7ve").also { c ->

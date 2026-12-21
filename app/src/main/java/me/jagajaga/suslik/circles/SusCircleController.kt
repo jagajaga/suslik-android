@@ -58,7 +58,8 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
   private fun choice(log: CircleLog): Ticks.Choice = Save.formChoice(log, circle, isNew(), blockedEdit, levelEdits, partEdits)
 
   private fun people(log: CircleLog): List<String> = peopleEdit ?: if (isNew()) emptyList() else log.members(circle)
-  private fun urgent(log: CircleLog): Boolean = urgentEdit ?: (!isNew() && log.circleUrgent(circle))
+  /** "Tell me right away" as shown and saved ([Save.formUrgent]): off on Blocked, and off when a block ends unless he switches it on. */
+  private fun urgent(log: CircleLog): Boolean = Save.formUrgent(log, circle, isNew(), urgentEdit, choice(log))
   private fun name(log: CircleLog): String? = nameEdit ?: if (isNew()) newName else log.circleName(circle)
 
   /** The one Save, or null when nothing would change. */
@@ -106,16 +107,20 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
         else log.blockedBy(p).filter { it != circle }.takeIf { it.isNotEmpty() }?.let { b -> said("person.blocked", "circles" to b.joinToString(", ") { circleName(it).orEmpty() }) }
           ?: also[p]?.let { cs -> said("circle.alsoIn", "circles" to cs.joinToString(", ") { circleName(it).orEmpty() }) }, SusMemoryRows.PURPLE, p)
     } + listOfNotNull(said("members.edit")?.let { button(R.id.btn_suslikCircleMembers, R.drawable.baseline_person_add_24, it) }))
-    // a Blocked circle's people are never urgent (desk-core: none is, PROTOCOL §4): no switch that would do nothing,
-    // and one on as signed stays as it is (nothing is signed for it)
+    // a Blocked circle's people are never urgent (desk-core: none is, PROTOCOL §4): no switch that would do nothing;
+    // marking it Blocked signs it off, and lifting the block leaves it off until he turns it on here
     if (!choice.blocked) w("urgent")?.let {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(listOf(toggle(R.id.btn_suslikCircleUrgent, R.drawable.baseline_notifications_24, it, Toggle(urgent(log), SusMemoryRows.AMBER))))
     }
-    // one signed Save for all of it, there only while something would change
+    // one signed Save for all of it, there only while something would change. A Blocked circle signed with "Tell me
+    // right away" on (by another app, or before rule S4) is saved with it off, and the switch is hidden here: the line
+    // above Save says that is what it changes, or Save would stand there with nothing changed on screen (review of #81)
     if (mayApprove() && pending(log) != null) w("save")?.let {
+      val urgentOff = Save.turnsUrgentOffUnseen(log, circle, isNew(), urgentEdit, choice)
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-      addCard(listOf(button(R.id.btn_suslikCircleSave, R.drawable.baseline_check_24, it, SusMemoryRows.GREEN)))
+      addCard(listOfNotNull(if (urgentOff) said("circle.urgentOff", "switch" to w("urgent").orEmpty())?.let { note(R.id.btn_suslikCircleUrgentOff, it) } else null,
+        button(R.id.btn_suslikCircleSave, R.drawable.baseline_check_24, it, SusMemoryRows.GREEN)))
     }
     if (!isNew()) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -211,15 +216,16 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
     }
   }
 
-  /** Who is in this circle, ticked in Telegram X's own sheet; someone in other circles stays there too. */
+  /**
+   * Who is in this circle, ticked in Telegram X's own sheet; someone in other circles stays there too, and someone on
+   * this list the sheet does not show stays on it ([Save.picked], rule S5).
+   */
   internal fun members() {
     val log = SusCirclesStore.log(context()) ?: return
     val all = log.people()
     val ticked = people(log)
     pickMany(w("members") ?: return, all.map { personName(it) }, all.map { it in ticked }) { chosen ->
-      // in the order they were: those kept, then those added
-      val next = ticked.filter { all.indexOf(it) in chosen } + chosen.map { all[it] }.filter { it !in ticked }
-      peopleEdit = next
+      peopleEdit = Save.picked(all, ticked, chosen)
       rebuild()
     }
   }

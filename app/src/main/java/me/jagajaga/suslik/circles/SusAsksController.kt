@@ -288,7 +288,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     val drafted = if (answered) mine?.drafted == true else true
     if (!answered) rows += draftRows(c, person)
     else if (mine != null) rows += answerRows(mine, person, c)
-    else cw.get("answer.notHere", "device", cw.get(if (UI.isTablet()) "answer.onTablet" else "answer.onPhone"))?.let { rows += note(R.id.btn_suslikAsksBody, it, payload = c) }
+    else cw.said("answer.notHere", "device", cw.said(if (UI.isTablet()) "answer.onTablet" else "answer.onPhone"))?.let { rows += note(R.id.btn_suslikAsksBody, it, payload = c) }
     // what Suslik wrote is the answer: what the template leaves out, and where it was learned, are said only under the
     // template's text ([AskCard.showsTemplate]), never under the draft that goes
     val template = c.showsTemplate(answered, mine?.drafted == true, now())

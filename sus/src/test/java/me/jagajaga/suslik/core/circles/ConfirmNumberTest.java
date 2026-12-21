@@ -283,7 +283,10 @@ public class ConfirmNumberTest {
     ines.item.put("refusal", DemoCircles.m("text", "No.", "preview", "No."));
     assertNull("no parts", ines.partial());
     assertNull("no polite no", ines.refusal());
-    assertEquals(CircleWords.of("en").ready("unconfirmed", "Ines"), CircleWords.of("en").ready(ines, "Ines"));
+    // its status line says "phone", as its chip and the screen it opens do, not desk-core's "Confirm the device first"
+    assertEquals("Confirm the phone first", CircleWords.of("en").ready(ines, "Ines"));
+    assertEquals("Сначала подтвердите телефон", CircleWords.of("ru").ready(ines, "Ines"));
+    assertNotEquals(CircleWords.of("en").ready("unconfirmed", "Ines"), CircleWords.of("en").ready(ines, "Ines"));
     // Edit's own words, or any send made by hand: refused before anything is signed
     AskCard.Send own = new AskCard.Send();
     own.kind = "owner";

@@ -106,7 +106,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     // who can ask you: every group of the page under its own heading (design 16)
     said("settings.people")?.let { addHeader(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(listOfNotNull(
-      w("people")?.let { row(R.id.btn_suslikCirclesPeople, R.drawable.baseline_group_24, it, log.people().joinToString(", ") { p -> personName(p) }, SusMemoryRows.PURPLE) },
+      w("people")?.let { row(R.id.btn_suslikCirclesPeople, R.drawable.baseline_group_24, it, peopleLine(log.people()), SusMemoryRows.PURPLE) },
       w("inviteNew")?.let { button(R.id.btn_suslikCirclesInvite, R.drawable.baseline_person_add_24, it, SusMemoryRows.GREEN) },
     ))
     if (s != null) {
@@ -181,9 +181,12 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
 
   /** The genesis answer says the one tap is open now (the start page's own [start]); else the set-up goes by the terminal. */
   private fun oneTap(): Boolean = genesis?.let { g -> SetUp.oneTap(g) } == true
-  /** The daily summary's times as one line ("9:00 and 19:00"), in the phone's 12/24-hour clock. */
+  /**
+   * The daily summary's times as one line ("9:00 and 19:00"), in the phone's 12/24-hour clock. "{a} and {b}" is filled
+   * here, so it is read as a template: said() gives nothing for a word whose holes it does not fill.
+   */
   private fun summaryLine(s: JSONObject): String? =
-    SettingsTimes.line(SettingsTimes.summary(s.optJSONObject("digest")), When.local(), said("list.and") ?: return null)
+    SettingsTimes.line(SettingsTimes.summary(s.optJSONObject("digest")), When.local(), template("list.and") ?: cw.template("list.and") ?: return null)
 
   /** "22:00–8:00: notifications wait until 8:00", or that there are none. */
   private fun quietLine(s: JSONObject): String? = SettingsTimes.quiet(s.optJSONObject("quiet"))?.let { (from, to) ->
@@ -205,7 +208,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       val shares = Ticks.kinds("kind").filter { Ticks.on(tk.levels[it]) }.mapNotNull { Ticks.kindWord(lang, it) } +
         tk.parts.filter { (p, v) -> Ticks.on(v) && Ticks.shareable(p, contours) }.keys.map { contourName(it, null) }
       val members = log.members(c)
-      val who = cw.counted("circle.count", members.size.toLong())?.let { n -> if (members.isEmpty()) n else n + ": " + members.joinToString(", ") { personName(it) } }
+      val who = peopleLine(members)
       val old = if (log.oldForm(c)) w("circle.oldForm") else null
       // a circle marked Blocked (or an old-form one that shares nothing): its people get nothing from any circle, in red;
       // one that only shares nothing yet says that, calmly
@@ -213,7 +216,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       val what = if (blocks) said("circle.blocks.line") else shares.joinToString(", ").ifEmpty { said("circle.empty.line") }
       // on a circle that shares: who of its people another circle blocks (they get none of it)
       val stopped = if (blocks) null else Save.blocked(log, members).takeIf { it.isNotEmpty() }
-        ?.let { b -> said("circle.blockedPeople.line", "people" to b.joinToString(", ") { personName(it) }) }
+        ?.let { b -> said("circle.blockedPeople.line", "people" to names(b)) }
       rows += row(R.id.btn_suslikCirclesCircle, R.drawable.baseline_group_24, circleName(c).orEmpty(), listOfNotNull(what, who, stopped, old).joinToString("\n"),
         if (blocks) SusMemoryRows.RED else if (old != null) SusMemoryRows.AMBER else SusMemoryRows.BLUE, c)
     }
@@ -221,6 +224,13 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     w("newCircle")?.takeIf { mayApprove() }?.let { rows += button(R.id.btn_suslikCirclesNew, R.drawable.baseline_add_24, it) }
     addCard(rows)
   }
+
+  /** [people]'s names, capped visibly ([CircleWords.names], rule U7: the first ones and "and N more"). */
+  private fun names(people: List<String>): String = cw.names(people.map { personName(it) })
+
+  /** How many [people], then their names capped visibly ("5 people: Dana Kirsch, Ines Ortega and 3 more"); none: "0 people". */
+  private fun peopleLine(people: List<String>): String? =
+    cw.counted("circle.count", people.size.toLong())?.let { n -> if (people.isEmpty()) n else n + ": " + names(people) }
 
   /** What GET …/trust-circles/proposals answered (suslik#273); null before it came, or from a server without it. */
   private var proposals: JSONObject? = null
@@ -242,7 +252,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       // a row like the circles' own above it, what it shares under its name (a tap renames it, as a circle's Name row does)
       val rows = arrayListOf(row(R.id.btn_suslikCirclesProposal, R.drawable.baseline_group_add_24, name,
         (proposalLines(p, partName, people) + listOfNotNull(left.takeIf { it.isNotEmpty() }
-          ?.let { b -> said("proposal.leftOut", "people" to b.joinToString(", ") { personName(it) }) })).joinToString("\n").ifEmpty { null }, SusMemoryRows.GREEN, p))
+          ?.let { b -> said("proposal.leftOut", "people" to names(b)) })).joinToString("\n").ifEmpty { null }, SusMemoryRows.GREEN, p))
       if (mayApprove()) {
         val chips = listOfNotNull(
           Ticks.word(lang, "proposal.accept")?.let { SusChipsView.Chip(R.drawable.baseline_check_24, it, primary = true) to { accept(p, name, people) } },
@@ -291,27 +301,25 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
   }
 
   /**
-   * A proposal in short lines, the registry's words filled from its ticks: what it shares (its parts, then each kind
-   * that is on at its level), what it asks him first (each kind at Ask me), and the people it suggests. A registry
+   * A proposal in short lines, the registry's words filled from its ticks: what it shares (each kind that is on at its
+   * level, then each part at its level: [Ticks.shares]), what it asks him first (each kind at Ask me), and the people it suggests. A registry
    * without those words (before suslik's proposal.shares) says it in its older sentence.
    */
   private fun proposalLines(p: JSONObject, partName: String, people: List<String>): List<String> {
     val lang = cw.lang
     val ticks = Ticks.choiceOf(p.optJSONObject("ticks"))
-    val names = people.joinToString(", ") { personName(it) }
+    val suggested = names(people)
     if (ticks != null && Ticks.word(lang, "proposal.shares", "what", "") != null) {
-      val parts = ticks.parts.filter { Ticks.on(it.value) }.keys.map { contourName(it, contourHint(circles, it)) }
-      val kinds = Ticks.kinds("kind").filter { Ticks.on(ticks.levels[it]) }.mapNotNull { Ticks.levelWord(lang, it, ticks.levels[it]) }
+      // each part with its level, as the sheet that adds it says it ("Rowing club: What you marked, …")
+      val shares = Ticks.shares(lang, ticks, SusCirclesStore.log(context())?.contours().orEmpty()) { contourName(it, contourHint(circles, it)) }
       val asks = Ticks.kinds("kind").filter { !Ticks.on(ticks.levels[it]) }.mapNotNull { Ticks.kindWord(lang, it) }
-      return listOfNotNull(
-        listOf(parts.joinToString(", "), kinds.joinToString("; ")).filter { it.isNotEmpty() }.joinToString("; ").takeIf { it.isNotEmpty() }
-          ?.let { Ticks.word(lang, "proposal.shares", "what", it) },
+      return shares + listOfNotNull(
         asks.takeIf { it.isNotEmpty() }?.let { Ticks.word(lang, "proposal.asksFirst", "what", it.joinToString(", ")) },
-        names.takeIf { it.isNotEmpty() }?.let { Ticks.word(lang, "proposal.people", "people", it) },
+        suggested.takeIf { it.isNotEmpty() }?.let { Ticks.word(lang, "proposal.people", "people", it) },
       )
     }
     val why = p.optJSONObject("why")?.optString("key")?.let { Ticks.word(lang, it, "part", partName) }
-    val named = if (people.isEmpty()) null else Ticks.word(lang, "proposal.people.why", "part", partName)?.let { "$it: $names" }
+    val named = if (people.isEmpty()) null else Ticks.word(lang, "proposal.people.why", "part", partName)?.let { "$it: $suggested" }
     return listOfNotNull(why, named)
   }
 

@@ -164,7 +164,7 @@ public final class Signing {
    * without is a server that does not take the change.
    */
   private String own (String key, String server) {
-    String w = word(server), mine = cw.get(key);
+    String w = word(server), mine = cw.said(key);
     return mine == null ? w : mine;
   }
 
@@ -276,14 +276,14 @@ public final class Signing {
       if (!cw.has("intent." + e.getKey()) || !cw.has("precision." + e.getValue())) throw new Refused(NO_WORDS, e.getKey() + " " + e.getValue());
       out.add(new Line(cw.intent(e.getKey()), cw.precision((String) e.getValue())));
     }
-    if (intents.isEmpty()) out.add(new Line(word("whatTheyCanAsk"), cw.precision("none")));
+    if (intents.isEmpty()) out.add(new Line(said("whatTheyCanAsk"), cw.precision("none")));
     Set<Object> seen = new HashSet<>();
     for (Object c : (List<?>) body.get("contours")) {
       if (!(c instanceof String) || !seen.add(c)) throw new Refused(WRONG_CHANGE, "a policy's contours are ids, each once");
-      out.add(new Line(contour(c, widens), word("whereFrom")));
+      out.add(new Line(contour(c, widens), said("whereFrom")));
     }
-    out.add(new Line(word("tripLeadDays"), String.valueOf(body.get("trip_lead_days"))));
-    out.add(new Line(word("quotesAuto"), word(Boolean.TRUE.equals(body.get("quotes_auto")) ? "on" : "off")));
+    out.add(new Line(said("tripLeadDays"), String.valueOf(body.get("trip_lead_days"))));
+    out.add(new Line(said("quotesAuto"), word(Boolean.TRUE.equals(body.get("quotes_auto")) ? "on" : "off")));
     return out;
   }
 
@@ -322,7 +322,12 @@ public final class Signing {
       if (b == null || what == null) throw new Refused(NO_WORDS, "circle.blocked");
       out.add(new Line(b, what));
     }
-    if (lifts) out.addAll(lifted(id));
+    if (lifts) {
+      out.addAll(lifted(id));
+      // "Tell me right away" still on as signed (a block from before Save.formUrgent, or from another app): the form's
+      // Save signs it off with the block's end; any other envelope that ends the block leaves it on, and says so
+      if (newCircle == null && log.circleUrgent(id)) out.add(new Line(word("urgent"), word("on")));
+    }
     for (String k : Ticks.kinds("kind")) {
       String kind = Ticks.kindWord(lang, k), level = Ticks.levelWord(lang, k, read.levels.get(k));
       if (kind == null || level == null) throw new Refused(NO_WORDS, k);
@@ -348,14 +353,14 @@ public final class Signing {
   private List<Line> lifted (String circle) {
     List<String> people = log.members(circle);
     if (people.isEmpty() && afterLists.getOrDefault(circle, Collections.emptyList()).isEmpty()) {
-      String title = cw.get("circle.unblocked"), what = cw.get("circle.unblocked.nobody");
+      String title = cw.said("circle.unblocked"), what = cw.said("circle.unblocked.nobody");
       if (title == null || what == null) throw new Refused(NO_WORDS, "circle.unblocked");
       return Collections.singletonList(new Line(title, what));
     }
     // only those it frees: someone another circle still blocks gets nothing still, and is not named here
     people.retainAll(freed);
     if (people.isEmpty()) {
-      String title = cw.get("circle.unblocked");
+      String title = cw.said("circle.unblocked");
       if (title == null) throw new Refused(NO_WORDS, "circle.unblocked");
       return Collections.singletonList(new Line(title, null));
     }
@@ -367,7 +372,7 @@ public final class Signing {
    * signed names (it grants to them); those on none wait, and get nothing. Each is said once per envelope.
    */
   private List<Line> unblocked (List<String> people) {
-    String title = cw.get("circle.unblocked");
+    String title = cw.said("circle.unblocked");
     if (title == null) throw new Refused(NO_WORDS, "circle.unblocked");
     List<String> get = new ArrayList<>(), wait = new ArrayList<>();
     for (String p : people) {
@@ -385,7 +390,35 @@ public final class Signing {
     for (String p : people) names.add(person(p, grants));
     String line = cw.counted(key, people.size());
     if (line == null) throw new Refused(NO_WORDS, key);
+    // counted, then every name: he consents for each person, and the sheet scrolls (review of #81). Lists on pages
+    // cap their names (rule U7, CircleWords.names); a long sheet never goes into the short prompt (SusSignSheet.fits)
     return line.replace("{people}", String.join(", ", names));
+  }
+
+  /** Who the envelope being read puts under a block: on no circle that blocks them now, and on one once it is signed. */
+  private Set<String> blocking = Collections.emptySet();
+
+  /**
+   * The block starts for [people]: "Blocked | 1 person will get nothing from any circle: Ines Ortega", counted as the
+   * line of a block ending is, and every one of them named (as [named]), each by the name this envelope signs for them,
+   * else their own.
+   */
+  private Line blocked (Set<String> people, Map<String, String> made) {
+    String title = Ticks.word(cw.lang, "circle.blocked"), line = cw.counted("circle.blocking.line", people.size());
+    if (title == null || line == null) throw new Refused(NO_WORDS, "circle.blocking.line");
+    List<String> names = new ArrayList<>();
+    for (String p : people) {
+      String named = made.get("person:" + p);
+      names.add(named != null ? named : person(p, false));
+    }
+    return new Line(title, line.replace("{people}", String.join(", ", names)));
+  }
+
+  /** Where the Blocked marker's own line is in [lines], else just before the end. */
+  private int markerAt (List<Line> lines) {
+    String b = Ticks.word(cw.lang, "circle.blocked"), what = Ticks.word(cw.lang, "circle.blocked.line");
+    for (int i = 0; i < lines.size(); i++) if (java.util.Objects.equals(lines.get(i).title, b) && java.util.Objects.equals(lines.get(i).detail, what)) return i;
+    return lines.size() - 1;
   }
 
   /** Each person on a circle once the envelope being read is signed → whether one of those circles blocks them. */
@@ -421,8 +454,14 @@ public final class Signing {
     }
     after = on;
     afterLists = lists;
-    Set<String> out = new java.util.LinkedHashSet<>();
-    for (String c : log.lists().keySet()) if (log.blocks(c)) for (String p : log.members(c)) if (!on.getOrDefault(p, false)) out.add(p);
+    Set<String> out = new java.util.LinkedHashSet<>(), before = new HashSet<>();
+    for (String c : log.lists().keySet()) if (log.blocks(c)) for (String p : log.members(c)) {
+      before.add(p);
+      if (!on.getOrDefault(p, false)) out.add(p);
+    }
+    Set<String> starts = new java.util.LinkedHashSet<>();
+    for (Map.Entry<String, List<String>> e : lists.entrySet()) for (String p : e.getValue()) if (on.getOrDefault(p, false) && !before.contains(p)) starts.add(p);
+    blocking = starts;
     return out;
   }
 
@@ -547,7 +586,12 @@ public final class Signing {
     List<String> rest = new ArrayList<>(freed);
     rest.removeAll(told);
     if (!rest.isEmpty()) lines.addAll(unblocked(rest));
+    // and a block starts for whoever it puts on a circle that blocks (put in Blocked, or a circle marked Blocked):
+    // narrowing, so it needs no signed name, but said as plainly as its end is: under the Blocked marker when the
+    // envelope switches it on, where a long policy would otherwise leave it last
+    if (!blocking.isEmpty()) lines.add(markerAt(lines) + 1, blocked(blocking, made));
     freed = Collections.emptySet();
+    blocking = Collections.emptySet();
     if (approvers) lines.addAll(wraps(op, leaves, extra, b.devices));
     // however many stops hold, it is one thing he does
     if ("lift.stop".equals(op)) lines = new ArrayList<>(lines.subList(0, 1));
@@ -706,7 +750,7 @@ public final class Signing {
           if (place == null || days == null) throw new Refused(NO_LINE, "a found trip whose days and country are not here");
           // the card named its city: so does the sheet, before the country that is signed
           String city = beside == null ? null : AskText.line(String.valueOf(beside.foundCities.getOrDefault(String.valueOf(b.get("trip")), "")));
-          return one((city == null || city.isEmpty() ? "" : city + ", ") + place + ", " + days, cw.get("trip.notRight.sign"));
+          return one((city == null || city.isEmpty() ? "" : city + ", ") + place + ", " + days, cw.said("trip.notRight.sign"));
         }
         exact(b, "trip", "sha", "contours", "deleted");
         boolean deleted = Boolean.TRUE.equals(b.get("deleted"));
@@ -715,12 +759,12 @@ public final class Signing {
         if (trip == null && !deleted) throw new Refused(NO_LINE, "a trip whose days and place are not here");
         List<Line> out = one(trip == null ? unverified(null) : trip, word(deleted ? "delete" : "confirm"));
         // a trip's contours only hold it back (§5.6), so an unsigned name is shown as one
-        for (Object c : Dcbor.list(b.get("contours"), "contours")) out.add(new Line(contour(c, false), word("whereFrom")));
+        for (Object c : Dcbor.list(b.get("contours"), "contours")) out.add(new Line(contour(c, false), said("whereFrom")));
         return out;
       }
       case "stop.all":
         if (!b.equals(Circles.m("on", true))) throw new Refused(WRONG_CHANGE, "a stop that stops nothing");
-        return one(word("stopAll"), cw.get("stop.detail"));
+        return one(word("stopAll"), cw.said("stop.detail"));
       case "lift.stop":
         exact(b, "stop");
         // the asker page takes the hash of any narrowing: one that is no stop would lift a removal
@@ -809,7 +853,9 @@ public final class Signing {
       people.add(new Line(name != null ? name : person(p, added), word("members")));
     }
     for (String p : had) if (!Dcbor.list(b.get("people"), "people").contains(p)) {
-      String gone = words.get("removePerson");   // who leaves is said even without the word: taking someone out is never refused for it
+      // who leaves is said even without the word: taking someone out is never refused for it
+      String gone = words.get("members.takeOut");
+      if (gone == null) gone = cw.said("members.takeOut");
       people.add(new Line(person(p, false), gone == null ? cw.precision("none") : gone));
     }
     String named = made.get("circle:" + id);
@@ -831,7 +877,7 @@ public final class Signing {
       }
       case "quiet": {
         // none: quiet hours turned off (desk-core keeps no quiet hours for a value that is not a map)
-        if (v == null) return one(word("quietHours"), cw.get("settings.quiet.off"));
+        if (v == null) return one(word("quietHours"), cw.said("settings.quiet.off"));
         Map<String, Object> q = Dcbor.map(v, "quiet");
         exact(q, "from", "to");
         return one(word("quietHours"), AskText.line((String) q.get("from")) + "–" + AskText.line((String) q.get("to")));
@@ -895,7 +941,7 @@ public final class Signing {
     for (Object p : Dcbor.list(to.get("people"), "people")) out.add(new Line(person(p, grants), word("people")));
     if (out.size() == 1) out.add(new Line(word("circle"), cw.precision("none")));
     boolean told = out.size() > 1 && !(Dcbor.list(to.get("circles"), "circles").isEmpty() && Dcbor.list(to.get("people"), "people").isEmpty());
-    for (Object c : Dcbor.list(b.get("contours"), "contours")) out.add(new Line(contour(c, grants && told), word("whereFrom")));
+    for (Object c : Dcbor.list(b.get("contours"), "contours")) out.add(new Line(contour(c, grants && told), said("whereFrom")));
     return out;
   }
 

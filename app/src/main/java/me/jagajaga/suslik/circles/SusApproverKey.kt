@@ -184,7 +184,7 @@ object SusApproverKey {
       // the demo's stand-in for the prompt: the app's own option sheet, tapped like the real one
       var picked = false
       val sheet = c.showOptions(listOf(title, what, lines).filter { it.isNotEmpty() }.joinToString("\n"), intArrayOf(R.id.btn_suslikSecureTouch, R.id.btn_cancel),
-        arrayOf(title, c.context().getString(R.string.Cancel)),
+        arrayOf(title, SusSignSheet.cancel(c.context()) ?: c.context().getString(R.string.Cancel)),
         intArrayOf(ViewController.OptionColor.BLUE, ViewController.OptionColor.NORMAL),
         intArrayOf(R.drawable.baseline_fingerprint_24, R.drawable.baseline_cancel_24)) { _, id ->
         picked = true
