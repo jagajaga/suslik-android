@@ -91,10 +91,12 @@ public class CirclesScreensGuardTest {
     assertTrue(sheet.contains("cancel(c.context())?.let { b.setCancelStr(it) }"));
     assertTrue(key.contains("arrayOf(title, SusSignSheet.cancel(c.context()) ?: c.context().getString(R.string.Cancel))"));
     assertEquals("Отмена", CircleWords.of("ru").said("cancel"));
-    assertTrue(sheet.contains("shown.recyclerView?.let { showMore(it) }") && sheet.contains("val inSight = if (next != null) bottom - next.top else bottom - children.maxOf { it.bottom }")
+    assertTrue(sheet.contains("shown.recyclerView?.let { showMore(it) }")
       && sheet.contains("if (list.childCount > 0 && list.height != height) { height = list.height; list.post { nudge(list) } }")
-      && sheet.contains("if (inSight < shows - org.thunderdog.challegram.tool.Screen.dp(6f)) list.scrollBy(0, shows - inSight)")
-      && sheet.contains("private const val SHOWS = 46f"));
+      && sheet.contains("hidden <= org.thunderdog.challegram.tool.Screen.dp(PADDING) -> hidden + shows")
+      && sheet.contains("inSight < shows - org.thunderdog.challegram.tool.Screen.dp(6f) -> shows - inSight")
+      && sheet.contains("if (dy > 0) list.scrollBy(0, dy)")
+      && sheet.contains("private const val SHOWS = 46f") && sheet.contains("private const val PADDING = 18f"));
   }
 
   /** A word with {n} has only its plural forms (suslik#301): the set-up's step is counted, never said whole, or it shows nothing. */

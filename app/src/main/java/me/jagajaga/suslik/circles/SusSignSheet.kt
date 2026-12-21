@@ -41,13 +41,13 @@ internal object SusSignSheet {
 
   /**
    * A list longer than the sheet never stops at a row's edge: at some heights (720 px wide, a long policy) its rows ended
-   * exactly at Save and Cancel, and nothing said there was more below (review of #79). A row cut inside its top padding
-   * says no more: only a divider and an empty strip show. So when less than [SHOWS] of the next row is in sight, the
-   * sheet opens further on, until [SHOWS] of it is: its title and the top of its detail, cut. A list that fits, or one
-   * already cut through a row's text, stays as it is.
+   * at Save and Cancel with every word of the last one in sight, and nothing said there was more below (review of #79).
+   * The cut can fall in the last row's bottom padding (only blank space hidden) or in the next row's top padding (only
+   * a divider and a blank strip in sight). Either way the sheet opens further on, until [SHOWS] of the next row is in
+   * sight: its title and the top of its detail, cut. A list that fits, or one already cut through a row's text, stays.
    *
-   * The sheet's height settles only after its first layout (the bottom inset comes later), so this looks again each
-   * time the list's height changes, from the rows where they are then, until the person scrolls it himself.
+   * It looks again whenever the list's height changes (a page without the stack's bottom inset gets it later), from
+   * the rows where they are then, until the person drags the list himself.
    */
   private fun showMore(list: androidx.recyclerview.widget.RecyclerView) {
     var height = -1
@@ -65,15 +65,25 @@ internal object SusSignSheet {
   }
 
   private fun nudge(list: androidx.recyclerview.widget.RecyclerView) {
-    if (list.childCount == 0 || !list.canScrollVertically(1)) return
     val bottom = list.height - list.paddingBottom
-    val children = (0 until list.childCount).map { list.getChildAt(it) }
-    val next = children.filter { it.bottom > bottom }.minByOrNull { it.top }
-    val inSight = if (next != null) bottom - next.top else bottom - children.maxOf { it.bottom }
+    // the last row that starts above the edge: cut by it, or ending at it
+    val last = (0 until list.childCount).map { list.getChildAt(it) }.filter { it.top < bottom }.maxByOrNull { it.bottom } ?: return
+    val more = last.bottom > bottom || list.getChildAdapterPosition(last) < (list.adapter?.itemCount ?: 0) - 1
+    if (!more) return
+    val hidden = last.bottom - bottom
+    val inSight = bottom - last.top
     val shows = org.thunderdog.challegram.tool.Screen.dp(SHOWS)
-    if (inSight < shows - org.thunderdog.challegram.tool.Screen.dp(6f)) list.scrollBy(0, shows - inSight)
+    val dy = when {
+      hidden <= org.thunderdog.challegram.tool.Screen.dp(PADDING) -> hidden + shows // only its bottom padding is hidden
+      inSight < shows - org.thunderdog.challegram.tool.Screen.dp(6f) -> shows - inSight // only its top padding shows
+      else -> 0 // cut through its words: that says more already
+    }
+    if (dy > 0) list.scrollBy(0, dy)
   }
 
   /** How much of the next row a long sheet shows at first, in dp: its top padding, its title and a cut line of detail. */
   private const val SHOWS = 46f
+
+  /** A row's bottom padding, in dp: a cut this close to its end hides none of its words. */
+  private const val PADDING = 18f
 }
