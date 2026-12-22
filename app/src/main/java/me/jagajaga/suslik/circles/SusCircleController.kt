@@ -230,6 +230,21 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
   }
 
   /**
+   * The demo's capture of a found part ticked (its switch tapped on, as [onClick] does it: only under its signed name),
+   * brought to the top of the page; false until the page has its answer and the part its row.
+   */
+  internal fun demoTickPart(p: String): Boolean {
+    val log = SusCirclesStore.log(context())?.takeIf { it.verified() } ?: return false
+    if (answer == null || !contourSigned(p)) return false
+    partEdits[p] = Ticks.partOn(p, log.contours())
+    rebuild()
+    val i = adapter.items.indexOfFirst { it.id == R.id.btn_suslikCirclePart && payload(it) == p }
+    if (i < 0) return false
+    (getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.scrollToPositionWithOffset(i, org.thunderdog.challegram.tool.Screen.dp(96f))
+    return true
+  }
+
+  /**
    * The demo's captures of the signing sheet: the Blocked switch set to [blocked] (null: as signed) and Save tapped,
    * once the page has its answer. False until then.
    */
