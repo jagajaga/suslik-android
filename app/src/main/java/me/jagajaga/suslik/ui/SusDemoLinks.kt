@@ -109,7 +109,7 @@ object SusDemoLinks {
     // everyone), settingsHome (Settings ▸ Circles down at his name and zone; -in-unnamed: neither signed yet),
     // setUpNumber (Settings ▸ Circles down at the set-up number), settingsPause (down at Pause all answers), pause (Pause
     // all answers asked), summary (the daily summary's sheet), quiet (the quiet hours' sheet), quietPicker (their first time picker), ownerHome (the set-up's last step), timeZone (its list), history (Dana's asks and answers), declined (Dana's first card declined just now: Tell Dana no), preview (What would Dana get?).
-    // members (the circle's list to tick), editChanged (his text, and the draft that changed under it),
+    // newCircleFound (-in-foundDone: a part Suslik found ticked, no other step), members (the circle's list to tick), editChanged (his text, and the draft that changed under it),
     // stuck (a change the server keeps failing on). With -in-<state> a screen
     // opens in that state: demo-circles-open-circle-in-nonames.
     // a sheet or field another capture left open would sit over the next screen
@@ -155,6 +155,17 @@ object SusDemoLinks {
           fun tap() {
             if (c.isDestroyed || gen != circlesGen) return
             if (!c.demoSwitchKind("availability") && ++tries < 30) org.thunderdog.challegram.tool.UI.post({ tap() }, 300)
+          }
+          org.thunderdog.challegram.tool.UI.post({ tap() }, 1500)
+        }
+        // the new circle with a part Suslik found ticked (-in-foundDone: after the one Confirm), down at its row: no
+        // other step
+        "newCircleFound" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_neigh4bo", if (java.util.Locale.getDefault().language == "ru") "Соседи" else "Neighbours").also { c ->
+          var tries = 0
+          fun tap() {
+            if (c.isDestroyed || gen != circlesGen) return
+            if (c.demoTickPart(me.jagajaga.suslik.core.DemoContours.FOUND[0][0])) android.util.Log.i("Suslik", "tick found part: true")
+            else if (++tries < 30) org.thunderdog.challegram.tool.UI.post({ tap() }, 300) else android.util.Log.i("Suslik", "tick found part: false")
           }
           org.thunderdog.challegram.tool.UI.post({ tap() }, 1500)
         }

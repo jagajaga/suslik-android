@@ -199,7 +199,7 @@ public class CircleSetsScreensGuardTest {
       name > 0 && name < shares && shares < blocked && blocked < people && people < urgent);
     assertFalse("the names from Memory wait with his parts on the list, not on a circle's form", form.contains("contourNames("));
     String list = flat("SusCirclesController.kt");
-    assertTrue(list.contains("partKinds(log) contourNames(circles?.optJSONArray(\"contours\"))"));
+    assertTrue("the parts Suslik found wait on top of the Circles tab, above the circles", list.contains("addDevice() contourNames(circles?.optJSONArray(\"contours\")) circlesList(log)"));
   }
 
   /**

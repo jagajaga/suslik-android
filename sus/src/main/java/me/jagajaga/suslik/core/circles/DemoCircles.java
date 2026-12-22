@@ -202,7 +202,8 @@ public final class DemoCircles {
    * (ready: nobody could read Dana's question yet), nonames (ready, on a server that takes no contour names yet), failing
    * (ready, and desk-core fails on every change), removed (ready, this phone no approver any more), place (ready, and Nina, in no
    * circle, asked for the first time), blocking (ready, and Tomas also on Blocked, a circle with nothing ticked), blockurgent (blocking, with
-   * "Tell me right away" signed on for Blocked), off (404; the
+   * "Tell me right away" signed on for Blocked), found (ready, and the parts Suslik found wait for his one Confirm),
+   * foundDone (found, after that Confirm), off (404; the
    * world stays as it is).
    */
   public static synchronized boolean setState (String s) {
@@ -212,6 +213,7 @@ public final class DemoCircles {
   }
 
   private static boolean make (String s) {
+    me.jagajaga.suslik.core.DemoContours.found(false);      // only the found states have Suslik's own parts
     enrolForm = SetUp.FORM;
     noNames = "nonames".equals(s);
     failing = "failing".equals(s);
@@ -279,6 +281,20 @@ public final class DemoCircles {
       case "nonames": case "failing":
         enabled = true;
         reset("ready");
+        return true;
+      // found (ready, the names that waited signed, and Suslik's own parts in Memory, waiting for his one Confirm);
+      // foundDone (the same after that Confirm: their names and kinds signed in one envelope)
+      case "found": case "foundDone":
+        enabled = true;
+        reset("ready");
+        try {
+          me.jagajaga.suslik.core.DemoContours.found(false);
+          confirmNames();
+          me.jagajaga.suslik.core.DemoContours.found(true);
+          if ("foundDone".equals(s)) confirmNames();
+        } catch (Exception e) {
+          throw new IllegalStateException(e);
+        }
         return true;
       case "days": case "unread":
         enabled = true;
@@ -677,6 +693,20 @@ public final class DemoCircles {
       throw new IllegalStateException(e);
     }
     return log;
+  }
+
+  /** Every name that waits signed as his one Confirm signs it (ContourNames: names, the list, the found parts' kinds). */
+  private static void confirmNames () throws Exception {
+    org.json.JSONObject circles = new org.json.JSONObject(String.valueOf(answer("GET", Circles.TRUST_CIRCLES, null)));
+    java.util.List<me.jagajaga.suslik.core.Contours.Contour> memory = me.jagajaga.suslik.core.Contours.parsePage(
+      String.valueOf(me.jagajaga.suslik.core.DemoContours.answer("GET", me.jagajaga.suslik.core.Contours.PATH, null))).contours;
+    ContourNames n = new ContourNames(log(), circles.getJSONArray("contours"), memory, java.util.Collections.emptySet());
+    if (n.waiting.isEmpty()) return;
+    Save save = n.save(n.waiting);
+    Map<String, String> rows = new HashMap<>();
+    Object content = save.extra() == null ? null : save.extra().get("content");
+    if (content instanceof Map) for (Map.Entry<?, ?> e : ((Map<?, ?>) content).entrySet()) rows.put((String) e.getKey(), Proto.b64u(Dcbor.encode(e.getValue())));
+    sign(save.leaves, rows);
   }
 
   /** Signs [leaves] with the demo phone and appends them (the demo's own setup). */
