@@ -99,10 +99,10 @@ public final class ContourNames {
     return false;
   }
 
-  /** The names of parts never named before (those Suslik found, and his own new ones in Memory). */
+  /** The parts Suslik found that wait: those whose first name comes with the parts job's kind (never his own parts). */
   public int found () {
     int n = 0;
-    for (Waiting w : waiting) if (w.isNew()) n++;
+    for (Waiting w : waiting) if (w.kind != null) n++;
     return n;
   }
 

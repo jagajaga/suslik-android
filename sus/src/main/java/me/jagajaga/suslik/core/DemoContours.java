@@ -527,9 +527,34 @@ public final class DemoContours {
     JSONArray flags = new JSONArray()
       .put(new JSONObject().put("id", Contours.NEVER_OUT).put("label", "Never leaves").put("on", never).put("help", "Nothing labelled with it ever leaves this server, whoever asks."))
       .put(new JSONObject().put("id", Contours.QUOTABLE_OK).put("label", "May be quoted").put("on", quotable).put("help", "You may mark its facts so they can be quoted word for word."));
-    return new JSONObject().put("id", c.optString("id")).put("name", c.optString("name")).put("description", c.optString("description"))
+    JSONObject o = new JSONObject().put("id", c.optString("id")).put("name", c.optString("name")).put("description", c.optString("description"))
       .put("version", c.optInt("version")).put("items", n).put("queue", queue).put("shares", c.optJSONObject("shares"))
       .put("line", String.format(Locale.US, "%,d items · %d to check", n, queue)).put("flags", flags).put("badges", badges);
+    // a part the parts job made: the kind its naming call gave it (suslik src/contours.js contourView)
+    return c.has("kind") ? o.put("kind", c.getString("kind")) : o;
+  }
+
+  /** The parts Suslik found by itself (suslik graph-tools/contour_parts.py): {id, name, description, kind}, invented. */
+  public static final String[][] FOUND = {
+    {"ct_tennisq2xab", "Tennis", "Matches, practice and the club.", "interests"},
+    {"ct_budgetsr4kc", "Company budgets", "Plans and approvals of spending.", "work"},
+    {"ct_cookingm7pd", "Cooking", "Recipes, dinners and the kitchen.", "interests"},
+    {"ct_launchesv3e", "Product launches", "Releases, deadlines and the launch team.", "work"},
+    {"ct_kidsschoolf", "Children's school", "Lessons, teachers and school events.", "personal_life"},
+  };
+
+  /** The demo's Memory with the parts Suslik found added (the circles capture of its one Confirm), or without them. */
+  public static synchronized void found (boolean on) {
+    try {
+      for (String[] f : FOUND) {
+        contours.removeIf(c -> c.optString("id").equals(f[0]));
+        if (on) contours.add(new JSONObject().put("id", f[0]).put("name", f[1]).put("description", f[2]).put("version", 1)
+          .put("items", 400 + 37L * f[1].length()).put("queue", 0).put("never_out", false).put("quotable_ok", false).put("kind", f[3])
+          .put("shares", new JSONObject().put("floor", 0).put("model", 1).put("owner", 0)));
+      }
+    } catch (JSONException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   private static JSONObject proposal () throws JSONException {

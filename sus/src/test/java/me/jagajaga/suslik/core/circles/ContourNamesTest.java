@@ -74,7 +74,7 @@ public class ContourNamesTest {
     ContourNames n = new ContourNames(log, new JSONArray(), found(), NONE);
     assertTrue(n.addsToList());
     assertEquals(5, n.waiting.size());
-    assertEquals("every one is new", 5, n.found());
+    assertEquals("Suslik found three: his own Garden and the odd kind are not said to be found", 3, n.found());
     Save s = n.save(n.waiting);
     Signing.Approved a = signing().change(ContourNames.OP, s.leaves, s.extra(), null);
     List<String> lines = SigningTest.texts(a);
@@ -204,6 +204,27 @@ public class ContourNamesTest {
       Circles.Named n = Circles.contourName(log, TASTES, name);
       SigningTest.refused(Signing.NO_LINE, name, () -> signing().change(ContourNames.OP, Collections.singletonList(n.leaf), Circles.m("content", Circles.m(n.hash, n.row)), null));
     }
+  }
+
+  /** The demo the captures show: five parts Suslik found wait alone for the one Confirm, and after it each has its kind. */
+  @Test public void theDemoShowsTheFoundPartsBeforeAndAfterTheConfirm () throws Exception {
+    for (String state : new String[] {"found", "foundDone"}) {
+      DemoCircles.setState(state);
+      CircleLog l = new CircleLog(DemoCircles.fingerprint());
+      l.merge(AsksFlowTest.get(Circles.LOGS));
+      List<Contours.Contour> mem = Contours.parsePage(String.valueOf(me.jagajaga.suslik.core.DemoContours.answer("GET", Contours.PATH, null))).contours;
+      ContourNames n = new ContourNames(l, listed(), mem, NONE);
+      if ("found".equals(state)) {
+        assertEquals(me.jagajaga.suslik.core.DemoContours.FOUND.length, n.found());
+        assertEquals("nothing else waits beside them", n.found(), n.waiting.size());
+      } else {
+        assertTrue(n.waiting.isEmpty());
+        for (String[] f : me.jagajaga.suslik.core.DemoContours.FOUND) assertEquals(f[3], Ticks.partKind(f[0], l.contours()));
+      }
+    }
+    DemoCircles.setState("ready");
+    assertTrue("the other demo states have none of them", Contours.parsePage(String.valueOf(me.jagajaga.suslik.core.DemoContours.answer("GET", Contours.PATH, null)))
+      .contours.stream().noneMatch(c -> c.kind != null));
   }
 
   private Signing signing () {
