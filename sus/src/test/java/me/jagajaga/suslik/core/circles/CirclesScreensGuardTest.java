@@ -532,15 +532,10 @@ public class CirclesScreensGuardTest {
     requireVendored(List.of());
   }
 
-  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-audit-key-rotation
-  // with suslik#291's word changes (Questions, Pause all answers, Суслик), experimental's `urgent` (532528bc) and the
-  // words suslik#298 added or changed for the circle editor (experimental 20451e40) and suslik#300's line.device.pending
-  // (experimental 1526fff7), each as experimental has it, then the phone-confirm words (confirm.title, confirm.line.none,
-  // confirm.button, sendNumber) and line.device.nonce_sent as experimental 1526fff7 has them, every word suslik#301 added
-  // or changed (the apps' pending words, members.takeOut, the counted ago.* and setup.step; experimental 54ab7dc1), and
-  // without the sheet words #249 dropped (presets, whatTheyCanAsk, whereFrom, tripLeadDays, quotesAuto: the last four
-  // are the app's own now): re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
-  static final String CORE_WORDS_SHA256 = "41f4e9569ffb4ac99cf67a3fdac82aeaf344194e8116950040f2fa6ff97ad820";
+  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json as experimental has it after
+  // suslik#335, with the counted contour.new and contour.new.text of the one Confirm for the parts Suslik found
+  // (feat/circles-auto-confirm): re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
+  static final String CORE_WORDS_SHA256 = "792aea85bc4af05a0cd56cd265a7bfbe099ccfdca8c062722b3514b9b6b939b6";
 
   // desk-core's language packs (the demo renders answers, previews, days and its own trip question with them) are
   // jagajaga/suslik frontdesk/lang/<lang>.json at fix/circles-core-decide-lock, byte for byte

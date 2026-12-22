@@ -196,6 +196,7 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     val all = w("contour.name.confirmAll") ?: return
     val names = ContourNames(log, listed, contourPage?.takeIf { it.state == Contours.State.READY }?.contours, ContourNames.going(SusCirclesStore.outbox(context())?.held().orEmpty()))
     if (names.waiting.isEmpty()) return
+    if (foundParts(names, unsigned)) return
     val single = names.waiting.size == 1
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(names.waiting.flatMap { n ->
@@ -211,6 +212,29 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
       chipsRow(R.id.btn_suslikContourNameChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_check_24, label) to { confirmNames(label, names, names.waiting) })))
     })
     text(says)
+  }
+
+  /**
+   * The parts Suslik found (and any he added in Memory) as one line, "Suslik found 23 parts of your data", with one
+   * Confirm for every name that waits: one fingerprint signs their names, the kinds the parts job gave them and the list
+   * that adds them (the owner: "no-one will label anything, do that automatically"). The signing sheet lists each name
+   * and kind. A renamed part waits beside it, in the same save. False (the per-name card instead) when none is new, or
+   * the server has not the words.
+   */
+  private fun MutableList<ListItem>.foundParts(names: ContourNames, unsigned: String): Boolean {
+    val found = names.found().takeIf { it > 0 } ?: return false
+    val title = wn("contour.new", found) ?: return false
+    val text = w("contour.new.text") ?: return false
+    val confirm = w("confirm") ?: return false
+    // a part renamed in Memory waits in the same save: said under the text, as its own row would say it
+    val renamed = names.waiting.filter { !it.isNew() }.map { n -> n.signed?.let { w("contour.name.renamed", "name" to n.name, "old" to it) } ?: unsigned }
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    // text, not a tile row (nothing to tap but its one button), as "Pause all answers" says it on top
+    addCard(listOf(
+      textBlock(R.id.btn_suslikContourFound, null, title, (listOf(text) + renamed).joinToString("\n"), wide = true, style = SusTextBlock.Style.HEADING),
+      chipsRow(R.id.btn_suslikContourNameChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_check_24, confirm, primary = true) to { confirmNames(confirm, names, names.waiting) }), wide = true)),
+    ))
+    return true
   }
 
   private fun confirmNames(title: String, names: ContourNames, chosen: List<ContourNames.Waiting>) {

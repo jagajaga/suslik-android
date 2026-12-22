@@ -27,6 +27,8 @@ import static org.junit.Assert.assertTrue;
 // feature: circles.edit
 public class ContourNamesTest {
   private static final String FAMILY = SigningTest.FAMILY, TASTES = SigningTest.TASTES, MONEY = "ct_mn7rw3pd";
+  private static final String TENNIS = "ct_tennisaaaaaa", BUDGETS = "ct_budgetsaaaaa", KIN = "ct_kinaaaaaaaaa", MINE = "ct_gardenaaaaaa",
+    ODD = "ct_weatheraaaaa";
   private static final Set<String> NONE = Collections.emptySet();
   private CircleLog log;
 
@@ -45,9 +47,101 @@ public class ContourNamesTest {
   }
 
   private static List<Contours.Contour> memory (String id, String name, boolean neverOut) throws Exception {
-    return Contours.parsePage(new JSONObject().put("state", "ready").put("contours", new JSONArray().put(new JSONObject().put("id", id).put("name", name).put("version", 3)
+    return Contours.parsePage(new JSONObject().put("state", "ready").put("contours", new JSONArray().put(part(id, name, neverOut, null))).toString()).contours;
+  }
+
+  private static JSONObject part (String id, String name, boolean neverOut, String kind) throws Exception {
+    JSONObject o = new JSONObject().put("id", id).put("name", name).put("version", 3)
       .put("flags", new JSONArray().put(new JSONObject().put("id", Contours.NEVER_OUT).put("label", "").put("on", neverOut))
-        .put(new JSONObject().put("id", Contours.QUOTABLE_OK).put("label", "").put("on", false))))).toString()).contours;
+        .put(new JSONObject().put("id", Contours.QUOTABLE_OK).put("label", "").put("on", false)));
+    return kind == null ? o : o.put("kind", kind);
+  }
+
+  /** The Memory page with the parts Suslik found (the parts job's, each with its kind) and one of his own. */
+  private static List<Contours.Contour> found () throws Exception {
+    return Contours.parsePage(new JSONObject().put("state", "ready").put("contours", new JSONArray()
+      .put(part(TENNIS, "Tennis", false, "interests")).put(part(BUDGETS, "Company budgets", false, "work"))
+      .put(part(KIN, "Family", false, "personal_life")).put(part(MINE, "Garden", false, null))
+      .put(part(ODD, "Weather", false, "hobby"))).toString()).contours;
+  }
+
+  /**
+   * Guard: every part Suslik found reaches a circle's editor with its kind, signed in the same envelope as its name
+   * (the owner: "no-one will label anything, do that automatically"; one Confirm, one fingerprint). A part of his own
+   * gets none it was not given, and a kind the registry does not have is never signed.
+   */
+  @Test public void theOneConfirmSignsEveryFoundPartWithItsKind () throws Exception {
+    ContourNames n = new ContourNames(log, new JSONArray(), found(), NONE);
+    assertTrue(n.addsToList());
+    assertEquals(5, n.waiting.size());
+    assertEquals("every one is new", 5, n.found());
+    Save s = n.save(n.waiting);
+    Signing.Approved a = signing().change(ContourNames.OP, s.leaves, s.extra(), null);
+    List<String> lines = SigningTest.texts(a);
+    for (String l : new String[] {"Tennis: A hobby", "Company budgets: A job", "Family: Personal life"}) assertTrue(l + " in " + lines, lines.contains(l));
+    take(a, s);
+    Map<String, Map<String, Object>> cs = log.contours();
+    assertEquals("interests", Ticks.partKind(TENNIS, cs));
+    assertEquals("work", Ticks.partKind(BUDGETS, cs));
+    assertEquals("personal_life", Ticks.partKind(KIN, cs));
+    assertNull("his own part: no kind invented", cs.get(MINE).get("kind"));
+    assertNull("a kind the registry lacks is not signed", cs.get(ODD).get("kind"));
+    assertTrue("nothing waits now", new ContourNames(log, new JSONArray(), found(), NONE).waiting.isEmpty());
+  }
+
+  /**
+   * Guard: once confirmed, a part he ticks in a circle shares with no further step. Its name is signed (the editor
+   * takes it), and ticking it puts it at its kind's own level, whose facts tier lets the drafter read its facts (a part
+   * of no kind would read none). desk-export needs no floor for it either (suslik tests/test_frontdesk_export.py).
+   */
+  @Test public void aConfirmedFoundPartSharesOnceTicked () throws Exception {
+    ContourNames n = new ContourNames(log, new JSONArray(), found(), NONE);
+    Save s = n.save(n.waiting);
+    take(signing().change(ContourNames.OP, s.leaves, s.extra(), null), s);
+    Map<String, Map<String, Object>> cs = log.contours();
+    for (String id : new String[] {TENNIS, BUDGETS, KIN}) {
+      assertTrue(id + " is signed", signing().contourSigned(id));
+      Object level = Ticks.partOn(id, cs);
+      assertTrue(id + " ticks on", Ticks.on(level));
+      JSONObject kind = null;
+      JSONArray kinds = Ticks.table().getJSONArray("kinds");
+      for (int i = 0; i < kinds.length(); i++) if (kinds.getJSONObject(i).getString("id").equals(Ticks.partKind(id, cs))) kind = kinds.getJSONObject(i);
+      JSONArray levels = kind.getJSONArray("levels");
+      int facts = 0;
+      for (int i = 0; i < levels.length(); i++) if (levels.getJSONObject(i).getLong("n") == ((Number) level).longValue()) facts = levels.getJSONObject(i).optInt("facts");
+      assertTrue(id + " at a level the drafter reads facts at", facts > 0);
+    }
+  }
+
+  /**
+   * A part whose name he signed keeps the kind he gave it, or none (he may have set Not set): a rename never brings the
+   * job's kind back, and its save signs no kind.
+   */
+  @Test public void aRenameNeverSignsTheJobsKind () throws Exception {
+    ContourNames first = new ContourNames(log, new JSONArray(), found(), NONE);
+    Save s0 = first.save(first.waiting);
+    take(signing().change(ContourNames.OP, s0.leaves, s0.extra(), null), s0);
+    assertNull(log.contours().get(MINE).get("kind"));
+    ContourNames n = new ContourNames(log, new JSONArray(), Contours.parsePage(new JSONObject().put("state", "ready")
+      .put("contours", new JSONArray().put(part(MINE, "Vegetables", false, "work"))).toString()).contours, NONE);
+    assertEquals(1, n.waiting.size());
+    assertNull(n.waiting.get(0).kind);
+    assertFalse(n.waiting.get(0).isNew());
+    assertEquals(0, n.found());
+    Save s = n.save(n.waiting);
+    take(signing().change(ContourNames.OP, s.leaves, s.extra(), null), s);
+    assertNull(log.contours().get(MINE).get("kind"));
+  }
+
+  /** A part already in his list that was never named (Memory's own) takes the job's kind with its first name. */
+  @Test public void aListedPartNamedForTheFirstTimeTakesItsKind () throws Exception {
+    assertTrue(log.contours().containsKey(TASTES) && log.contours().get(TASTES).get("kind") == null);
+    ContourNames n = new ContourNames(log, new JSONArray(), Contours.parsePage(new JSONObject().put("state", "ready")
+      .put("contours", new JSONArray().put(part(TASTES, "Tastes", false, "interests"))).toString()).contours, NONE);
+    assertEquals("interests", n.waiting.get(0).kind);
+    Save s = n.save(n.waiting);
+    take(signing().change(ContourNames.OP, s.leaves, s.extra(), null), s);
+    assertEquals("interests", Ticks.partKind(TASTES, log.contours()));
   }
 
   private static List<String> ids (ContourNames n) {

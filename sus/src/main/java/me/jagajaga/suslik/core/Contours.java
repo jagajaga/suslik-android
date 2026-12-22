@@ -127,9 +127,15 @@ public final class Contours {
     public final List<Flag> flags = new ArrayList<>();
     public final List<String> badges = new ArrayList<>();
     public final JSONObject json;
+    /**
+     * The kind the parts job gave a part it made (`work`, `interests`, `personal_life`), which his one Confirm signs
+     * with the part's name ({@link me.jagajaga.suslik.core.circles.ContourNames}); null for a part he made himself.
+     */
+    public final String kind;
 
     Contour (JSONObject o) {
       json = o;
+      kind = o.opt("kind") instanceof String ? (String) o.opt("kind") : null;
       id = o.optString("id");
       name = o.optString("name");
       description = o.optString("description");

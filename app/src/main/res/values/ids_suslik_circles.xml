@@ -165,6 +165,7 @@
   <item name="btn_suslikDeviceRevoke" type="id"/>
   <item name="btn_suslikDeviceReinvite" type="id"/>
   <item name="btn_suslikContourName" type="id"/>
+  <item name="btn_suslikContourFound" type="id"/>
   <item name="btn_suslikContourNameChips" type="id"/>
   <item name="controller_suslikOwnerHome" type="id"/>
   <item name="controller_suslikTimeZone" type="id"/>

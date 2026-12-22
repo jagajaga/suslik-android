@@ -79,11 +79,11 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     lostDevices(log)
     if (part == Part.CIRCLES) {
       addDevice()
+      // the parts Suslik found, waiting for his one Confirm: on top, as the one thing to do before a circle can have them
+      contourNames(circles?.optJSONArray("contours"))
       circlesList(log)
       proposalCards(log)
       partKinds(log)
-      // part names from Memory waiting for his confirmation: with his parts, not on each circle's form
-      contourNames(circles?.optJSONArray("contours"))
       return@buildList
     }
     lateJobs(st.optJSONArray("jobs"))
