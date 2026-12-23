@@ -116,4 +116,16 @@
   <item name="btn_suslikCopyPaste" type="id"/>
   <item name="btn_suslikCopyPasteSend" type="id"/>
   <item name="edit_suslikCopyRedirect" type="id"/>
+  <item name="controller_suslikAi" type="id"/>
+  <item name="controller_suslikCircle" type="id"/>
+  <item name="btn_suslikAiAccount" type="id"/>
+  <item name="btn_suslikAiCircle" type="id"/>
+  <item name="btn_suslikAiRetry" type="id"/>
+  <item name="btn_suslikAiOpen" type="id"/>
+  <item name="btn_suslikAiSave" type="id"/>
+  <item name="btn_suslikAiAdd" type="id"/>
+  <item name="btn_suslikAiEnabled" type="id"/>
+  <item name="btn_suslikAiLimits" type="id"/>
+  <item name="btn_suslikAiOutages" type="id"/>
+  <item name="btn_suslikAiPaid" type="id"/>
 </resources>
