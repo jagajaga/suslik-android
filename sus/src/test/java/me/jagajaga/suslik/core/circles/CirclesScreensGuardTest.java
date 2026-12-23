@@ -533,8 +533,8 @@ public class CirclesScreensGuardTest {
   }
 
   // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json as suslik#349 (one-circle-server)
-  // has it, with suggestion.failed.no_facts "No answer in what you share. Write your own or decline.": re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
-  static final String CORE_WORDS_SHA256 = "f53bbbfdbe2462888f986c1d28f18126fe2c88204c32039bb8d2b7b9c6e2e9a9";
+  // has it at fb44fa19 (suggestion.failed.no_facts and text.circles of circles as selections of facts): re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
+  static final String CORE_WORDS_SHA256 = "229d111360299ecf810c329e54c9a2e13f81941c9da36e4cb2175d52d0bb2163";
 
   // desk-core's language packs (the demo renders answers, previews, days and its own trip question with them) are
   // jagajaga/suslik frontdesk/lang/<lang>.json at fix/circles-core-decide-lock, byte for byte
