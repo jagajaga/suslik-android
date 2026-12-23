@@ -196,6 +196,14 @@ public class CircleSetsScreensGuardTest {
     assertFalse("no home time zone row", tab.contains("R.id.btn_suslikCirclesHome"));
   }
 
+  @Test public void aFactReadsWholeOnItsTickRow () throws IOException {
+    String base = flat("SusCirclesBase.kt");
+    assertTrue("a fact wraps, never cut with an ellipsis", base.contains("ListItem.TYPE_CHECKBOX_OPTION_MULTILINE -> view.setAllowMultiLineName(true)"));
+    assertTrue("the line over a tick runs the card's width (no icon column to start at)",
+      base.contains("this[i].viewType == ListItem.TYPE_CHECKBOX_OPTION_MULTILINE) this[i - 1] = ListItem(ListItem.TYPE_SEPARATOR_FULL)"));
+    assertTrue("the facts are tick rows", flat("SusCircleController.kt").contains("tick(R.id.btn_suslikCircleFact, x.text,"));
+  }
+
   @Test public void theFormGoesNameWhatItSharesPeopleUrgent () throws IOException {
     String form = fun(flat("SusCircleController.kt"), "override fun items(");
     int name = form.indexOf("R.id.btn_suslikCircleName"), shares = form.indexOf("topics(a, log, facts)"), blocked = form.indexOf("R.id.btn_suslikCircleBlocked"),

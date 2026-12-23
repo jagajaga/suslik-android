@@ -523,7 +523,12 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   protected fun chipsRow(id: Int, chips: Chips): ListItem = ListItem(ROW_CHIPS, id).setData(chips)
 
   /** A card of this screen: the chips stand right under what they act on, and text under the row it is about, with no line between. */
-  protected fun MutableList<ListItem>.addCard(rows: List<ListItem>) = addCard(rows) { it.viewType == ROW_CHIPS || it.viewType == ROW_TEXT }
+  protected fun MutableList<ListItem>.addCard(rows: List<ListItem>) {
+    val from = size
+    addCard(rows) { it.viewType == ROW_CHIPS || it.viewType == ROW_TEXT }
+    // a tick box row has no icon column: the line above it runs the card's width, as over Telegram X's own tick lists
+    for (i in from + 1 until size) if (this[i - 1].viewType == ListItem.TYPE_SEPARATOR && this[i].viewType == ListItem.TYPE_CHECKBOX_OPTION_MULTILINE) this[i - 1] = ListItem(ListItem.TYPE_SEPARATOR_FULL)
+  }
 
   /** A QR code row: the code drawn from [text] (an invite link, a device key, the pins), on the card's filling. */
   protected fun qrRow(id: Int, text: String): ListItem = ListItem(ROW_QR, id).setData(QrText(text))
@@ -641,6 +646,8 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
         view.toggler.setOnClickListener { toggled(item) }
         view.contentDescription = item.string.toString()
       }
+      // a fact is a sentence: wrapped, never cut with "…"
+      ListItem.TYPE_CHECKBOX_OPTION_MULTILINE -> view.setAllowMultiLineName(true)
       ListItem.TYPE_SETTING -> {
         val t = item.data as? Tile
         view.setSuslikIconTile(t?.tile ?: SusMemoryRows.BLUE)
