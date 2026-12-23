@@ -330,6 +330,16 @@ object SusDemoLinks {
           }
           org.thunderdog.challegram.tool.UI.post({ scroll() }, 1000)
         }
+        // Asks scrolled to a card of the circle of facts (-in-facts): Dana's answer "From 3 facts", or Tomas' with no answer
+        "danaFacts", "tomasFacts" -> (questionsTab(activity, tdlib) ?: return false).also { c ->
+          var tries = 0
+          val ask = if (screen == "danaFacts") "ak_DANATENNIS000006" else "ak_TOMASBUDGET00007"
+          fun scroll() {
+            if (c.isDestroyed || gen != circlesGen) return
+            if (!c.demoScrollToAsk(ask) && ++tries < 20) org.thunderdog.challegram.tool.UI.post({ scroll() }, 300)
+          }
+          org.thunderdog.challegram.tool.UI.post({ scroll() }, 1000)
+        }
         // Asks scrolled to the digest's "Calendar changes since you last looked" card, with "Seen all"
         "seenCard" -> (questionsTab(activity, tdlib) ?: return false).also { c ->
           var tries = 0
