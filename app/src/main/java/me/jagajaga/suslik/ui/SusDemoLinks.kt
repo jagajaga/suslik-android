@@ -144,31 +144,22 @@ object SusDemoLinks {
           return true
         }
         "circle" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_close3fr")
+        // Close friends' first ticked topic opened: its facts, each a tick box (-in-facts)
+        "circleFacts" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_close3fr").also { c ->
+          var tries = 0
+          fun open() {
+            if (c.isDestroyed || gen != circlesGen) return
+            if (!c.demoOpenFacts() && ++tries < 30) org.thunderdog.challegram.tool.UI.post({ open() }, 300)
+          }
+          org.thunderdog.challegram.tool.UI.post({ open() }, 1500)
+        }
         // Work, saved in the registry's form; a new circle with nothing ticked yet (it would block its people); Blocked
         // (-in-blocking: a circle that shares nothing, Tomas on it)
         "workCircle" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_work5col")
         "newCircle" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_neigh4bo", if (java.util.Locale.getDefault().language == "ru") "Соседи" else "Neighbours")
         "blockedCircle" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_block9ed")
-        // the new circle with its Availability switch tapped on: what it signs (its most detailed enforced level), said under it
-        "newCircleAvailability" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_neigh4bo", if (java.util.Locale.getDefault().language == "ru") "Соседи" else "Neighbours").also { c ->
-          var tries = 0
-          fun tap() {
-            if (c.isDestroyed || gen != circlesGen) return
-            if (!c.demoSwitchKind("availability") && ++tries < 30) org.thunderdog.challegram.tool.UI.post({ tap() }, 300)
-          }
-          org.thunderdog.challegram.tool.UI.post({ tap() }, 1500)
-        }
-        // the new circle with a part Suslik found ticked (-in-foundDone: after the one Confirm), down at its row: no
-        // other step
-        "newCircleFound" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_neigh4bo", if (java.util.Locale.getDefault().language == "ru") "Соседи" else "Neighbours").also { c ->
-          var tries = 0
-          fun tap() {
-            if (c.isDestroyed || gen != circlesGen) return
-            if (c.demoTickPart(me.jagajaga.suslik.core.DemoContours.FOUND[0][0])) android.util.Log.i("Suslik", "tick found part: true")
-            else if (++tries < 30) org.thunderdog.challegram.tool.UI.post({ tap() }, 300) else android.util.Log.i("Suslik", "tick found part: false")
-          }
-          org.thunderdog.challegram.tool.UI.post({ tap() }, 1500)
-        }
+        // the kind switches and the found parts' Confirm are gone (a circle of ticked facts): a new circle as it opens
+        "newCircleAvailability", "newCircleFound" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_neigh4bo", if (java.util.Locale.getDefault().language == "ru") "Соседи" else "Neighbours")
         // the old-form circle that shares nothing (-in-oldblock): its form, saying why it blocks
         "oldBlock" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_oldbk4ex")
         // the signing sheets: Blocked switched off (-in-blocking; -in-blockurgent: with "Tell me right away" still on as

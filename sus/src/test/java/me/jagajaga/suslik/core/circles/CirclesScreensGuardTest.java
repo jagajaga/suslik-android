@@ -1286,7 +1286,8 @@ public class CirclesScreensGuardTest {
     String known = buttons.replace("c.readyCode == \"unconfirmed\" ->", "").replace("c.readyCode !in HELD_WHOLE && c.readyCode != \"hold\" ->", "")
       .replace("if (c.readyCode == \"suspended\")", "");
     assertFalse(known.contains("readyCode") || known.contains("reason"));
-    assertTrue("Edit, always", buttons.contains("\n    (said(\"suggestion.edit\") ?: w(\"edit\"))?.let { add("));
+    // Write in its place when there is nothing to send (no answer in what his circles share)
+    assertTrue("Edit, always", buttons.contains("\n    (write ?: said(\"suggestion.edit\") ?: w(\"edit\"))?.let { add("));
     assertTrue("Decline, always", buttons.contains("\n    decline()?.let { add("));
     assertFalse("no More, no Later", asks.contains("w(\"more\")") || asks.contains("w(\"later\")") || asks.contains("private fun more("));
   }
@@ -1629,7 +1630,7 @@ public class CirclesScreensGuardTest {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
     assertTrue("Send is the card's primary chip", asks.contains("SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off, primary = true)"));
     // Confirm it's {person} (and nothing after it), or Send (what Suslik wrote or the template, as cardSend has it): one on a card
-    String chooser = asks.substring(asks.indexOf("private fun actions("), asks.indexOf("(said(\"suggestion.edit\")"));
+    String chooser = asks.substring(asks.indexOf("private fun actions("), asks.indexOf("(write ?: said(\"suggestion.edit\")"));
     assertEquals("one primary chip on the asks card", 3, chooser.split("primary = true", -1).length);
     // a phone to confirm is a card of its own on top, with its own one primary chip (ConfirmPhoneScreensGuardTest), and
     // the cards that place someone in a circle have theirs (CircleSetsScreensGuardTest)

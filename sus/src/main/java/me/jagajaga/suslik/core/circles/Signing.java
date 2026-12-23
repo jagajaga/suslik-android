@@ -445,7 +445,7 @@ public final class Signing {
       switch ((String) o) {
         case "circle.members": lists.put(c, CircleLog.membersOf(b, c)); break;
         case "circle.delete": lists.remove(c); break;
-        case "policy.set": case "policy.set2": blocks.put(c, Ticks.blocks((String) o, b)); break;
+        case "policy.set": case "policy.set2": case FactTicks.OP: blocks.put(c, Ticks.blocks((String) o, b)); break;
         default: break;
       }
     }
@@ -486,6 +486,87 @@ public final class Signing {
     return false;
   }
 
+  /** The topics' names the envelope being read signs (contour → name), each exactly as its row says it. */
+  private Map<String, String> envNames = Collections.emptyMap();
+
+  private static Map<String, String> envNames (List<Map<String, Object>> leaves, Map<String, String> rows) {
+    Map<String, String> out = new HashMap<>();
+    for (Map<String, Object> l : leaves) {
+      if (!"contour.name".equals(l.get("op")) || !(l.get("body") instanceof Map)) continue;
+      Map<?, ?> b = (Map<?, ?>) l.get("body");
+      String text = rows.get(b.get("name_sha"));
+      if (b.get("contour") instanceof String && blankToNull(text) != null && text.equals(AskText.line(text))) out.put((String) b.get("contour"), text);
+    }
+    return out;
+  }
+
+  /** A topic by the name this envelope signs for it, else its own ([contour]). */
+  private String topic (String id, boolean grants) {
+    String n = envNames.get(id);
+    return n != null ? n : contour(id, grants);
+  }
+
+  /**
+   * A policy.set3's rows (a circle of ticked facts): who (the circle), Blocked on a line of its own, each topic it ticks
+   * (On) and each it no longer ticks (Off), how many facts of ticked topics are left out and how many private ones are
+   * in. A body not of its shape (ticks.set3_ok), or a list that is not a sorted list of refs, is refused. A topic it
+   * newly ticks needs its signed name, here or in this envelope.
+   */
+  private List<Line> policy3 (Map<String, Object> body, String newCircle, Map<String, String> rows, Set<String> used) {
+    boolean marked = body.containsKey("blocked");
+    if (marked) exact(body, "circle", "parts", "facts_off", "facts_on", "blocked");
+    else exact(body, "circle", "parts", "facts_off", "facts_on");
+    if (!(body.get("circle") instanceof String)) throw new Refused(WRONG_CHANGE, "a policy of no circle");
+    String id = (String) body.get("circle");
+    List<String> parts = new ArrayList<>();
+    for (Object p : Dcbor.list(body.get("parts"), "parts")) {
+      if (!(p instanceof String) || !((String) p).startsWith(Ticks.PART_PREFIX)) throw new Refused(WRONG_CHANGE, "a topic that is not a part");
+      parts.add((String) p);
+    }
+    if (!new ArrayList<>(new java.util.TreeSet<>(parts)).equals(parts)) throw new Refused(WRONG_CHANGE, "topics not sorted, each once");
+    List<String> off = refs(body.get("facts_off"), rows, used), on = refs(body.get("facts_on"), rows, used);
+    if (marked && (!Boolean.TRUE.equals(body.get("blocked")) || !parts.isEmpty() || body.get("facts_off") != null || body.get("facts_on") != null))
+      throw new Refused(WRONG_CHANGE, "Blocked with something ticked");
+    FactTicks was = FactTicks.of(log, id);
+    boolean lifts = !marked && log.blocks(id);
+    Set<String> fewerOff = new HashSet<>(was.off);
+    fewerOff.removeAll(off);
+    boolean widens = lifts || !was.parts.containsAll(parts) || !was.on.containsAll(on) || !fewerOff.isEmpty();
+    String lang = cw.lang;
+    List<Line> out = new ArrayList<>();
+    out.add(new Line(newCircle != null ? newCircle : circle(id, widens), word("policy")));
+    if (marked) {
+      String b = Ticks.word(lang, "circle.blocked"), what = Ticks.word(lang, "circle.blocked.line");
+      if (b == null || what == null) throw new Refused(NO_WORDS, "circle.blocked");
+      out.add(new Line(b, what));
+    }
+    if (lifts) out.addAll(lifted(id));
+    for (String p : parts) out.add(new Line(topic(p, !was.parts.contains(p)), word("on")));
+    for (String p : was.parts) if (!parts.contains(p)) out.add(new Line(topic(p, false), word("off")));
+    if (!off.isEmpty()) out.add(new Line(counted("circle.facts.off", off.size()), null));
+    if (!on.isEmpty()) out.add(new Line(counted("circle.facts.on", on.size()), null));
+    if (!marked && parts.isEmpty()) out.add(new Line(said("circle.empty.line"), null));
+    return out;
+  }
+
+  private String counted (String key, long n) {
+    String w = cw.counted(key, n);
+    if (w == null) throw new Refused(NO_WORDS, key);
+    return w;
+  }
+
+  /** A facts list of a policy.set3: none, or the refs its row holds (sorted, each once); else refused. */
+  private List<String> refs (Object sha, Map<String, String> rows, Set<String> used) {
+    if (sha == null) return Collections.emptyList();
+    if (!(sha instanceof String)) throw new Refused(WRONG_CHANGE, "a facts list that is no hash");
+    String text = textOf(sha, rows, used);
+    // a list whose row is not here can't be shown: never signed unseen
+    if (text == null) throw new Refused(NO_LINE, "a facts list that is not here");
+    List<String> r = FactTicks.refs(text);
+    if (r == null) throw new Refused(WRONG_CHANGE, "a facts list that is not sorted refs");
+    return r;
+  }
+
   /** The rows a circle's policy leaf signs (a preset's too: from the policy itself, never from the server's line). */
   public List<Line> policyLines (Map<String, Object> leaf) {
     return policy(Dcbor.map(leaf.get("body"), "body"), null);
@@ -503,7 +584,10 @@ public final class Signing {
       "recovery.cancel", "contours.set", "statement.mark", "quote.mark", "policy.widen", "calendar.classify"}) m.put(op, Proto.set(op));
     // a new circle comes with its policy (and the people of a circle Suslik proposed); the circle form's one Save
     // carries the name, the policy, the people and the automatic switches its new policy no longer grants, turned off
-    m.put("circle.name", Proto.set("circle.name", "policy.set", "policy.set2", "circle.members", "auto_switch.set"));
+    m.put("circle.name", Proto.set("circle.name", "policy.set", "policy.set2", "circle.members", "auto_switch.set", FactTicks.OP, "contour.name", "contours.set"));
+    // a circle of ticked facts: its policy, the names of the topics it ticks that were never signed (with the list
+    // that adds them), and its people, in one Save
+    m.put(FactTicks.OP, Proto.set(FactTicks.OP, "contour.name", "contours.set", "circle.members"));
     m.put("policy.set2", Proto.set("policy.set2", "circle.members", "auto_switch.set"));
     m.put("circle.members", Proto.set("circle.members", "policy.widen"));     // moving a person voids what was remembered
     m.put("owner.name", Proto.set("owner.name", "home.set"));                 // the set-up's last step asks for both
@@ -577,6 +661,7 @@ public final class Signing {
     List<Line> lines = new ArrayList<>();
     // names this very envelope signs: a new circle's policy, a new person's circle
     Map<String, String> made = new HashMap<>();
+    envNames = envNames(leaves, rows);
     freed = freed(leaves);
     told = new HashSet<>();
     for (Map<String, Object> leaf : leaves) {
@@ -705,6 +790,8 @@ public final class Signing {
         return policy(b, made.get("circle:" + b.get("circle")));
       case "policy.set2":
         return policy2(b, made.get("circle:" + b.get("circle")));
+      case FactTicks.OP:
+        return policy3(b, made.get("circle:" + b.get("circle")), rows, used);
       case "circle.members":
         return members(b, made);
       case "circle.delete":

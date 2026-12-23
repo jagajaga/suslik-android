@@ -69,6 +69,10 @@
   <item name="btn_suslikCircleKindNote" type="id"/>
   <item name="btn_suslikCircleKindNotYet" type="id"/>
   <item name="btn_suslikCirclePart" type="id"/>
+  <item name="btn_suslikCircleTopic" type="id"/>
+  <item name="btn_suslikCircleFact" type="id"/>
+  <item name="btn_suslikCircleFactsMore" type="id"/>
+  <item name="btn_suslikAsksQuotes" type="id"/>
   <item name="btn_suslikCirclePartNote" type="id"/>
   <item name="btn_suslikCircleNever" type="id"/>
   <item name="btn_suslikCircleSave" type="id"/>
@@ -139,6 +143,8 @@
   <item name="controller_suslikAsksBatch" type="id"/>
   <item name="controller_suslikCircle" type="id"/>
   <item name="controller_suslikCircleAuto" type="id"/>
+  <item name="controller_suslikCircleFacts" type="id"/>
+  <item name="controller_suslikAskQuotes" type="id"/>
   <item name="controller_suslikCircles" type="id"/>
   <item name="controller_suslikCirclesHub" type="id"/>
   <item name="menu_suslikCirclesHub" type="id"/>

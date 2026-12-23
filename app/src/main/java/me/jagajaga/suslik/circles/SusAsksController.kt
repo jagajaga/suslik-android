@@ -386,7 +386,9 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     // what Send signs is the answer the card shows, or there is no Send ([AskCard.cardSend]): what Suslik wrote as his
     // own words; the template only on a card that shows the template
     if (c.cardSend(now()) != null) send?.let { add(SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off, primary = true) to { sendOne(c) }) }
-    (said("suggestion.edit") ?: w("edit"))?.let { add(SusChipsView.Chip(R.drawable.baseline_edit_24, it, off = off) to { navigateTo(SusAskEditController(context(), tdlib, c, answer)) }) }
+    // nothing to send (no answer in what his circles share): Write his own, or Decline
+    val write = if (c.cardSend(now()) == null && s == null) said("suggestion.write") else null
+    (write ?: said("suggestion.edit") ?: w("edit"))?.let { add(SusChipsView.Chip(R.drawable.baseline_edit_24, it, off = off) to { navigateTo(SusAskEditController(context(), tdlib, c, answer)) }) }
     decline()?.let { add(SusChipsView.Chip(R.drawable.baseline_close_24, it) to { decline(c) }) }
     val on = !SusCirclesStore.stopHolds(context())
     if (c.holdToRelease()) w("releaseHold")?.let { add(SusChipsView.Chip(R.drawable.baseline_undo_24, it) to { releaseHold(c) }) }
@@ -620,6 +622,10 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   override fun onClick(v: View) {
     when (v.id) {
       R.id.btn_suslikAsksCard -> (payload(v.tag as? ListItem) as? AskCard)?.let { openPerson(it) }
+      // "From 3 facts": the facts Suslik's answer was written from
+      R.id.btn_suslikAsksQuotes -> (payload(v.tag as? ListItem) as? AskCard)?.suggestion()?.takeIf { it.quotes.isNotEmpty() }?.let { s ->
+        navigateTo(SusAskQuotesController(context(), tdlib, counted("suggestion.quotes", s.quotes.size.toLong()).orEmpty(), s.quotes))
+      }
       R.id.btn_suslikAsksPlace -> (payload(v.tag as? ListItem) as? String)?.let { navigateTo(SusAskerController(context(), tdlib, it)) }
       R.id.btn_suslikAsksConfirm -> (payload(v.tag as? ListItem) as? String)?.let { navigateTo(SusAskerController(context(), tdlib, it)) }
       R.id.btn_suslikAsksUnset -> SusOwnerHomeController.missing(context())?.let { navigateTo(SusOwnerHomeController(context(), tdlib, it)) }

@@ -180,6 +180,16 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     }) { }
   }
 
+  /** The names that wait for his signature, for a Save that signs some of them ([listed]: the trust circles' `contours`). */
+  protected fun contourNames(listed: org.json.JSONArray?): ContourNames? {
+    val log = SusCirclesStore.log(context())?.takeIf { it.verified() } ?: return null
+    if (listed == null || !mayConfirmNames()) return null
+    return ContourNames(log, listed, contourPage?.takeIf { it.state == Contours.State.READY }?.contours, ContourNames.going(SusCirclesStore.outbox(context())?.held().orEmpty()))
+  }
+
+  /** Whether this page's Saves may sign topics' names and the list that adds them: then they are read as the Contours page words them. */
+  protected var signsContours = false
+
   private fun mayConfirmNames() = mayApprove() && SusCirclesStore.deviceState(context()) == me.jagajaga.suslik.core.circles.CircleLog.DeviceState.APPROVER
 
   /**
@@ -379,7 +389,21 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     }
 
   /** A switch row. */
-  protected class Toggle(val on: Boolean, val tile: Int, val payload: Any? = null)
+  protected class Toggle(val on: Boolean, val tile: Int, val payload: Any? = null, val lines: String? = null)
+
+  /**
+   * A row that opens something, with its own switch: the title over a line ([lines]), the switch at its end. A tap on
+   * the switch is [toggled]; a tap on the row is the page's onClick.
+   */
+  protected fun topicRow(id: Int, icon: Int, label: String, lines: String?, t: Toggle): ListItem =
+    ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, id, icon, label, false).setData(Toggle(t.on, t.tile, t.payload, lines))
+
+  /** A [topicRow]'s switch tapped. */
+  protected open fun toggled(item: ListItem) {}
+
+  /** A counted word with its number grouped as the phone's language groups it ("272,695 facts"). */
+  protected fun grouped(key: String, n: Long): String? =
+    cw.counted(key, n)?.replaceFirst(n.toString(), java.text.NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag(cw.lang)).format(n))
 
   protected fun toggle(id: Int, icon: Int, label: String, t: Toggle): ListItem = ListItem(ListItem.TYPE_RADIO_SETTING, id, icon, label, false).setData(t)
 
@@ -443,9 +467,12 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     // written in his language for an asker in another: the asker's could not be checked
     if (s.lang != (c.askObj()["lang"] as? String) && s.preview == null) said("suggestion.otherLang")?.let { notes += it }
     notes += suggestionMissing(s)
-    val rows = arrayListOf(textBlock(R.id.btn_suslikAsksBody, suggestionFrom(c), s.text, notes.joinToString("\n").ifEmpty { null },
+    // "Suslik's answer" (the owner's reset: it is written from the facts his circles tick), else where it came from
+    val rows = arrayListOf(textBlock(R.id.btn_suslikAsksBody, said("suggestion.answer") ?: suggestionFrom(c), s.text, notes.joinToString("\n").ifEmpty { null },
       labelTone = SusTextBlock.Tone.GOOD, payload = payload))
     s.preview?.takeIf { it.isNotBlank() && it != s.text }?.let { rows += textBlock(R.id.btn_suslikAsksBody, said("suggestion.preview"), it, payload = payload) }
+    // "From 3 facts": the facts it was written from, a tap away
+    if (s.quotes.isNotEmpty()) counted("suggestion.quotes", s.quotes.size.toLong())?.let { rows += row(R.id.btn_suslikAsksQuotes, R.drawable.baseline_format_quote_close_24, it, null, SusMemoryRows.BLUE, c) }
     return rows
   }
 
@@ -608,6 +635,15 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
         view.setAllowMultiLineName(true)
         view.contentDescription = item.string.toString()
       }
+      ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER -> {
+        val t = item.data as? Toggle ?: return
+        view.setSuslikIconTile(t.tile)
+        view.setData(t.lines)
+        view.toggler.setRadioEnabled(t.on, isUpdate)
+        // the switch is its own target: the row opens what it names
+        view.toggler.setOnClickListener { toggled(item) }
+        view.contentDescription = item.string.toString()
+      }
       ListItem.TYPE_SETTING -> {
         val t = item.data as? Tile
         view.setSuslikIconTile(t?.tile ?: SusMemoryRows.BLUE)
@@ -656,7 +692,7 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     title: String, method: String, path: String, about: String, needsServer: Boolean = false, read: SusCirclesStore.Read = SusCirclesStore.Read.FITS,
     stopped: () -> Unit = {}, remake: SusCirclesStore.Remake? = null, done: (String?) -> Unit = { load() }, make: (Signing) -> Signing.Approved,
   ) {
-    val a = try { make(SusCirclesStore.signing(context(), answer)) } catch (e: RuntimeException) {
+    val a = try { make(if (signsContours) SusCirclesStore.contourSigning(context(), answer, contourPage) else SusCirclesStore.signing(context(), answer)) } catch (e: RuntimeException) {
       stopped()
       return SusCirclesStore.sayRefused(context(), e)
     }

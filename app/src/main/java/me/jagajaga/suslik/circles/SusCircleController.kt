@@ -9,6 +9,7 @@ import android.view.View
 import android.widget.Toast
 import me.jagajaga.suslik.core.circles.CircleLog
 import me.jagajaga.suslik.core.circles.Circles
+import me.jagajaga.suslik.core.circles.FactTicks
 import me.jagajaga.suslik.core.circles.Save
 import me.jagajaga.suslik.core.circles.Ticks
 import me.jagajaga.suslik.memory.SusMemoryRows
@@ -21,24 +22,30 @@ import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.ui.ListItem
 
 /**
- * One circle (design 10, the owner's model of 2026-12-18): a circle is a set of his data and a set of people, and
- * circles are independent. The form shows its name, each kind of data that has one level (availability, whereabouts,
- * contact details) and each of his own parts with a switch (and what an on one shares, in the registry's words), and
- * its people, each also in another circle saying so ("Also in Work: gets what each circle shares"). Nothing
- * is signed while he changes things: one Save signs them all ([Save.circleForm]: the name, policy.set2 and the list in
- * one envelope). A circle not made yet ([circle] new, [newName] its name) is made by that Save. A circle saved in the
- * old form (policy.set) reads back into the registry's levels and says so until it is saved again.
+ * A circle (the owner's reset of 2026-12-23: each circle is its own selection of his facts and its people): its name,
+ * what Suslik may answer from (each topic of his facts with a switch and its count; a topic opens its facts, each a
+ * tick box: [SusCircleFactsController]), and its people, each also in another circle saying so. Nothing is signed while
+ * he changes things: one Save signs them all ([Save.circleFacts]: the name, policy.set3 with its lists, the names of
+ * the topics it ticks that were never signed, and the list, in one envelope). A circle not made yet ([circle] new,
+ * [newName] its name) is made by that Save. A circle whose policy is an older form shares nothing until he saves it.
  */
 // feature: circles.edit
 class SusCircleController(context: Context, tdlib: Tdlib, private var circle: String, private val newName: String? = null) : SusCirclesBase(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikCircle
+
+  init {
+    // its Save signs the names of the topics it ticks that were never signed, with the list that adds them
+    signsContours = true
+  }
   override fun getName(): CharSequence = nameEdit ?: (if (isNew()) newName else circleName(circle)).orEmpty()
 
   /** What he changed and has not saved: each null while it is as the log has it. */
   private var nameEdit: String? = null
   private var urgentEdit: Boolean? = null
-  private val levelEdits = LinkedHashMap<String, Any>()
-  private val partEdits = LinkedHashMap<String, Any>()
+  /** The topics ticked, the facts of ticked topics unticked, the private facts ticked: null while as signed. */
+  private var partsEdit: java.util.TreeSet<String>? = null
+  private var offEdit: java.util.TreeSet<String>? = null
+  private var onEdit: java.util.TreeSet<String>? = null
   private var peopleEdit: List<String>? = null
   /** The Blocked marker switched and not saved yet. */
   private var blockedEdit: Boolean? = null
@@ -48,14 +55,41 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
   private fun forget() {
     nameEdit = null
     urgentEdit = null
-    levelEdits.clear()
-    partEdits.clear()
+    partsEdit = null
+    offEdit = null
+    onEdit = null
     peopleEdit = null
     blockedEdit = null
   }
 
-  /** The choice on screen ([Save.formChoice]: blocking as signed stays Blocked until he switches the marker off). */
-  private fun choice(log: CircleLog): Ticks.Choice = Save.formChoice(log, circle, isNew(), blockedEdit, levelEdits, partEdits)
+  /** The choice on screen: as signed with his edits over it; blocking as signed stays Blocked until he switches the marker off. */
+  internal fun facts(log: CircleLog): FactTicks {
+    val signed = if (isNew()) FactTicks.none() else FactTicks.of(log, circle)
+    if (blockedEdit ?: signed.blocked) return FactTicks.blockedOnes()
+    val base = if (signed.blocked) FactTicks.none() else signed
+    return base.with(partsEdit ?: base.parts, offEdit ?: base.off, onEdit ?: base.on)
+  }
+
+  /** The Blocked marker as [Save.formUrgent] reads it. */
+  private fun choice(log: CircleLog): Ticks.Choice = Ticks.Choice(null, null, facts(log).blocked)
+
+  /** A topic's switch: on, every fact of it is in but those he unticks and the private ones he does not tick. */
+  internal fun setTopic(log: CircleLog, topic: String, on: Boolean) {
+    val f = facts(log)
+    if (f.blocked) return
+    // granted only under its signed name, or one this Save signs (the topic's name as Memory has it)
+    if (on && !contourSigned(topic) && contourHint(answer, topic) == null) return UI.showToast(w("name.unsigned") ?: cw.get("card.unverified_name").orEmpty(), Toast.LENGTH_LONG)
+    partsEdit = java.util.TreeSet(f.parts).also { if (on) it.add(topic) else it.remove(topic) }
+    rebuild()
+  }
+
+  /** One fact ticked or unticked in a ticked topic: a private one goes on its own list, any other off the list of those left out. */
+  internal fun setFact(log: CircleLog, ref: String, isPrivate: Boolean, on: Boolean) {
+    val f = facts(log)
+    if (isPrivate) onEdit = java.util.TreeSet(f.on).also { if (on) it.add(ref) else it.remove(ref) }
+    else offEdit = java.util.TreeSet(f.off).also { if (on) it.remove(ref) else it.add(ref) }
+    rebuild()
+  }
 
   private fun people(log: CircleLog): List<String> = peopleEdit ?: if (isNew()) emptyList() else log.members(circle)
   /** "Tell me right away" as shown and saved ([Save.formUrgent]): off on Blocked, and off when a block ends unless he switches it on. */
@@ -64,7 +98,7 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
 
   /** The one Save, or null when nothing would change. */
   private fun pending(log: CircleLog): Save? = runCatching {
-    Save.circleForm(log, circle, isNew(), nameEdit ?: if (isNew()) newName else null, urgent(log), choice(log), peopleEdit)
+    Save.circleFacts(log, circle, isNew(), nameEdit ?: if (isNew()) newName else null, urgent(log), facts(log), peopleEdit, contourNames(answer?.optJSONArray("contours")))
   }.getOrNull()
 
   private val lang: String get() = cw.lang
@@ -74,6 +108,7 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
     val a = answer ?: return@buildList
     val log = SusCirclesStore.log(context())?.takeIf { it.verified() } ?: return@buildList
     banners()
+    val facts = facts(log)
     val choice = choice(log)
     // marked Blocked: anyone on it gets nothing from any circle, their other circles too (sender.blocked_by). Said
     // plainly, first on the page. A circle with nothing ticked and no marker only shares nothing (said calmly below).
@@ -88,7 +123,7 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
     if (!isNew() && log.oldForm(circle) && !oldBlock) text(w("circle.oldForm"))
     // its name first, then what it shares, then its people, then how he hears of them (design: the form's order)
     addCard(listOfNotNull(w("name")?.let { row(R.id.btn_suslikCircleName, R.drawable.baseline_label_24, it, name(log), SusMemoryRows.BLUE) }))
-    if (!choice.blocked) shares(a, log, choice)
+    if (!choice.blocked) topics(a, log, facts)
     // the Blocked marker, the end of what it shares: on, it shares nothing and blocks everyone on it
     Ticks.word(lang, "circle.blocked")?.let { b ->
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -134,40 +169,38 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
   }
 
   /**
-   * What it shares: each kind of data with one level for the whole circle, then his own parts, each a switch; an on one
-   * says what of it is shared, in the registry's words. A kind switched on signs its most detailed level the server keeps
-   * to ([Save.kindSwitched]); off it signs "ask", which shares none of it. A kind the server keeps no level of yet has no
-   * switch (one would do nothing): it says so. No level is ever listed to pick. Nothing on yet: a calm line.
+   * What Suslik may answer from: how many facts and topics he has, then each topic with its switch and how many facts it
+   * has (the server's `parts_count`), most first. A tap on its switch ticks it; a tap on the row opens its facts.
    */
-  private fun MutableList<ListItem>.shares(a: JSONObject, log: CircleLog, choice: Ticks.Choice) {
-    (w("yourData") ?: w("policy"))?.let { addHeader(it) }
-    if (!choice.sharesAny()) said("circle.empty")?.let { text(it) }
-    addCard(Ticks.kinds("kind").flatMap { k ->
-      val title = Ticks.kindWord(lang, k) ?: return@flatMap emptyList<ListItem>()
-      val icon = KIND_ICONS[k] ?: R.drawable.baseline_help_outline_24
-      val v = choice.levels[k] ?: Ticks.ASK
-      if (!Ticks.on(v) && !Ticks.on(Ticks.kindOn(k))) return@flatMap listOf(row(R.id.btn_suslikCircleKindNotYet, icon, title, Ticks.word(lang, "level.notYet"), SusMemoryRows.GREY, k))
-      listOfNotNull(toggle(R.id.btn_suslikCircleKind, icon, title, Toggle(Ticks.on(v), SusMemoryRows.GREEN, k)),
-        if (Ticks.on(v)) Ticks.levelWord(lang, k, v)?.let { note(R.id.btn_suslikCircleKindNote, it, payload = k) } else null)
+  private fun MutableList<ListItem>.topics(a: JSONObject, log: CircleLog, f: FactTicks) {
+    val counts = a.optJSONObject("parts_count")
+    val ids = topicIds(a, log).sortedByDescending { counts?.optLong(it) ?: 0L }
+    said("circle.facts.title")?.let { addHeader(it) }
+    val total = ids.sumOf { counts?.optLong(it) ?: 0L }
+    listOfNotNull(grouped("circle.facts.count", total), grouped("circle.topics.count", ids.size.toLong())).joinToString(" · ").ifEmpty { null }?.let { text(it) }
+    // nothing ticked yet: the calm line
+    if (!f.sharesAny()) said("circle.empty")?.let { text(it) }
+    if (ids.isEmpty()) return
+    addCard(ids.map { id ->
+      topicRow(R.id.btn_suslikCircleTopic, R.drawable.baseline_label_24, contourName(id, contourHint(a, id)), grouped("circle.facts.count", counts?.optLong(id) ?: 0L),
+        Toggle(id in f.parts, SusMemoryRows.GREEN, id))
     })
-    val contours = log.contours()
-    val parts = ArrayList<ListItem>()
-    for ((id, c) in contours) {
-      if (c["deleted"] == true) continue
-      val label = contourName(id, contourHint(a, id))
-      if (c["never_out"] == true) {
-        parts += row(R.id.btn_suslikCircleNever, R.drawable.baseline_lock_24, label, Ticks.word(lang, "never.title"), SusMemoryRows.GREY, id)
-        continue
-      }
-      val v = choice.parts[id]
-      parts += toggle(R.id.btn_suslikCirclePart, R.drawable.baseline_label_24, label, Toggle(Ticks.on(v), SusMemoryRows.GREEN, id))
-      if (Ticks.on(v)) Ticks.levelWord(lang, Ticks.partKind(id, contours), v)?.let { parts += note(R.id.btn_suslikCirclePartNote, it, payload = id) }
-    }
-    if (parts.isNotEmpty()) {
-      Ticks.word(lang, "parts.title")?.let { addHeader(it) }
-      addCard(parts)
-      text(Ticks.word(lang, "part.new"))
-    }
+  }
+
+  /** His topics: the parts the server lists and those his log signs, never a deleted or never-shared one. */
+  private fun topicIds(a: JSONObject, log: CircleLog): List<String> {
+    val out = LinkedHashSet<String>()
+    val listed = a.optJSONArray("contours")
+    for (i in 0 until (listed?.length() ?: 0)) listed?.optJSONObject(i)?.takeIf { !it.optBoolean("never_out") && !it.optBoolean("deleted") }?.optString("id")
+      ?.takeIf { it.startsWith(Ticks.PART_PREFIX) }?.let { out += it }
+    for ((id, c) in log.contours()) if (id.startsWith(Ticks.PART_PREFIX) && c["deleted"] != true && c["never_out"] != true) out += id
+    // one signed as never shared is never offered, whatever the server lists
+    return out.filter { log.contours()[it]?.get("never_out") != true && log.contours()[it]?.get("deleted") != true }
+  }
+
+  override fun toggled(item: ListItem) {
+    val log = SusCirclesStore.log(context()) ?: return
+    if (item.id == R.id.btn_suslikCircleTopic) (payload(item) as? String)?.let { setTopic(log, it, it !in facts(log).parts) }
   }
 
   override fun onClick(v: View) {
@@ -183,19 +216,7 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
       }
       R.id.btn_suslikCircleUrgent -> { urgentEdit = !urgent(log); rebuild() }
       R.id.btn_suslikCircleBlocked -> { blockedEdit = !choice(log).blocked; rebuild() }
-      R.id.btn_suslikCircleKind -> (payload(item) as? String)?.let { k ->
-        levelEdits[k] = Save.kindSwitched(choice(log), k)
-        rebuild()
-      }
-      R.id.btn_suslikCircleKindNotYet -> Ticks.word(lang, "level.notYet")?.let { UI.showToast(it, Toast.LENGTH_SHORT) }
-      R.id.btn_suslikCirclePart -> (payload(item) as? String)?.let { p ->
-        val on = Ticks.on(choice(log).parts[p])
-        // granted only under its signed name; taken away whatever it is called
-        if (!on && !contourSigned(p)) return UI.showToast(w("name.unsigned") ?: cw.get("card.unverified_name").orEmpty(), Toast.LENGTH_LONG)
-        partEdits[p] = if (on) Ticks.OFF else (log.ticks(circle).parts[p]?.takeIf { Ticks.on(it) } ?: Ticks.partOn(p, log.contours()))
-        rebuild()
-      }
-      R.id.btn_suslikCircleNever -> Ticks.word(lang, "never.title")?.let { UI.showToast(it, Toast.LENGTH_SHORT) }
+      R.id.btn_suslikCircleTopic -> (payload(item) as? String)?.let { t -> navigateTo(SusCircleFactsController(context(), tdlib, this, t)) }
       R.id.btn_suslikCircleMembers -> members()
       R.id.btn_suslikCircleMember -> (payload(item) as? String)?.let { navigateTo(SusAskerController(context(), tdlib, it)) }
       R.id.btn_suslikCircleSave -> saveForm(log)
@@ -220,27 +241,12 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
     }
   }
 
-  /** The demo's capture of a kind's switch tapped (Availability on a new circle), once the page has its answer. False until then. */
-  internal fun demoSwitchKind(k: String): Boolean {
+  /** The demo's capture of the fact list of this circle's first ticked topic, once the page has its answer. False until then. */
+  internal fun demoOpenFacts(): Boolean {
     val log = SusCirclesStore.log(context())?.takeIf { it.verified() } ?: return false
+    val t = facts(log).parts.firstOrNull() ?: return false
     if (answer == null) return false
-    levelEdits[k] = Save.kindSwitched(choice(log), k)
-    rebuild()
-    return true
-  }
-
-  /**
-   * The demo's capture of a found part ticked (its switch tapped on, as [onClick] does it: only under its signed name),
-   * brought to the top of the page; false until the page has its answer and the part its row.
-   */
-  internal fun demoTickPart(p: String): Boolean {
-    val log = SusCirclesStore.log(context())?.takeIf { it.verified() } ?: return false
-    if (answer == null || !contourSigned(p)) return false
-    partEdits[p] = Ticks.partOn(p, log.contours())
-    rebuild()
-    val i = adapter.items.indexOfFirst { it.id == R.id.btn_suslikCirclePart && payload(it) == p }
-    if (i < 0) return false
-    (getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.scrollToPositionWithOffset(i, org.thunderdog.challegram.tool.Screen.dp(96f))
+    navigateTo(SusCircleFactsController(context(), tdlib, this, t))
     return true
   }
 
@@ -271,14 +277,8 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
     loadContours()
   }
 
-  companion object {
-    /** Each kind of data's icon, as Memory draws them. */
-    private val KIND_ICONS = mapOf(
-      "availability" to R.drawable.baseline_access_time_24,
-      "whereabouts" to R.drawable.baseline_flight_24,
-      "contact" to R.drawable.baseline_person_24,
-    )
-  }
+  /** The topic's name for the fact list's title. */
+  internal fun topicName(topic: String): String = contourName(topic, contourHint(answer, topic))
 }
 
 /**
@@ -316,4 +316,90 @@ class SusCircleAutoController(context: Context, tdlib: Tdlib, private val circle
   }
 
   override fun load() = loadWithLog(Circles.TRUST_CIRCLES + "/" + circle + "/auto") {}
+}
+
+/**
+ * One topic's facts in a circle (the owner's reset of 2026-12-23): the topic's own switch on top, then its facts, newest
+ * first, each a tick box, a page at a time (GET /api/v1/circles/parts/:ct/facts, More for the next). Ticked topic: every
+ * fact is in but those he unticks; a fact the labeller flagged private starts unticked and is in only once he ticks it.
+ * A topic that is off has its facts unticked, and a tap on one does nothing. What he changes stays on the circle's page
+ * ([editor]) for its one Save.
+ */
+// feature: circles.edit
+class SusCircleFactsController(context: Context, tdlib: Tdlib, private val editor: SusCircleController, private val topic: String) : SusCirclesBase(context, tdlib) {
+  override fun getId(): Int = R.id.controller_suslikCircleFacts
+  override fun getName(): CharSequence = editor.topicName(topic)
+
+  /** One fact as the server lists it. */
+  private class Fact(val ref: String, val text: String, val isPrivate: Boolean)
+
+  private val facts = ArrayList<Fact>()
+  private var cursor: String? = null
+  private var more = false
+  private var loading = false
+
+  override fun items(): List<ListItem> = buildList {
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    val log = SusCirclesStore.log(context())?.takeIf { it.verified() } ?: return@buildList
+    val f = editor.facts(log)
+    val on = topic in f.parts
+    addCard(listOf(toggle(R.id.btn_suslikCircleTopic, R.drawable.baseline_label_24, editor.topicName(topic), Toggle(on, SusMemoryRows.GREEN))))
+    if (facts.isEmpty()) return@buildList
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    addCard(facts.map { x -> tick(R.id.btn_suslikCircleFact, x.text, f.has(topic, x.ref, x.isPrivate)).setData(x) } +
+      listOfNotNull(if (more) (w("more") ?: said("more"))?.let { button(R.id.btn_suslikCircleFactsMore, R.drawable.baseline_keyboard_arrow_down_24, it) } else null))
+  }
+
+  override fun onClick(v: View) {
+    val item = v.tag as? ListItem ?: return
+    val log = SusCirclesStore.log(context()) ?: return
+    when (v.id) {
+      R.id.btn_suslikCircleTopic -> editor.setTopic(log, topic, topic !in editor.facts(log).parts)
+      R.id.btn_suslikCircleFact -> (item.data as? Fact)?.let { x ->
+        val f = editor.facts(log)
+        if (topic in f.parts) editor.setFact(log, x.ref, x.isPrivate, !f.has(topic, x.ref, x.isPrivate))
+      }
+      R.id.btn_suslikCircleFactsMore -> page()
+    }
+    rebuild()
+  }
+
+  /** The next page of the topic's facts. */
+  private fun page() {
+    if (loading) return
+    loading = true
+    val q = cursor?.let { "?cursor=" + java.net.URLEncoder.encode(it, "UTF-8") }.orEmpty()
+    api("GET", Circles.PARTS + "/" + topic + "/facts" + q, cache = false) { o ->
+      loading = false
+      answer = answer ?: o
+      val items = o.optJSONArray("items")
+      for (i in 0 until (items?.length() ?: 0)) items?.optJSONObject(i)?.let { x ->
+        val ref = x.optString("ref")
+        if (ref.isNotEmpty() && facts.none { it.ref == ref }) facts += Fact(ref, me.jagajaga.suslik.core.circles.AskText.foreign((x.opt("text") as? String).orEmpty()), x.optBoolean("private"))
+      }
+      more = o.optBoolean("more") && o.opt("cursor") is String
+      cursor = o.opt("cursor") as? String
+      rebuild()
+    }
+  }
+
+  override fun load() {
+    if (facts.isEmpty()) page()
+  }
+}
+
+/** The facts Suslik's answer was written from ("From N facts"), as desk-core gave them under the draft it signed. */
+// feature: asks.list
+class SusAskQuotesController(context: Context, tdlib: Tdlib, private val title: String, private val quotes: List<String>) : SusCirclesBase(context, tdlib) {
+  override fun getId(): Int = R.id.controller_suslikAskQuotes
+  override fun getName(): CharSequence = title
+  override val pageLoads: Boolean get() = false
+
+  override fun items(): List<ListItem> = buildList {
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    addCard(quotes.map { textBlock(R.id.btn_suslikAsksQuotes, null, me.jagajaga.suslik.core.circles.AskText.foreign(it)) })
+  }
+
+  override fun onClick(v: View) {}
+  override fun load() {}
 }

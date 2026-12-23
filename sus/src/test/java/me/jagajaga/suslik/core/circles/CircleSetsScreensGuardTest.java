@@ -38,7 +38,7 @@ public class CircleSetsScreensGuardTest {
     assertTrue("the form says it plainly of a circle marked Blocked, from what is on screen",
       form.contains("if (choice.blocked) said(if (oldBlock) \"circle.blocks.old\" else \"circle.blocks\")"));
     assertFalse("nothing ticked is no block", form.contains("values.none { Ticks.on(it) }"));
-    assertTrue("nothing ticked yet: the calm line", form.contains("if (!choice.sharesAny()) said(\"circle.empty\")"));
+    assertTrue("nothing ticked yet: the calm line", form.contains("if (!f.sharesAny()) said(\"circle.empty\")"));
     assertTrue("as a warning", form.contains("note(R.id.btn_suslikCircleBlocks, it, SusTextBlock.Tone.BAD"));
     assertTrue("the marker is his switch, in the registry's word",
       form.contains("Ticks.word(lang, \"circle.blocked\")") && form.contains("toggle(R.id.btn_suslikCircleBlocked,") && form.contains("R.id.btn_suslikCircleBlocked -> { blockedEdit = !choice(log).blocked"));
@@ -120,7 +120,7 @@ public class CircleSetsScreensGuardTest {
     // shown and saved as Save.formUrgent has it (tested: off with Blocked, and off again when a block ends), never as signed
     assertTrue(form.contains("private fun urgent(log: CircleLog): Boolean = Save.formUrgent(log, circle, isNew(), urgentEdit, choice(log))"));
     assertFalse(form.contains("log.circleUrgent(circle)"));
-    assertTrue(form.contains("Save.circleForm(log, circle, isNew(), nameEdit ?: if (isNew()) newName else null, urgent(log), choice(log), peopleEdit)"));
+    assertTrue(form.contains("Save.circleFacts(log, circle, isNew(), nameEdit ?: if (isNew()) newName else null, urgent(log), facts(log), peopleEdit,"));
     // a Save that turns it off where no switch shows says so above Save (Save.turnsUrgentOffUnseen, tested)
     String save = form.substring(form.indexOf("if (mayApprove() && pending(log) != null) w(\"save\")?.let {"));
     save = save.substring(0, save.indexOf("SusMemoryRows.GREEN)))") + 1);
@@ -134,7 +134,7 @@ public class CircleSetsScreensGuardTest {
    */
   @Test public void theFormShowsABlockAsSigned () throws IOException {
     String form = flat("SusCircleController.kt");
-    assertTrue(form.contains("private fun choice(log: CircleLog): Ticks.Choice = Save.formChoice(log, circle, isNew(), blockedEdit, levelEdits, partEdits)"));
+    assertTrue(form.contains("if (blockedEdit ?: signed.blocked) return FactTicks.blockedOnes()") && form.contains("private fun choice(log: CircleLog): Ticks.Choice = Ticks.Choice(null, null, facts(log).blocked)"));
     assertFalse("no choice of its own", form.contains("Ticks.Choice(signed.levels"));
     assertTrue(form.contains("val oldBlock = blockedEdit == null && !isNew() && log.policyOp(circle) == \"policy.set\" && log.blocks(circle)")
       && form.contains("said(if (oldBlock) \"circle.blocks.old\" else \"circle.blocks\")"));
@@ -183,23 +183,28 @@ public class CircleSetsScreensGuardTest {
     assertTrue("placed through the place route", flat("SusAsksController.kt").contains("Save.place(log, pe, circles)"));
   }
 
-  @Test public void whatAPartIsIsHisToSet () throws IOException {
-    String list = flat("SusCirclesController.kt");
-    assertTrue(list.contains("partKinds(log)"));
-    String pick = fun(list, "private fun pickKind(");
-    assertTrue("every kind of the registry, and Not set", pick.contains("Ticks.kinds(\"part\") + listOf(null)"));
-    assertTrue("signed as contours.set", pick.contains("Save.contourKind(log, part, kinds[i])"));
+  /**
+   * Circles of ticked facts: the Circles tab is the circles and New circle. No part kinds, no proposed circles, no
+   * "Suslik found N parts" Confirm card (a topic's name is signed in a circle's own Save).
+   */
+  @Test public void theCirclesTabIsTheCirclesOnly () throws IOException {
+    String tab = fun(flat("SusCirclesController.kt"), "override fun items(");
+    String circles = tab.substring(tab.indexOf("if (part == Part.CIRCLES) {"), tab.indexOf("return@buildList", tab.indexOf("if (part == Part.CIRCLES) {")));
+    assertTrue(circles.contains("circlesList(log)"));
+    for (String gone : new String[] {"partKinds(", "proposalCards(", "contourNames("}) assertFalse("not on the Circles tab: " + gone, circles.contains(gone));
+    assertFalse("no Confirm card in settings either", tab.contains("contourNames("));
+    assertFalse("no home time zone row", tab.contains("R.id.btn_suslikCirclesHome"));
   }
 
   @Test public void theFormGoesNameWhatItSharesPeopleUrgent () throws IOException {
     String form = fun(flat("SusCircleController.kt"), "override fun items(");
-    int name = form.indexOf("R.id.btn_suslikCircleName"), shares = form.indexOf("shares(a, log, choice)"), blocked = form.indexOf("R.id.btn_suslikCircleBlocked"),
+    int name = form.indexOf("R.id.btn_suslikCircleName"), shares = form.indexOf("topics(a, log, facts)"), blocked = form.indexOf("R.id.btn_suslikCircleBlocked"),
       people = form.indexOf("R.id.btn_suslikCircleMembers"), urgent = form.indexOf("R.id.btn_suslikCircleUrgent");
     assertTrue("name, what it shares, the marker, people, Urgent: " + name + " " + shares + " " + blocked + " " + people + " " + urgent,
       name > 0 && name < shares && shares < blocked && blocked < people && people < urgent);
     assertFalse("the names from Memory wait with his parts on the list, not on a circle's form", form.contains("contourNames("));
     String list = flat("SusCirclesController.kt");
-    assertTrue("the parts Suslik found wait on top of the Circles tab, above the circles", list.contains("addDevice() contourNames(circles?.optJSONArray(\"contours\")) circlesList(log)"));
+    assertFalse("no Confirm card for the parts Suslik found: their names are signed in a circle's Save", list.contains("contourNames(circles?.optJSONArray(\"contours\"))"));
   }
 
   /**

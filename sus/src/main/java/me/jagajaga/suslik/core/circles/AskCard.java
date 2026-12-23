@@ -791,12 +791,17 @@ public final class AskCard {
   public static final class Suggestion {
     public static final int MAX_TEXT = 1200;
     static final Set<String> STATES = Proto.set("drafting", "ready", "failed");
-    static final Set<String> WHY = Proto.set("paused", "no_ai", "changed", "model", "unsafe_text");
+    static final Set<String> WHY = Proto.set("paused", "no_ai", "changed", "model", "unsafe_text", "no_facts");
     static final Set<String> KINDS = Proto.set("answer", "holding", "decline");
     public static final List<String> MISSING = Collections.unmodifiableList(Arrays.asList("calendar", "travel", "own_parts"));
 
     public final String state, why, kind, text, preview, lang;
     public final List<String> used, missing;
+    /**
+     * The facts of his own the draft tells, as desk-core gives them under it in the card it signs (`quotes`: [{id,
+     * text}]): each fact's text, for "From N facts". Only on a ready draft.
+     */
+    public List<String> quotes = Collections.emptyList();
 
     private Suggestion (String state, String why, String kind, String text, String preview, String lang, List<String> used, List<String> missing) {
       this.state = state;
@@ -850,7 +855,14 @@ public final class AskCard {
       List<String> used = new ArrayList<>(), missing = new ArrayList<>();
       if (d.get("used") instanceof List) for (Object u : (List<?>) d.get("used")) if (u instanceof String) used.add((String) u);
       if (d.get("missing") instanceof List) for (Object m : (List<?>) d.get("missing")) if (MISSING.contains(m)) missing.add((String) m);
-      return new Suggestion(state, "", kind, text, (String) preview, lang, Collections.unmodifiableList(used), Collections.unmodifiableList(missing));
+      Suggestion out = new Suggestion(state, "", kind, text, (String) preview, lang, Collections.unmodifiableList(used), Collections.unmodifiableList(missing));
+      List<String> quotes = new ArrayList<>();
+      if (s.get("quotes") instanceof List) for (Object q : (List<?>) s.get("quotes")) {
+        Object t = q instanceof Map ? ((Map<?, ?>) q).get("text") : null;
+        if (t instanceof String && !((String) t).trim().isEmpty()) quotes.add((String) t);
+      }
+      out.quotes = Collections.unmodifiableList(quotes);
+      return out;
     }
   }
 
