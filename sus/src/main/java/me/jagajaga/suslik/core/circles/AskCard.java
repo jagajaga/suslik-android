@@ -144,12 +144,11 @@ public final class AskCard {
   }
 
   /** Ready codes that hold a whole card, not a part (PROTOCOL.md 8.4): the card says why in a reason row. */
-  public static final Set<String> HELD_WHOLE = Proto.set("suspended", "no_approval");
+  public static final Set<String> HELD_WHOLE = Proto.set("suspended");
 
   /**
-   * Whether the card shows what Suslik wrote (its ready suggestion) as its answer: whenever there is one, also on a card
-   * waiting for its first standard answer (no_approval). The card has one text, Suslik's (the owner's decision on
-   * automatic answers, 2026-12-19: what goes is Suslik's answer, never the template).
+   * Whether the card shows what Suslik wrote (its ready suggestion) as its answer: whenever there is one. The card has
+   * one text, Suslik's (the owner's decision of 2026-12-19: what goes is Suslik's answer, never the template).
    */
   public boolean showsSuggestion (long nowMs) {
     return suggestion != null && suggestion.isReady();
@@ -180,63 +179,17 @@ public final class AskCard {
   }
 
   /**
-   * Whether this card may still go out automatically (phase 3) unless he answers first: open with a template body, not on
-   * hold or waiting for its first standard answer (no_approval), every part a template intent whose automatic answers
-   * its circle switched on ([log]'s autoOn). What goes is Suslik's draft, and only desk-core knows whether and when
-   * ({@link #autoReleaseAt}); "may" is this app's own, wider reckoning, so a card that can not go is never said safe.
-   */
-  public boolean mayGoAutomatically (CircleLog log) {
-    if (log == null || !ok() || !open() || !hasBody() || HELD_WHOLE.contains(readyCode) || "hold".equals(readyCode)) return false;
-    if (parts().isEmpty()) return false;
-    // on a list that shares nothing: nothing from any circle, so nothing goes by itself (sender.blocked_by)
-    if (!log.blockedBy(person()).isEmpty()) return false;
-    // circles are sets (suslik#265): an automatic answer goes through any one of their circles with every switch on
-    for (String circle : log.circlesOf(person())) {
-      boolean all = true;
-      for (Map<String, Object> p : parts()) {
-        String intent = str(p, "intent");
-        all &= intent != null && DAY_INTENTS.contains(intent) && log.autoOn(circle, intent);
-      }
-      if (all) return true;
-    }
-    return false;
-  }
-
-  /**
-   * When Suslik's draft goes by itself unless he answers first (ms), as desk-core says it (the item's `auto`, API.md:
-   * `goes` true with its `release_at`), or null: nothing goes without him, or desk-core does not say.
-   */
-  public Long autoReleaseAt () {
-    if (!ok() || !open() || !(item.get("auto") instanceof Map)) return null;
-    Map<String, Object> a = map(item.get("auto"));
-    return Boolean.TRUE.equals(a.get("goes")) && a.get("release_at") instanceof Long && (Long) a.get("release_at") > 0 ? (Long) a.get("release_at") : null;
-  }
-
-  /**
-   * The release time the card says ("Goes automatically at {time} unless you answer first"): desk-core's
-   * ({@link #autoReleaseAt}), never once he answered, on the server (the card is not open) or on this phone
-   * ([decidedHere]: a decision of his on it waits to go).
-   */
-  public Long autoLineAt (boolean decidedHere) {
-    return decidedHere ? null : autoReleaseAt();
-  }
-
-  /**
    * Whether the Questions tab says "Suslik wrote an answer to each question. Nothing goes out until you tap Send.":
-   * only while every word is true (review of suslik-mac #115, which Android shared). There is an open question; every
-   * card [shown] checked out and every open one shows an answer Suslik wrote; no circle has automatic answers switched
-   * on (a question from it goes without a tap, also one that is not on the tab yet) and desk-core says of no card that it
-   * goes; and nothing went automatically today ([wentToday]: the summary under the cards would say it did). Without a
-   * verified log ([log] null) nothing is known of the switches, so it is not said.
+   * only while every word is true (review of suslik-mac #115, which Android shared). There is an open question, every
+   * card [shown] checked out and every open one shows an answer Suslik wrote. Nothing goes without his Send.
    */
-  public static boolean showsIntro (List<AskCard> shown, CircleLog log, long wentToday, long nowMs) {
-    if (log == null || log.anyAutoOn() || wentToday > 0) return false;
+  public static boolean showsIntro (List<AskCard> shown, long nowMs) {
     boolean anyOpen = false;
     for (AskCard c : shown) {
       if (!c.ok()) return false;
       if (!c.open()) continue;
       anyOpen = true;
-      if (!c.showsSuggestion(nowMs) || c.autoReleaseAt() != null) return false;
+      if (!c.showsSuggestion(nowMs)) return false;
     }
     return anyOpen;
   }
@@ -667,12 +620,6 @@ public final class AskCard {
         readyCode = "quote";
         return;
       }
-    }
-    // desk-core's own proof store (no standard answer to this person approved yet): taken as given, since it can only
-    // hold a card back, never make one ready
-    if ("no_approval".equals(str(card, "ready_reason"))) {
-      readyCode = "no_approval";
-      return;
     }
     ready = true;
     readyCode = "ready";

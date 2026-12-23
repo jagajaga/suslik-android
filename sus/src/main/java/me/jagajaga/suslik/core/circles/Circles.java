@@ -589,10 +589,6 @@ public final class Circles {
     return change(log, "release", "circle.delete", "circle:" + circle, m("circle", circle));
   }
 
-  public static Map<String, Object> autoSwitch (CircleLog log, String circle, String intent, boolean on) {
-    return change(log, "release", "auto_switch.set", "auto:" + circle + ":" + intent, m("circle", circle, "intent", intent, "on", on));
-  }
-
   public static Map<String, Object> unwiden (CircleLog log, Chains.Record widening) {
     Map<String, Object> b = new LinkedHashMap<>(widening.body());
     b.put("void", true);

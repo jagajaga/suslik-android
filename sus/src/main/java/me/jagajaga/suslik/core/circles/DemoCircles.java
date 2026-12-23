@@ -193,10 +193,8 @@ public final class DemoCircles {
    * read, as on an experimental instance, for as long as the page is open), forged (one card's signature broken), empty
    * (no asks),
    * stopped (ready, a confirmed trip, then Stop all release),
-   * suspended (ready, Tomas suspended: his card held with no body, as desk-core redrafts it), no_approval (ready, Dana's
-   * card not ready until a standard answer to her is approved: Close friends answers availability automatically),
-   * automatic (ready, and Close friends answers availability automatically: Dana's dinner question may go at the next
-   * digest time unless he answers first), parts (ready, and Dana's question in two parts, one of
+   * suspended (ready, Tomas suspended: his card held with no body, as desk-core redrafts it), parts (ready, and Dana's
+   * question in two parts, one of
    * them without a draft: "Send the parts I can answer"), unnamed (ready, with neither his name nor his home time zone
    * signed), hold (ready: Dana is on hold and Tomas over budget, and desk-core had neither question read), days (ready: Dana's answer tells days the day signer warns of, and Tomas' days are not checked yet), unread
    * (ready: nobody could read Dana's question yet), nonames (ready, on a server that takes no contour names yet), failing
@@ -252,28 +250,6 @@ public final class DemoCircles {
         reset("ready");
         try {
           seedLost();
-        } catch (Exception e) {
-          throw new IllegalStateException(e);
-        }
-        return true;
-      case "automatic":
-        enabled = true;
-        reset("ready");
-        try {
-          sign(l3(Circles.autoSwitch(log(), CLOSE, "availability", true)), null);
-          // desk-core's word on it (API.md `auto`): Dana's draft goes at the release of the next digest (its time plus 45
-          // minutes) unless he answers first; Tomas's circle answers nothing by itself
-          cards.get("ak_DANAAVAIL00000001").put("auto", new JSONObject().put("goes", true).put("release_at", nextRelease(System.currentTimeMillis())).put("why", JSONObject.NULL));
-        } catch (Exception e) {
-          throw new IllegalStateException(e);
-        }
-        return true;
-      case "no_approval":
-        enabled = true;
-        reset("ready");
-        try {
-          sign(l3(Circles.autoSwitch(log(), CLOSE, "availability", true)), null);
-          redraft("ak_DANAAVAIL00000001", card -> card.put("ready_reason", "no_approval"));
         } catch (Exception e) {
           throw new IllegalStateException(e);
         }
@@ -1244,18 +1220,7 @@ public final class DemoCircles {
     item.put("refusal", new JSONObject().put("text", tIn("en", "refusal", "owner", OWNER)).put("preview", t("refusal", "owner", OWNER)));
     item.put("names", new JSONObject().put("person", "").put("circle", ""));
     item.put("decided", JSONObject.NULL);
-    item.put("auto", JSONObject.NULL);
     cards.put(ask, item);
-  }
-
-  /** The demo's digests are at 09:00 and 19:00 here; an automatic answer leaves 45 minutes after the next one, on a whole minute. */
-  static long nextRelease (long nowMs) {
-    java.time.ZonedDateTime now = java.time.Instant.ofEpochMilli(nowMs).atZone(java.time.ZoneId.systemDefault());
-    for (int day = 0; day < 2; day++) for (int hour : new int[] {9, 19}) {
-      java.time.ZonedDateTime at = now.toLocalDate().plusDays(day).atTime(hour, 45).atZone(now.getZone());
-      if (at.isAfter(now)) return at.toInstant().toEpochMilli();
-    }
-    return nowMs + 3_600_000L - nowMs % 60_000L;
   }
 
   static Map<String, Object> signedObj (String by, String kind, Map<String, Object> obj) {
@@ -1507,11 +1472,6 @@ public final class DemoCircles {
       return r instanceof JSONObject ? r.toString() : r;
     }
     if (p.startsWith(Circles.TRUST_CIRCLES + "/")) {
-      String rest = p.substring(Circles.TRUST_CIRCLES.length() + 1);
-      if (rest.endsWith("/auto")) {
-        if ("PUT".equals(method)) appendJson(b);
-        return autoAnswer(rest.substring(0, rest.indexOf('/'))).toString();
-      }
       appendJson(b);
       return trustCircles().toString();
     }
@@ -1797,7 +1757,7 @@ public final class DemoCircles {
     o.put("lines", lines);
     o.put("expiring", new JSONArray());
     // no question of the day signer's: calendar answers are gone, so nothing asks about calendars
-    o.put("questions", new JSONArray()).put("marks", new JSONArray()).put("summary", genesis != null && !cards.isEmpty() ? autoSummary(day(0)) : JSONObject.NULL);
+    o.put("questions", new JSONArray()).put("marks", new JSONArray());
     return o;
   }
 
@@ -1805,7 +1765,7 @@ public final class DemoCircles {
   static JSONArray history () throws JSONException {
     String pub = auditPub();
     Object[][] past = {
-      {"ak_DANAHIST00000001", 5L, m("auto", "Alex's Saturday is mostly free.")},
+      {"ak_DANAHIST00000001", 5L, m("do", "owner", "body", "Alex's Saturday is mostly free.")},
       {"ak_DANAHIST00000001", 5L, m("question", "Free for coffee on Saturday?")},
       {"ak_DANAHIST00000002", 12L, m("do", "owner", "body", "Busy that afternoon. Friday?")},
       {"ak_DANAHIST00000002", 12L, m("question", "Are you around for the Marvelia trip planning call?")},
@@ -1816,29 +1776,6 @@ public final class DemoCircles {
       out.put(new JSONObject().put("ask", h[0]).put("at", at).put("sealed", Seal.seal(pub, "audit", Dcbor.encode(h[2]))));
     }
     return out;
-  }
-
-  /**
-   * Today's automatic answers as desk-core keeps them (API.md AutoSummary): counts in clear, who got what in one part
-   * per release run sealed to the audit key (purpose digest). Invented: the 09:00 run told Tomas Vell (English) that
-   * Alex is mostly free in two days; the 13:00 run told Ines Ortega (Spanish: no pack, so the owner's language,
-   * render.body_lang) that he is busy in five, and Dana Kirsch's ask about today fell back. Bodies are rendered with
-   * the asker's pack and previews with the owner's, as render.json's en-body/ru-preview cases do.
-   */
-  static JSONObject autoSummary (String today) throws JSONException {
-    Map<String, Object> morning = m("v", 1L, "k", "auto_summary", "day", today,
-      "sent", l(m("ask", "ak_AUTOTOMAS00000001", "person", TOMAS, "intent", "availability",
-        "body", tIn("en", "avail.free", "owner", OWNER, "dates", dayWords(2)),
-        "preview", t("avail.free", "owner", OWNER, "dates", ownDay(2)))),
-      "fell_back", l());
-    Map<String, Object> noon = m("v", 1L, "k", "auto_summary", "day", today,
-      "sent", l(m("ask", "ak_AUTOINES000000001", "person", INES, "intent", "plans",
-        "body", t("avail.busy", "owner", OWNER, "dates", ownDay(5)),
-        "preview", t("avail.busy", "owner", OWNER, "dates", ownDay(5)))),
-      "fell_back", l(m("ask", "ak_AUTODANA00000001", "person", DANA, "reason", "today")));
-    String pub = auditPub();
-    return new JSONObject().put("day", today).put("sent", 2).put("fell_back", 1)
-      .put("sealed", new JSONArray().put(Seal.seal(pub, AutoSummary.PURPOSE, Dcbor.encode(morning))).put(Seal.seal(pub, AutoSummary.PURPOSE, Dcbor.encode(noon))));
   }
 
   static Object decisions (JSONObject b) throws JSONException, Chains.ChainException {
@@ -1914,7 +1851,7 @@ public final class DemoCircles {
     for (String c : log.circles()) {
       Ticks.Choice tk = log.ticks(c);
       cs.put(new JSONObject().put("id", c).put("members", new JSONArray(log.members(c))).put("policy", Dcbor.toJson(log.policyView(c) == null ? m() : log.policyView(c)))
-        .put("urgent", log.circleUrgent(c)).put("budgets", JSONObject.NULL).put("auto", new JSONArray()).put("names", new JSONObject().put("circle", ""))
+        .put("urgent", log.circleUrgent(c)).put("budgets", JSONObject.NULL).put("names", new JSONObject().put("circle", ""))
         .put("ticks", new JSONObject().put("levels", new JSONObject(tk.levels)).put("parts", new JSONObject(tk.parts)).put("automatic", false))
         .put("form", log.form(c)));
     }
@@ -2166,23 +2103,7 @@ public final class DemoCircles {
     o.put("trips", trips());
     o.put("budgets", new JSONObject());
     o.put("asker_host", new JSONObject().put("name", HOST).put("can_set", false).put("line", words().optString("line.askerHost").replace("{host}", HOST)));
-    o.put("auto_explainer", new JSONObject().put("title", "Answer automatically").put("text", "An automatic answer is marked as automatic on the asker's page, so an answer that waits for you tells them something stopped it."));
     return o;
-  }
-
-  static JSONObject autoAnswer (String circle) throws JSONException {
-    JSONObject o = screen("auto");
-    o.put("explainer", words().optString("auto.explainer"));
-    CircleLog log = log();
-    JSONArray rows = new JSONArray();
-    int k = 0;
-    for (String intent : new String[] {"availability", "whereabouts", "plans", "meeting_request", "recommendation"}) {
-      boolean allowed = !AskCard.QUOTE_INTENTS.contains(intent);
-      int unedited = allowed ? new int[] {22, 7, 3, 0}[k++] : 0;
-      rows.put(new JSONObject().put("intent", intent).put("on", log.autoOn(circle, intent)).put("allowed", allowed).put("unedited_in_row", unedited)
-        .put("recommended", unedited >= 20).put("line", allowed ? unedited + " of the recommended 20 unedited sends in a row" : "Quotes are never sent automatically."));
-    }
-    return o.put("rows", rows);
   }
 
   /** The world being made has neither his name nor his home time zone. */

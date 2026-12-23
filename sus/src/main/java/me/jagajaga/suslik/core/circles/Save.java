@@ -127,9 +127,7 @@ public final class Save {
    * The circle form's one Save (design 10): its name and "urgent" when either changed ([name] null: as signed), the
    * choice as policy.set2 when it differs from what the log reads back or was signed in the old form, and the people
    * when they changed ([people] null: as they are). A circle not made yet ([isNew]) is posted with its name and policy
-   * at least. Null when nothing changed. Marked Blocked, "urgent" and every automatic-answer switch go off in the same
-   * envelope; a Save that ends a block turns every switch still on off as well, so none answers by itself again
-   * before he turns it on ([formUrgent] does the same for "urgent").
+   * at least. Null when nothing changed. Marked Blocked, "urgent" goes off in the same envelope ([formUrgent]).
    */
   public static Save circleForm (CircleLog log, String id, boolean isNew, String name, boolean urgent, Ticks.Choice choice, List<String> people) {
     List<Map<String, Object>> l = new ArrayList<>();
@@ -147,14 +145,6 @@ public final class Save {
     boolean policy = isNew || log.oldForm(id) || !Ticks.effective(choice, log.contours()).equals(Ticks.effective(was, log.contours()));
     if (policy) l.add(Circles.policy2(log, id, choice));
     if (people != null && !people.equals(log.members(id)) && !(isNew && people.isEmpty())) l.add(Circles.members(log, id, people));
-    // a switch on for something the new policy no longer lets go is turned off with it: it would answer nothing. A
-    // block's end turns off every switch still on (signed before the block, or by another app): automatic answers
-    // never start again by themselves when a block ends
-    boolean lifts = !isNew && log.blocks(id) && !choice.blocked;
-    if (policy && !isNew) for (Map<String, Object> b : Ticks.autoBodies(id, choice, true)) {
-      String intent = (String) b.get("intent");
-      if (log.autoOn(id, intent) && (lifts || !Boolean.TRUE.equals(b.get("on")))) l.add(Circles.autoSwitch(log, id, intent, false));
-    }
     if (l.isEmpty()) return null;
     Save s = new Save(isNew ? "POST" : "PATCH", isNew ? Circles.TRUST_CIRCLES : circle(id), id, l);
     return n == null ? s : s.named(n, textOf(n));
@@ -271,10 +261,6 @@ public final class Save {
   /** A circle's whole list. Someone may be on several circles' lists: circles are independent sets (suslik#265). */
   public static Save members (CircleLog log, String id, List<String> people) {
     return of("PUT", circle(id) + "/members", id, Circles.members(log, id, people));
-  }
-
-  public static Save auto (CircleLog log, String id, String intent, boolean on) {
-    return of("PUT", circle(id) + "/auto", id, Circles.autoSwitch(log, id, intent, on));
   }
 
   public static Save deleteCircle (CircleLog log, String id) {

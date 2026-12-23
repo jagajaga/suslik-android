@@ -51,7 +51,7 @@ class SusTextBlock(context: Context) : View(context) {
   /**
    * [label] over [text], then [note] (each but the text may be null). [step] with its [number]: a numbered step.
    * [first] / [last]: the block opens or closes its card (its outer gap is the card's 16 dp, not half of two blocks' gap).
-   * [wide]: in a card with no icon column at all (design 07b: what Suslik worked out), the text from the card's own
+   * [wide]: in a card with no icon column at all (design 07b: a digest question), the text from the card's own
    * inset ([CARD_INSET]), not beside an empty column.
    */
   data class Block(

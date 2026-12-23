@@ -84,18 +84,6 @@ public class RuWorldTest {
       int a = 0;
       for (Object o : (List<?>) q.get("answers")) shown.put("question " + i + " answer " + a++, (String) ((Map<?, ?>) o).get("label"));
     }
-    // today's automatic answers: what went to each asker may stay theirs; the line in his language must be his
-    Object sum = digest.opt("summary");
-    if (sum instanceof JSONObject) {
-      @SuppressWarnings("unchecked")
-      AutoSummary s = AutoSummary.open((Map<String, Object>) Dcbor.fromJson(sum.toString()), DemoCircles.auditSeeds());
-      for (Map<String, Object> x : s.sent) {
-        String body = (String) x.get("body"), preview = x.get("preview") instanceof String ? (String) x.get("preview") : null;
-        shown.put("summary " + x.get("ask") + " body", body);
-        mine.put("summary " + x.get("ask") + " body", body);
-        shown.put("summary " + x.get("ask") + " in his language", preview != null ? preview : body);
-      }
-    }
     JSONArray a = asks.getJSONArray("cards");
     for (int i = 0; i < a.length(); i++) {
       AskCard c = AskCard.verify(a.getJSONObject(i), log, keys, System.currentTimeMillis(), today);
@@ -138,7 +126,7 @@ public class RuWorldTest {
   }
 
   @Test public void aRussianOwnersAsksScreenIsRussian () throws Exception {
-    for (String state : List.of("ready", "suspended", "no_approval", "hold")) {
+    for (String state : List.of("ready", "suspended", "hold")) {
       Set<String> allowed = new LinkedHashSet<>();
       Map<String, String> mine = new LinkedHashMap<>();
       Map<String, String> shown = screen(state, allowed, mine);
@@ -170,7 +158,5 @@ public class RuWorldTest {
     // an answer to an English asker stays theirs; one to a Spanish asker is in the owner's language (no Spanish pack)
     for (String k : List.of("ak_DANAAVAIL00000001 body", "ak_TOMASWHERE000002 body")) assertTrue(k + " stays: " + raw, !raw.contains(k));
     assertTrue("the Spanish asker's answer is the owner's language: " + raw, raw.contains("ak_INESBOOK0000004 body"));
-    assertTrue("today's automatic answers are in the check: " + shown.keySet(), shown.keySet().stream().anyMatch(k -> k.startsWith("summary ")));
-    assertTrue("an English answer to an English asker stays in its own row: " + raw, !raw.contains("summary ak_AUTOTOMAS00000001 body"));
   }
 }

@@ -273,43 +273,6 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
 }
 
 /**
- * Phase 3: "Answer automatically" for one circle (§7.2, §19): a switch per kind of question, off by default, only for
- * template intents (quote intents can never be switched on). Beside each, the server's line with the recommendation
- * ("≥ 20 unedited sends in a row", never a lock), and above them the server's explanation of what an automatic answer
- * tells the asker. Switching off also goes on the direct path.
- */
-// feature: circles.edit
-class SusCircleAutoController(context: Context, tdlib: Tdlib, private val circle: String) : SusCirclesBase(context, tdlib) {
-  override fun getId(): Int = R.id.controller_suslikCircleAuto
-
-  override fun items(): List<ListItem> = buildList {
-    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    val a = answer ?: return@buildList
-    banners()
-    text(a.optString("explainer"))
-    val rows = a.optJSONArray("rows") ?: return@buildList
-    addCard((0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.flatMap { r ->
-      val allowed = r.optBoolean("allowed")
-      listOf(toggle(R.id.btn_suslikCircleAutoRow, R.drawable.baseline_flash_auto_24, cw.intent(r.optString("intent")).orEmpty(),
-        Toggle(r.optBoolean("on"), if (!allowed) SusMemoryRows.GREY else if (r.optBoolean("recommended")) SusMemoryRows.GREEN else SusMemoryRows.AMBER, r)),
-        textBlock(R.id.btn_suslikCircleAutoLine, null, line(r, "line").orEmpty(), if (r.optBoolean("recommended")) w("autoRecommended") else null))
-    })
-    text(line(a, "text"))
-  }
-
-  override fun onClick(v: View) {
-    if (v.id != R.id.btn_suslikCircleAutoRow) return
-    val r = payload(v.tag as? ListItem) as? JSONObject ?: return
-    if (!r.optBoolean("allowed")) return
-    val log = SusCirclesStore.log(context()) ?: return
-    val on = !r.optBoolean("on")
-    save(w("save") ?: "", Save.auto(log, circle, r.optString("intent"), on))
-  }
-
-  override fun load() = loadWithLog(Circles.TRUST_CIRCLES + "/" + circle + "/auto") {}
-}
-
-/**
  * One topic's facts in a circle (the owner's reset of 2026-12-23): the topic's own switch on top, then its facts, newest
  * first, each a tick box, a page at a time (GET /api/v1/circles/parts/:ct/facts, More for the next). Ticked topic: every
  * fact is in but those he unticks; a fact the labeller flagged private starts unticked and is in only once he ticks it.

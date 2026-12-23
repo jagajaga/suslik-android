@@ -580,15 +580,15 @@ public final class Signing {
   static {
     Map<String, Set<String>> m = new HashMap<>();
     for (String op : new String[] {"policy.set", "circle.delete", "home.set", "settings.set", "trip.confirm", "stop.all", "lift.stop", "asks.undo",
-      "hold.lift", "auto_switch.set", "asker.invite", "asker.confirm", "asker.revoke", "asker.suspend", "approver.add", "approver.revoke",
+      "hold.lift", "asker.invite", "asker.confirm", "asker.revoke", "asker.suspend", "approver.add", "approver.revoke",
       "recovery.cancel", "contours.set", "statement.mark", "quote.mark", "policy.widen"}) m.put(op, Proto.set(op));
     // a new circle comes with its policy (and the people of a circle Suslik proposed); the circle form's one Save
-    // carries the name, the policy, the people and the automatic switches its new policy no longer grants, turned off
-    m.put("circle.name", Proto.set("circle.name", "policy.set", "policy.set2", "circle.members", "auto_switch.set", FactTicks.OP, "contour.name"));
+    // carries the name, the policy and the people
+    m.put("circle.name", Proto.set("circle.name", "policy.set", "policy.set2", "circle.members", FactTicks.OP, "contour.name"));
     // a circle of ticked facts: its policy, the names of the topics it ticks that were never signed, and its people,
     // in one Save
     m.put(FactTicks.OP, Proto.set(FactTicks.OP, "contour.name", "circle.members"));
-    m.put("policy.set2", Proto.set("policy.set2", "circle.members", "auto_switch.set"));
+    m.put("policy.set2", Proto.set("policy.set2", "circle.members"));
     m.put("circle.members", Proto.set("circle.members", "policy.widen"));     // moving a person voids what was remembered
     m.put("owner.name", Proto.set("owner.name", "home.set"));                 // the set-up's last step asks for both
     m.put("person.name", Proto.set("person.name", "circle.members"));         // a new person, put in a circle
@@ -836,16 +836,6 @@ public final class Signing {
       case "hold.lift":
         exact(b, "person");
         return one(person(b.get("person"), true), word("releaseHold"));
-      case "auto_switch.set": {
-        exact(b, "circle", "intent", "on");
-        boolean on = Boolean.TRUE.equals(b.get("on"));
-        rank((String) b.get("intent"), null);
-        // off must never wait for a word
-        String state = on ? word("on") : words.get("off") == null ? cw.precision("none") : words.get("off");
-        List<Line> out = one(circle(b.get("circle"), on), word("autoSwitch"));
-        out.add(new Line(cw.intent((String) b.get("intent")), state));
-        return out;
-      }
       case "asker.invite":
         if (!log.pinned.equals(b.get("fingerprint"))) throw new Refused(WRONG_CHANGE, "an invite names another genesis");
         return one(person(b.get("person"), true), word("invite"));
