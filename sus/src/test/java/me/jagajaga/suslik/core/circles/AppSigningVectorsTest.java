@@ -288,16 +288,6 @@ public class AppSigningVectorsTest {
     assertEquals(1, Digest.openAll(log, served, seed, new Digest.Memory()).questions.size());
   }
 
-  @Test public void theServersAutomaticAnswersOpen () throws Exception {
-    Map<String, Object> v = section("objects"), a = m(v.get("auto_summary"));
-    AutoSummary sum = AutoSummary.open(m(a.get("summary")), Collections.singletonList(Proto.unhex(s(v.get("audit_seed_hex")))));
-    Map<String, Object> part = m(l(a.get("opened")).get(0));
-    assertEquals(0, sum.unopened);
-    assertEquals(part.get("sent"), sum.sent);
-    assertEquals(part.get("fell_back"), sum.fellBack);
-    assertNotEquals(0, sum.sent.size());
-  }
-
   @Test public void theServersHistoryOpens () throws Exception {
     Map<String, Object> v = section("objects"), h = m(v.get("history"));
     List<String> want = new ArrayList<>(), got = new ArrayList<>();

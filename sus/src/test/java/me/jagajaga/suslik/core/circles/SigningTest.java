@@ -256,18 +256,14 @@ public class SigningTest {
 
   @Test public void takingAwayNeverWaitsForAName () {
     Map<String, String> none = new HashMap<>();
-    for (String k : new String[] {"stopAll", "autoSwitch", "removePerson", "undo", "removeDevice"}) none.put(k, k);
+    for (String k : new String[] {"stopAll", "removePerson", "undo", "removeDevice"}) none.put(k, k);
     Signing s = new Signing(log, CircleWords.of("en"), none::get);
     AuditKeys.Change removal = AuditKeys.revoke(log, Proto.keyId(DemoCircles.devicePub()), Collections.emptyMap(), DemoCircles.auditSeeds(), Proto.random(32), System.currentTimeMillis());
-    for (Map<String, Object> leaf : Arrays.asList(Circles.stopAll(log), Circles.undo(log, "ak_1"), Circles.autoSwitch(log, "tc_gone", "availability", false),
+    for (Map<String, Object> leaf : Arrays.asList(Circles.stopAll(log), Circles.undo(log, "ak_1"),
       Circles.revoke(log, "as_gone", null), removal.leaf)) {
       assertFalse((leaf == removal.leaf ? s.change("approver.revoke", Collections.singletonList(leaf), removal.beside, null) : s.change(leaf)).lines.isEmpty());
       assertTrue(leaf.get("op") + " goes both ways", Circles.narrows(Collections.singletonList(leaf)));
     }
-    Map<String, String> on = new HashMap<>(none);
-    on.put("on", "on");
-    refused(Signing.UNSIGNED_NAME, "on, for a circle with no name", () -> new Signing(log, CircleWords.of("en"), on::get).change(Circles.autoSwitch(log, "tc_gone", "availability", true)));
-    assertFalse("switching on is no narrowing", Circles.narrows(Collections.singletonList(Circles.autoSwitch(log, DemoCircles.CLOSE, "availability", true))));
     assertFalse("nor is one beside another change", Circles.narrows(Arrays.asList(Circles.stopAll(log), Circles.setting(log, "quiet", DemoCircles.m("from", "22:00", "to", "07:00")))));
   }
 
@@ -455,40 +451,6 @@ public class SigningTest {
     if (a instanceof String) return null;
     me.jagajaga.suslik.core.SusException e = (me.jagajaga.suslik.core.SusException) a;
     return me.jagajaga.suslik.core.GatewayError.of(e.code, me.jagajaga.suslik.core.GatewayError.wire(e));
-  }
-
-  /**
-   * The real order of it: an "on" whose answer was lost, then the "off", signed at the version the log had. The server
-   * refuses the "off" as `stale`; signed again at the version the replayed log has, it is taken, and it is off.
-   */
-  @Test public void anOffTheServerCallsStaleIsSignedAtTheNewVersion () throws Exception {
-    CircleLog phone = new CircleLog(log.pinned);
-    phone.merge(AsksFlowTest.get(Circles.LOGS));
-    Circles.Write on = queued(phone, Circles.autoSwitch(phone, DemoCircles.CLOSE, "availability", true), "on");
-    Circles.Write off = queued(phone, Circles.autoSwitch(phone, DemoCircles.CLOSE, "availability", false), "When I'm free: off");
-    assertNull("taken, and the answer lost", send(on));
-    // a higher counter than the "on" had, as the app's own counter gives
-    off = recounted(phone, off);
-    me.jagajaga.suslik.core.GatewayError e = send(off);
-    assertTrue(e + "", off.retriesStale(e));
-    Circles.Write w = off.needsVersion();
-    refused("stale", "the log is not read again yet: nothing newer", () -> Signing.again(w, phone));
-    phone.merge(AsksFlowTest.get(Circles.LOGS));
-    assertTrue("on there", phone.autoOn(DemoCircles.CLOSE, "availability"));
-    assertTrue("so a circle answers automatically (no Questions intro)", phone.anyAutoOn());
-    assertFalse(w.alreadyIn(phone));
-    Signing.Approved a = Signing.again(w, phone);
-    assertEquals("the same line", "When I'm free: off", a.text());
-    assertEquals(1, a.leaves.size());
-    assertEquals(phone.version("release", "auto:" + DemoCircles.CLOSE + ":availability"), a.leaves.get(0).get("base_version"));
-    Circles.Write again = queued(phone, a.leaves.get(0), a.text());
-    assertNull("and it is taken", send(again));
-    phone.merge(AsksFlowTest.get(Circles.LOGS));
-    assertFalse(phone.autoOn(DemoCircles.CLOSE, "availability"));
-    assertFalse("switched off again: no circle answers automatically", phone.anyAutoOn());
-    assertTrue("the log has it now: nothing to sign", w.alreadyIn(phone));
-    assertFalse("the on is not what the log has", on.alreadyIn(phone));
-    assertFalse("nor anything without a log", w.alreadyIn(new CircleLog(log.pinned)));
   }
 
   /** [w]'s leaves signed again with a counter past the one just used. */

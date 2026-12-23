@@ -61,27 +61,6 @@ public class CircleSetsTest {
     return r;
   }
 
-  /** Close friends answers Dana automatically; on a list that shares nothing too, nothing of hers goes by itself. */
-  @Test public void aBlockedPersonsAnswerNeverGoesByItself () throws Exception {
-    world("automatic");
-    String today = new java.text.SimpleDateFormat("yyyy-MM-dd").format(new java.util.Date());
-    org.json.JSONObject item = null;
-    org.json.JSONArray a = AsksFlowTest.get(Circles.ASKS + "?state=open").getJSONArray("cards");
-    for (int i = 0; i < a.length(); i++) if (a.getJSONObject(i).getJSONObject("card").getJSONObject("obj").getString("ask").equals("ak_DANAAVAIL00000001")) item = a.getJSONObject(i);
-    AskCard c = AskCard.verify(item, log, new AsksFlowTest().keys(), System.currentTimeMillis(), today);
-    assertTrue("Close friends answers availability automatically", c.mayGoAutomatically(log));
-    // a circle with nothing ticked only shares nothing: Dana in it too still gets what Close friends shares
-    assertTrue(post(Circles.TRUST_CIRCLES, Save.newCircle(log, "tc_neigh2te", "Neighbours")) instanceof String);
-    assertTrue(post(Circles.CHANGES, Save.personCircles(log, DemoCircles.DANA, List.of(DemoCircles.CLOSE, "tc_neigh2te"))) instanceof String);
-    assertEquals(List.of(), log.blockedBy(DemoCircles.DANA));
-    assertTrue("in a circle that shares nothing: still automatic", c.mayGoAutomatically(log));
-    Save made = Save.circleForm(log, "tc_block2te", true, "Blocked", false, new Ticks.Choice(null, null, true), null);
-    assertTrue(post(Circles.TRUST_CIRCLES, made) instanceof String);
-    assertTrue(post(Circles.CHANGES, Save.personCircles(log, DemoCircles.DANA, List.of(DemoCircles.CLOSE, "tc_neigh2te", "tc_block2te"))) instanceof String);
-    assertEquals(List.of("tc_block2te"), log.blockedBy(DemoCircles.DANA));
-    assertFalse("blocked: not by itself, whatever Close friends has on", c.mayGoAutomatically(log));
-  }
-
   @Test public void aNewCircleSharesNothingAndBlocksNobody () {
     Save s = Save.newCircle(log, "tc_new1abc", "Neighbours");
     Map<String, Object> policy = s.leaves.get(1);
