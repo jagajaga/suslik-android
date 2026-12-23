@@ -4399,8 +4399,11 @@ for m in re.finditer(r"<node [^>]*>", open(sys.argv[1]).read()):
   if d and b and d.group(1): print(d.group(1)+"|"+re.search(r"selected=\"(\w+)\"", n).group(1)+"|"+re.search(r"enabled=\"(\w+)\"", n).group(1)+"|"+",".join(b.groups()))' "$1"; }
             tmid() { awk -F'|' -v d="$2" '$1 == d { split($4, b, ","); print int((b[1] + b[3]) / 2), int((b[2] + b[4]) / 2); exit }' "$1"; }
             front_link settings/demo-circles-open-circle-in-facts; sleep 6
-            dump "$OUT/.ct.xml"; tnodes "$OUT/.ct.xml" > "$OUT/.ct.txt"
-            WROW=$(grep -m1 '^Work, ' "$OUT/.ct.txt" | cut -d'|' -f1)
+            # the first page of a run may still be loading its answer: a few looks before it counts as missing
+            for _ in 1 2 3 4; do
+              dump "$OUT/.ct.xml"; tnodes "$OUT/.ct.xml" > "$OUT/.ct.txt"
+              WROW=$(grep -m1 '^Work, ' "$OUT/.ct.txt" | cut -d'|' -f1); [ -n "$WROW" ] && break; sleep 3
+            done
             [ -n "$WROW" ] || { fail "circle-taps ($T): no Work row on the circle"; continue; }
             grep -q '^Work|false|' "$OUT/.ct.txt" || fail "circle-taps ($T): Work's box is not there, or ticked already ($(grep '^Work' "$OUT/.ct.txt" | tr '\n' ';'))"
             # the row, right of its box: its facts
