@@ -1288,6 +1288,7 @@ public class CirclesScreensGuardTest {
     assertFalse(known.contains("readyCode") || known.contains("reason"));
     // Write in its place when there is nothing to send (no answer in what his circles share)
     assertTrue("Edit, always", buttons.contains("\n    (write ?: said(\"suggestion.edit\") ?: w(\"edit\"))?.let { add("));
+    assertTrue("Write when nothing would be sent and nothing was written", buttons.contains("val write = if (c.cardSend(now()) == null && s == null) said(\"suggestion.write\") else null"));
     assertTrue("Decline, always", buttons.contains("\n    decline()?.let { add("));
     assertFalse("no More, no Later", asks.contains("w(\"more\")") || asks.contains("w(\"later\")") || asks.contains("private fun more("));
   }
