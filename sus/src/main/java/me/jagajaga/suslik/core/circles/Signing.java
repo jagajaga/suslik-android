@@ -1058,7 +1058,7 @@ public final class Signing {
 
   /**
    * The decisions of [cards], each with its [sends]: for each, the exact text that goes and to whom, the same in his
-   * language when it differs, every part left out, and what is remembered with it.
+   * language when it differs, and what is remembered with it.
    */
   public Approved decisions (List<AskCard> cards, List<AskCard.Send> sends) {
     if (cards.isEmpty() || cards.size() != sends.size()) throw new Refused(NO_LINE, "no card");
@@ -1074,13 +1074,6 @@ public final class Signing {
     return new Approved(Circles.decideOp(leaves), leaves, null, lines);
   }
 
-  /** The warning a draft goes under: the days the day signer's statement names. */
-  public static String warning (CircleWords cw, AskCard card, String who, String[] days) {
-    String line = cw.risk("blocking_run", who, days[0], days[1], 1);
-    if (line == null || cw.days(days[0], days[1]) == null) throw new Refused(NO_LINE, "no word for its warning");
-    return line;
-  }
-
   /** What [send] of [card] sends, in lines. */
   public List<Line> decisionLines (AskCard card, AskCard.Send send) {
     String who = person(card.person(), true);
@@ -1088,11 +1081,6 @@ public final class Signing {
     if (!AskText.readable(t[0]) || !AskText.line(t[1]).isEmpty() && !AskText.readable(t[1])) throw new Refused(NO_LINE, "a text that does not read as it is");
     List<Line> out = one(t[0], word("askerWillSee", "person", who));
     if (!AskText.line(t[1]).isEmpty() && !t[1].equals(t[0])) out.add(new Line(t[1], word("label.inYourLanguage")));
-    String[] warned = "template".equals(send.kind) ? card.warnedDays(now) : null;
-    if (warned != null) out.add(new Line(warning(cw, card, person(card.person(), true), warned), null));
-    for (Map<String, Object> p : card.leftOut(send)) {
-      out.add(new Line(cw.onDays(p.get("range"), cw.intent(AskCard.str(p, "intent"))), word("leftOut")));
-    }
     if (send.substituteLeaf != null) throw new Refused(NO_LINE, "a question he sorted himself");
     if (send.widenLeaf != null) {
       card.checkWiden(send.widenLeaf);

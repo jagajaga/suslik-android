@@ -53,7 +53,6 @@ public class CardSendTest {
     assertEquals("his own words, so draft-check reads them", "owner", s.kind);
     assertEquals("the very text on the card", c.suggestion().text, s.ownerText);
     assertEquals("and that is what the decision binds", c.suggestion().text, c.texts(s)[0]);
-    assertTrue("never the template under it", !c.suggestion().text.equals(c.bodyText()));
     assertEquals("Edit starts with it", c.suggestion().text, c.editStart(now));
   }
 
@@ -62,10 +61,10 @@ public class CardSendTest {
     for (String[] x : new String[][] {{"hold", DANA}, {"suspended", TOMAS}}) {
       AskCard c = card(x[0], x[1]);
       if (!c.showsSuggestion(now)) continue;
-      assertNull(x[0] + ": a draft it may not send is not sent, nor the template under it", c.cardSend(now));
+      assertNull(x[0] + ": a draft it may not send is not sent", c.cardSend(now));
     }
     // and never another way round: whenever a draft is shown, Send is that draft or nothing
-    for (String state : new String[] {"ready", "days", "parts", "unread", "hold", "suspended"}) {
+    for (String state : new String[] {"ready", "redrafted", "unread", "hold", "suspended"}) {
       DemoCircles.setState(state);
       log = new CircleLog(DemoCircles.fingerprint());
       log.merge(AsksFlowTest.get(Circles.LOGS));
@@ -74,9 +73,9 @@ public class CardSendTest {
         AskCard c = AskCard.verify(a.getJSONObject(i), log, new AsksFlowTest().keys(), now, today);
         AskCard.Send s = c.cardSend(now);
         if (s == null) continue;
-        String shown = c.showsSuggestion(now) ? c.suggestion().text : c.bodyText();
-        assertEquals(state + " " + c.ask() + ": Send signs what the card shows", shown, c.texts(s)[0]);
-        assertEquals(state + " " + c.ask() + ": a draft goes as his own words", c.showsSuggestion(now), "owner".equals(s.kind));
+        assertTrue(state + " " + c.ask() + ": only a card that shows a draft", c.showsSuggestion(now));
+        assertEquals(state + " " + c.ask() + ": Send signs what the card shows", c.suggestion().text, c.texts(s)[0]);
+        assertEquals(state + " " + c.ask() + ": a draft goes as his own words", "owner", s.kind);
       }
     }
   }
@@ -108,7 +107,7 @@ public class CardSendTest {
     assertFalse("no open question: nothing to say it of", AskCard.showsIntro(java.util.Collections.<AskCard>emptyList(), now));
     // a card that shows no answer Suslik wrote: not "an answer to each question"
     boolean sawBare = false;
-    for (String state : new String[] {"days", "parts", "unread", "hold", "suspended"}) {
+    for (String state : new String[] {"redrafted", "unread", "hold", "suspended"}) {
       java.util.List<AskCard> cs = cards(state);
       boolean bare = false;
       for (AskCard c : cs) bare |= c.ok() && c.open() && !c.showsSuggestion(now);
@@ -116,28 +115,5 @@ public class CardSendTest {
       sawBare |= bare;
     }
     assertTrue("some demo card shows no answer Suslik wrote", sawBare);
-  }
-
-  /**
-   * "Filled in from your 3 most recent answers" and the parts the template leaves out are about the template: they stand
-   * under it, never under the draft Suslik wrote that the card shows and Send signs (review of suslik-mac #115).
-   */
-  @Test public void theTemplatesLinesStandOnlyUnderTheTemplate () throws Exception {
-    long now = System.currentTimeMillis();
-    AskCard dana = card("ready", DANA);
-    assertTrue(dana.showsSuggestion(now));
-    assertTrue("there is a template under the draft", dana.hasBody());
-    assertFalse("the card shows the draft: no template lines", dana.showsTemplate(false, false, now));
-    assertTrue("he sent the template: its lines", dana.showsTemplate(true, true, now));
-    assertFalse("he sent the draft or his own words: none", dana.showsTemplate(true, false, now));
-    boolean sawTemplate = false;
-    for (String state : new String[] {"ready", "days", "parts", "unread", "hold", "suspended"}) {
-      for (AskCard c : cards(state)) {
-        if (!c.ok() || !c.open()) continue;
-        assertEquals(state + " " + c.ask() + ": template lines only under the template", !c.showsSuggestion(now), c.showsTemplate(false, false, now));
-        sawTemplate |= !c.showsSuggestion(now);
-      }
-    }
-    assertTrue("some demo card shows no draft", sawTemplate);
   }
 }

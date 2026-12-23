@@ -54,7 +54,7 @@ public class RuWorldTest {
 
   /**
    * The visible texts the Asks screen shows in [state], each with where it comes from; [allowed] gets what may stay
-   * anywhere, [mine] what may stay in one row only (an answer in the asker's language, in its body row).
+   * anywhere, [mine] what may stay in one row only (an answer in the asker's language, in its own row).
    */
   static Map<String, String> screen (String state, Set<String> allowed, Map<String, String> mine) throws Exception {
     assertTrue(DemoCircles.setState(state));
@@ -92,14 +92,13 @@ public class RuWorldTest {
       shown.put(id + " circle", log.circleName(log.circleOf(c.person())));
       shown.put(id + " status", cw.ready(c.readyCode, log.personName(c.person())));
       allowed.add(c.questionText());                                   // what the asker wrote
-      String askLang = String.valueOf(c.askObj().get("lang"));
-      if (c.hasBody()) {
-        String body = String.valueOf(c.body().get("text"));
-        shown.put(id + " body", body);
-        // the answer goes to the asker in theirs when desk-core has words for it, else in the owner's (§6.2)
-        if (!"ru".equals(askLang) && DemoCircles.coreWords().has(askLang)) mine.put(id + " body", body);
+      if (c.showsSuggestion(System.currentTimeMillis())) {
+        AskCard.Suggestion sg = c.suggestion();
+        shown.put(id + " suggestion", sg.text);
+        // what Suslik wrote goes to the asker in their language when it can (its preview in the owner's), else in his
+        if (!"ru".equals(sg.lang) && sg.lang.equals(c.askObj().get("lang"))) mine.put(id + " suggestion", sg.text);
+        if (sg.preview != null) shown.put(id + " suggestion preview", sg.preview);
       }
-      if (c.preview() != null) shown.put(id + " preview", c.preview());
       for (Map<String, Object> t : c.translations()) shown.put(id + " translation", String.valueOf(t.get("text")));
       Object prev = c.item.get("previous");
       if (prev instanceof Map) {
@@ -141,7 +140,7 @@ public class RuWorldTest {
     }
   }
 
-  /** The check sees what it must: the English world's circle names and previews fail it (the demo forges no digest question). */
+  /** The check sees what it must: the English world's circle names and translations fail it (the demo forges no digest question). */
   @Test public void theCheckCatchesAnEnglishWorld () throws Exception {
     Locale.setDefault(Locale.ENGLISH);
     Set<String> allowed = new LinkedHashSet<>();
@@ -153,10 +152,10 @@ public class RuWorldTest {
         raw.add(e.getKey());
         caught.add(e.getKey().replaceAll("^ak_[A-Z0-9]+ ", "card ").replaceAll(" \\d+", ""));
       }
-    for (String k : List.of("asks.title", "digest.title", "card circle", "card preview", "card translation"))
+    for (String k : List.of("asks.title", "digest.title", "card circle", "card translation"))
       assertTrue(k + " in " + caught, caught.contains(k));
     // an answer to an English asker stays theirs; one to a Spanish asker is in the owner's language (no Spanish pack)
-    for (String k : List.of("ak_DANAAVAIL00000001 body", "ak_TOMASWHERE000002 body")) assertTrue(k + " stays: " + raw, !raw.contains(k));
-    assertTrue("the Spanish asker's answer is the owner's language: " + raw, raw.contains("ak_INESBOOK0000004 body"));
+    for (String k : List.of("ak_DANAAVAIL00000001 suggestion", "ak_TOMASWHERE000002 suggestion")) assertTrue(k + " stays: " + raw, !raw.contains(k));
+    assertTrue("the Spanish asker's answer is the owner's language: " + raw, raw.contains("ak_INESBOOK0000004 suggestion"));
   }
 }

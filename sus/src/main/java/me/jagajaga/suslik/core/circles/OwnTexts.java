@@ -13,15 +13,18 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What he typed as his own answer and has not sent yet (docs/CIRCLES.md §8.3): kept for each ask and each kind, so a page
+ * What he typed as his own answer and has not sent yet (docs/CIRCLES.md §8.3): kept for each ask, so a page
  * left, a card drafted again or a refusal never costs him his words. It goes 8 days after his last edit (an ask lives 7),
  * or once his answer is sent or the ask denied.
  */
 public final class OwnTexts {
   public static final long KEPT_MS = 8L * 24 * 3600_000;
 
-  /** His whole answer, or the sentence he adds to the draft. */
-  public enum Kind { WHOLE, SENTENCE }
+  /** His whole answer (the one kind left: there is no draft to add a sentence to any more). */
+  public enum Kind { WHOLE }
+
+  /** How an older version kept a sentence he added to the draft: the draft is gone, so it is his whole answer now. */
+  private static final String SENTENCE = "SENTENCE ";
 
   private static final class Text {
     final String text;
@@ -45,6 +48,11 @@ public final class OwnTexts {
         String k = i.next();
         JSONObject t = o.optJSONObject(k);
         if (t != null && !t.optString("text").isEmpty()) out.texts.put(k, new Text(t.optString("text"), t.optLong("edited_at")));
+      }
+      for (String k : new ArrayList<>(out.texts.keySet())) {
+        if (!k.startsWith(SENTENCE)) continue;
+        Text s = out.texts.remove(k);
+        out.texts.putIfAbsent(key(k.substring(SENTENCE.length()), Kind.WHOLE), s);
       }
     } catch (JSONException e) {
       // none of it reads
@@ -74,7 +82,7 @@ public final class OwnTexts {
   }
 
   public boolean has (String ask, long nowMs) {
-    return get(ask, Kind.WHOLE, nowMs) != null || get(ask, Kind.SENTENCE, nowMs) != null;
+    return get(ask, Kind.WHOLE, nowMs) != null;
   }
 
   /** He typed [text]; nothing but spaces is nothing to keep. */
@@ -84,16 +92,9 @@ public final class OwnTexts {
     else texts.put(key(ask, kind), new Text(text, nowMs));
   }
 
-  /** The draft his sentence was for is gone: it is his whole answer now, unless he has written one. */
-  public void sentenceToWhole (String ask, long nowMs) {
-    Text s = texts.remove(key(ask, Kind.SENTENCE));
-    if (s != null && get(ask, Kind.WHOLE, nowMs) == null) texts.put(key(ask, Kind.WHOLE), s);
-  }
-
   /** His answer is sent, or he denied the ask. True when there was something. */
   public boolean drop (String ask) {
-    boolean whole = texts.remove(key(ask, Kind.WHOLE)) != null;
-    return texts.remove(key(ask, Kind.SENTENCE)) != null || whole;
+    return texts.remove(key(ask, Kind.WHOLE)) != null;
   }
 
   private void prune (long nowMs) {

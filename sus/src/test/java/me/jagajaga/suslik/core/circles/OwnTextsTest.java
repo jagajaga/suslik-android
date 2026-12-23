@@ -16,16 +16,13 @@ public class OwnTextsTest {
   private static final String A = "ak_A", B = "ak_B";
   private static final long DAY = 24L * 3600_000;
 
-  @Test public void eachAskAndKindKeepsItsOwnAcrossARestart () {
+  @Test public void eachAskKeepsItsOwnAcrossARestart () {
     OwnTexts t = new OwnTexts();
-    t.put(A, OwnTexts.Kind.WHOLE, "I will tell you on Monday.", 0);
-    t.put(A, OwnTexts.Kind.SENTENCE, "Bring the board game.\n", 0);
+    t.put(A, OwnTexts.Kind.WHOLE, "I will tell you on Monday.\n", 0);
     t.put(B, OwnTexts.Kind.WHOLE, "Not this week.", 0);
     t = OwnTexts.read(t.json());
-    assertEquals("I will tell you on Monday.", t.get(A, OwnTexts.Kind.WHOLE, 1));
-    assertEquals("as he typed it", "Bring the board game.\n", t.get(A, OwnTexts.Kind.SENTENCE, 1));
+    assertEquals("as he typed it", "I will tell you on Monday.\n", t.get(A, OwnTexts.Kind.WHOLE, 1));
     assertEquals("Not this week.", t.get(B, OwnTexts.Kind.WHOLE, 1));
-    assertNull(t.get(B, OwnTexts.Kind.SENTENCE, 1));
     assertTrue(t.drop(A));
     assertFalse(t.drop(A));
     assertFalse(t.has(A, 1));
@@ -48,16 +45,13 @@ public class OwnTextsTest {
     assertFalse(t.has(A, 1));
   }
 
-  @Test public void aSentenceWhoseDraftIsGoneIsHisWholeAnswer () {
-    OwnTexts t = new OwnTexts();
-    t.put(A, OwnTexts.Kind.SENTENCE, "Bring the board game.", 3);
-    t.sentenceToWhole(A, 4);
+  /** A sentence an older version kept for the draft (there is none now) is read back as his whole answer. */
+  @Test public void aSentenceKeptBeforeIsHisWholeAnswer () {
+    OwnTexts t = OwnTexts.read("{\"SENTENCE ak_A\": {\"text\": \"Bring the board game.\", \"edited_at\": 3},"
+      + " \"WHOLE ak_B\": {\"text\": \"His own answer.\", \"edited_at\": 3}, \"SENTENCE ak_B\": {\"text\": \"A sentence.\", \"edited_at\": 3}}");
     assertEquals("Bring the board game.", t.get(A, OwnTexts.Kind.WHOLE, 4));
-    assertNull(t.get(A, OwnTexts.Kind.SENTENCE, 4));
-    t.put(B, OwnTexts.Kind.WHOLE, "His own answer.", 3);
-    t.put(B, OwnTexts.Kind.SENTENCE, "A sentence.", 3);
-    t.sentenceToWhole(B, 4);
     assertEquals("never over one he wrote", "His own answer.", t.get(B, OwnTexts.Kind.WHOLE, 4));
+    assertFalse("nothing else is kept", t.json().contains("SENTENCE"));
   }
 
   @Test public void aBrokenCopyIsNoTextAndNoCrash () {

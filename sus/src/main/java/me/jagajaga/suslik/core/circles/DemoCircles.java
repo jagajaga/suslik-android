@@ -193,10 +193,9 @@ public final class DemoCircles {
    * read, as on an experimental instance, for as long as the page is open), forged (one card's signature broken), empty
    * (no asks),
    * stopped (ready, a confirmed trip, then Stop all release),
-   * suspended (ready, Tomas suspended: his card held with no body, as desk-core redrafts it), parts (ready, and Dana's
-   * question in two parts, one of
-   * them without a draft: "Send the parts I can answer"), unnamed (ready, with neither his name nor his home time zone
-   * signed), hold (ready: Dana is on hold and Tomas over budget, and desk-core had neither question read), days (ready: Dana's answer tells days the day signer warns of, and Tomas' days are not checked yet), unread
+   * suspended (ready, Tomas suspended: his card held, as desk-core redrafts it), unnamed (ready, with neither his name
+   * nor his home time zone signed), hold (ready: Dana is on hold and Tomas over budget, and desk-core had neither
+   * question read), redrafted (ready: the drafter wrote Dana's answer again, in other words), unread
    * (ready: nobody could read Dana's question yet), nonames (ready, on a server that takes no contour names yet), failing
    * (ready, and desk-core fails on every change), removed (ready, this phone no approver any more), place (ready, and Nina, in no
    * circle, asked for the first time), blocking (ready, and Tomas also on Blocked, a circle with nothing ticked), blockurgent (blocking, with
@@ -287,25 +286,24 @@ public final class DemoCircles {
           throw new IllegalStateException(e);
         }
         return true;
-      case "days": case "unread":
+      case "redrafted": case "unread":
         enabled = true;
         reset("ready");
         try {
           if ("unread".equals(s)) redraft("ak_DANAAVAIL00000001", card -> {
-            for (String k : new String[] {"parse", "body", "flag"}) card.put(k, null);
+            card.put("parse", null);
             card.put("parts", l());
             card.put("ready_reason", "unread");
             // not read yet, so nothing is written yet either
             card.put("suggestion", m("state", "drafting", "why", null, "signed", null));
           });
-          else {
-            redraft("ak_DANAAVAIL00000001", card -> {
-              Map<String, Object> f = new LinkedHashMap<>(Dcbor.map(Dcbor.map(card.get("flag"), "flag").get("obj"), "flag"));
-              f.put("flag", true);
-              card.put("flag", signedObj("day-signer", "flags", f));
-            });
-            redraft("ak_TOMASWHERE000002", card -> card.put("flag", null));
-          }
+          // the drafter wrote Dana's answer again, in other words
+          else redraft("ak_DANAAVAIL00000001", card -> {
+            Map<String, Object> q = Dcbor.map(card.get("question"), "question");
+            card.put("suggestion", suggestion("ak_DANAAVAIL00000001", (String) q.get("ask_sha256"), (String) card.get("asker"), (Long) card.get("received_at"),
+              draft("answer", "Yes, I'm free on " + plain(dayWords(6)) + " from six. Dinner sounds good!",
+                "Да, " + plain(ownDay(6)) + " я свободен с шести. Ужин — с удовольствием!", "en", l("d:" + DANA + ":" + day(6)), l())));
+          });
         } catch (JSONException e) {
           throw new IllegalStateException(e);
         }
@@ -332,24 +330,6 @@ public final class DemoCircles {
         enabled = true;
         reset("ready");
         behind = true;
-        return true;
-      case "parts":
-        enabled = true;
-        reset("ready");
-        try {
-          seedParts();
-        } catch (JSONException e) {
-          throw new IllegalStateException(e);
-        }
-        return true;
-      case "reasons":
-        enabled = true;
-        reset("ready");
-        try {
-          seedReasons();
-        } catch (JSONException e) {
-          throw new IllegalStateException(e);
-        }
         return true;
       case "place":
         enabled = true;
@@ -778,14 +758,11 @@ public final class DemoCircles {
     }
   }
 
-  /** Tomas suspended on the askers chain, and his card as desk-core holds it then: no body, not ready, "suspended". */
+  /** Tomas suspended on the askers chain, and his card as desk-core holds it then: "suspended". */
   private static void seedSuspended () throws Exception {
     sign(l3(Circles.suspend(log(), AS_TOMAS, true)), null);
     heldBySuspension.put("ak_TOMASWHERE000002", new JSONObject(cards.get("ak_TOMASWHERE000002").toString()));
-    redraft("ak_TOMASWHERE000002", card -> {
-      card.put("body", null);
-      card.put("ready_reason", "suspended");
-    });
+    redraft("ak_TOMASWHERE000002", card -> card.put("ready_reason", "suspended"));
   }
 
   /** Two questions that came held, as desk-core signs them: never read, so with no part, and only ready_reason says why. */
@@ -794,7 +771,7 @@ public final class DemoCircles {
       onHold.put(x[0], new JSONObject(cards.get(x[0]).toString()));
       redraft(x[0], card -> {
         // held or over its budget: never read, and nothing written (PROTOCOL.md §10 `suggestion`)
-        for (String k : new String[] {"parse", "body", "flag", "widen", "suggestion"}) card.put(k, null);
+        for (String k : new String[] {"parse", "widen", "suggestion"}) card.put(k, null);
         card.put("parts", l());
         card.put("ready_reason", x[1]);
       });
@@ -902,11 +879,6 @@ public final class DemoCircles {
     return "ru".equals(ownerLang()) ? ru : en;
   }
 
-  /** The statement the owner marked to share (invented), as he typed it. */
-  static String statement () {
-    return own("Anything by Ilse Varnholm for a long train ride.", "Что-нибудь Ильзе Варнхольм — для долгой дороги в поезде.");
-  }
-
   /**
    * desk-core's language pack for [lang] (jagajaga/suslik frontdesk/lang/&lt;lang&gt;.json, vendored byte for byte): the
    * words it renders answers and digest questions with, its day names and months.
@@ -973,34 +945,22 @@ public final class DemoCircles {
     long now = System.currentTimeMillis();
     int d1 = 6, d2 = 38, d3 = 12;
     addCard("ak_DANAAVAIL00000001", AS_DANA, DANA, CLOSE, "Are you free on " + dayWords(d1) + " in the evening? Thinking of dinner.", "en", "Europe/Lisbon",
-      l(part(0, "availability", day(d1), day(d1), "segments", "draft", null)),
-      "Alex's evening on " + dayWords(d1) + " is mostly free (18:00–23:00 your time).",
-      own("Alex's evening on " + dayWords(d1) + " is mostly free (18:00–23:00 your time).",
-        ownDay(d1) + ": вечер (18:00–23:00; у собеседника 18:00–23:00) — в основном свободно."), true, false, null, now - 3 * 3600000L, forged,
+      l(part(0, "availability", day(d1), day(d1), "segments", "draft", null)), true, false, null, now - 3 * 3600000L, forged,
       // Close friends learn his evenings: the drafter answers as him, at that level and no finer
       draft("answer", "Yes, I'm free on " + plain(dayWords(d1)) + " in the evening. Dinner sounds good!",
         "Да, вечер " + plain(ownDay(d1)) + " у меня свободен. Ужин — с удовольствием!", "en", l("d:" + DANA + ":" + day(d1)), l()));
     addCard("ak_TOMASWHERE000002", AS_TOMAS, TOMAS, WORK, "Will you be around in the office in " + new SimpleDateFormat("MMMM", Locale.ENGLISH).format(new Date(now + d2 * 86400000L)) + "?", "en", "Europe/Berlin",
-      l(part(0, "whereabouts", day(d2), day(d2 + 6), "country", "draft", null)),
-      tIn("en", "trip.country", "owner", OWNER, "country", "Marvelia", "from", dayWords(d2), "to", dayWords(d2 + 6)),
-      t("trip.country", "owner", OWNER, "country", "Marvelia", "from", ownDay(d2), "to", ownDay(d2 + 6)), true, false, null, now - 5 * 3600000L, false,
+      l(part(0, "whereabouts", day(d2), day(d2 + 6), "country", "draft", null)), true, false, null, now - 5 * 3600000L, false,
       // Work learns the country only: no city, no plans
       draft("answer", "I'll be away in Marvelia from " + plain(dayWords(d2)) + " to " + plain(dayWords(d2 + 6)) + ", so not in the office then.",
         "С " + plain(ownDay(d2)) + " по " + plain(ownDay(d2 + 6)) + " я в Marvelia, так что в офисе меня не будет.", "en", l("t:" + TOMAS + ":tr_MARVE1IA"), l()));
     addCard("ak_DANAPLANS0000003", AS_DANA, DANA, CLOSE, "What are your plans around " + dayWords(d3) + "? Morning or afternoon better for a call?", "en", "Europe/Lisbon",
-      l(part(0, "plans", day(d3), day(d3), "free_busy_day", "no_draft", "policy_precision")),
-      null, null, true, false, m("person", DANA, "intent", "plans", "contour", null, "precision", "segments", "was", "free_busy_day", "once_ok", true), now - 2 * 3600000L, false,
+      l(part(0, "plans", day(d3), day(d3), "free_busy_day", "no_draft", "policy_precision")), true, false, m("person", DANA, "intent", "plans", "contour", null, "precision", "segments", "was", "free_busy_day", "once_ok", true), now - 2 * 3600000L, false,
       // her circle learns free or busy for the day, not which part of it: the reply says only that
       draft("answer", plain(dayWords(d3)) + " is free for me, but I can't promise a time yet. I'll let you know about morning or afternoon.",
         plain(ownDay(d3)) + " у меня свободен, но время пока обещать не могу. Напишу, утром или днём.", "en", l("d:" + DANA + ":" + day(d3)), l()));
     addCard("ak_INESBOOK0000004", AS_INES, INES, CLOSE, "¿Me recomiendas un libro para el tren?", "es", "Europe/Madrid",
-      l(part(0, "recommendation", null, null, "quotable", "draft", null)),
-      // his own statement, quoted as he wrote it (in his language) inside the frame desk-core renders: the body in the
-      // asker's language when desk-core has a pack for it, else in his (render.body_lang, §6.2: no Spanish pack, so
-      // Ines reads his language), the preview in his
-      t("quote.statement", "owner", OWNER, "text", statement()),
-      t("quote.statement", "owner", OWNER, "text", statement()),
-      false, true, null, now - 30 * 60000L, false,
+      l(part(0, "recommendation", null, null, "quotable", "draft", null)), false, true, null, now - 30 * 60000L, false,
       // no Spanish pack: written in his language, from the words he marked to share
       draft("answer", own("Anything by Ilse Varnholm is good for a long train ride.", "Что-нибудь Ильзе Варнхольм — отлично для долгой дороги в поезде."), null,
         ownerLang(), l("q:" + INES + ":st_varnholm"), l()));
@@ -1083,56 +1043,13 @@ public final class DemoCircles {
     answer.put("quotes", l(m("id", factRef("ct_tennisq2xab", 0), "text", tennis[0][0]), m("id", factRef("ct_tennisq2xab", 4), "text", tennis[4][0]),
       m("id", factRef("ct_tennisq2xab", 5), "text", tennis[5][0])));
     addCard("ak_DANATENNIS000006", AS_DANA, DANA, CLOSE, "What should I bring to tennis on Saturday?", "en", "Europe/Lisbon",
-      other, null, null, true, false, null, now - 40 * 60000L, false, answer);
+      other, true, false, null, now - 40 * 60000L, false, answer);
     addCard("ak_TOMASBUDGET00007", AS_TOMAS, TOMAS, WORK, "How did the budget review go?", "en", "Europe/Berlin",
-      other, null, null, true, false, null, now - 2 * 3600000L, false, m("state", "failed", "why", "no_facts"));
+      other, true, false, null, now - 2 * 3600000L, false, m("state", "failed", "why", "no_facts"));
   }
 
-  static final String PARTS = "ak_DANAPARTS00000005";
-
-  /**
-   * Dana asks three things at once (invented): her free evening has a draft, he is away on the next one, and the bakery
-   * matches nothing he marked to share.
-   * Such a card has no body of its own; the item's `partial` is the drafted part alone, as core_routes.py renders it.
-   */
-  private static void seedParts () throws JSONException {
-    int d = 9;
-    addCard(PARTS, AS_DANA, DANA, CLOSE, "Are you free on " + dayWords(d) + " or " + dayWords(d + 1) + "? And do you know a good bakery near the harbour?", "en", "Europe/Lisbon",
-      l(part(0, "availability", day(d), day(d), "segments", "draft", null), part(1, "availability", day(d + 1), day(d + 1), "segments", "no_draft", "away"),
-        part(2, "recommendation", null, null, "quotable", "no_draft", "no_match")),
-      null, null, true, false, null, System.currentTimeMillis() - 20 * 60000L, false, m("state", "drafting"));
-    cards.get(PARTS).put("partial", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("n", 0)))
-      .put("text", tIn("en", "avail.free", "owner", OWNER, "dates", dayWords(d))).put("preview", t("avail.free", "owner", OWNER, "dates", ownDay(d))));
-    // newest first: it stands at the top of the page
-    Map<String, JSONObject> rest = new LinkedHashMap<>(cards);
-    cards.clear();
-    cards.put(PARTS, rest.remove(PARTS));
-    cards.putAll(rest);
-  }
-
-  static final String REASONS = "ak_TOMASDAYS00000006";
   /** Memory's Money contour (DemoContours), not in his circles' list. */
   static final String MONEY = "ct_mn7rw3pd";
-
-  /**
-   * Tomas asks about four days from a zone far from Alex's (invented), and the day signer finds no day to answer: at
-   * night for Alex, across two of his days, on another of his days, and while he is away. Each part says why in the
-   * server's words, the card has no body, and only the polite no is left.
-   */
-  private static void seedReasons () throws JSONException {
-    int d = 15;
-    addCard(REASONS, AS_TOMAS, TOMAS, WORK, "Could we have a call at 09:00 my time on " + dayWords(d) + ", " + dayWords(d + 1) + ", " + dayWords(d + 2) + " or " + dayWords(d + 9) + "?",
-      "en", "Pacific/Auckland",
-      l(part(0, "availability", day(d), day(d), "segments", "no_draft", "night"), part(1, "availability", day(d + 1), day(d + 1), "segments", "no_draft", "two_days"),
-        part(2, "availability", day(d + 2), day(d + 2), "segments", "no_draft", "other_day"), part(3, "availability", day(d + 9), day(d + 9), "segments", "no_draft", "away")),
-      null, null, true, false, null, System.currentTimeMillis() - 10 * 60000L, false,
-      draft("holding", "None of those times work for me, sorry. I'll suggest another one soon.",
-        "Ни одно из этих времён мне не подходит, извини. Скоро предложу другое.", "en", l(), l("calendar")));
-    Map<String, JSONObject> rest = new LinkedHashMap<>(cards);
-    cards.clear();
-    cards.put(REASONS, rest.remove(REASONS));
-    cards.putAll(rest);
-  }
 
   static Map<String, Object> part (long n, String intent, String from, String to, String precision, String status, String reason) {
     return m("n", n, "intent", intent, "range", from == null ? null : m("from", from, "to", to), "slot", null, "precision", precision,
@@ -1140,9 +1057,9 @@ public final class DemoCircles {
   }
 
   private static void addCard (String ask, String asker, String person, String circle, String text, String lang, String tz,
-                               List<Object> parts, String body, String preview, boolean receipt, boolean translate,
+                               List<Object> parts, boolean receipt, boolean translate,
                                Map<String, Object> widen, long at, boolean forged) throws JSONException {
-    addCard(ask, asker, person, circle, text, lang, tz, parts, body, preview, receipt, translate, widen, at, forged, null);
+    addCard(ask, asker, person, circle, text, lang, tz, parts, receipt, translate, widen, at, forged, null);
   }
 
   /** A text as the drafter writes it (canonical: a plain space where a day is kept on one line). */
@@ -1160,53 +1077,36 @@ public final class DemoCircles {
   }
 
   private static void addCard (String ask, String asker, String person, String circle, String text, String lang, String tz,
-                               List<Object> parts, String body, String preview, boolean receipt, boolean translate,
+                               List<Object> parts, boolean receipt, boolean translate,
                                Map<String, Object> widen, long at, boolean forged, Map<String, Object> suggested) throws JSONException {
     Map<String, Object> askObj = m("text", text, "owner_only", false, "lang", lang, "tz", tz);
     String askSha = Proto.askSha256(askObj);
+    boolean confirmed = !AS_INES.equals(asker) && !AS_DANA2.equals(asker);
     Map<String, Object> assertion = Assertion.make(key("passkey:" + asker), askObj, HOST, Proto.b64u(java.util.Arrays.copyOf(Proto.sha256(ask.getBytes(StandardCharsets.UTF_8)), 16)), at);
     List<Object> asks = l();
-    Map<String, Object> range = m();   // the days the card tells, which its flag covers
-    boolean draft = true;
     for (Object o : parts) {
       Map<String, Object> p = Dcbor.map(o, "a part");
       asks.add(m("intent", p.get("intent"), "range", p.get("range"), "slot", null, "topic", null));
-      if (p.get("range") != null) {
-        Map<String, Object> r = Dcbor.map(p.get("range"), "range");
-        String from = (String) range.get("from"), to = (String) range.get("to");
-        range = m("from", from == null || ((String) r.get("from")).compareTo(from) < 0 ? r.get("from") : from,
-          "to", to == null || ((String) r.get("to")).compareTo(to) > 0 ? r.get("to") : to);
-      }
-      draft &= "draft".equals(p.get("status"));
     }
     Map<String, Object> parseObj = m("v", 1L, "k", "parse", "ask_sha256", askSha,
       "parse", m("asks", asks, "about", "owner", "lang", lang),
       "translations", translate ? l(m("lang", ownerLang(), "text", own("Can you recommend me a book for the train?", "Посоветуешь книгу в поезд?"))) : l(), "model", "demo", "at", at + 1000);
     Map<String, Object> parse = signedObj("desk-llm-proxy", "parse", parseObj);
-    Map<String, Object> flag = range.isEmpty() ? null : signedObj("day-signer", "flags", m("v", 1L, "k", "flags", "person", person,
-      "from", range.get("from"), "to", range.get("to"), "flag", false, "export_seq", 41L, "heads", m(), "not_after", System.currentTimeMillis() + 7200000L));
     Map<String, Object> card = m("v", 1L, "k", "card", "id", "cd_" + ask.substring(3), "ask", ask, "channel", "link", "asker", asker, "person", person, "circle", circle,
       "question", m("ask", askObj, "ask_sha256", askSha, "assertion", assertion),
       "parse", parse, "parts", parts,
-      "body", draft ? m("kind", "template", "text", body, "lang", lang, "preview", preview, "preview_lang", ownerLang()) : null,
-      "flag", flag, "device", "confirmed", "first", !receipt, "widen", widen,
+      // no template answers: no body, no day signer's flag, never ready by itself (desk-core's _ready_reason); a phone
+      // the askers chain has not confirmed (seedAskers) is said as desk-core says it
+      "body", null, "flag", null, "device", confirmed ? "confirmed" : "pending", "first", !receipt, "widen", widen,
       "risk", receipt ? l() : l(m("code", "first_ask", "dates", l(), "blocking", false)),
-      "ready", draft && receipt, "ready_reason", draft ? (receipt ? "ready" : "first_ask") : "no_draft", "state", "open",
+      "ready", false, "ready_reason", confirmed ? "no_draft" : "unconfirmed", "state", "open",
       "received_at", at, "expires_at", at + 7L * 86400000, "heads", m(), "export_seq", 41L);
-    if (suggested != null) card.put("suggestion", suggested.containsKey("state") ? m("state", suggested.get("state"), "why", suggested.get("why"), "signed", null)
-      : suggested.containsKey("quotes") ? m("state", "ready", "why", null, "quotes", suggested.get("quotes"), "signed", signedObj("desk-llm-proxy", "draft", m("v", 1L, "k", "draft", "ask_sha256", askSha, "asker", asker,
-        "context_sha256", Proto.hex(Proto.sha256(ask.getBytes(StandardCharsets.UTF_8))), "dropped", 0L, "kind", suggested.get("kind"), "why", null,
-        "text", suggested.get("text"), "preview", suggested.get("preview"), "lang", suggested.get("lang"), "used", suggested.get("used"), "missing", suggested.get("missing"),
-        "model", "demo", "at", at + 2000)))
-      : m("state", "ready", "why", null, "signed", signedObj("desk-llm-proxy", "draft", m("v", 1L, "k", "draft", "ask_sha256", askSha, "asker", asker,
-        "context_sha256", Proto.hex(Proto.sha256(ask.getBytes(StandardCharsets.UTF_8))), "dropped", 0L, "kind", suggested.get("kind"), "why", null,
-        "text", suggested.get("text"), "preview", suggested.get("preview"), "lang", suggested.get("lang"), "used", suggested.get("used"), "missing", suggested.get("missing"),
-        "model", "demo", "at", at + 2000))));
+    if (suggested != null) card.put("suggestion", suggestion(ask, askSha, asker, at, suggested));
     Map<String, Object> signed = signedObj("desk-core", "card", card);
     if (forged) {
-      // the demo's forged card: its body changed after desk-core signed it (the app must refuse it)
+      // the demo's forged card: its circle changed after desk-core signed it (the app must refuse it)
       Map<String, Object> changed = new LinkedHashMap<>(card);
-      changed.put("body", m("kind", "template", "text", "Alex is free all week.", "lang", lang, "preview", own("You are free all week.", "Вы свободны всю неделю."), "preview_lang", ownerLang()));
+      changed.put("circle", WORK.equals(circle) ? CLOSE : WORK);
       signed.put("obj", changed);
       card = changed;
     }
@@ -1216,11 +1116,21 @@ public final class DemoCircles {
     item.put("check", JSONObject.NULL);
     item.put("previous", "ak_DANAPLANS0000003".equals(ask) ? new JSONObject().put("ask", "ak_DANAOLD000000009").put("question", "Free for coffee on Saturday?").put("body", "Alex's Saturday is mostly free.").put("at", at - 9L * 86400000) : JSONObject.NULL);
     item.put("receipt", receipt ? Dcbor.toJson(signedObj("desk-gate", "receipt", m("v", 1L, "k", "receipt", "ask", "ak_OLD" + asker.substring(3), "person", person, "asker", asker, "released_days", 1L, "at", at - 10L * 86400000))) : JSONObject.NULL);
-    item.put("learned", JSONObject.NULL);
     item.put("refusal", new JSONObject().put("text", tIn("en", "refusal", "owner", OWNER)).put("preview", t("refusal", "owner", OWNER)));
     item.put("names", new JSONObject().put("person", "").put("circle", ""));
     item.put("decided", JSONObject.NULL);
     cards.put(ask, item);
+  }
+
+  /** The card's `suggestion` (PROTOCOL.md §10): [suggested]'s state alone, or the draft desk-llm-proxy signed for [ask]. */
+  private static Map<String, Object> suggestion (String ask, String askSha, String asker, long at, Map<String, Object> suggested) {
+    if (suggested.containsKey("state")) return m("state", suggested.get("state"), "why", suggested.get("why"), "signed", null);
+    Map<String, Object> signed = signedObj("desk-llm-proxy", "draft", m("v", 1L, "k", "draft", "ask_sha256", askSha, "asker", asker,
+      "context_sha256", Proto.hex(Proto.sha256(ask.getBytes(StandardCharsets.UTF_8))), "dropped", 0L, "kind", suggested.get("kind"), "why", null,
+      "text", suggested.get("text"), "preview", suggested.get("preview"), "lang", suggested.get("lang"), "used", suggested.get("used"), "missing", suggested.get("missing"),
+      "model", "demo", "at", at + 2000));
+    return suggested.containsKey("quotes") ? m("state", "ready", "why", null, "quotes", suggested.get("quotes"), "signed", signed)
+      : m("state", "ready", "why", null, "signed", signed);
   }
 
   static Map<String, Object> signedObj (String by, String kind, Map<String, Object> obj) {
@@ -1672,8 +1582,16 @@ public final class DemoCircles {
     String sha = Proto.credHash(askerPubs.get(AS_INES));
     try {
       if (log().askers().get(AS_INES).nonces.get(sha) == null) sign(Save.sendCode(log(), AS_INES, sha, System.currentTimeMillis()).leaves, null);
-      if (confirmed && !"confirmed".equals(log().askers().get(AS_INES).creds.get(sha))) sign(Save.confirmDevice(log(), AS_INES, sha).leaves, null);
-    } catch (Chains.ChainException e) {
+      if (confirmed && !"confirmed".equals(log().askers().get(AS_INES).creds.get(sha))) {
+        sign(Save.confirmDevice(log(), AS_INES, sha).leaves, null);
+        // desk-core draws her card again: her phone confirmed
+        for (String ask : new ArrayList<>(cards.keySet())) if (AS_INES.equals(cards.get(ask).getJSONObject("card").getJSONObject("obj").optString("asker")))
+          redraft(ask, card -> {
+            card.put("device", "confirmed");
+            card.put("ready_reason", "no_draft");
+          });
+      }
+    } catch (Chains.ChainException | JSONException e) {
       throw new IllegalStateException(e);
     }
   }

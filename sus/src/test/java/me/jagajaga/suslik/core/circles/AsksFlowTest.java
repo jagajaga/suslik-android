@@ -30,8 +30,8 @@ import static org.junit.Assert.fail;
 
 /**
  * The Asks flow end to end against the demo front desk (core DemoCircles, which signs with invented component and
- * passkey keys and verifies every write like desk-core): cards verified and "ready" worked out by the app, a batch of
- * ready cards decided with one signature, Remember on a single card, an offline decision queued with its key, and a
+ * passkey keys and verifies every write like desk-core): cards verified and their readiness worked out by the app, a
+ * batch of polite noes decided with one signature, Remember on a single card, an offline decision queued with its key, and a
  * forged card refused (spec §16.6).
  */
 // feature: asks.list, asks.decide, asks.digest, asks.dismiss, asks.undo
@@ -101,15 +101,18 @@ public class AsksFlowTest {
     List<AskCard> cs = cards();
     assertEquals(4, cs.size());
     for (AskCard c : cs) assertTrue(c.ask() + ": " + c.failure + " " + c.failureDetail, c.ok());
-    assertTrue(card(cs, "ak_DANAAVAIL00000001").ready);
-    assertTrue(card(cs, "ak_TOMASWHERE000002").ready);
+    long now = System.currentTimeMillis();
+    for (String ask : new String[] {"ak_DANAAVAIL00000001", "ak_TOMASWHERE000002"}) {
+      AskCard c = card(cs, ask);
+      assertEquals(ask, "no_draft", c.readyCode);
+      assertEquals(ask, "owner", c.cardSend(now).kind);
+    }
     AskCard plans = card(cs, "ak_DANAPLANS0000003");
-    assertFalse(plans.ready);
     assertEquals("no_draft", plans.readyCode);
     assertNotNull(plans.widen());
     AskCard ines = card(cs, "ak_INESBOOK0000004");
-    assertFalse("a first ask, from an unconfirmed device, with a quote: never pre-ticked", ines.ready);
-    assertEquals("first_ask", ines.readyCode);
+    assertNull("from an unconfirmed device: nothing goes in one tap", ines.cardSend(now));
+    assertEquals("unconfirmed", ines.readyCode);
     assertFalse(ines.deviceConfirmed);
     assertEquals(1, ines.translations().size());
     // names come from the verified changes records, never from the answer
@@ -123,7 +126,7 @@ public class AsksFlowTest {
     log.merge(get(Circles.LOGS));
     AskCard c = card(cards(), "ak_DANAAVAIL00000001");
     assertEquals(AskCard.Failure.CARD_SIGNATURE, c.failure);
-    assertFalse(c.ready);
+    assertNull(c.cardSend(System.currentTimeMillis()));
   }
 
   @Test public void aRewordedQuestionOrAMovedAskerIsRefused () throws Exception {
@@ -147,11 +150,11 @@ public class AsksFlowTest {
     assertEquals(AskCard.Failure.ASSERTION, AskCard.verify(movedItem, log, k, System.currentTimeMillis(), today).failure);
   }
 
-  @Test public void aBatchOfReadyCardsTakesOneSignature () throws Exception {
+  @Test public void aBatchOfPoliteNoesTakesOneSignature () throws Exception {
     List<AskCard> cs = cards();
     List<Map<String, Object>> leaves = new ArrayList<>();
     String ha = log.heads().get("approvers");
-    for (AskCard c : cs) if (c.ready) leaves.addAll(c.leaves(new AskCard.Send(), ha, System.currentTimeMillis()));
+    for (AskCard c : cs) if (!c.awaitsConfirm() && c.widen() == null) leaves.addAll(c.leaves(c.refusal(), ha, System.currentTimeMillis()));
     assertEquals(4, leaves.size());
     Object r = post("POST", Circles.DECISIONS, Circles.body(sign(Circles.decideOp(leaves), leaves, 100), null));
     assertTrue(String.valueOf(r), r instanceof String);
@@ -182,8 +185,8 @@ public class AsksFlowTest {
     assertEquals("in no digest group", grouped - 1, DigestGroups.count(cs, a -> false).values().stream().mapToInt(Integer::intValue).sum());
     // its time over: no "Tell them no" any more
     assertNull(c.declined(((Number) d.get("until")).longValue()));
-    // the draft is not taken now
-    List<Map<String, Object>> send = c.leaves(new AskCard.Send(), log.heads().get("approvers"), now);
+    // what Suslik wrote is not taken now
+    List<Map<String, Object>> send = c.leaves(c.cardSend(now), log.heads().get("approvers"), now);
     JSONObject r = new JSONObject((String) post("POST", Circles.DECISIONS, Circles.body(sign(Circles.decideOp(send), send, 200), null)));
     assertEquals("declined", r.getJSONArray("results").getJSONObject(0).getString("code"));
     // Tell them no: the card's polite no, one signed decision; then the card goes
@@ -197,7 +200,7 @@ public class AsksFlowTest {
 
   @Test public void rememberRidesOnOneCardAndAppendsAWidening () throws Exception {
     AskCard plans = card(cards(), "ak_DANAPLANS0000003");
-    AskCard.Send s = new AskCard.Send();
+    AskCard.Send s = AskCard.Send.own("Free on Tuesday.");
     s.widenLeaf = plans.widenLeaf(log, false);
     List<Map<String, Object>> leaves = plans.leaves(s, log.heads().get("approvers"), System.currentTimeMillis());
     assertEquals(3, leaves.size());
@@ -243,7 +246,7 @@ public class AsksFlowTest {
   @Test public void aRememberThatIsNotThisCardsIsRefused () throws Exception {
     AskCard plans = card(cards(), "ak_DANAPLANS0000003");
     Map<String, Object> leaf = plans.widenLeaf(log, false);
-    AskCard.Send s = new AskCard.Send();
+    AskCard.Send s = AskCard.Send.own("Free on Tuesday.");
     s.widenLeaf = withBody(leaf, "person", "pe_tomas7ve");
     refused(plans, s, "another person's widening");
     s.widenLeaf = withBody(leaf, "from_ask", "ak_TOMASWHERE000002");
@@ -259,14 +262,14 @@ public class AsksFlowTest {
   // (3) exactly one widening rides on a Remember
   @Test public void aDecisionCarriesExactlyOneWidening () throws Exception {
     AskCard plans = card(cards(), "ak_DANAPLANS0000003");
-    AskCard.Send s = new AskCard.Send();
+    AskCard.Send s = AskCard.Send.own("Free on Tuesday.");
     s.widenLeaf = plans.widenLeaf(log, false);
     s.substituteLeaf = plans.widenLeaf(log, true);
     refused(plans, s, "a second widening");
-    AskCard.Send none = new AskCard.Send();
+    AskCard.Send none = AskCard.Send.own("Free on Tuesday.");
     none.substituteLeaf = plans.widenLeaf(log, false);
     refused(plans, none, "a widening without a Remember");
-    AskCard.Send one = new AskCard.Send();
+    AskCard.Send one = AskCard.Send.own("Free on Tuesday.");
     one.widenLeaf = plans.widenLeaf(log, false);
     long widens = plans.leaves(one, "h", System.currentTimeMillis()).stream().filter(l -> "policy.widen".equals(l.get("op"))).count();
     assertEquals(1, widens);
@@ -274,7 +277,7 @@ public class AsksFlowTest {
 
   @Test public void anOfflineDecisionIsQueuedWithItsKeyAndSentLater () throws Exception {
     AskCard dana = card(cards(), "ak_DANAAVAIL00000001");
-    List<Map<String, Object>> leaves = dana.leaves(new AskCard.Send(), log.heads().get("approvers"), System.currentTimeMillis());
+    List<Map<String, Object>> leaves = dana.leaves(AskCard.Send.own("Free on Tuesday."), log.heads().get("approvers"), System.currentTimeMillis());
     Map<String, Object> signed = sign(Circles.decideOp(leaves), leaves, 102);
     OutboxTest.Phone phone = new OutboxTest.Phone();
     Outbox q = phone.open();
@@ -303,7 +306,7 @@ public class AsksFlowTest {
 
   @Test public void aBatchWithAChangeLeafOrAForgedSignatureIsRefusedByTheChains () throws Exception {
     AskCard dana = card(cards(), "ak_DANAAVAIL00000001");
-    List<Map<String, Object>> leaves = dana.leaves(new AskCard.Send(), log.heads().get("approvers"), System.currentTimeMillis());
+    List<Map<String, Object>> leaves = dana.leaves(AskCard.Send.own("Free on Tuesday."), log.heads().get("approvers"), System.currentTimeMillis());
     Map<String, Object> signed = sign(Circles.decideOp(leaves), leaves, 105);
     signed.put("sig", Proto.b64u(Proto.random(64)));
     Object r = post("POST", Circles.DECISIONS, Circles.body(signed, null));
@@ -314,14 +317,14 @@ public class AsksFlowTest {
   /** The op by card count: one card under the batch op, or a batch under asks.decide1, is refused (code batch_op). */
   @Test public void aDecisionUnderTheWrongOpIsRefused () throws Exception {
     AskCard dana = card(cards(), "ak_DANAAVAIL00000001");
-    List<Map<String, Object>> one = dana.leaves(new AskCard.Send(), log.heads().get("approvers"), System.currentTimeMillis());
+    List<Map<String, Object>> one = dana.leaves(AskCard.Send.own("Free on Tuesday."), log.heads().get("approvers"), System.currentTimeMillis());
     assertEquals(Circles.DECIDE1, Circles.decideOp(one));
     Object r = post("POST", Circles.DECISIONS, Circles.body(sign(Circles.DECIDE, one, 106), null));
     assertTrue(r instanceof SusException);
     assertEquals(400, ((SusException) r).code);
     List<Map<String, Object>> two = new ArrayList<>();
     String ha = log.heads().get("approvers");
-    for (AskCard c : cards()) if (c.ready) two.addAll(c.leaves(new AskCard.Send(), ha, System.currentTimeMillis()));
+    for (AskCard c : cards()) if (!c.awaitsConfirm() && c.widen() == null) two.addAll(c.leaves(c.refusal(), ha, System.currentTimeMillis()));
     assertEquals(Circles.DECIDE, Circles.decideOp(two));
     r = post("POST", Circles.DECISIONS, Circles.body(sign(Circles.DECIDE1, two, 107), null));
     assertTrue(r instanceof SusException);

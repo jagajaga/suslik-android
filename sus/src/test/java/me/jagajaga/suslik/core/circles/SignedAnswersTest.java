@@ -12,7 +12,6 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -112,49 +111,20 @@ public class SignedAnswersTest {
     s.kind = "refusal";
     s.text = "I can't say this time, sorry.";
     s.preview = "В этот раз не скажу, извините.";
-    assertNotEquals(s.text, c.bodyText());
+    assertNotEquals(s.text, c.suggestion().text);
     SignedAnswers.Answer a = shownThroughout(s, s.text);
     assertEquals(s.preview, a.preview);
-    assertFalse(a.drafted);
-    assertTrue(a.leftOut.isEmpty());
   }
 
   @Test public void hisOwnWordsAreShownAndNothingOfTheDraft () throws Exception {
     SignedAnswers.Answer a = shownThroughout(own("I will tell you on Monday."), "I will tell you on Monday.");
     assertEquals(a.text, a.preview);
-    assertFalse(a.drafted);
-    assertTrue(a.leftOut.isEmpty());
   }
 
-  @Test public void theDraftHeSentIsShownAsItWas () throws Exception {
+  @Test public void whatSuslikWroteHeSentIsShownAsItWas () throws Exception {
     AskCard c = card(DANA, null);
-    SignedAnswers.Answer a = shownThroughout(new AskCard.Send(), c.bodyText());
-    assertEquals(c.preview(), a.preview);
-    assertTrue("its days, risks and reasons stay", a.drafted);
-  }
-
-  @Test public void aSentenceUnderTheDraftIsShownWithIt () throws Exception {
-    AskCard.Send s = new AskCard.Send();
-    s.sentence = "Bring the board game.";
-    AskCard c = card(DANA, null);
-    SignedAnswers.Answer a = shownThroughout(s, c.texts(s)[0]);
-    assertTrue(a.text.startsWith(c.bodyText()) && a.text.endsWith("Bring the board game."));
-    assertTrue(a.drafted);
-  }
-
-  @Test public void thePartHeSentIsShownWithWhatItLeavesOut () throws Exception {
-    assertTrue(DemoCircles.setState("parts"));
-    flow.log = new CircleLog(DemoCircles.fingerprint());
-    flow.log.merge(AsksFlowTest.get(Circles.LOGS));
-    AskCard c = card(DemoCircles.PARTS, null);
-    assertFalse(c.hasBody());
-    AskCard.Send s = c.partial();
-    Circles.Write w = sign(c, s);
-    kept.answered(w, results(c.ask(), "queued"));
-    SignedAnswers.Answer a = SignedAnswers.read(kept.json()).of(card(DemoCircles.PARTS, "queued"), NONE, now);
-    assertEquals(s.text, a.text);
-    assertTrue(a.drafted);
-    assertEquals(new LinkedHashSet<>(Arrays.asList((Long) c.leftOut(s).get(0).get("n"), (Long) c.leftOut(s).get(1).get("n"))), a.leftOut);
+    SignedAnswers.Answer a = shownThroughout(c.cardSend(now), c.suggestion().text);
+    assertEquals("his own words, in his language", a.text, a.preview);
   }
 
   @Test public void whatAnotherDeviceSignedIsUnknownHere () throws Exception {
@@ -204,14 +174,14 @@ public class SignedAnswersTest {
     AskCard dana = card(DANA, null), tomas = card(TOMAS, null);
     List<Map<String, Object>> leaves = new ArrayList<>();
     for (AskCard c : new AskCard[] {dana, tomas}) {
-      kept.put(c, new AskCard.Send(), now);
-      leaves.addAll(c.leaves(new AskCard.Send(), flow.log.heads().get("approvers"), now));
+      kept.put(c, c.refusal(), now);
+      leaves.addAll(c.leaves(c.refusal(), flow.log.heads().get("approvers"), now));
     }
     Circles.Write w = write(leaves, DANA + "," + TOMAS);
-    assertEquals(dana.bodyText(), kept.of(dana, Arrays.asList(w), now).text);
-    assertEquals(tomas.bodyText(), kept.of(tomas, Arrays.asList(w), now).text);
+    assertEquals(dana.refusal().text, kept.of(dana, Arrays.asList(w), now).text);
+    assertEquals(tomas.refusal().text, kept.of(tomas, Arrays.asList(w), now).text);
     kept.answered(w, results(DANA, "queued", TOMAS, "changed"));
-    assertEquals(dana.bodyText(), kept.of(card(DANA, "queued"), NONE, now).text);
+    assertEquals(dana.refusal().text, kept.of(card(DANA, "queued"), NONE, now).text);
     assertNull(kept.of(card(TOMAS, "queued"), NONE, now));
   }
 
