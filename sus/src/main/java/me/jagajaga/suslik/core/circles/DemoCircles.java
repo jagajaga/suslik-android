@@ -1747,7 +1747,7 @@ public final class DemoCircles {
       else by.merge(group, 1, Integer::sum);
     }
     int noDraft = by.getOrDefault(DigestGroups.NEEDS_ANSWER, 0), review = by.getOrDefault(DigestGroups.REVIEW, 0), held = by.getOrDefault(DigestGroups.HELD, 0);
-    o.put("at", System.currentTimeMillis() / 1000 - 3600).put("next_at", System.currentTimeMillis() / 1000 + 6 * 3600).put("release_at", JSONObject.NULL);
+    o.put("at", System.currentTimeMillis() / 1000 - 3600).put("next_at", System.currentTimeMillis() / 1000 + 6 * 3600);
     o.put("ready", ready).put("counts", new JSONObject().put("ready", ready.length()).put("no_draft", noDraft).put("review", review).put("held", held).put("expiring", 0));
     // the digest's lines as desk-core words them, only for what there is, in its order
     JSONArray lines = new JSONArray();

@@ -516,51 +516,15 @@ public final class Ticks {
     return body;
   }
 
-  /** The intents an Automatic circle may answer by itself, in the registry's order. */
-  public static List<String> automaticIntents () {
-    List<String> out = new ArrayList<>();
-    JSONArray a = table().optJSONArray("automatic");
-    for (int i = 0; a != null && i < a.length(); i++) out.add(a.optString(i));
-    return out;
-  }
-
-  /** One auto_switch.set body per automatic intent (ticks.auto_bodies): on where Automatic is picked and a cell grants it. */
-  public static List<Map<String, Object>> autoBodies (String circle, Choice choice, boolean automatic) {
-    Map<String, String> g = grantsOf(effective(choice, null));
-    List<Map<String, Object>> out = new ArrayList<>();
-    for (String i : automaticIntents()) {
-      Map<String, Object> b = new LinkedHashMap<>();
-      b.put("circle", circle);
-      b.put("intent", i);
-      b.put("on", automatic && g.containsKey(i) && !"none".equals(g.get(i)));
-      out.add(b);
-    }
-    return out;
-  }
-
-  private static boolean switchesMatch (Choice tk, Map<String, Boolean> auto) {
-    boolean automatic = false;
-    for (String i : automaticIntents()) automatic |= Boolean.TRUE.equals(auto.get(i));
-    Map<String, Boolean> want = new LinkedHashMap<>();
-    for (Map<String, Object> b : autoBodies("", tk, automatic)) want.put((String) b.get("intent"), (Boolean) b.get("on"));
-    Set<String> all = new java.util.HashSet<>(auto.keySet());
-    all.addAll(want.keySet());
-    for (String i : all) if (Boolean.TRUE.equals(auto.get(i)) != Boolean.TRUE.equals(want.get(i))) return false;
-    return true;
-  }
-
   /**
    * "ticks" when a circle's records are exactly what their own read-back signs, "old" when he must check and save again
-   * (ticks.form_of): a precision no level makes, a part gone or never shared, the old lead or quotes setting, a switch
-   * the cells would not set, a policy.set saved before the registry, or one that shares nothing (it blocks until saved
-   * again, marked or not). No policy and no switch on: nothing to migrate.
-   * [auto]: the circle's switches as signed (intent → on).
+   * (ticks.form_of): a precision no level makes, a part gone or never shared, the old lead or quotes setting, a
+   * policy.set saved before the registry, or one that shares nothing (it blocks until saved again, marked or not). No
+   * policy: nothing to migrate.
    */
-  public static String formOf (String op, Map<String, Object> policy, Map<String, Boolean> auto, Map<String, Map<String, Object>> contours) {
-    if (policy == null) return auto.containsValue(Boolean.TRUE) ? "old" : "ticks";
-    if (FactTicks.OP.equals(op)) return "ticks";
+  public static String formOf (String op, Map<String, Object> policy, Map<String, Map<String, Object>> contours) {
+    if (policy == null || FactTicks.OP.equals(op) || "policy.set2".equals(op)) return "ticks";
     Choice tk = ticksOf(op, policy, contours);
-    if ("policy.set2".equals(op)) return switchesMatch(tk, auto) ? "ticks" : "old";
     // an old-form list that shares nothing blocks until he saves it again, as Blocked or as sharing nothing: he decides
     if (blocks(op, policy)) return "old";
     Map<String, Object> want;
@@ -580,8 +544,7 @@ public final class Ticks {
     Object lead = policy.containsKey("trip_lead_days") ? policy.get("trip_lead_days") : 3L;
     if (!num(lead) || ((Number) lead).longValue() != ((Number) want.get("trip_lead_days")).longValue()) return "old";
     if (Boolean.TRUE.equals(policy.get("quotes_auto")) != Boolean.TRUE.equals(want.get("quotes_auto"))) return "old";
-    if (!num(policy.get("registry"))) return "old";
-    return switchesMatch(tk, auto) ? "ticks" : "old";
+    return num(policy.get("registry")) ? "ticks" : "old";
   }
 
   /**

@@ -379,7 +379,7 @@ public final class Circles {
           JSONObject b = l.optJSONObject("body");
           Object on = b == null ? null : b.opt("on");
           if (orSuspends && "change".equals(l.opt("t")) && "asker.suspend".equals(l.opt("op")) && Boolean.TRUE.equals(on)) continue;
-          if (!narrowing(l.opt("t"), l.opt("op"), on)) return false;
+          if (!narrowing(l.opt("t"), l.opt("op"))) return false;
         }
         return !ls.isEmpty();
       } catch (JSONException e) {
@@ -458,10 +458,10 @@ public final class Circles {
   }
 
   /** What desk-gate takes on its direct path (frontdesk/gate.py NARROW_OPS): only what takes something away. */
-  private static final java.util.Set<String> NARROW_OPS = Proto.set("asker.revoke", "approver.revoke", "auto_switch.set", "stop.all", "asks.undo");
+  private static final java.util.Set<String> NARROW_OPS = Proto.set("asker.revoke", "approver.revoke", "stop.all", "asks.undo");
 
   /** What is signed again once after a 409 `stale` ({@link Write#retriesStale}). */
-  private static final java.util.Set<String> STALE_OPS = Proto.set("stop.all", "asker.revoke", "auto_switch.set", "asker.suspend");
+  private static final java.util.Set<String> STALE_OPS = Proto.set("stop.all", "asker.revoke", "asker.suspend");
 
   /**
    * [leaves] at the versions [log] has now, after a 409 `stale`; null when the log has nothing newer than they were
@@ -479,13 +479,13 @@ public final class Circles {
     return newer ? out : null;
   }
 
-  private static boolean narrowing (Object t, Object op, Object on) {
-    return "change".equals(t) && op instanceof String && NARROW_OPS.contains(op) && (!"auto_switch.set".equals(op) || Boolean.FALSE.equals(on));
+  private static boolean narrowing (Object t, Object op) {
+    return "change".equals(t) && op instanceof String && NARROW_OPS.contains(op);
   }
 
   /** Whether every one of [leaves] only narrows: then the same envelope also goes straight to desk-gate, whatever screen signed it. */
   public static boolean narrows (List<Map<String, Object>> leaves) {
-    for (Map<String, Object> l : leaves) if (!narrowing(l.get("t"), l.get("op"), AskCard.map(l.get("body")).get("on"))) return false;
+    for (Map<String, Object> l : leaves) if (!narrowing(l.get("t"), l.get("op"))) return false;
     return !leaves.isEmpty();
   }
 

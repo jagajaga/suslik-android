@@ -241,7 +241,7 @@ object model. Suslik keeps both interfaces and replaces what is behind them:
   is not going through says so with Discard; a decision ends unsent after 24 hours, and a change he takes back (on, then
   off) as soon as he does. An "off" refused as `stale` (the "on" got there, its answer was lost) is signed once more at
   the version the verified log has. A narrowing
-  (Stop all, a revocation, Undo, an automatic switch off) also goes straight to the asker page at the same moment, and
+  (Stop all, a revocation, Undo) also goes straight to the asker page at the same moment, and
   the screen says which of the two has it, and keeps a refusal until he has read it. A server word with a {placeholder} nobody filled is never shown
   (`Circles.filled`). Tests: `AppSigningVectorsTest` (the server's own signed and sealed objects), `SigningTest`,
   `OutboxTest`, `UnfilledWordsTest`, `CirclesScreensGuardTest`.

@@ -576,13 +576,11 @@ public class OutboxTest {
   @Test public void onlyWhatNarrowsGoesToThePage () {
     Outbox o = phone.open();
     for (String op : new String[] {"settings.set", "lift.stop", "policy.set", "asker.invite", "asks.decide1"}) o.add(write(op, op));
-    o.add(new Circles.Write("POST", "/x", body("auto_switch.set", true), "on", "on"));
     o.add(new Circles.Write("POST", "/x", null, "deny", ""));
     assertTrue(phone.page.isEmpty());
     for (String op : new String[] {"asker.revoke", "stop.all", "asks.undo"}) o.add(write(op, op));
-    o.add(new Circles.Write("POST", "/x", body("auto_switch.set", false), "off", "off"));
-    assertEquals(4, phone.page.size());
-    assertEquals(4, o.narrowings().size());
+    assertEquals(3, phone.page.size());
+    assertEquals(3, o.narrowings().size());
   }
 
   /** Removing an approver is sent at once by the screen itself; its direct way is this one's. */
@@ -710,8 +708,10 @@ public class OutboxTest {
     assertEquals("stop", phone.serverGot().about);
   }
 
-  private static Circles.Write auto (boolean on, String circle) {
-    return new Circles.Write("POST", "/x", body("auto_switch.set", on).replace("\"obj\":\"auto_switch.set\"", "\"obj\":\"auto:" + circle + "\""), (on ? "on " : "off ") + circle, (on ? "on " : "off ") + circle);
+  /** A phone of Dana's confirmed (asker.confirm, [on]), or Dana's asker revoked: one object, the revoke taking the confirm away. */
+  private static Circles.Write dana (boolean on) {
+    String op = on ? "asker.confirm" : "asker.revoke", about = on ? "confirm dana" : "revoke dana";
+    return new Circles.Write("POST", "/x", body(op, null).replace("\"obj\":\"" + op + "\"", "\"obj\":\"ak_dana\""), about, about);
   }
 
   private static List<String> shown (List<Outbox.Ended> ended) {
@@ -721,16 +721,16 @@ public class OutboxTest {
   }
 
   /**
-   * On, then off, before the server took either: off is his last word. Both name the version the log had, so a server
-   * that took the "on" would refuse the "off": the "on" ends here and never goes, whatever it waited for. It is said
-   * only when it may have reached the server, and until the server has answered the "off".
+   * A confirm, then a revoke of the same asker, before the server took either: the revoke is his last word. Both name the version the log had, so a server
+   * that took the confirm would refuse the revoke: the confirm ends here and never goes, whatever it waited for. It is said
+   * only when it may have reached the server, and until the server has answered the revoke.
    */
   @Test public void whatHeTakesBackIsNeverSent () {
     for (String why : new String[] {"failing", "no answer", "no network", "a new signature", "its turn", "a sign-in"}) for (boolean closed : new boolean[] {true, false}) {
       phone = new Phone();
       Outbox o = phone.open();
       if (why.equals("its turn")) o.add(write("settings.set", "s1"));
-      Circles.Write on = auto(true, "close"), other = auto(true, "work");
+      Circles.Write on = dana(true), other = new Circles.Write("POST", "/x", body("asker.suspend", false), "lift", "lift");
       o.add(on);
       o.add(other);
       boolean may = why.equals("failing") || why.equals("no answer");
@@ -740,9 +740,9 @@ public class OutboxTest {
         phone.timers.clear();
         o = phone.open();
       }
-      o.add(auto(false, "close"));
+      o.add(dana(false));
       assertFalse(why + ": off the disk", phone.file.contains(on.idem));
-      List<String> said = may ? Collections.singletonList("on close") : Collections.emptyList();
+      List<String> said = may ? Collections.singletonList("confirm dana") : Collections.emptyList();
       assertEquals(why, said, shown(o.ended()));
       if (closed) {
         phone.timers.clear();
@@ -752,7 +752,7 @@ public class OutboxTest {
         assertEquals(why, said, shown(o.ended()));
       }
       phone.now += 2 * Outbox.SHOWN_MS;
-      assertEquals("as long as the off is not answered", said, shown(o.ended()));
+      assertEquals("as long as the revoke is not answered", said, shown(o.ended()));
       for (Outbox.Ended e : o.ended()) assertFalse(e.expired);
       phone.log.clear();
       if (why.equals("a sign-in")) phone.login = "second";
@@ -761,10 +761,10 @@ public class OutboxTest {
         while (!phone.server.isEmpty()) phone.serverSays("{}", null);
         phone.pass(Outbox.LAST_RETRY_MS);
       }
-      assertFalse(why + ": " + phone.log, phone.log.contains("server on close"));
-      assertTrue(why + ": " + phone.log, phone.log.contains("sent off close"));
-      assertTrue("another circle's is its own: " + phone.log, phone.log.contains("sent on work"));
-      assertTrue(why + ": the off says it all now", o.ended().isEmpty());
+      assertFalse(why + ": " + phone.log, phone.log.contains("server confirm dana"));
+      assertTrue(why + ": " + phone.log, phone.log.contains("sent revoke dana"));
+      assertTrue("another object's is its own: " + phone.log, phone.log.contains("sent lift"));
+      assertTrue(why + ": the revoke says it all now", o.ended().isEmpty());
     }
   }
 
@@ -774,29 +774,29 @@ public class OutboxTest {
     for (GatewayError e : new GatewayError[] {null, new GatewayError(0, "Network error: timeout", ""), status(500)}) assertFalse(String.valueOf(e), Circles.notReached(e));
   }
 
-  /** What a later off says better goes when that is answered, and by no clock: also one a screen has shown already. */
+  /** What a later revoke says better goes when that is answered, and by no clock: also one a screen has shown already. */
   @Test public void whatTheOffSaysGoesWithItsAnswerOnly () throws Exception {
     Outbox o = phone.open();
-    o.add(auto(true, "close"));
+    o.add(dana(true));
     phone.serverSays(null, status(500));
-    o.add(auto(false, "close"));
+    o.add(dana(false));
     JSONObject file = new JSONObject(phone.file);
     file.getJSONArray("ended").getJSONObject(0).put("seenAt", phone.now);
     phone.file = file.toString();
     o = phone.open();
     phone.now += 2 * Outbox.SHOWN_MS;
-    assertEquals(Collections.singletonList("on close"), shown(o.ended()));
+    assertEquals(Collections.singletonList("confirm dana"), shown(o.ended()));
   }
 
   /** Tried twice: the first may have reached the server, whatever the second says. */
   @Test public void anEarlierTryMayHaveReachedIt () {
     Outbox o = phone.open();
-    o.add(auto(true, "close"));
+    o.add(dana(true));
     phone.serverSays(null, status(500));
     o.wake();
     phone.serverSays(null, NO_NETWORK);
-    o.add(auto(false, "close"));
-    assertEquals(Collections.singletonList("on close"), shown(o.ended()));
+    o.add(dana(false));
+    assertEquals(Collections.singletonList("confirm dana"), shown(o.ended()));
   }
 
   /** The end of a suspension, then suspended again: the same, and the server alone is told. */
@@ -818,25 +818,25 @@ public class OutboxTest {
     assertEquals(2, o.items().size());
   }
 
-  /** The "on" was on its way when he took it back: it is not sent again, and said to be unsent unless it was taken. */
+  /** The confirm was on its way when he took it back: it is not sent again, and said to be unsent unless it was taken. */
   @Test public void whatWasOnItsWayIsNotSentAgain () {
     for (GatewayError e : new GatewayError[] {status(500), NO_NETWORK, status(403), null}) {
       String json = e == null ? "{}" : null;
       phone = new Phone();
       Outbox o = phone.open();
-      o.add(auto(true, "close"));
-      o.add(auto(false, "close"));
-      assertEquals(Collections.singletonList("on close"), shown(o.ended()));
+      o.add(dana(true));
+      o.add(dana(false));
+      assertEquals(Collections.singletonList("confirm dana"), shown(o.ended()));
       phone.serverSays(json, e);
       assertEquals("taken, refused, or never there: nothing to say", e != null && e.status == 500 ? 1 : 0, o.ended().size());
-      assertEquals(json != null, phone.log.contains("sent on close"));
-      assertFalse("he took it back: its refusal is not his to read", phone.log.toString().contains("refused on close"));
-      assertEquals("off close", phone.serverGot().about);
+      assertEquals(json != null, phone.log.contains("sent confirm dana"));
+      assertFalse("he took it back: its refusal is not his to read", phone.log.toString().contains("refused confirm dana"));
+      assertEquals("revoke dana", phone.serverGot().about);
       phone.serverSays("{}", null);
       phone.pass(Outbox.LAST_RETRY_MS);
       o.wake();
       assertTrue(phone.server.isEmpty());
-      assertEquals(1, Collections.frequency(phone.log, "server on close"));
+      assertEquals(1, Collections.frequency(phone.log, "server confirm dana"));
     }
   }
 
@@ -1070,37 +1070,37 @@ public class OutboxTest {
   // ------------------------------------------------------------------------------------------ refused at an old version
 
   /**
-   * The "on" reached the server and its answer was lost; the "off", signed at the same version, is refused as `stale`:
+   * A revoke signed at a version the server has moved past (an earlier one reached it and its answer was lost) is refused as `stale`:
    * he is asked for it once more. Until that one is taken nothing says the server has it; the page keeps the first.
    */
   @Test public void aStaleNarrowingIsAskedForOnceMore () {
     for (boolean closed : new boolean[] {true, false}) {
       phone = new Phone();
       Outbox o = phone.open();
-      o.add(auto(false, "close"));
+      o.add(dana(false));
       phone.pageSays("{}", null);
       phone.serverSays(null, STALE);
-      assertEquals("resign off close", phone.log.get(phone.log.size() - 1));
+      assertEquals("resign revoke dana", phone.log.get(phone.log.size() - 1));
       if (closed) {
         phone.timers.clear();
         o = phone.open();
         o.wake();
-        assertEquals(2, Collections.frequency(phone.log, "resign off close"));
+        assertEquals(2, Collections.frequency(phone.log, "resign revoke dana"));
       }
       Circles.Write w = o.items().get(0);
       assertTrue(w.stale);
       assertEquals(Outbox.Way.WAITING, o.narrowings().get(0).server());
-      String again = auto(false, "close").body;
+      String again = dana(false).body;
       o.resigned(w, again);
       assertEquals(again, phone.serverGot().body);
       assertNotEquals(w.idem, phone.serverGot().idem);
-      assertTrue("the page has an off already", phone.page.isEmpty());
+      assertTrue("the page has the revoke already", phone.page.isEmpty());
       if (closed) {
         phone.serverSays("{}", null);
         assertEquals(Outbox.Way.CONFIRMED, o.narrowings().get(0).server());
       } else {
         phone.serverSays(null, STALE);
-        assertEquals("once", "refused off close stale", phone.log.get(phone.log.size() - 1));
+        assertEquals("once", "refused revoke dana stale", phone.log.get(phone.log.size() - 1));
         assertTrue(o.narrowings().get(0).serverRefused());
       }
       assertTrue(o.items().isEmpty());
@@ -1110,17 +1110,17 @@ public class OutboxTest {
   /** The page refused the first one, or has not answered yet: it gets the new one. */
   @Test public void thePageWithoutTheOffGetsTheNewOne () {
     Outbox o = phone.open();
-    o.add(auto(false, "close"));
+    o.add(dana(false));
     phone.pageSays(null, status(409));
     phone.serverSays(null, STALE);
-    String again = auto(false, "close").body;
+    String again = dana(false).body;
     o.resigned(o.items().get(0), again);
     assertEquals(again, phone.page.get(0)[0]);
   }
 
-  /** Only what means the same whatever came before it: a policy or an "on" could undo what is newer. */
+  /** Only what means the same whatever came before it: a policy or a confirm could undo what is newer. */
   @Test public void nothingElseIsSignedAgainForStale () {
-    for (Circles.Write w : new Circles.Write[] {auto(true, "close"), write("policy.set", "p"), new Circles.Write("POST", "/x", body("asker.suspend", false), "lift", "lift"), write("asks.undo", "ak")}) {
+    for (Circles.Write w : new Circles.Write[] {dana(true), write("policy.set", "p"), new Circles.Write("POST", "/x", body("asker.suspend", false), "lift", "lift"), write("asks.undo", "ak")}) {
       phone = new Phone();
       Outbox o = phone.open();
       o.add(w);
@@ -1128,7 +1128,7 @@ public class OutboxTest {
       assertEquals("refused " + w.about + " stale", phone.log.get(phone.log.size() - 1));
       assertTrue(o.items().isEmpty());
     }
-    for (Circles.Write w : new Circles.Write[] {write("stop.all", "s"), write("asker.revoke", "r"), auto(false, "c"), new Circles.Write("POST", "/x", body("asker.suspend", true), "s", "s")}) {
+    for (Circles.Write w : new Circles.Write[] {write("stop.all", "s"), write("asker.revoke", "r"), dana(false), new Circles.Write("POST", "/x", body("asker.suspend", true), "s", "s")}) {
       assertTrue(w.body, w.retriesStale(STALE));
       assertFalse("another refusal", w.retriesStale(status(409)));
       assertFalse(w.retriesStale(null));
@@ -1138,24 +1138,24 @@ public class OutboxTest {
   /** Both of its one retries may be needed: old heads, then an old version. Neither is spent twice. */
   @Test public void oldHeadsAndAnOldVersionAreARetryEach () {
     Outbox o = phone.open();
-    o.add(auto(false, "close"));
+    o.add(dana(false));
     phone.serverSays(null, HEADS);
-    o.resigned(o.items().get(0), auto(false, "close").body);
+    o.resigned(o.items().get(0), dana(false).body);
     phone.serverSays(null, STALE);
-    o.resigned(o.items().get(0), auto(false, "close").body);
+    o.resigned(o.items().get(0), dana(false).body);
     phone.serverSays(null, HEADS);
-    assertEquals("refused off close heads", phone.log.get(phone.log.size() - 1));
+    assertEquals("refused revoke dana heads", phone.log.get(phone.log.size() - 1));
     // the other way round
     phone = new Phone();
     o = phone.open();
-    o.add(auto(false, "close"));
+    o.add(dana(false));
     phone.serverSays(null, STALE);
-    o.resigned(o.items().get(0), auto(false, "close").body);
+    o.resigned(o.items().get(0), dana(false).body);
     phone.serverSays(null, HEADS);
-    assertEquals("resign off close", phone.log.get(phone.log.size() - 1));
-    o.resigned(o.items().get(0), auto(false, "close").body);
+    assertEquals("resign revoke dana", phone.log.get(phone.log.size() - 1));
+    o.resigned(o.items().get(0), dana(false).body);
     phone.serverSays(null, STALE);
-    assertEquals("refused off close stale", phone.log.get(phone.log.size() - 1));
+    assertEquals("refused revoke dana stale", phone.log.get(phone.log.size() - 1));
   }
 
   /** The log has the off already (its own answer was lost): done, and nothing more is signed. */

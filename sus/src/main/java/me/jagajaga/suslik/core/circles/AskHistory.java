@@ -14,7 +14,7 @@ import java.util.Map;
 /**
  * A person's past asks and answers (GET /api/v1/circles/people/&lt;id&gt;/asks): desk-core's audit rows, each sealed to the
  * audit key under the purpose `audit` as dCBOR of that row's texts (frontdesk/core_db.py). What was asked is
- * {question}, an answer he wrote {do, body}, an automatic one {auto}; the other rows (a card's hash, a deny) hold no text
+ * {question}, an answer he wrote {do, body}; the other rows (a card's hash, a deny) hold no text
  * to read and are left out, as is one this device's key does not open.
  */
 public final class AskHistory {
@@ -46,7 +46,6 @@ public final class AskHistory {
         continue;
       }
       String q = AskCard.str(texts, "question"), a = AskCard.str(texts, "body");
-      if (a.isEmpty()) a = AskCard.str(texts, "auto");
       if (!q.isEmpty() || !a.isEmpty()) out.add(new Item(o.optLong("at"), !q.isEmpty(), q.isEmpty() ? a : q));
     }
     return out;

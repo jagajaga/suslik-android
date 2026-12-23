@@ -217,7 +217,7 @@ public class CirclesScreensGuardTest {
     assertTrue("the reason row says why once, unless a part or the status line already does",
       rows.contains("if (drafted && c.readyCode in HELD_WHOLE && c.parts().none { it[\"status\"] != \"draft\" && it[\"reason\"] == c.readyCode }) { val why = cw.reason(c.readyCode, person) if (why !in status.orEmpty().split(\"\\n\")) rows += note(R.id.btn_suslikAsksPart, why) }"));
     String words = new String(Files.readAllBytes(java.nio.file.Paths.get("src/main/resources/circles/words.json")), java.nio.charset.StandardCharsets.UTF_8);
-    for (String k : new String[] {"\"ready.suspended\"", "\"reason.suspended\"", "\"ready.no_approval\"", "\"reason.no_approval\""})
+    for (String k : new String[] {"\"ready.suspended\"", "\"reason.suspended\""})
       assertEquals(k + " in en and ru", 2, words.split(k, -1).length - 1);
   }
 
