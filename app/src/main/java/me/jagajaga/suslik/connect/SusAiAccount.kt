@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import me.jagajaga.suslik.core.AiAccount
@@ -171,8 +172,12 @@ internal class SusAiAccountController(context: Context, tdlib: Tdlib) : SusConne
         mode.paid() -> "Add a key in Secrets"
         else -> "Connect Claude on your server"
       }
-      multi(R.id.btn_suslikAiAccount, if (active) R.drawable.baseline_check_circle_24 else 0,
-        "$status · ${mode.detail}", mode.title, payload = mode)
+      val icon = when {
+        active -> R.drawable.baseline_check_circle_24
+        mode.paid() -> R.drawable.baseline_vpn_key_24
+        else -> R.drawable.baseline_account_circle_24
+      }
+      multi(R.id.btn_suslikAiAccount, icon, "$status · ${mode.detail}", mode.title, payload = mode)
     })
     if (account.hasCircle) {
       val rule = when {
@@ -213,8 +218,7 @@ internal class SusAiAccountController(context: Context, tdlib: Tdlib) : SusConne
   }
 }
 
-internal class SusCircleController(context: Context, tdlib: Tdlib, private val session: AiSession, state: AiAccount) :
-  SusConnectPage(context, tdlib) {
+internal class SusCircleController(context: Context, tdlib: Tdlib, private val session: AiSession, state: AiAccount) : SusConnectPage(context, tdlib) {
   override fun getId() = R.id.controller_suslikCircle
   override fun getName() = "Switch circle"
   override fun reload() = Unit
@@ -257,10 +261,12 @@ internal class SusCircleController(context: Context, tdlib: Tdlib, private val s
   }
 
   override fun createRow(): View = LinearLayout(context()).apply {
+    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     gravity = Gravity.CENTER_VERTICAL
     minimumHeight = Screen.dp(54f)
     setPadding(Screen.dp(16f), 0, Screen.dp(6f), 0)
-    addView(TextView(context).apply { textSize = 16f }, LinearLayout.LayoutParams(0, -2, 1f))
+    addView(TextView(context).apply { textSize = 16f }, Screen.dp(56f), ViewGroup.LayoutParams.WRAP_CONTENT)
+    addView(TextView(context).apply { textSize = 16f }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
     repeat(2) {
       addView(TextView(context).apply { textSize = 24f; gravity = Gravity.CENTER; isFocusable = true }, Screen.dp(48f), Screen.dp(48f))
     }
@@ -272,11 +278,17 @@ internal class SusCircleController(context: Context, tdlib: Tdlib, private val s
     val row = view as LinearLayout
     val tag = if (mode == circle.selected) " · Active" else if (mode !in circle.connected) " · Offline" else ""
     (row.getChildAt(0) as TextView).apply {
-      text = "${index + 1}   ${mode.title}$tag"
+      text = (index + 1).toString()
+      gravity = Gravity.CENTER_VERTICAL
+      setPadding(Screen.dp(10f), 0, 0, 0)
+      setTextColor(Theme.getColor(ColorId.textLight))
+    }
+    (row.getChildAt(1) as TextView).apply {
+      text = "${mode.title}$tag"
       setTextColor(Theme.getColor(ColorId.text))
     }
     fun button(i: Int, label: String, description: String, click: () -> Unit) {
-      (row.getChildAt(i) as TextView).apply {
+      (row.getChildAt(i + 1) as TextView).apply {
         text = label
         setTextColor(Theme.getColor(ColorId.textNeutral))
         contentDescription = description
