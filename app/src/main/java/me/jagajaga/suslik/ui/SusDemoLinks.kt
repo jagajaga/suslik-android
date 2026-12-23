@@ -103,13 +103,13 @@ object SusDemoLinks {
     // any is sent, a wrong tap, the right one), confirmSendSheet and confirmRightSheet (their signing sheets open),
     // confirmElsewhere (a number another device sent), confirmRemoved, inesCard (Questions at Ines' card from that phone), confirmTaken (Dana's key named under Ines'
     // invite), confirmUnknown (a key that is not the one named), invite, approvers,
-    // approversNewCode (a new recovery code made, not yet saved), approversOffline (Remove device refused offline), approversOpenedOffline (the page with no network), enrol, batch (Send N ready), edit (Dana's card), settings (Circles settings, the hub's gear),
+    // approversNewCode (a new recovery code made, not yet saved), approversOffline (Remove device refused offline), approversOpenedOffline (the page with no network), enrol, edit (Dana's card), settings (Circles settings, the hub's gear),
     // travel (Memory ▸ Travel), trip (its candidate trip's sheet), addTrip (a new trip: its page under the first-day
     // picker), editTrip (the candidate trip's page), reinvited (People who can ask after Re-invite
     // everyone), settingsHome (Settings ▸ Circles down at his name and zone; -in-unnamed: neither signed yet),
     // setUpNumber (Settings ▸ Circles down at the set-up number), settingsPause (down at Pause all answers), pause (Pause
     // all answers asked), summary (the daily summary's sheet), quiet (the quiet hours' sheet), quietPicker (their first time picker), ownerHome (the set-up's last step), timeZone (its list), history (Dana's asks and answers), declined (Dana's first card declined just now: Tell Dana no), preview (What would Dana get?).
-    // newCircleFound (-in-foundDone: a part Suslik found ticked, no other step), members (the circle's list to tick), editChanged (his text, and the draft that changed under it),
+    // newCircleFound (-in-foundDone: a part Suslik found ticked, no other step), members (the circle's list to tick), editChanged (his text, and the draft the drafter wrote again under it),
     // stuck (a change the server keeps failing on). With -in-<state> a screen
     // opens in that state: demo-circles-open-circle-in-nonames.
     // a sheet or field another capture left open would sit over the next screen
@@ -309,7 +309,7 @@ object SusDemoLinks {
         }
         // Settings ▸ Devices: every signed-in device with when it was added and last seen
         "devices" -> me.jagajaga.suslik.settings.SusDevicesController(activity, tdlib)
-        // Asks scrolled to its first card (the "reasons" state's: Tomas' four days the day signer found none for)
+        // Asks scrolled to its first card
         "firstCard" -> (questionsTab(activity, tdlib) ?: return false).also { c ->
           var tries = 0
           fun scroll() {
@@ -358,15 +358,6 @@ object SusDemoLinks {
           }
           org.thunderdog.challegram.tool.UI.post({ open() }, 1000)
         }
-        // "Send the parts I can answer" tapped on the first card that has it: the sheet with what it sends and leaves out
-        "partsSheet" -> (questionsTab(activity, tdlib) ?: return false).also { c ->
-          var tries = 0
-          fun open() {
-            if (c.isDestroyed || gen != circlesGen) return
-            if (!c.demoSendParts() && ++tries < 20) org.thunderdog.challegram.tool.UI.post({ open() }, 300)
-          }
-          org.thunderdog.challegram.tool.UI.post({ open() }, 1000)
-        }
         "enrol" -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
         // the one-tap set-up (in enrolApp: the server takes it), Turn on circles tapped: the recovery code (design 05);
         // turnOnSaving (in enrolAppSlow): the code saved, the set-up still saving on the server (design 03)
@@ -392,17 +383,16 @@ object SusDemoLinks {
         "trip", "addTrip", "editTrip" -> me.jagajaga.suslik.circles.SusTravelController(activity, tdlib, screen)
         "history" -> me.jagajaga.suslik.circles.SusAskerHistoryController(activity, tdlib, dana)
         "reinvited" -> me.jagajaga.suslik.circles.SusAskersController(activity, tdlib, me.jagajaga.suslik.core.circles.DemoCircles.reinviteLinks())
-        "batch", "edit", "editChanged", "preview" -> {
+        "edit", "editChanged", "preview" -> {
           val today = me.jagajaga.suslik.core.When.today()
           val cards = me.jagajaga.suslik.core.circles.DemoCircles.verifiedCards(today)
           val words = me.jagajaga.suslik.core.circles.DemoCircles.asksAnswer()
           when (screen) {
-            "batch" -> me.jagajaga.suslik.circles.SusAsksBatchController(activity, tdlib, cards.filter { it.ready }, words)
             "edit" -> me.jagajaga.suslik.circles.SusAskEditController(activity, tdlib, cards.firstOrNull { it.ask() == "ak_DANAAVAIL00000001" } ?: return false, words)
             "editChanged" -> {
               val ask = "ak_DANAAVAIL00000001"
               val was = cards.firstOrNull { it.ask() == ask } ?: return false
-              me.jagajaga.suslik.core.circles.DemoCircles.setState("days")
+              me.jagajaga.suslik.core.circles.DemoCircles.setState("redrafted")
               me.jagajaga.suslik.circles.SusCirclesStore.ownTexts(activity).put(ask, me.jagajaga.suslik.core.circles.OwnTexts.Kind.WHOLE, "Yes, after lunch suits me best.", System.currentTimeMillis())
               me.jagajaga.suslik.circles.SusAskEditController(activity, tdlib, was, words)
             }
@@ -416,7 +406,7 @@ object SusDemoLinks {
       return true
     }
     // demo-circles-show-<state>: that state, then its screen (enrol: setting circles up; stopped: Settings ▸ Circles;
-    // forged, empty, held, parts: Asks); demo-circles-show-<state>-settings: that state's Settings ▸ Circles (empty: no trips
+    // forged, empty, held: Asks); demo-circles-show-<state>-settings: that state's Settings ▸ Circles (empty: no trips
     // and no calendars yet).
     if (page.startsWith("demo-circles-show-")) {
       val settings = page.endsWith("-settings")

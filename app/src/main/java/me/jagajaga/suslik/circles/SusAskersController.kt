@@ -503,14 +503,10 @@ class SusAskPreviewController(context: Context, tdlib: Tdlib, private val previe
     val rows = ArrayList<ListItem>()
     val person = personName(c.person())
     rows += foreign(R.id.btn_suslikAsksQuestionText, person, c.questionText(), null)
-    // without a draft, or with days that are not checked yet: why, as its card would say it
-    if (!c.hasBody() && c.parts().isEmpty() || c.hasBody() && !c.daysChecked(System.currentTimeMillis()))
-      rows += note(R.id.btn_suslikAsksPart, cw.ready(c.readyCode, person))
-    // what Suslik would write, as on the card; else the template's text and why there is nothing written
-    val written = suggestionRows(c)
-    rows += written.ifEmpty { answerRows(c, person) + listOfNotNull(suggestionState(c.suggestion())?.let { note(R.id.btn_suslikAsksBody, it) }) }
-    warningRow(c, person)?.let { rows += it }
-    if (written.isEmpty()) rows += leftOutRows(c)
+    // a question with no part: why, as its card would say it
+    if (c.parts().isEmpty()) rows += note(R.id.btn_suslikAsksPart, cw.ready(c.readyCode, person))
+    // what Suslik would write, as on the card; else why there is nothing written
+    rows += suggestionRows(c).ifEmpty { listOfNotNull(suggestionState(c.suggestion())?.let { note(R.id.btn_suslikAsksBody, it) }) }
     addCard(rows)
     if (!noteSaid) w("previewNothingSent")?.let { text(it) }
   }

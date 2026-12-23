@@ -41,8 +41,8 @@ internal object SusAsksCards {
 private val HELD_WHOLE: Set<String> = AskCard.HELD_WHOLE
 
 /**
- * Digest groups ([DigestGroups]) whose ready line a card with an answer Suslik wrote leaves out: "ready" (the template's
- * own) and "needs_answer" ("Write the answer yourself, or say no"), which only a card with no answer may say.
+ * Digest groups ([DigestGroups]) whose ready line a card with an answer Suslik wrote leaves out: "ready" and
+ * "needs_answer" ("Write the answer yourself, or say no"), which only a card with no answer may say.
  */
 private val WRITTEN_SAYS_NOTHING = setOf("ready", "needs_answer")
 
@@ -55,8 +55,8 @@ private val WRITTEN_SAYS_NOTHING = setOf("ready", "needs_answer")
  * Then one card per ask, each verified before it is shown ([AskCard]): the person and circle from the verified log
  * (their row opens their page), "Dana asks" over the question in the fixed "someone else's words" component (with a
  * machine translation inside it, labelled), then the answer Suslik wrote, verified as the drafter signed it for this
- * very ask, under where it came from (suslik#245), or the template's body and why there is none; the parts it leaves
- * out and why, warnings, and three chips: Send (primary), Edit, Decline (quiet: nothing is sent). A phone not confirmed
+ * very ask, under where it came from (suslik#245), or why there is none; risks, and three chips: Send (primary), Edit,
+ * Decline (quiet: nothing is sent). A phone not confirmed
  * yet has "Confirm it's {person}" instead of Send; a held card has the release its hold needs. Every text on a card is a
  * text block; only the person's row and the chips act. A card that fails verification says so (card.failed) and
  * offers only Decline.
@@ -87,7 +87,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     // while someone's question waits for a circle
     val phones = toConfirm()
     val toPlace = firstAsks()
-    if (phones.none { it.second } && toPlace.isEmpty() && AskCard.showsIntro(shown, now())) text(said("asks.intro.send"))
+    if (phones.none { it.second } && toPlace.isEmpty() && AskCard.showsIntro(shown, now())) text(said("asks.intro"))
     for ((rows, _) in phones) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(rows)
@@ -194,7 +194,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
       c.answered() -> Circles.decidedLine(decided!!)
       c.state() == "changed" -> w("askChanged")
       // what Suslik wrote says where it came from: the head row says when the question came ("12 min ago"), and what
-      // else the card waits for, never the template's "write it yourself"
+      // else the card waits for, never "write it yourself"
       written -> listOfNotNull(came, cw.ready(c, person).takeUnless { DigestGroups.group(c.readyCode) in WRITTEN_SAYS_NOTHING }).joinToString("\n").ifEmpty { null }
       noFacts -> came
       else -> listOfNotNull(came, cw.ready(c, person)).joinToString("\n").ifEmpty { null }
@@ -204,40 +204,32 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     }
     // the person's row opens their page: their circle, their phones, what they asked before
     val head = listOfNotNull(person, circle).joinToString(" · ")
-    rows += row(R.id.btn_suslikAsksCard, R.drawable.baseline_person_24, head, status, if (!c.awaitsConfirm() && (c.ready || c.showsSuggestion(now()))) SusMemoryRows.GREEN else SusMemoryRows.AMBER, c)
+    rows += row(R.id.btn_suslikAsksCard, R.drawable.baseline_person_24, head, status, if (!c.awaitsConfirm() && c.showsSuggestion(now())) SusMemoryRows.GREEN else SusMemoryRows.AMBER, c)
     rows += foreign(R.id.btn_suslikAsksQuestionText, person, c.questionText(), c.translations().firstOrNull()?.get("text") as? String, c)
     if (c.noAi()) cw.get("card.no_ai", "person", person)?.let { rows += note(R.id.btn_suslikAsksPart, it) }
-    // once he answered, the card is about what he signed: the draft's text, reasons, warnings and proposals stay only when that is the draft
+    // once he answered, the card is about what he signed: the card's reasons, risks and proposals stay only until then
     val waiting = SusCirclesStore.outbox(context())?.items().orEmpty()
     val mine = SusCirclesStore.signedAnswers(context()).of(c, waiting, now())
     val answered = c.answered() || SignedAnswers.deciding(c, waiting)
-    val drafted = if (answered) mine?.drafted == true else true
-    if (!answered) rows += draftRows(c, person)
+    if (!answered) rows += draftRows(c)
     else if (mine != null) rows += answerRows(mine, person, c)
     else cw.said("answer.notHere", "device", cw.said(if (UI.isTablet()) "answer.onTablet" else "answer.onPhone"))?.let { rows += note(R.id.btn_suslikAsksBody, it, payload = c) }
-    // what Suslik wrote is the answer: what the template leaves out, and where it was learned, are said only under the
-    // template's text ([AskCard.showsTemplate]), never under the draft that goes
-    val template = c.showsTemplate(answered, mine?.drafted == true, now())
-    if (template && !noFacts) rows += leftOutRows(c, mine)
     if (c.open() && !queued && SusCirclesStore.ownTexts(context()).has(c.ask(), now())) said("own.notSent")?.let { rows += note(R.id.btn_suslikAsksOwn, it) }
     // a card held as a whole (suspended) says why once, the way a hold is said, unless a part already
     // does or the status line above already reads the same
-    if (drafted && c.readyCode in HELD_WHOLE && c.parts().none { it["status"] != "draft" && it["reason"] == c.readyCode }) {
+    if (!answered && c.readyCode in HELD_WHOLE && c.parts().none { it["reason"] == c.readyCode }) {
       val why = cw.reason(c.readyCode, person)
       if (why !in status.orEmpty().split("\n")) rows += note(R.id.btn_suslikAsksPart, why)
     }
-    // only the day signer's own statement warns of his days; desk-core's word for it is not shown beside it
-    if (drafted) warningRow(c, person)?.let { rows += it }
-    val risks = c.risks().filter { drafted && it["code"] != "blocking_run" }.mapNotNull { r ->
+    val risks = if (answered) emptyList() else c.risks().mapNotNull { r ->
       @Suppress("UNCHECKED_CAST")
       val dates = (r["dates"] as? List<Any>)?.map { it.toString() }.orEmpty()
       cw.risk(r["code"] as? String ?: "", person, dates.firstOrNull().orEmpty(), dates.lastOrNull().orEmpty(), dates.size)
     }
     if (risks.isNotEmpty()) rows += note(R.id.btn_suslikAsksRisk, risks.joinToString("\n"), SusTextBlock.Tone.BAD)
-    if (drafted) c.widen()?.let { wd ->
+    if (!answered) c.widen()?.let { wd ->
       Circles.widenLine(wd, cw, person, null)?.let { rows += note(R.id.btn_suslikAsksWiden, it) }
     }
-    if (template) (c.item["learned"] as? Map<*, *>)?.let { l -> Circles.filled(l["line"] as? String)?.let { rows += textBlock(R.id.btn_suslikAsksLearned, w("learnedFrom"), it) } }
     (c.item["previous"] as? Map<*, *>)?.let { p ->
       val q = me.jagajaga.suslik.core.circles.AskText.foreign(p["question"] as? String ?: "")
       val when_ = (p["at"] as? Long)?.let { When.day(it / 1000) }
@@ -254,15 +246,12 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   }
 
   /**
-   * The answer an open card would send: what Suslik wrote, verified (suslik#245); else the template's text as signed,
-   * with why there is nothing written (still being written, or why it failed) under it, or alone when there is no text.
+   * The answer an open card would send: what Suslik wrote, verified (suslik#245); else why there is nothing written
+   * (still being written, or why it failed), or nothing.
    */
-  private fun draftRows(c: AskCard, person: String): List<ListItem> {
-    val s = c.suggestion()
+  private fun draftRows(c: AskCard): List<ListItem> {
     if (c.showsSuggestion(now())) return suggestionRows(c, c)
-    val rows = ArrayList<ListItem>(answerRows(c, person, c))
-    suggestionState(s)?.let { rows += note(R.id.btn_suslikAsksBody, it, payload = c) }
-    return rows
+    return listOfNotNull(suggestionState(c.suggestion())?.let { note(R.id.btn_suslikAsksBody, it, payload = c) })
   }
 
   /**
@@ -293,10 +282,9 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
 
   /**
    * Send, Edit, Decline (design 07): always these three, Send the card's one primary chip. Send is what Suslik wrote
-   * (his own words, suslik#245), or the template's text, in one tap. A card from a phone the
-   * verified log has not confirmed ([AskCard.awaitsConfirm], whatever its ready code: a first ask is one) has
-   * "Confirm it's {person}" and Decline, and nothing else that could send to that phone. A hold, a suspension or the
-   * parts it can answer add their own chip, only when the card needs one. Later, More and "Add a sentence" are gone.
+   * (his own words, suslik#245), in one tap. A card from a phone the verified log has not confirmed
+   * ([AskCard.awaitsConfirm], whatever its ready code) has "Confirm it's {person}" and Decline, and nothing else that
+   * could send to that phone. A hold or a suspension adds its own chip, only when the card needs one.
    */
   private fun actions(c: AskCard): List<Pair<SusChipsView.Chip, () -> Unit>> = buildList {
     val person = personName(c.person())
@@ -309,17 +297,14 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     val s = c.suggestion()?.takeIf { c.showsSuggestion(now()) }
     val send = said("suggestion.send") ?: w("send")
     // what Send signs is the answer the card shows, or there is no Send ([AskCard.cardSend]): what Suslik wrote as his
-    // own words; the template only on a card that shows the template
+    // own words
     if (c.cardSend(now()) != null) send?.let { add(SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off, primary = true) to { sendOne(c) }) }
     // nothing to send (no answer in what his circles share): Write his own, or Decline
     val write = if (c.cardSend(now()) == null && s == null) said("suggestion.write") else null
     (write ?: said("suggestion.edit") ?: w("edit"))?.let { add(SusChipsView.Chip(R.drawable.baseline_edit_24, it, off = off) to { navigateTo(SusAskEditController(context(), tdlib, c, answer)) }) }
     decline()?.let { add(SusChipsView.Chip(R.drawable.baseline_close_24, it) to { decline(c) }) }
-    val on = !SusCirclesStore.stopHolds(context())
     if (c.holdToRelease()) w("releaseHold")?.let { add(SusChipsView.Chip(R.drawable.baseline_undo_24, it) to { releaseHold(c) }) }
     if (c.readyCode == "suspended") w("liftSuspension")?.let { add(SusChipsView.Chip(R.drawable.baseline_undo_24, it) to { liftSuspension(c) }) }
-    val mixed = c.parts().any { it["status"] == "draft" } && c.parts().any { it["status"] != "draft" }
-    if (on && s == null && mixed && c.partial() != null && c.daysChecked(now())) w("sendPartsICan")?.let { add(SusChipsView.Chip(R.drawable.baseline_send_24, it) to { sendParts(c) }) }
   }
 
   private fun decline(): String? = said("suggestion.decline") ?: w("deny")
@@ -440,7 +425,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     return true
   }
 
-  /** The demo captures (demo-circles-open-firstCard-in-reasons): the first card at the top of the list, under the digest. */
+  /** The demo captures (demo-circles-open-firstCard): the first card at the top of the list, under the digest. */
   fun demoScrollToFirstCard(): Boolean {
     if (!ready) return false
     val i = adapter.items.indexOfFirst { item -> payload(item) is AskCard }
@@ -461,13 +446,6 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   /** The demo captures (demo-circles-open-heldMore-in-hold): there is no More now, so the first card held with its person, at the top. */
   fun demoMoreHeld(): Boolean = demoScrollToHeld()
 
-  /** The demo captures (demo-circles-open-partsSheet-in-parts): "Send the parts I can answer" of the first card that has it. */
-  fun demoSendParts(): Boolean {
-    if (!ready) return false
-    sendParts(cards.firstOrNull { it.partial() != null } ?: return false)
-    return true
-  }
-
   /** asker.suspend {on: false}: desk-core drafts the person's open asks again (PROTOCOL.md 8.4). */
   private fun liftSuspension(c: AskCard) {
     val log = SusCirclesStore.log(context()) ?: return
@@ -478,22 +456,16 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
 
   /**
    * Send, as the card shows it ([AskCard.cardSend]): what Suslik wrote, as his own words (`kind: "owner"`, the draft's
-   * exact text, suslik#245), or the template's very text, its preview and the parts it leaves out. Either is on the card
-   * above the button, and is signed and posted at once: nothing checks it first.
+   * exact text, suslik#245). It is on the card above the button, and is signed and posted at once: nothing checks it first.
    */
   private fun sendOne(c: AskCard) {
     val send = c.cardSend(now()) ?: return
-    if (send.kind == "owner") sendOwn(c, send, SusCirclesStore.Read.ON_PAGE) { json -> decided(json, c, send) }
-    else signed(w("send") ?: "", "POST", Circles.DECISIONS, c.ask(), read = SusCirclesStore.Read.ON_PAGE, done = { json -> decided(json, c, send) }) { it.decision(c, send) }
+    sendOwn(c, send, SusCirclesStore.Read.ON_PAGE) { json -> decided(json, c, send) }
   }
 
-  /** "Send the parts I can answer" and "Polite no": no page shows their text, so it stands on a sheet before the fingerprint. */
+  /** "Polite no": no page shows its text, so it stands on a sheet before the fingerprint. */
   private fun sendOther(c: AskCard, title: String, send: AskCard.Send) =
     signed(title, "POST", Circles.DECISIONS, c.ask(), read = SusCirclesStore.Read.SHEET, done = { json -> decided(json, c, send) }) { it.decision(c, send) }
-
-  private fun sendParts(c: AskCard) {
-    sendOther(c, w("sendPartsICan") ?: return, c.partial() ?: return)
-  }
 
   /**
    * Decline is quiet (the owner's decision D1): unsigned, it sends nothing and only dismisses, so they see "No answer"
@@ -565,14 +537,6 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     }
   }
 
-  /** A statement a draft stands on ran out while the page was open: its Send goes at once, and the server may have the next. */
-  private val ranOut = Runnable { if (!isDestroyed) { verify(); load() } }
-
-  override fun destroy() {
-    super.destroy()
-    UI.removePendingRunnable(ranOut)
-  }
-
   /** The digest's questions, each verified and opened ([Digest.openAll]: only the kinds each signer asks); this device remembers them. */
   private fun openQuestions(d: JSONObject) {
     opened = Digest.openAll(SusCirclesStore.log(context()), d.optJSONArray("questions"), SusCirclesStore.auditSeeds(context()),
@@ -592,91 +556,35 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     for (c in cards) if ((c.item["decided"] as? Map<*, *>)?.get("state") == "sent") SusCirclesStore.dropOwnTexts(context(), c.ask())
     SusAsksCards.words = a
     SusCirclesStore.keepAsksWaiting(context(), a, cards)
-    UI.removePendingRunnable(ranOut)
-    cards.map { it.daysUntil(now) }.filter { it > now }.minOrNull()?.let { UI.post(ranOut, it - now) }
-    if (SusDemo.isActive) android.util.Log.i("Suslik", "asks: " + cards.joinToString { "${it.ask()} ok=${it.ok()} ${it.failure} ready=${it.ready}/${it.readyCode}" })
+    if (SusDemo.isActive) android.util.Log.i("Suslik", "asks: " + cards.joinToString { "${it.ask()} ok=${it.ok()} ${it.failure} ready=${it.readyCode}" })
     rebuild()
   }
 }
 
 /**
- * "Send N ready" (§8.5): every ready card's full outgoing text and its recipient, above one Send and one biometric.
- * Never a count alone. Cards whose blocking flag fired never come here (they sign alone).
- */
-// feature: asks.decide, asks.digest
-class SusAsksBatchController(context: Context, tdlib: Tdlib, private val batch: List<AskCard>, words: JSONObject?) : SusCirclesBase(context, tdlib) {
-  init {
-    answer = words
-  }
-
-  override fun getId(): Int = R.id.controller_suslikAsksBatch
-  override fun getName(): CharSequence = wn("sendReady", sendable().size).orEmpty()
-
-  /** What Send signs, and so what the page shows: no card here may be left out unsaid. */
-  private fun sendable(): List<AskCard> = batch.filter { it.goesTogether(System.currentTimeMillis()) }
-
-  override fun items(): List<ListItem> = buildList {
-    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    for (c in sendable()) {
-      addCard(answerRows(c, personName(c.person()), c) + leftOutRows(c))
-      add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    }
-    w("send")?.let { addCard(listOf(button(R.id.btn_suslikAsksBatchSend, R.drawable.baseline_send_24, it, SusMemoryRows.GREEN))) }
-  }
-
-  override fun onClick(v: View) {
-    if (v.id != R.id.btn_suslikAsksBatchSend) return
-    // a batch is plain sends of ready cards: never one signed alone, never a held one (asks.decide refuses the rest)
-    val go = sendable()
-    if (go.isEmpty()) return
-    signed(w("send") ?: "", "POST", Circles.DECISIONS, go.joinToString(",") { it.ask() }, read = SusCirclesStore.Read.ON_PAGE, done = {
-      SusCirclesStore.keepSigned(context(), go, go.map { AskCard.Send() })
-      navigateBack()
-    }) {
-      it.decisions(go, go.map { AskCard.Send() })
-    }
-  }
-
-  /** Names and heads come from the replayed log: bring it up to date. */
-  override fun load() = SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) rebuild() }
-}
-
-/**
- * Edit (§8.3): the answer as the card shows it, ready to change (what Suslik wrote, or the template's text), under the
- * question and above what it used; never an empty field to write from scratch. With [addSentence] it is "Add a
- * sentence": the draft stays the body and his sentence follows it. The text is put in its canonical form and signed on its
- * own, never in a batch, and posted at once: nothing checks it first. What he types is kept ([OwnTexts]) until his
+ * Edit (§8.3): the answer as the card shows it, ready to change (what Suslik wrote), under the question and above what
+ * it used; an empty field only when nothing was written. The text is put in its canonical form and signed on its own,
+ * never in a batch, and posted at once: nothing checks it first. What he types is kept ([OwnTexts]) until his
  * answer is sent. The card can be drafted again meanwhile: one that reads the same takes its place unseen, and after any
  * other he is told and his next tap sends nothing ([cardNow]). There is no "Write again": desk-core drafts again by
  * itself when the facts change (suslik#245).
  */
 // feature: asks.decide
-class SusAskEditController(context: Context, tdlib: Tdlib, private var card: AskCard, words: JSONObject?, private var addSentence: Boolean = false) : SusCirclesBase(context, tdlib) {
+class SusAskEditController(context: Context, tdlib: Tdlib, private var card: AskCard, words: JSONObject?) : SusCirclesBase(context, tdlib) {
   init {
     answer = words
   }
 
   override fun getId(): Int = R.id.controller_suslikAskEdit
-  override fun getName(): CharSequence = w(if (addSentence) "addSentence" else "edit").orEmpty()
+  override fun getName(): CharSequence = w("edit").orEmpty()
   override val pageLoads: Boolean get() = false
 
   /** The word for what changed under his text, until he leaves the page. */
   private var changed: String? = null
 
-  init {
-    // a sentence kept for a draft that is gone is his whole answer now
-    if (!addSentence && !card.hasBody()) SusCirclesStore.ownTexts(context).let {
-      if (it.get(card.ask(), OwnTexts.Kind.SENTENCE, System.currentTimeMillis()) != null) {
-        it.sentenceToWhole(card.ask(), System.currentTimeMillis())
-        SusCirclesStore.keepOwnTexts(context)
-        changed = "own.noDraft"
-      }
-    }
-  }
-
-  /** What the field starts with: his kept text, else the answer the card shows (Suslik's, else the template's). */
-  private fun start(): String = SusCirclesStore.ownTexts(context()).get(card.ask(), kind(), System.currentTimeMillis())
-    ?: if (addSentence) "" else card.editStart(System.currentTimeMillis())
+  /** What the field starts with: his kept text, else the answer the card shows (Suslik's). */
+  private fun start(): String = SusCirclesStore.ownTexts(context()).get(card.ask(), OwnTexts.Kind.WHOLE, System.currentTimeMillis())
+    ?: card.editStart(System.currentTimeMillis())
 
   /** The field; its label is set with the page ([items]), once the asker's name can be read. */
   private val field = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikAskBody, 0, "")
@@ -698,11 +606,9 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private var card: Ask
   /** He has not looked since the card changed: his next tap only shows that he has. */
   private var unread = false
 
-  private fun kind() = if (addSentence) OwnTexts.Kind.SENTENCE else OwnTexts.Kind.WHOLE
-
   override fun onText(id: Int, item: ListItem, text: String) {
     if (id != R.id.edit_suslikAskBody) return super.onText(id, item, text)
-    SusCirclesStore.ownTexts(context()).put(card.ask(), kind(), text, System.currentTimeMillis())
+    SusCirclesStore.ownTexts(context()).put(card.ask(), OwnTexts.Kind.WHOLE, text, System.currentTimeMillis())
     SusCirclesStore.keepOwnTexts(context())
   }
 
@@ -724,13 +630,6 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private var card: Ask
         return@send next(same)
       }
       changed = "own.changed"
-      if (addSentence && !new.hasBody()) {
-        SusCirclesStore.ownTexts(context()).sentenceToWhole(new.ask(), nowMs)
-        SusCirclesStore.keepOwnTexts(context())
-        addSentence = false
-        changed = "own.noDraft"
-        retitle()
-      }
       unread = true
       rebuild()
       next(false)
@@ -742,17 +641,12 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private var card: Ask
     changed?.let { text(said(it), true) }
     val person = personName(card.person())
     addCard(listOf(foreign(R.id.btn_suslikAsksQuestionText, person, card.questionText(), null)))
-    if (addSentence && card.hasBody()) {
-      add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-      addCard(listOfNotNull(textBlock(R.id.btn_suslikAsksBody, w("draftAbove"), card.bodyText()), warningRow(card, person)))
-    }
-    if (addSentence && !card.daysChecked(System.currentTimeMillis())) text(cw.ready(card.readyCode, person), true)
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     // the field's label is what its text is: the answer they will see ("Dana will see this"), never "Write my own" over Suslik's draft
     field.setString(w("askerWillSee", "person" to firstName(person)).orEmpty())
     addCard(listOf(field))
     // what Suslik wrote it from, and what this circle does not share (design 08: "What it used")
-    card.suggestion()?.takeIf { card.showsSuggestion(System.currentTimeMillis()) && !addSentence }?.let { s ->
+    card.suggestion()?.takeIf { card.showsSuggestion(System.currentTimeMillis()) }?.let { s ->
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(listOf(textBlock(R.id.btn_suslikAsksBody, said("suggestion.used"), suggestionFrom(card).orEmpty(),
         suggestionMissing(s).joinToString("\n").ifEmpty { null })))
@@ -771,21 +665,14 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private var card: Ask
       return
     }
     val text = Canonical.form(field.stringValue.orEmpty())
-    if (text.isEmpty() || addSentence && !card.daysChecked(System.currentTimeMillis())) return
+    if (text.isEmpty()) return
     sending = true
     // the card as the server has it now: what he read must still stand, else nothing is signed
     cardNow { same ->
       sending = false
       if (!same || card.awaitsConfirm()) return@cardNow
-      // Edit: the owner's body alone; Add a sentence: the template body, a blank line, his sentence
-      val s = AskCard.Send().apply {
-        if (addSentence) sentence = text else {
-          kind = "owner"
-          ownerText = text
-        }
-      }
-      // his own words are on this page; with "Add a sentence" the whole answer is not, so it is read first
-      sendOwn(card, s, if (addSentence) SusCirclesStore.Read.SHEET else SusCirclesStore.Read.FITS) { navigateBack() }
+      // his own words, the whole answer, are on this page
+      sendOwn(card, AskCard.Send.own(text), SusCirclesStore.Read.FITS) { navigateBack() }
     }
   }
 

@@ -190,7 +190,7 @@ public class CircleSetsScreensGuardTest {
     String asks = flat("SusAsksController.kt");
     assertTrue(asks.contains("val noFacts = suggestion?.state == \"failed\" && suggestion.why == \"no_facts\""));
     assertTrue("its head says when it came, no second \"write it yourself\"", asks.contains("noFacts -> came else ->"));
-    assertTrue("no \"can't answer this kind of question\" under it", asks.contains("if (template && !noFacts) rows += leftOutRows(c, mine)"));
+    assertFalse("no \"can't answer this kind of question\" under it", asks.contains("leftOutRows("));
   }
 
   @Test public void topicsAndFactsAreTickBoxes () throws IOException {
