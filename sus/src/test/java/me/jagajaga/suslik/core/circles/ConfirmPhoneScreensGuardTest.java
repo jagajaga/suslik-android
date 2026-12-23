@@ -108,7 +108,7 @@ public class ConfirmPhoneScreensGuardTest {
     assertTrue("the to-dos come from to_confirm, checked by core", fn(asks, "toConfirm").contains("answer?.optJSONArray(\"to_confirm\")")
       && fn(asks, "toConfirm").contains("ConfirmNumber.phone(log, t.optString(\"asker\"), t.optString(\"cred_sha256\"), t.opt(\"cred_pub\") as? String)")
       && fn(asks, "toConfirm").contains("if (p.person != t.optString(\"person\")"));
-    assertTrue("on top, before what Suslik found", flat.contains("for ((rows, _) in phones) { add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL)) addCard(rows) } found()"));
+    assertTrue("on top", flat.contains("for ((rows, _) in phones) { add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL)) addCard(rows) } for (rows in toPlace) {"));
     String person = code(read(DIR.resolve("SusAskersController.kt")));
     assertTrue("a phone's row, by the log's state", person.contains("if (ConfirmNumber.logState(log, asker, credSha) in UNCONFIRMED) return confirmPhone(asker, credSha, credPub)")
       && person.contains("val st = ConfirmNumber.logState(log, d.optString(\"asker\"), d.optString(\"cred_sha256\"))")

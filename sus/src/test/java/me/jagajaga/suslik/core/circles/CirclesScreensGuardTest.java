@@ -262,8 +262,10 @@ public class CirclesScreensGuardTest {
     assertTrue("the tab asks only Digest.ON_THE_TAB", flat.contains("for (q in Digest.onTheTab(o)) {") && !flat.contains("for (q in o.questions)") && !flat.contains("opened?.questions"));
     assertTrue("one that did not check out is said", flat.contains("if (o.failed > 0) w(\"digest.unverified\")"));
     assertTrue("its chip is worded by what it signs", flat.contains("Signing.answerLabel(a) { key -> w(key) }") && flat.contains("answerQuestion(q, a, it)"));
-    assertTrue("digest questions sit between the cards and the summary",
-      flat.indexOf("for (c in declined) {") < flat.indexOf("digestQuestions()") && flat.indexOf("digestQuestions()") < flat.indexOf("summary?.let { s -> summaryRows(s)"));
+    // calendar is out (the owner's reset, 2026-12-23): neither the calendar's questions nor a trip found in it is on the tab
+    String items = flat.substring(flat.indexOf("override fun items(): List<ListItem> = buildList {"), flat.indexOf("summary?.let { s -> summaryRows(s)"));
+    assertFalse("no calendar questions on the tab", items.contains("digestQuestions()"));
+    assertFalse("no trip found in the calendar on the tab", items.contains("found()"));
   }
 
   /**

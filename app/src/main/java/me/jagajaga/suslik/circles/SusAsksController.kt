@@ -97,7 +97,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(rows)
     }
-    found()
+    // calendar is out (the owner's reset, 2026-12-23): no trip Suslik worked out from it, nor the calendar's questions
     for (rows in toPlace) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(rows)
@@ -127,9 +127,6 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
         row(R.id.btn_suslikAsksCollapsed, R.drawable.baseline_group_24, line(o, "line", "person" to personName(o.optString("person"))).orEmpty(), null, SusMemoryRows.AMBER, o)
       })
     }
-    // the day signer's "Calendar changes since you last looked" and desk-export's lapsed quote, each a card of its own:
-    // an automatic answer falls back while calendar changes are unseen, and nowhere else can he see them (review of #65)
-    digestQuestions()
     // phase 3: what went out automatically today and what fell back to him, opened from the digest's sealed parts
     // (§6), a card of its own under the questions
     summary?.let { s -> summaryRows(s).takeIf { it.isNotEmpty() }?.let { add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL)); addCard(it) } }
