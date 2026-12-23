@@ -95,7 +95,7 @@ public final class Save {
     return Ticks.on(shown.levels.get(kind)) ? Ticks.ASK : Ticks.kindOn(kind);
   }
 
-  /** Of [people], those a circle blocks (each gets nothing from any circle): a proposal leaves them out. */
+  /** Of [people], those a circle blocks (each gets nothing from any circle). */
   public static List<String> blocked (CircleLog log, List<String> people) {
     List<String> out = new ArrayList<>();
     for (String p : people) if (!log.blockedBy(p).isEmpty()) out.add(p);
@@ -127,9 +127,7 @@ public final class Save {
    * The circle form's one Save (design 10): its name and "urgent" when either changed ([name] null: as signed), the
    * choice as policy.set2 when it differs from what the log reads back or was signed in the old form, and the people
    * when they changed ([people] null: as they are). A circle not made yet ([isNew]) is posted with its name and policy
-   * at least. Null when nothing changed. Marked Blocked, "urgent" and every automatic-answer switch go off in the same
-   * envelope; a Save that ends a block turns every switch still on off as well, so none answers by itself again
-   * before he turns it on ([formUrgent] does the same for "urgent").
+   * at least. Null when nothing changed. Marked Blocked, "urgent" goes off in the same envelope ([formUrgent]).
    */
   public static Save circleForm (CircleLog log, String id, boolean isNew, String name, boolean urgent, Ticks.Choice choice, List<String> people) {
     List<Map<String, Object>> l = new ArrayList<>();
@@ -147,14 +145,6 @@ public final class Save {
     boolean policy = isNew || log.oldForm(id) || !Ticks.effective(choice, log.contours()).equals(Ticks.effective(was, log.contours()));
     if (policy) l.add(Circles.policy2(log, id, choice));
     if (people != null && !people.equals(log.members(id)) && !(isNew && people.isEmpty())) l.add(Circles.members(log, id, people));
-    // a switch on for something the new policy no longer lets go is turned off with it: it would answer nothing. A
-    // block's end turns off every switch still on (signed before the block, or by another app): automatic answers
-    // never start again by themselves when a block ends
-    boolean lifts = !isNew && log.blocks(id) && !choice.blocked;
-    if (policy && !isNew) for (Map<String, Object> b : Ticks.autoBodies(id, choice, true)) {
-      String intent = (String) b.get("intent");
-      if (log.autoOn(id, intent) && (lifts || !Boolean.TRUE.equals(b.get("on")))) l.add(Circles.autoSwitch(log, id, intent, false));
-    }
     if (l.isEmpty()) return null;
     Save s = new Save(isNew ? "POST" : "PATCH", isNew ? Circles.TRUST_CIRCLES : circle(id), id, l);
     return n == null ? s : s.named(n, textOf(n));
@@ -201,22 +191,6 @@ public final class Save {
 
   private static String textOf (Circles.Named n) {
     return (String) n.row.get("text");
-  }
-
-  /**
-   * "Add this circle" on a circle Suslik proposes (jagajaga/suslik#273): one new circle, named [name], with exactly the
-   * proposal's ticks (desk-core refuses others, 409 proposal_changed) and the [people] he keeps, in one envelope.
-   * Someone a circle blocks is left out ({@link #blocked}; the card says so): desk-core refuses them, 409 blocked_member.
-   */
-  public static Save acceptProposal (CircleLog log, String proposal, String id, String name, Ticks.Choice ticks, List<String> people) {
-    Circles.Named n = Circles.circleName(log, id, name, false);
-    List<Map<String, Object>> l = new ArrayList<>();
-    l.add(n.leaf);
-    l.add(Circles.policy2(log, id, ticks));
-    List<String> keep = people == null ? new ArrayList<>() : new ArrayList<>(people);
-    keep.removeAll(blocked(log, keep));
-    if (!keep.isEmpty()) l.add(Circles.members(log, id, keep));
-    return new Save("POST", Circles.TRUST_CIRCLES + "/proposals/" + proposal + "/accept", id, l).named(n, name);
   }
 
   /**
@@ -287,10 +261,6 @@ public final class Save {
   /** A circle's whole list. Someone may be on several circles' lists: circles are independent sets (suslik#265). */
   public static Save members (CircleLog log, String id, List<String> people) {
     return of("PUT", circle(id) + "/members", id, Circles.members(log, id, people));
-  }
-
-  public static Save auto (CircleLog log, String id, String intent, boolean on) {
-    return of("PUT", circle(id) + "/auto", id, Circles.autoSwitch(log, id, intent, on));
   }
 
   public static Save deleteCircle (CircleLog log, String id) {
@@ -403,10 +373,6 @@ public final class Save {
     return c == null ? s : s.with(c.getKey(), c.getValue(), text);
   }
 
-  /** "Not right?" under a trip Suslik found: his word on its days, so no circle is told of it ({@link Circles#notRight}). */
-  public static Save notRight (CircleLog log, String trip, String from, String to, String country) {
-    return of("POST", Circles.CHANGES, "trip:" + trip, Circles.notRight(log, trip, from, to, country));
-  }
 
   /** The contours' names he confirmed, and the list when one of them joins it ({@link ContourNames}). */
   static Save contourNames (List<Map<String, Object>> leaves) {
@@ -420,28 +386,6 @@ public final class Save {
 
   Save text (Circles.Named n, String text) {
     return named(n, text);
-  }
-
-  /**
-   * [contour]'s kind set to [kind] (a job, a hobby, personal life; null: none): the newest contours.set he signed, with
-   * only that kind changed. Null when it is that already. It decides what Suslik proposes for the part and how much of
-   * its facts a level lets Suslik read; the sheet shows it as a line of its own.
-   */
-  public static Save contourKind (CircleLog log, String contour, String kind) {
-    Map<String, Map<String, Object>> had = log.contours();
-    Map<String, Object> c = had.get(contour);
-    if (c == null || Boolean.TRUE.equals(c.get("deleted"))) throw new IllegalArgumentException(contour + " is not one of his parts");
-    if (kind != null && !Ticks.kinds("part").contains(kind)) throw new IllegalArgumentException("no part kind " + kind);
-    if (java.util.Objects.equals(c.get("kind"), kind)) return null;
-    List<Map<String, Object>> list = new ArrayList<>();
-    for (Map<String, Object> x : had.values()) {
-      Map<String, Object> row = new LinkedHashMap<>(x);
-      if (contour.equals(x.get("id"))) {
-        if (kind == null) row.remove("kind"); else row.put("kind", kind);
-      }
-      list.add(row);
-    }
-    return change(Circles.contoursSet(log, list), "contours");
   }
 
   /** contours.set as the Contours page has them, or null when the newest one he signed says the same. */

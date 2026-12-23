@@ -18,6 +18,8 @@ import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -254,18 +256,14 @@ public class SigningTest {
 
   @Test public void takingAwayNeverWaitsForAName () {
     Map<String, String> none = new HashMap<>();
-    for (String k : new String[] {"stopAll", "autoSwitch", "removePerson", "undo", "removeDevice"}) none.put(k, k);
+    for (String k : new String[] {"stopAll", "removePerson", "undo", "removeDevice"}) none.put(k, k);
     Signing s = new Signing(log, CircleWords.of("en"), none::get);
     AuditKeys.Change removal = AuditKeys.revoke(log, Proto.keyId(DemoCircles.devicePub()), Collections.emptyMap(), DemoCircles.auditSeeds(), Proto.random(32), System.currentTimeMillis());
-    for (Map<String, Object> leaf : Arrays.asList(Circles.stopAll(log), Circles.undo(log, "ak_1"), Circles.autoSwitch(log, "tc_gone", "availability", false),
+    for (Map<String, Object> leaf : Arrays.asList(Circles.stopAll(log), Circles.undo(log, "ak_1"),
       Circles.revoke(log, "as_gone", null), removal.leaf)) {
       assertFalse((leaf == removal.leaf ? s.change("approver.revoke", Collections.singletonList(leaf), removal.beside, null) : s.change(leaf)).lines.isEmpty());
       assertTrue(leaf.get("op") + " goes both ways", Circles.narrows(Collections.singletonList(leaf)));
     }
-    Map<String, String> on = new HashMap<>(none);
-    on.put("on", "on");
-    refused(Signing.UNSIGNED_NAME, "on, for a circle with no name", () -> new Signing(log, CircleWords.of("en"), on::get).change(Circles.autoSwitch(log, "tc_gone", "availability", true)));
-    assertFalse("switching on is no narrowing", Circles.narrows(Collections.singletonList(Circles.autoSwitch(log, DemoCircles.CLOSE, "availability", true))));
     assertFalse("nor is one beside another change", Circles.narrows(Arrays.asList(Circles.stopAll(log), Circles.setting(log, "quiet", DemoCircles.m("from", "22:00", "to", "07:00")))));
   }
 
@@ -296,47 +294,6 @@ public class SigningTest {
     refused(Signing.NO_LINE, "a trip whose text did not come", () -> s.change("trip.confirm", leaf, null, null));
     refused(Signing.NO_LINE, "a trip without its days", () -> s.change("trip.confirm", Collections.singletonList(Circles.tripConfirm(log, "tr_1", blank.getKey(), false)), content(blank.getKey(), blank.getValue()), null));
     assertEquals("deleting it needs no text", 1, s.change(Circles.tripConfirm(log, "tr_1", blank.getKey(), true)).lines.size());
-  }
-
-  /** "Not right?" under a trip Suslik found (suslik#247): its days and country, deleted, and nothing else is signed. */
-  @Test public void aFoundTripIsOnlySaidNotRight () {
-    String tf = "tf_1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f";
-    Signing s = TestLog.signing(log);
-    Map<String, Object> leaf = Circles.notRight(log, tf, "2027-03-04", "2027-03-09", "PT");
-    assertEquals(DemoCircles.m("trip", tf, "sha", null, "contours", Collections.emptyList(), "deleted", true, "from", "2027-03-04", "to", "2027-03-09", "country", "PT"), leaf.get("body"));
-    assertEquals(Collections.singletonList("Portugal, 4 Mar 2027 – 9 Mar 2027: Not right: no one is told about this trip"),
-      texts(s.change(leaf)).stream().map(t -> t.replace('\u00a0', ' ')).collect(java.util.stream.Collectors.toList()));
-    // the card named its city: the sheet names it too, before the country that is signed (review of #65)
-    assertEquals(Collections.singletonList("Varmond, Portugal, 4 Mar 2027 – 9 Mar 2027: Not right: no one is told about this trip"),
-      texts(s.change("trip.confirm", Collections.singletonList(leaf), null, new Signing.Beside().foundTrip(tf, "Varmond"))).stream()
-        .map(t -> t.replace('\u00a0', ' ')).collect(java.util.stream.Collectors.toList()));
-    for (String[] bad : new String[][] {{"tr_1", "2027-03-04", "2027-03-09", "PT"}, {tf, "2027-03-09", "2027-03-04", "PT"}, {tf, "4 Mar", "2027-03-09", "PT"}, {tf, "2027-03-04", "2027-03-09", "Portugal"}}) {
-      try {
-        Circles.notRight(log, bad[0], bad[1], bad[2], bad[3]);
-        fail(Arrays.toString(bad));
-      } catch (ProtoException expected) {
-        // not a found trip, or not its days and country
-      }
-    }
-    Map<String, Object> body = DemoCircles.m("trip", tf, "sha", null, "contours", Collections.emptyList(), "deleted", true, "from", "2027-03-04", "to", "2027-03-09", "country", "PT");
-    Object[][] wrong = {{"deleted", false}, {"contours", Collections.singletonList("ct_x")}, {"sha", "ab".repeat(32)}};
-    for (Object[] w : wrong) {
-      Map<String, Object> b = new java.util.LinkedHashMap<>(body);
-      b.put((String) w[0], w[1]);
-      refused(Signing.WRONG_CHANGE, "a found trip " + w[0], () -> s.change(Circles.change(log, "release", "trip.confirm", "trip:" + tf, b)));
-    }
-    Map<String, Object> mine = new java.util.LinkedHashMap<>(body);
-    mine.put("trip", "tr_1");
-    refused(Signing.WRONG_CHANGE, "one of his own trips", () -> s.change(Circles.change(log, "release", "trip.confirm", "trip:tr_1", mine)));
-  }
-
-  @Test public void aCalendarIsClassedOnlyUnderAVerifiedQuestionsName () {
-    Map<String, Object> leaf = Circles.change(log, "changes", "calendar.classify", "calendar:" + DemoCircles.ROWING, DemoCircles.m("calendar", DemoCircles.ROWING, "class", "not_mine"));
-    refused(Signing.UNSIGNED_NAME, "a calendar only the server named", () -> TestLog.signing(log).change(leaf));
-    assertEquals(Collections.singletonList("Rowing club: Not mine"), texts(TestLog.signing(log).change("calendar.classify", Collections.singletonList(leaf), null, new Signing.Beside().calendar(DemoCircles.ROWING, "Rowing club"))));
-    Map<String, Object> other = new LinkedHashMap<>(leaf);
-    other.put("obj", "calendar:" + DemoCircles.HOME);
-    refused(Signing.WRONG_CHANGE, "another calendar's object", () -> TestLog.signing(log).change("calendar.classify", Collections.singletonList(other), null, new Signing.Beside().calendar(DemoCircles.ROWING, "Rowing club")));
   }
 
   // ------------------------------------------------------------------------------------------ decisions
@@ -440,13 +397,14 @@ public class SigningTest {
   // ------------------------------------------------------------------------------------------ digest answers
 
   @Test public void aButtonIsWordedByWhatItSigns () throws Exception {
-    Map<String, Object> body = DemoCircles.m("calendar", DemoCircles.ROWING, "class", "not_mine");
-    Map<String, Object> q = DemoCircles.m("v", 1L, "kind", "calendar", "text", "Is this your calendar?", "detail", "", "name", "Rowing club", "answers",
-      Collections.singletonList(DemoCircles.m("id", "mine", "label", "Mine", "change", DemoCircles.m("chain", "changes", "op", "calendar.classify", "obj", "calendar:" + DemoCircles.ROWING, "body", body))));
-    Digest.Question read = Digest.read(DemoCircles.m("by", "day-signer", "obj", DemoCircles.m("id", "dq", "kind", "calendar", "seq", 1L)), q);
-    assertEquals("the question's own label says Mine", "Not mine", Signing.answerLabel(read.answers.get(0), TestLog.words()::get));
-    assertEquals(Collections.singletonList("Rowing club: Not mine"), texts(TestLog.signing(log).answer(read, read.answers.get(0))));
-    Digest.Question again = Digest.read(DemoCircles.m("by", "day-signer", "obj", DemoCircles.m("id", "dq", "kind", "calendar", "seq", 1L)), q);
+    Map<String, Object> q = DigestKindsTest.lapsed();
+    Digest.Question read = Digest.read(DemoCircles.m("by", "desk-export", "obj", DemoCircles.m("id", "dq", "kind", "lapsed", "seq", 1L)), q);
+    String label = TestLog.words().get("withdrawQuote");
+    assertNotNull(label);
+    assertNotEquals("the question's own label", "Yes", label);
+    assertEquals(label, Signing.answerLabel(read.answers.get(0), TestLog.words()::get));
+    assertEquals(Collections.singletonList("A quote stopped: " + label), texts(TestLog.signing(log).answer(read, read.answers.get(0))));
+    Digest.Question again = Digest.read(DemoCircles.m("by", "desk-export", "obj", DemoCircles.m("id", "dq", "kind", "lapsed", "seq", 1L)), q);
     refused(Signing.WRONG_CHANGE, "an answer of another question", () -> TestLog.signing(log).answer(read, again.answers.get(0)));
   }
 
@@ -493,40 +451,6 @@ public class SigningTest {
     if (a instanceof String) return null;
     me.jagajaga.suslik.core.SusException e = (me.jagajaga.suslik.core.SusException) a;
     return me.jagajaga.suslik.core.GatewayError.of(e.code, me.jagajaga.suslik.core.GatewayError.wire(e));
-  }
-
-  /**
-   * The real order of it: an "on" whose answer was lost, then the "off", signed at the version the log had. The server
-   * refuses the "off" as `stale`; signed again at the version the replayed log has, it is taken, and it is off.
-   */
-  @Test public void anOffTheServerCallsStaleIsSignedAtTheNewVersion () throws Exception {
-    CircleLog phone = new CircleLog(log.pinned);
-    phone.merge(AsksFlowTest.get(Circles.LOGS));
-    Circles.Write on = queued(phone, Circles.autoSwitch(phone, DemoCircles.CLOSE, "availability", true), "on");
-    Circles.Write off = queued(phone, Circles.autoSwitch(phone, DemoCircles.CLOSE, "availability", false), "When I'm free: off");
-    assertNull("taken, and the answer lost", send(on));
-    // a higher counter than the "on" had, as the app's own counter gives
-    off = recounted(phone, off);
-    me.jagajaga.suslik.core.GatewayError e = send(off);
-    assertTrue(e + "", off.retriesStale(e));
-    Circles.Write w = off.needsVersion();
-    refused("stale", "the log is not read again yet: nothing newer", () -> Signing.again(w, phone));
-    phone.merge(AsksFlowTest.get(Circles.LOGS));
-    assertTrue("on there", phone.autoOn(DemoCircles.CLOSE, "availability"));
-    assertTrue("so a circle answers automatically (no Questions intro)", phone.anyAutoOn());
-    assertFalse(w.alreadyIn(phone));
-    Signing.Approved a = Signing.again(w, phone);
-    assertEquals("the same line", "When I'm free: off", a.text());
-    assertEquals(1, a.leaves.size());
-    assertEquals(phone.version("release", "auto:" + DemoCircles.CLOSE + ":availability"), a.leaves.get(0).get("base_version"));
-    Circles.Write again = queued(phone, a.leaves.get(0), a.text());
-    assertNull("and it is taken", send(again));
-    phone.merge(AsksFlowTest.get(Circles.LOGS));
-    assertFalse(phone.autoOn(DemoCircles.CLOSE, "availability"));
-    assertFalse("switched off again: no circle answers automatically", phone.anyAutoOn());
-    assertTrue("the log has it now: nothing to sign", w.alreadyIn(phone));
-    assertFalse("the on is not what the log has", on.alreadyIn(phone));
-    assertFalse("nor anything without a log", w.alreadyIn(new CircleLog(log.pinned)));
   }
 
   /** [w]'s leaves signed again with a counter past the one just used. */

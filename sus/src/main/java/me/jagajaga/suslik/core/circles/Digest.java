@@ -10,19 +10,16 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
- * The digest's calendar, new-event and lapsed-mark questions (docs/CIRCLES.md §8.5, §15.2; suslik docs/API.md
- * GET /api/v1/asks/digest `questions`): signed by the component that made them (the day signer or desk-export, kind
- * `digest`) and sealed to the approver devices (purpose `digest`). desk-core relays them and cannot read them; the app
+ * The digest's lapsed-mark questions (docs/CIRCLES.md §8.5, §15.2; suslik docs/API.md GET /api/v1/asks/digest
+ * `questions`): signed by the component that made them (desk-export, kind `digest`) and sealed to the approver devices
+ * (purpose `digest`). desk-core relays them and cannot read them; the app
  * verifies the signature, checks that the signed item names these sealed bytes, and opens the seal with its audit key.
  * The seal does not decide what may be signed: each signer has its own kinds, each kind one exact change ({@link #read}),
  * and an answer that is anything else drops the whole question. The button says what the change does ({@link
@@ -31,15 +28,15 @@ import java.util.regex.Pattern;
 public final class Digest {
   private Digest () { }
 
-  /** The kinds each signer may ask (desk_digest.py): no other component, no other kind, renders anything. */
-  static final Map<String, Set<String>> KINDS;
+  /** The components that sign digest questions (desk_digest.py): a question signed by any other is not one. */
+  static final Set<String> SIGNERS = Proto.set("day-signer", "desk-export");
 
-  static {
-    Map<String, Set<String>> m = new HashMap<>();
-    m.put("day-signer", Proto.set("calendar", "seen"));
-    m.put("desk-export", Proto.set("lapsed"));
-    KINDS = Collections.unmodifiableMap(m);
-  }
+  /**
+   * The kinds each signer may ask: no other kind renders anything. The day signer's calendar questions ("Is this your
+   * calendar?", "Seen all") are gone with calendar answers: one a server still sends is left out, as a kind this app
+   * does not know.
+   */
+  static final Map<String, Set<String>> KINDS = Collections.singletonMap("desk-export", Proto.set("lapsed"));
 
   /** One answer: the one change its button signs. */
   public static final class Answer {
@@ -54,29 +51,13 @@ public final class Digest {
     }
   }
 
-  /** One calendar change "Seen all" signs, as it is shown: what it is, its day and time, and its title ("" for a removed one). */
-  public static final class Entry {
-    public final String label, date, time, title;
-
-    Entry (String label, String date, String time, String title) {
-      this.label = label;
-      this.date = date;
-      this.time = time;
-      this.title = title;
-    }
-  }
-
   /** A question whose signature, seal, kind and every answer check out. */
   public static final class Question {
     public final String id, by, kind, topic, text, detail;
     public final long seq;
     public final List<Answer> answers;
-    /** "Seen all": one entry per signed item, in their order. */
-    public final List<Entry> entries;
-    /** The calendar's own name (a "calendar" question), or "". */
-    public final String name;
 
-    Question (String id, String by, String kind, String topic, long seq, String text, String detail, List<Answer> answers, List<Entry> entries, String name) {
+    Question (String id, String by, String kind, String topic, long seq, String text, String detail, List<Answer> answers) {
       this.id = id;
       this.by = by;
       this.kind = kind;
@@ -85,8 +66,6 @@ public final class Digest {
       this.text = text;
       this.detail = detail;
       this.answers = Collections.unmodifiableList(answers);
-      this.entries = Collections.unmodifiableList(entries);
-      this.name = name;
     }
   }
 
@@ -95,7 +74,7 @@ public final class Digest {
    * its hash is over the text's ASCII, not over the bytes it decodes to (PROTOCOL.md §9).
    */
   public static boolean verify (CircleLog log, Map<String, Object> item, String sealed) {
-    if (log == null || !log.verified() || item == null || !KINDS.containsKey(item.get("by"))) return false;
+    if (log == null || !log.verified() || item == null || !SIGNERS.contains(item.get("by"))) return false;
     String by = (String) item.get("by"), pub = AskCard.key(log.state(), by);
     Map<String, Object> obj = AskCard.map(item.get("obj"));
     if (pub == null || !Proto.componentVerify(pub, by, "digest", obj, AskCard.str(item, "sig"))) return false;
@@ -104,8 +83,8 @@ public final class Digest {
   }
 
   /**
-   * The question inside the seal: dCBOR {v, kind, text, detail, answers: [{id, label, change: {chain, op, obj, body}}]},
-   * `entries` on a "seen" one, `name` on a "calendar" one. Throws when no audit key here opens it.
+   * The question inside the seal: dCBOR {v, kind, text, detail, answers: [{id, label, change: {chain, op, obj, body}}]}.
+   * Throws when no audit key here opens it.
    */
   static Map<String, Object> open (List<byte[]> auditSeeds, String sealed) {
     Map<String, Object> q = Dcbor.map(Dcbor.decode(Seal.openAny(auditSeeds, "digest", sealed)), "a digest question");
@@ -122,7 +101,7 @@ public final class Digest {
   static Question read (Map<String, Object> item, Map<String, Object> q) {
     Map<String, Object> obj = AskCard.map(item.get("obj"));
     String by = (String) item.get("by"), kind = AskCard.str(obj, "kind");
-    if (!KINDS.get(by).contains(kind)) throw new ProtoException("bad_digest: " + by + " asks no " + kind);
+    if (!KINDS.containsKey(by) || !KINDS.get(by).contains(kind)) throw new ProtoException("bad_digest: " + by + " asks no " + kind);
     if (!kind.equals(q.get("kind"))) throw new ProtoException("bad_digest: another kind is sealed");
     String text = AskText.line((String) q.get("text"));
     if (text.isEmpty()) throw new ProtoException("bad_digest: no question");
@@ -133,80 +112,15 @@ public final class Digest {
       answers.add(new Answer(Dcbor.str(c.get("chain"), "chain"), Dcbor.str(c.get("op"), "op"), Dcbor.str(c.get("obj"), "obj"), Dcbor.map(c.get("body"), "body")));
     }
     if (answers.isEmpty()) throw new ProtoException("bad_digest: no answer");
-    List<Entry> entries = new ArrayList<>();
-    String name = "";
-    if (!"seen".equals(kind) && q.containsKey("entries")) throw new ProtoException("bad_digest: entries no item is signed for");
-    String topic;
-    switch (kind) {
-      case "calendar":
-        topic = calendar(answers);
-        name = plain(q.get("name"));   // without one nothing says which calendar it is, so nothing is signed
-        break;
-      case "seen": topic = seen(answers, q.get("entries"), entries); break;
-      default: topic = lapsed(answers);
-    }
-    return new Question((String) obj.get("id"), by, kind, topic, (Long) obj.get("seq"), text,
-      q.get("detail") instanceof String ? AskText.line((String) q.get("detail")) : "", answers, entries, name);
+    if (q.containsKey("entries")) throw new ProtoException("bad_digest: entries no item is signed for");
+    return new Question((String) obj.get("id"), by, kind, lapsed(answers), (Long) obj.get("seq"), text,
+      q.get("detail") instanceof String ? AskText.line((String) q.get("detail")) : "", answers);
   }
-
-  private static final Pattern HASH = Pattern.compile("[0-9a-f]{64}");
 
   private static void change (Answer a, String chain, String op, String obj, String... keys) {
     if (!chain.equals(a.chain) || !op.equals(a.op) || !obj.equals(a.obj) || !a.body.keySet().equals(Proto.set(keys))) {
       throw new ProtoException("bad_digest: " + a.chain + " " + a.op + " " + a.obj + " " + a.body.keySet());
     }
-  }
-
-  /** calendar: one calendar, each answer another of its classes. */
-  private static String calendar (List<Answer> answers) {
-    Object h = answers.get(0).body.get("calendar");
-    if (!(h instanceof String) || !HASH.matcher((String) h).matches()) throw new ProtoException("bad_digest: no calendar");
-    Set<Object> classes = new HashSet<>();
-    for (Answer a : answers) {
-      change(a, "changes", "calendar.classify", "calendar:" + h, "calendar", "class");
-      Object c = a.body.get("class");
-      if (!h.equals(a.body.get("calendar")) || !(c instanceof String) || Signing.calendarWord((String) c) == null || !classes.add(c)) throw new ProtoException("bad_digest: class " + c);
-    }
-    return "calendar:" + h;
-  }
-
-  /** A word or name from the seal, as one visible line exactly as it is; throws on anything that could hide or split a row. */
-  private static String plain (Object o) {
-    if (!(o instanceof String) || !AskText.plain((String) o)) throw new ProtoException("bad_digest: a blank or hidden row");
-    return (String) o;
-  }
-
-  static final int MAX_SEEN = 200, MAX_TITLE = 200;
-
-  /**
-   * seen: one answer over [[event id, updated, event_sha], …], and one entry {item, kind, label, date, time, title} for
-   * each item, in the same order, which repeats the whole item (PROTOCOL.md §9). Both lists may be empty.
-   */
-  private static String seen (List<Answer> answers, Object sealedEntries, List<Entry> out) {
-    if (answers.size() != 1) throw new ProtoException("bad_digest: seen has one answer");
-    Answer a = answers.get(0);
-    change(a, "changes", "calendar.seen", "seen", "items");
-    List<Object> items = Dcbor.list(a.body.get("items"), "items"), entries = Dcbor.list(sealedEntries, "entries");
-    if (items.size() != entries.size() || items.size() > MAX_SEEN) throw new ProtoException("bad_digest: " + items.size() + " items under " + entries.size() + " entries");
-    Set<Object> ids = new HashSet<>();
-    for (int i = 0; i < items.size(); i++) {
-      List<Object> it = Dcbor.list(items.get(i), "an item");
-      Map<String, Object> e = Dcbor.map(entries.get(i), "an entry");
-      if (it.size() != 3 || "".equals(it.get(0)) || !ids.add(Dcbor.str(it.get(0), "an event id")) || !e.keySet().equals(Proto.set("item", "kind", "label", "date", "time", "title")) || !it.equals(e.get("item"))) {
-        throw new ProtoException("bad_digest: an item without its entry");
-      }
-      boolean removed = Dcbor.str(it.get(1), "updated").isEmpty() && Dcbor.str(it.get(2), "event_sha").isEmpty();
-      if (removed ? !"removed".equals(e.get("kind")) || e.get("title") != null : !"new".equals(e.get("kind")) && !"changed".equals(e.get("kind"))) {
-        throw new ProtoException("bad_digest: an entry says " + e.get("kind"));
-      }
-      if (!removed && title(e.get("title")) > MAX_TITLE) throw new ProtoException("bad_digest: a title no row can show");
-      out.add(new Entry(plain(e.get("label")), plain(e.get("date")), plain(e.get("time")), removed ? "" : plain(e.get("title"))));
-    }
-    return "seen";
-  }
-
-  private static int title (Object t) {
-    return t instanceof String ? ((String) t).codePointCount(0, ((String) t).length()) : 0;
   }
 
   /** lapsed: one answer, the mark withdrawn (no fact under it any more). */
@@ -224,13 +138,11 @@ public final class Digest {
   // ------------------------------------------------------------------------------------------ what this device saw
 
   /**
-   * What this device remembers of the questions it verified, kept between runs: per topic (one calendar, "seen all", one
-   * mark) the newest seq it saw and the newest it answered, so an older question, or an answered one, never comes back;
-   * and the name each calendar hash was asked about under, the only one Settings may offer its classes under.
+   * What this device remembers of the questions it verified, kept between runs: per topic (one mark) the newest seq it
+   * saw and the newest it answered, so an older question, or an answered one, never comes back.
    */
   public static final class Memory {
     private final Map<String, Long> seen = new LinkedHashMap<>(), answered = new LinkedHashMap<>();
-    private final Map<String, String> calendars = new LinkedHashMap<>();
 
     /** Whether [q] may show: not older than the newest seen about its topic, and newer than the one answered. */
     public boolean fresh (Question q) {
@@ -239,7 +151,6 @@ public final class Digest {
 
     void see (Question q) {
       seen.merge(q.topic, q.seq, Math::max);
-      if ("calendar".equals(q.kind)) calendars.put((String) q.answers.get(0).body.get("calendar"), q.name);
     }
 
     public void answer (String topic, long seq) {
@@ -251,14 +162,9 @@ public final class Digest {
       if (Objects.equals(answered.get(topic), seq)) answered.remove(topic);
     }
 
-    /** The name a verified question gave calendar [hash], or null when none did. */
-    public String calendar (String hash) {
-      return calendars.get(hash);
-    }
-
     public String toJson () {
       try {
-        return new JSONObject().put("seen", new JSONObject(seen)).put("answered", new JSONObject(answered)).put("calendars", new JSONObject(calendars)).toString();
+        return new JSONObject().put("seen", new JSONObject(seen)).put("answered", new JSONObject(answered)).toString();
       } catch (JSONException e) {
         throw new IllegalStateException(e);
       }
@@ -268,10 +174,9 @@ public final class Digest {
       Memory m = new Memory();
       if (json == null || json.isEmpty()) return m;
       try {
-        JSONObject o = new JSONObject(json), s = o.optJSONObject("seen"), a = o.optJSONObject("answered"), c = o.optJSONObject("calendars");
+        JSONObject o = new JSONObject(json), s = o.optJSONObject("seen"), a = o.optJSONObject("answered");
         if (s != null) for (java.util.Iterator<String> i = s.keys(); i.hasNext(); ) { String k = i.next(); m.seen.put(k, s.getLong(k)); }
         if (a != null) for (java.util.Iterator<String> i = a.keys(); i.hasNext(); ) { String k = i.next(); m.answered.put(k, a.getLong(k)); }
-        if (c != null) for (java.util.Iterator<String> i = c.keys(); i.hasNext(); ) { String k = i.next(); m.calendars.put(k, c.getString(k)); }
       } catch (JSONException e) {
         // a broken copy starts over
       }
@@ -306,20 +211,6 @@ public final class Digest {
       this.questions = Collections.unmodifiableList(questions);
       this.failed = failed;
     }
-  }
-
-  /**
-   * The kinds the Questions tab asks (review of #65): the day signer's "Calendar changes since you last looked" (an
-   * automatic answer falls back while any is unseen) and desk-export's lapsed quote, which nothing else shows. "Is this
-   * your calendar?" is not on it (design 07): Settings sorts calendars, under the names verified questions gave them.
-   */
-  public static final Set<String> ON_THE_TAB = Proto.set("seen", "lapsed");
-
-  /** [o]'s questions the Questions tab shows ({@link #ON_THE_TAB}), in their order. */
-  public static List<Question> onTheTab (Opened o) {
-    List<Question> out = new ArrayList<>();
-    for (Question q : o.questions) if (ON_THE_TAB.contains(q.kind)) out.add(q);
-    return out;
   }
 
   /** Whether a well signed question is of a kind this app does not know yet: left out, with nothing wrong about it. */

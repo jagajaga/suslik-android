@@ -246,8 +246,6 @@ GET /api/v1/trust-circles                                      # app/circles/Sus
 POST /api/v1/trust-circles                                     # app/circles/SusCirclesController.kt (new circle)
 DELETE /api/v1/trust-circles/:id                               # app/circles/SusCircleController.kt (delete)
 PATCH /api/v1/trust-circles/:id                                # app/circles/SusCircleController.kt (name, urgent)
-GET /api/v1/trust-circles/:id/auto                             # app/circles/SusCircleController.kt (SusCircleAutoController)
-PUT /api/v1/trust-circles/:id/auto                             # app/circles/SusCircleController.kt (SusCircleAutoController)
 PUT /api/v1/trust-circles/:id/members                          # app/circles/SusCircleController.kt
 PUT /api/v1/trust-circles/:id/policy                           # app/circles/SusCircleController.kt
 POST /api/v1/tts                                               # app/ui/SusReadAloud.kt:252 (via gatewayPlayer, POST at :111)

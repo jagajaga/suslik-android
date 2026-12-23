@@ -58,7 +58,7 @@ public class CircleSetsScreensGuardTest {
 
   /**
    * Rule U7: every list of people's names on the circles pages is capped visibly (CircleWords.names, tested), never
-   * joined whole: the People row, a circle's people, who a circle blocks, a proposal's people and who it leaves out.
+   * joined whole: the People row, a circle's people, and who a circle blocks.
    */
   @Test public void peoplesNamesAreCappedVisibly () throws IOException {
     for (java.nio.file.Path p : (Iterable<java.nio.file.Path>) java.nio.file.Files.list(DIR)::iterator) {
@@ -69,8 +69,8 @@ public class CircleSetsScreensGuardTest {
     String page = flat("SusCirclesController.kt");
     assertTrue(page.contains("private fun names(people: List<String>): String = cw.names(people.map { personName(it) })"));
     assertTrue(page.contains("cw.counted(\"circle.count\", people.size.toLong())?.let { n -> if (people.isEmpty()) n else n + \": \" + names(people) }"));
-    for (String use : new String[] {"peopleLine(log.people())", "val who = peopleLine(members)", "\"circle.blockedPeople.line\", \"people\" to names(b)",
-      "\"proposal.leftOut\", \"people\" to names(b)", "val suggested = names(people)"}) assertTrue(use, page.contains(use));
+    for (String use : new String[] {"peopleLine(log.people())", "val who = peopleLine(members)", "\"circle.blockedPeople.line\", \"people\" to names(b)"})
+      assertTrue(use, page.contains(use));
   }
 
   /**
@@ -133,12 +133,9 @@ public class CircleSetsScreensGuardTest {
       && form.contains("said(if (oldBlock) \"circle.blocks.old\" else \"circle.blocks\")"));
   }
 
-  /** Who a circle blocks is said where they are listed or offered: a proposal's card (left out), a circle's row, a first ask. */
+  /** Who a circle blocks is said where they are listed or offered: a circle's row, a first ask. */
   @Test public void whoACircleBlocksIsSaidWhereTheyAreListed () throws IOException {
     String list = flat("SusCirclesController.kt");
-    assertTrue("the card leaves them out", list.contains("val (people, left) = proposalPeople(log, p)") && list.contains("said(\"proposal.leftOut\"")
-      && list.contains("{ accept(p, name, people) }"));
-    assertTrue(fun(list, "private fun proposalPeople(").contains("val left = Save.blocked(log, named) return (named - left.toSet()) to left"));
     assertTrue("a circle's row", list.contains("Save.blocked(log, members)") && list.contains("said(\"circle.blockedPeople.line\"")
       && list.contains("listOfNotNull(what, who, stopped, old).joinToString("));
     String asks = flat("SusAsksController.kt");

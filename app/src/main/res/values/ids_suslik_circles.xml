@@ -46,8 +46,6 @@
   <item name="btn_suslikAsksCollapsed" type="id"/>
   <item name="btn_suslikAsksDigest" type="id"/>
   <item name="btn_suslikAsksDigestLine" type="id"/>
-  <item name="btn_suslikAsksFound" type="id"/>
-  <item name="btn_suslikAsksFoundChips" type="id"/>
   <item name="btn_suslikAsksLearned" type="id"/>
   <item name="btn_suslikAsksPart" type="id"/>
   <item name="btn_suslikAsksPrevious" type="id"/>
@@ -56,12 +54,7 @@
   <item name="btn_suslikAsksQuestionText" type="id"/>
   <item name="btn_suslikAsksRisk" type="id"/>
   <item name="btn_suslikAsksSendReady" type="id"/>
-  <item name="btn_suslikAsksSummary" type="id"/>
-  <item name="btn_suslikAsksSummaryLine" type="id"/>
   <item name="btn_suslikAsksWiden" type="id"/>
-  <item name="btn_suslikCircleAuto" type="id"/>
-  <item name="btn_suslikCircleAutoLine" type="id"/>
-  <item name="btn_suslikCircleAutoRow" type="id"/>
   <item name="btn_suslikCircleContour" type="id"/>
   <item name="btn_suslikCircleDelete" type="id"/>
   <item name="btn_suslikCircleIntent" type="id"/>
@@ -77,8 +70,6 @@
   <item name="btn_suslikCircleNever" type="id"/>
   <item name="btn_suslikCircleSave" type="id"/>
   <item name="btn_suslikCircleUrgentOff" type="id"/>
-  <item name="btn_suslikCirclesProposal" type="id"/>
-  <item name="btn_suslikCirclesProposalChips" type="id"/>
   <item name="btn_suslikAsksPlace" type="id"/>
   <item name="btn_suslikAsksPlaceChips" type="id"/>
   <item name="btn_suslikAsksPlaceText" type="id"/>
@@ -87,20 +78,17 @@
   <item name="btn_suslikAskerBlocked" type="id"/>
   <item name="btn_suslikCircleBlocks" type="id"/>
   <item name="btn_suslikCircleBlocked" type="id"/>
-  <item name="btn_suslikCirclesPart" type="id"/>
   <item name="btn_suslikCircleMember" type="id"/>
   <item name="btn_suslikCircleMembers" type="id"/>
   <item name="btn_suslikCircleName" type="id"/>
   <item name="btn_suslikCirclePreset" type="id"/>
   <item name="btn_suslikCirclesApprovers" type="id"/>
-  <item name="btn_suslikCirclesCalendars" type="id"/>
   <item name="btn_suslikCirclesCircle" type="id"/>
   <item name="btn_suslikCirclesCopy" type="id"/>
   <item name="btn_suslikCirclesDelivery" type="id"/>
   <item name="btn_suslikCirclesDigest" type="id"/>
   <item name="btn_suslikCirclesEnrol" type="id"/>
   <item name="btn_suslikCirclesHost" type="id"/>
-  <item name="btn_suslikCirclesCalendarsNone" type="id"/>
   <item name="btn_suslikCirclesTripsNone" type="id"/>
   <item name="btn_suslikCirclesInvite" type="id"/>
   <item name="btn_suslikCirclesName" type="id"/>
@@ -142,7 +130,6 @@
   <item name="controller_suslikAsks" type="id"/>
   <item name="controller_suslikAsksBatch" type="id"/>
   <item name="controller_suslikCircle" type="id"/>
-  <item name="controller_suslikCircleAuto" type="id"/>
   <item name="controller_suslikCircleFacts" type="id"/>
   <item name="controller_suslikAskQuotes" type="id"/>
   <item name="controller_suslikCircles" type="id"/>
@@ -170,9 +157,6 @@
   <item name="btn_suslikDeviceCode" type="id"/>
   <item name="btn_suslikDeviceRevoke" type="id"/>
   <item name="btn_suslikDeviceReinvite" type="id"/>
-  <item name="btn_suslikContourName" type="id"/>
-  <item name="btn_suslikContourFound" type="id"/>
-  <item name="btn_suslikContourNameChips" type="id"/>
   <item name="controller_suslikOwnerHome" type="id"/>
   <item name="controller_suslikTimeZone" type="id"/>
   <item name="edit_suslikOwnerName" type="id"/>

@@ -149,11 +149,17 @@ public class AppSigningVectorsTest {
 
   // ------------------------------------------------------------------------------------------ the digest's questions
 
+  /** The day signer's calendar questions ("Is this your calendar?", "Seen all"): gone with calendar answers, never asked. */
+  static boolean calendarQuestion (Object by, Object kind) {
+    return "day-signer".equals(by) && ("calendar".equals(kind) || "seen".equals(kind));
+  }
+
   @Test public void aQuestionSignsOnlyItsOwnChange () throws Exception {
     CircleLog log = world();
     int ok = 0;
     for (Map<String, Object> c : cases("digest", 62)) {
       Map<String, Object> q = m(c.get("question"));
+      if (calendarQuestion(c.get("from"), q.get("kind"))) continue;
       Map<String, Object> item = DemoCircles.m("by", c.get("from"), "obj", DemoCircles.m("id", "dq_1", "kind", q.get("kind"), "seq", 5L));
       Digest.Question read;
       try {
@@ -174,23 +180,7 @@ public class AppSigningVectorsTest {
         assertEquals(s(c.get("name")), 1 + (items == null ? 0 : l(items).size()), a.lines.size());
       }
     }
-    assertTrue("only " + ok + " ok", ok >= 6);
-  }
-
-  /** Every row of "Seen all" has one shape: a name ("Event" for a removed one, whose title is not sent), then what became of it, its day and time. */
-  @Test public void aRemovedEventReadsLikeTheOthers () throws Exception {
-    CircleLog log = world();
-    Map<String, Object> c = null;
-    for (Map<String, Object> one : cases("digest", 62)) if ("Seen all: a new event, a changed one and a removed one".equals(one.get("name"))) c = one;
-    assertNotNull(c);
-    Map<String, Object> q = m(c.get("question"));
-    Map<String, Object> item = DemoCircles.m("by", c.get("from"), "obj", DemoCircles.m("id", "dq_1", "kind", q.get("kind"), "seq", 5L));
-    Digest.Question read = Digest.read(item, q);
-    List<String> shown = new ArrayList<>();
-    for (Signing.Line x : TestLog.signing(log).answer(read, read.answers.get(0)).lines) shown.add(x.title + " | " + x.detail);
-    assertEquals(Arrays.asList("Calendar changes since you last looked: 3 | Seen all", "Dentist | new \u00b7 Tue 12 Jan, 10:00",
-      "Lunch with Kim | changed \u00b7 Tue 12 Jan, all day", "Event | removed from the calendar \u00b7 Wed 13 Jan, 14:00"), shown);
-    assertEquals("Событие", CircleWords.of("ru").said("digest.removed_title"));
+    assertTrue("only " + ok + " ok", ok >= 1);
   }
 
   // ------------------------------------------------------------------------------------------ recovery
@@ -246,6 +236,11 @@ public class AppSigningVectorsTest {
           JSONObject q = new JSONObject().put("id", m(item.get("obj")).get("id")).put("item", Dcbor.toJson(item)).put("sealed", c.get("sealed"));
           Digest.Opened got = Digest.openAll(log, new JSONArray().put(q), seed, new Digest.Memory());
           boolean ok = (Boolean) c.get("ok");
+          if (ok && calendarQuestion(item.get("by"), m(item.get("obj")).get("kind"))) {
+            // a calendar question a server still sends: left out, and nothing is wrong with it
+            assertEquals(name, "0 0", got.questions.size() + " " + got.failed);
+            break;
+          }
           assertEquals(name, ok ? 1 : 0, got.questions.size());
           assertEquals(name + ": said, not dropped in silence", ok ? 0 : 1, got.failed);
           if (ok) {
@@ -286,21 +281,11 @@ public class AppSigningVectorsTest {
           fail("a kind this app does not check: " + c.get("kind"));
       }
     }
-    assertEquals(3, questions);
+    assertEquals(1, questions);
     assertTrue("refused " + refused, refused >= 4);
     assertEquals(1, cards);
     // all of one digest together
-    assertEquals(3, Digest.openAll(log, served, seed, new Digest.Memory()).questions.size());
-  }
-
-  @Test public void theServersAutomaticAnswersOpen () throws Exception {
-    Map<String, Object> v = section("objects"), a = m(v.get("auto_summary"));
-    AutoSummary sum = AutoSummary.open(m(a.get("summary")), Collections.singletonList(Proto.unhex(s(v.get("audit_seed_hex")))));
-    Map<String, Object> part = m(l(a.get("opened")).get(0));
-    assertEquals(0, sum.unopened);
-    assertEquals(part.get("sent"), sum.sent);
-    assertEquals(part.get("fell_back"), sum.fellBack);
-    assertNotEquals(0, sum.sent.size());
+    assertEquals(1, Digest.openAll(log, served, seed, new Digest.Memory()).questions.size());
   }
 
   @Test public void theServersHistoryOpens () throws Exception {

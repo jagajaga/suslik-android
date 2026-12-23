@@ -97,7 +97,7 @@ object SusDemoLinks {
     // suslik://settings/circles open it.
     // demo-circles-open-<screen>: one circles screen straight away, in the ready world (the captures): asks, hub (Circles
     // from the side menu, on Questions), hubCircles (on its Circles tab), menu (Circles under the open side menu, its
-    // badge), circle, auto,
+    // badge), circle,
     // people, person, tomas (Tomas' page: his passkey flagged as copied), tomasCopied (its row tapped), ines (Ines' page:
     // her phone not confirmed), confirm, confirmSend, confirmWrong, confirmRight (Confirm it's Ines: the numbers, before
     // any is sent, a wrong tap, the right one), confirmSendSheet and confirmRightSheet (their signing sheets open),
@@ -165,8 +165,7 @@ object SusDemoLinks {
         // the signing sheets: Blocked switched off (-in-blocking; -in-blockurgent: with "Tell me right away" still on as
         // signed, which the Save signs off), Work
         // marked Blocked, the old-form block switched off or saved as it reads (-in-oldblock); Tomas taken out of Blocked
-        // on its members sheet, Ines put on it beside him (-in-blocking); and Add this circle on a proposal that leaves
-        // Tomas out (-in-blocking)
+        // on its members sheet, Ines put on it beside him (-in-blocking)
         "blockedOffSign", "workBlockedSign", "oldBlockOffSign", "oldBlockKeepSign", "blockedRemoveSign", "blockedAddSign" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib,
           when (screen) { "workBlockedSign" -> "tc_work5col"; "blockedOffSign", "blockedRemoveSign", "blockedAddSign" -> "tc_block9ed"; else -> "tc_oldbk4ex" }).also { c ->
           var tries = 0
@@ -178,7 +177,6 @@ object SusDemoLinks {
           }
           org.thunderdog.challegram.tool.UI.post({ sign() }, 1500)
         }
-        "acceptProposal" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib, "acceptProposal", me.jagajaga.suslik.circles.SusCirclesController.Part.CIRCLES)
         // the Questions tab with Nina's first question on top (-in-place), and its Choose a circle sheet open
         "place", "placeChoose" -> (questionsTab(activity, tdlib) ?: return false).also { c ->
           var tries = 0
@@ -200,7 +198,6 @@ object SusDemoLinks {
           box?.add(me.jagajaga.suslik.core.circles.Circles.Write("POST", me.jagajaga.suslik.core.circles.Circles.CHANGES, "{}", "quiet", "Quiet hours: 22:00–07:00"))
           for (i in 1L..3L) org.thunderdog.challegram.tool.UI.post({ if (gen == circlesGen) box?.wake() }, i * 600)
         }
-        "auto" -> me.jagajaga.suslik.circles.SusCircleAutoController(activity, tdlib, "tc_close3fr")
         "people" -> me.jagajaga.suslik.circles.SusAskersController(activity, tdlib)
         "person" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, dana)
         // Tomas, on Blocked (-in-blocking); -in-blockwiden: with "Share more" remembered for him, shown held
@@ -337,15 +334,6 @@ object SusDemoLinks {
           fun scroll() {
             if (c.isDestroyed || gen != circlesGen) return
             if (!c.demoScrollToAsk(ask) && ++tries < 20) org.thunderdog.challegram.tool.UI.post({ scroll() }, 300)
-          }
-          org.thunderdog.challegram.tool.UI.post({ scroll() }, 1000)
-        }
-        // Asks scrolled to the digest's "Calendar changes since you last looked" card, with "Seen all"
-        "seenCard" -> (questionsTab(activity, tdlib) ?: return false).also { c ->
-          var tries = 0
-          fun scroll() {
-            if (c.isDestroyed || gen != circlesGen) return
-            if (!c.demoScrollToQuestion() && ++tries < 20) org.thunderdog.challegram.tool.UI.post({ scroll() }, 300)
           }
           org.thunderdog.challegram.tool.UI.post({ scroll() }, 1000)
         }
@@ -1180,7 +1168,7 @@ object SusDemoLinks {
         diff.getOrNull()?.forEach { android.util.Log.i("Suslik", "invite name differs: $it") }
         android.util.Log.i("Suslik", "invite name vectors: " + (diff.getOrNull()?.let { "${it.size} differ" } ?: "unread (${diff.exceptionOrNull()?.javaClass?.simpleName})"))
       }
-      // the Asks page with its first card held as a whole (suspended, no_approval) at the top: smoke's page#held
+      // the Asks page with its first card held as a whole (suspended) at the top: smoke's page#held
       "demo-scroll-held" -> {
         val c = activity.navigation().currentStackItem as? me.jagajaga.suslik.circles.SusAsksController ?: return false
         android.util.Log.i("Suslik", "scroll held: " + c.demoScrollToHeld())

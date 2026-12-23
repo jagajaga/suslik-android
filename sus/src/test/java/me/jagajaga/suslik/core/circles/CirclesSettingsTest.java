@@ -260,23 +260,6 @@ public class CirclesSettingsTest {
     return null;
   }
 
-  static JSONObject found (JSONArray trips) {
-    for (int i = 0; i < trips.length(); i++) if (Circles.foundTrip(trips.getJSONObject(i).getString("id"))) return trips.getJSONObject(i);
-    return null;
-  }
-
-  /** A trip Suslik found is listed with its days and country and no content; "Not right?" signs his word on it, and it is gone. */
-  @Test public void aFoundTripIsSaidNotRight () throws Exception {
-    JSONObject t = found(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips"));
-    assertNotNull(t);
-    assertTrue(t.isNull("sha"));
-    assertEquals("PT", t.getString("country"));
-    assertEquals("Found in your calendar and notes", t.getString("line"));
-    assertTrue(post(Circles.CHANGES, "trip.confirm", Collections.singletonList(Circles.notRight(log, t.getString("id"), t.getString("from"), t.getString("to"), t.getString("country"))), null) instanceof String);
-    assertNull(found(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips")));
-    assertNull("not his trip either", trip(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips"), "confirmed"));
-  }
-
   @Test public void confirmEditAndDeleteATrip () throws Exception {
     JSONObject cand = trip(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips"), "candidate");
     assertNotNull(cand);
@@ -297,9 +280,7 @@ public class CirclesSettingsTest {
     assertEquals("Confirmed trip", trip(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips"), "confirmed").getString("line"));
     assertEquals(1L, log.state().version("release", "trip:" + id) - 1);
     assertTrue(post(Circles.CHANGES, "trip.confirm", Collections.singletonList(Circles.tripConfirm(log, id, row.getKey(), true)), null) instanceof String);
-    JSONArray left = AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips");
-    assertEquals("only the one Suslik found", 1, left.length());
-    assertNotNull(found(left));
+    assertEquals("none left: a trip Suslik found is no longer listed", 0, AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips").length());
   }
 
   @Test public void reinviteEveryoneWhoHadAnInvite () throws Exception {
@@ -319,20 +300,19 @@ public class CirclesSettingsTest {
     for (int i = 0; i < people.size(); i++) assertEquals(people.get(i), log.askers().get(invites.get(i).asker).person);
   }
 
-  /** Settings' lines are the core words, as the server writes them: a calendar's class, a trip's state, the asker
-   *  address filled with its host; the empty world has no calendars and no trips (the app shows empty.*). */
+  /** Settings' lines are the core words, as the server writes them: a trip's state, the asker address filled with its
+   *  host; no calendars (calendar answers are gone), and the empty world has no trips (the app shows empty.*). */
   @Test public void theSettingsLinesAreTheCoreWords () throws Exception {
     org.json.JSONObject words = DemoCircles.words();
     assertTrue(DemoCircles.setState("ready"));
     JSONObject s = AsksFlowTest.get(Circles.SETTINGS);
-    assertEquals(words.getString("calendar.mine"), s.getJSONArray("calendars").getJSONObject(0).getString("line"));
+    assertFalse("no calendars", s.has("calendars"));
     assertEquals(words.getString("isThisATrip"), trip(s.getJSONArray("trips"), "candidate").getString("line"));
     assertEquals("Invite links open on " + DemoCircles.HOST, s.getJSONObject("asker_host").getString("line"));
-    for (String k : new String[] {"empty.calendars", "empty.trips", "line.trip.confirmed", "line.askerHost", "device.passkey"})
+    for (String k : new String[] {"empty.trips", "line.trip.confirmed", "line.askerHost", "device.passkey"})
       assertTrue(k, words.has(k));
     assertTrue(DemoCircles.setState("empty"));
     s = AsksFlowTest.get(Circles.SETTINGS);
-    assertEquals(0, s.getJSONArray("calendars").length());
     assertEquals(0, s.getJSONArray("trips").length());
     assertTrue(DemoCircles.setState("ready"));
   }

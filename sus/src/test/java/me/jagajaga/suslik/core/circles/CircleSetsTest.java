@@ -61,27 +61,6 @@ public class CircleSetsTest {
     return r;
   }
 
-  /** Close friends answers Dana automatically; on a list that shares nothing too, nothing of hers goes by itself. */
-  @Test public void aBlockedPersonsAnswerNeverGoesByItself () throws Exception {
-    world("automatic");
-    String today = new java.text.SimpleDateFormat("yyyy-MM-dd").format(new java.util.Date());
-    org.json.JSONObject item = null;
-    org.json.JSONArray a = AsksFlowTest.get(Circles.ASKS + "?state=open").getJSONArray("cards");
-    for (int i = 0; i < a.length(); i++) if (a.getJSONObject(i).getJSONObject("card").getJSONObject("obj").getString("ask").equals("ak_DANAAVAIL00000001")) item = a.getJSONObject(i);
-    AskCard c = AskCard.verify(item, log, new AsksFlowTest().keys(), System.currentTimeMillis(), today);
-    assertTrue("Close friends answers availability automatically", c.mayGoAutomatically(log));
-    // a circle with nothing ticked only shares nothing: Dana in it too still gets what Close friends shares
-    assertTrue(post(Circles.TRUST_CIRCLES, Save.newCircle(log, "tc_neigh2te", "Neighbours")) instanceof String);
-    assertTrue(post(Circles.CHANGES, Save.personCircles(log, DemoCircles.DANA, List.of(DemoCircles.CLOSE, "tc_neigh2te"))) instanceof String);
-    assertEquals(List.of(), log.blockedBy(DemoCircles.DANA));
-    assertTrue("in a circle that shares nothing: still automatic", c.mayGoAutomatically(log));
-    Save made = Save.circleForm(log, "tc_block2te", true, "Blocked", false, new Ticks.Choice(null, null, true), null);
-    assertTrue(post(Circles.TRUST_CIRCLES, made) instanceof String);
-    assertTrue(post(Circles.CHANGES, Save.personCircles(log, DemoCircles.DANA, List.of(DemoCircles.CLOSE, "tc_neigh2te", "tc_block2te"))) instanceof String);
-    assertEquals(List.of("tc_block2te"), log.blockedBy(DemoCircles.DANA));
-    assertFalse("blocked: not by itself, whatever Close friends has on", c.mayGoAutomatically(log));
-  }
-
   @Test public void aNewCircleSharesNothingAndBlocksNobody () {
     Save s = Save.newCircle(log, "tc_new1abc", "Neighbours");
     Map<String, Object> policy = s.leaves.get(1);
@@ -147,69 +126,12 @@ public class CircleSetsTest {
     assertFalse("no marker in an old-form body", String.valueOf(body).contains("blocked"));
   }
 
-  @Test public void whatAPartIsIsSignedAsALineOfItsOwn () throws Exception {
-    String work = "ct_wb5tq2ny", tastes = "ct_ts3gu7ko", home = "ct_fa2lk6xe";
-    assertNull("a job already", Save.contourKind(log, work, "work"));
-    Save s = Save.contourKind(log, work, "interests");
-    assertEquals("contours.set", s.op());
-    List<Object> rows = Dcbor.list(Dcbor.map(s.leaves.get(0).get("body"), "body").get("contours"), "contours");
-    for (Object o : rows) {
-      Map<String, Object> c = Dcbor.map(o, "a contour"), was = log.contours().get(c.get("id"));
-      if (work.equals(c.get("id"))) assertEquals("interests", c.get("kind"));
-      else assertEquals("every other part as signed", was, c);
-    }
-    List<Signing.Line> lines = signing().change(s.leaves.get(0)).lines;
-    assertTrue("Work: A hobby, said", lines.stream().anyMatch(l -> "Work".equals(l.title) && "A hobby".equals(l.detail)));
-    // taken away: said too; set on a part that had none: said as what it is now
-    assertTrue(signing().change(Save.contourKind(log, home, null).leaves.get(0)).lines.stream().anyMatch(l -> "Home".equals(l.title) && "Not set".equals(l.detail)));
-    try {
-      Save.contourKind(log, work, "money");
-      fail("a kind the registry does not have");
-    } catch (IllegalArgumentException expected) { }
-    // a contours.set naming a kind the registry does not have is refused, never shown as something else
-    Map<String, Object> leaf = s.leaves.get(0);
-    Map<String, Object> body = new java.util.LinkedHashMap<>(Dcbor.map(leaf.get("body"), "body"));
-    List<Object> bad = new ArrayList<>();
-    for (Object o : rows) {
-      Map<String, Object> c = new java.util.LinkedHashMap<>(Dcbor.map(o, "a contour"));
-      if (work.equals(c.get("id"))) c.put("kind", "money");
-      bad.add(c);
-    }
-    body.put("contours", bad);
-    Map<String, Object> badLeaf = new java.util.LinkedHashMap<>(leaf);
-    badLeaf.put("body", body);
-    try {
-      signing().change(badLeaf);
-      fail("signed a kind the registry does not have");
-    } catch (Signing.Refused expected) {
-      assertEquals(Signing.WRONG_CHANGE, expected.code);
-    }
-    // Tastes has no signed name: its kind waits for it (the line needs the name he confirmed)
-    try {
-      signing().change(Save.contourKind(log, tastes, "interests").leaves.get(0));
-      fail("a kind for a part with no signed name");
-    } catch (Signing.Refused expected) { }
-  }
-
   @Test public void theFormSavesTheOldFormOnceAndNothingWhenNothingChanged () throws Exception {
     assertTrue("Close friends was saved as policy.set", log.oldForm(DemoCircles.CLOSE));
     assertFalse(log.oldForm(DemoCircles.WORK));
     Save close = Save.circleForm(log, DemoCircles.CLOSE, false, null, log.circleUrgent(DemoCircles.CLOSE), log.ticks(DemoCircles.CLOSE), null);
     assertEquals("the old form is saved in the registry's", "policy.set2", close.leaves.get(0).get("op"));
     assertNull("Work as it is: no Save", Save.circleForm(log, DemoCircles.WORK, false, null, log.circleUrgent(DemoCircles.WORK), log.ticks(DemoCircles.WORK), null));
-  }
-
-  @Test public void aSwitchOnForWhatTheCircleNoLongerSharesIsTurnedOff () throws Exception {
-    world("automatic");
-    String on = null;
-    for (String i : Ticks.automaticIntents()) if (log.autoOn(DemoCircles.CLOSE, i)) on = i;
-    assertTrue("Close friends answers something by itself", on != null);
-    Save s = Save.circleForm(log, DemoCircles.CLOSE, false, null, log.circleUrgent(DemoCircles.CLOSE), new Ticks.Choice(null, null), null);
-    boolean off = false;
-    for (Map<String, Object> l : s.leaves) if ("auto_switch.set".equals(l.get("op")) && on.equals(Dcbor.map(l.get("body"), "body").get("intent")))
-      off = Boolean.FALSE.equals(Dcbor.map(l.get("body"), "body").get("on"));
-    assertTrue("its switch goes off with the policy", off);
-    signing().change(s.op(), s.leaves, s.extra(), null);
   }
 
   @Test public void someoneInNoCircleIsPlacedInEachCircleChosen () throws Exception {
@@ -288,20 +210,6 @@ public class CircleSetsTest {
     assertTrue(signing().widens2(o, false, Ticks.derive(policyBody(off), log.contours())));
   }
 
-  /** Marked Blocked, a circle answers nothing by itself: its switches on go off in the same Save. */
-  @Test public void markingBlockedTurnsItsSwitchesOff () throws Exception {
-    world("automatic");
-    String c = DemoCircles.CLOSE;
-    assertTrue(log.autoOn(c, "availability"));
-    Save s = Save.circleForm(log, c, false, null, log.circleUrgent(c), Save.formChoice(log, c, false, true, NONE, NONE), null);
-    boolean off = false;
-    for (Map<String, Object> l : s.leaves) if ("auto_switch.set".equals(l.get("op"))) {
-      Map<String, Object> b = Dcbor.map(l.get("body"), "body");
-      off |= "availability".equals(b.get("intent")) && Boolean.FALSE.equals(b.get("on"));
-    }
-    assertTrue("availability's switch goes off", off);
-  }
-
   /** A policy that grants from a part he has not confirmed the name of is refused (Tastes, unconfirmed in the demo). */
   @Test public void aWideningPolicyNeedsItsPartsSignedNames () throws Exception {
     String w = DemoCircles.WORK, tastes = "ct_ts3gu7ko";
@@ -342,14 +250,12 @@ public class CircleSetsTest {
     }
   }
 
-  /** A marker beside another key reads as no body; a proposal's marker is kept; refused bodies block, as the server reads them. */
+  /** A marker beside another key reads as no body; refused bodies block, as the server reads them. */
   @Test public void theMarkerIsReadExactlyAndFailsClosed () throws Exception {
     Map<String, Object> body = new java.util.LinkedHashMap<>(Ticks.set2Body("tc_x", new Ticks.Choice(null, null, true), log.contours()));
     assertTrue(Ticks.read(body, log.contours()).blocked);
     body.put("extra", 1L);
     assertNull("the marker with another key", Ticks.read(body, log.contours()));
-    org.json.JSONObject o = new org.json.JSONObject().put("levels", new org.json.JSONObject()).put("parts", new org.json.JSONObject()).put("blocked", true);
-    assertTrue("a proposal marked Blocked stays marked", Ticks.choiceOf(o).blocked);
     Map<String, Object> no = new java.util.LinkedHashMap<>(Ticks.set2Body("tc_x", new Ticks.Choice(null, null, true), log.contours()));
     no.put("blocked", false);
     assertTrue("a marker that is not true: blocks and reads back Blocked", Ticks.blocks("policy.set2", no) && Ticks.ticksOf("policy.set2", no, log.contours()).blocked);
@@ -362,36 +268,6 @@ public class CircleSetsTest {
     assertFalse(Ticks.blocks("policy.set", old));
     old.put("blocked", true);
     assertTrue("an old form with a marker blocks", Ticks.blocks("policy.set", old));
-  }
-
-  /** Someone a circle blocks is left out of a proposal's people (desk-core refuses them, 409 blocked_member). */
-  @Test public void aProposalLeavesOutWhoACircleBlocks () throws Exception {
-    world("blocking");
-    List<String> named = List.of(DemoCircles.DANA, DemoCircles.TOMAS);
-    assertEquals(List.of(DemoCircles.TOMAS), Save.blocked(log, named));
-    Map<String, Object> pr = Ticks.proposals(log.contours(), new ArrayList<>(), new ArrayList<>()).get(0);
-    Save s = Save.acceptProposal(log, (String) pr.get("id"), "tc_prop1te", "Travel", (Ticks.Choice) pr.get("ticks"), named);
-    for (Map<String, Object> l : s.leaves) if ("circle.members".equals(l.get("op"))) assertEquals(List.of(DemoCircles.DANA), Dcbor.map(l.get("body"), "body").get("people"));
-    assertEquals("a proposal makes a new circle: it frees nobody", List.of(), unblocks(s));
-  }
-
-  /** A proposal card says each part it shares at its level, as the sheet that adds it does (review of #78, low). */
-  @Test public void aProposalSaysEachPartAtItsLevel () throws Exception {
-    Map<String, Object> pr = Ticks.proposals(log.contours(), new ArrayList<>(), new ArrayList<>()).get(0);
-    Ticks.Choice t = (Ticks.Choice) pr.get("ticks");
-    String part = (String) pr.get("part"), name = log.contourName(part);
-    String level = Ticks.levelWord("en", Ticks.partKind(part, log.contours()), t.parts.get(part));
-    List<String> shares = Ticks.shares("en", t, log.contours(), log::contourName);
-    assertEquals(shares.toString(), 2, shares.size());
-    assertTrue(shares.toString(), shares.get(0).startsWith("Shares: ") && !shares.get(0).contains(name));
-    assertEquals(name + ": " + level, shares.get(1));
-    // the sheet that adds it says the same of the part
-    Save s = Save.acceptProposal(log, (String) pr.get("id"), "tc_prop2te", name, t, List.of());
-    assertTrue(lines(s).toString(), lines(s).contains(name + " | " + level));
-    assertEquals(name + ": " + Ticks.levelWord("ru", Ticks.partKind(part, log.contours()), t.parts.get(part)), Ticks.shares("ru", t, log.contours(), log::contourName).get(1));
-    // a proposal that shares no kind names its parts in its first line
-    Map<String, Object> none = new java.util.LinkedHashMap<>();
-    assertEquals(List.of("Shares: " + name, name + ": " + level), Ticks.shares("en", new Ticks.Choice(none, t.parts), log.contours(), log::contourName));
   }
 
   /** The lines that say a block ends, of any envelope. */
@@ -549,76 +425,6 @@ public class CircleSetsTest {
   static Map<String, Object> leaf (Save s, String op, String intent) {
     for (Map<String, Object> l : s.leaves) if (op.equals(l.get("op")) && (intent == null || intent.equals(Dcbor.map(l.get("body"), "body").get("intent")))) return Dcbor.map(l.get("body"), "body");
     return null;
-  }
-
-  /**
-   * Rule S4: marking a circle Blocked signs "Tell me right away" and every automatic-answer switch off in the same
-   * envelope, and ending a block never turns either back on by itself, also for a block signed while they stayed on
-   * (before this rule, or by another app). He may turn "Tell me right away" on in the Save that ends it; then it says so.
-   */
-  @Test public void blockingTurnsUrgentAndAutomaticAnswersOffAndUnblockingNeverBringsThemBack () throws Exception {
-    world("automatic");
-    String c = DemoCircles.CLOSE;
-    final String on = "Tell me right away | On", off = "Tell me right away | Off";
-    assertTrue(post(Circles.CHANGES, Save.urgent(log, c, true)) instanceof String);
-    assertTrue(log.circleUrgent(c) && log.autoOn(c, "availability") && !log.blocks(c));
-    Ticks.Choice was = log.ticks(c);
-    // marked Blocked: both go off, whatever "urgent" the caller passes
-    Ticks.Choice blocked = Save.formChoice(log, c, false, true, NONE, NONE);
-    assertFalse("the form shows it off on Blocked", Save.formUrgent(log, c, false, null, blocked));
-    assertFalse("even switched on before Blocked", Save.formUrgent(log, c, false, true, blocked));
-    Save mark = Save.circleForm(log, c, false, null, true, blocked, null);
-    assertEquals(Boolean.FALSE, leaf(mark, "circle.name", null).get("urgent"));
-    assertEquals(Boolean.FALSE, leaf(mark, "auto_switch.set", "availability").get("on"));
-    assertTrue(lines(mark).toString(), lines(mark).contains(off) && !lines(mark).contains(on));
-    assertTrue(post(Circles.CHANGES, mark) instanceof String);
-    assertTrue(log.blocks(c) && !log.circleUrgent(c) && !log.autoOn(c, "availability"));
-    // ended, with what it shared before ticked again: both stay off
-    Ticks.Choice lifted = Save.formChoice(log, c, false, false, new java.util.LinkedHashMap<>(was.levels), new java.util.LinkedHashMap<>(was.parts));
-    assertFalse(Save.formUrgent(log, c, false, null, lifted));
-    Save end = Save.circleForm(log, c, false, null, Save.formUrgent(log, c, false, null, lifted), lifted, null);
-    assertNull("nothing to switch off", leaf(end, "auto_switch.set", null));
-    assertNull(leaf(end, "circle.name", null));
-    assertFalse(lines(end).toString(), lines(end).contains(on));
-
-    // a block signed while both stayed on (another app's): ending it signs both off
-    world("automatic");
-    assertTrue(post(Circles.CHANGES, Save.urgent(log, c, true)) instanceof String);
-    assertTrue(post(Circles.CHANGES, Save.policy(c, Circles.policy2(log, c, new Ticks.Choice(null, null, true)))) instanceof String);
-    assertTrue(log.blocks(c) && log.circleUrgent(c) && log.autoOn(c, "availability"));
-    // opened and nothing touched: Save is there, it only signs urgent off, and the form says so above it (review of #81)
-    Ticks.Choice asSigned = Save.formChoice(log, c, false, null, NONE, NONE);
-    Save untouched = Save.circleForm(log, c, false, null, Save.formUrgent(log, c, false, null, asSigned), asSigned, null);
-    assertEquals(1, untouched.leaves.size());
-    assertEquals(Boolean.FALSE, leaf(untouched, "circle.name", null).get("urgent"));
-    assertTrue(Save.turnsUrgentOffUnseen(log, c, false, null, asSigned));
-    assertFalse("a new circle has nothing signed", Save.turnsUrgentOffUnseen(log, c, true, null, asSigned));
-    assertFalse("not Blocked on screen: the switch shows", Save.turnsUrgentOffUnseen(log, c, false, null,
-      Save.formChoice(log, c, false, false, new java.util.LinkedHashMap<>(was.levels), new java.util.LinkedHashMap<>(was.parts))));
-    for (String lang : new String[] {"en", "ru"}) {
-      String said = CircleWords.of(lang).said("circle.urgentOff", "switch", CircleWords.of(lang).said("urgent"));
-      assertTrue(lang + ": " + said, said != null && said.contains(CircleWords.of(lang).said("urgent")) && !said.contains("{"));
-    }
-    lifted = Save.formChoice(log, c, false, false, new java.util.LinkedHashMap<>(was.levels), new java.util.LinkedHashMap<>(was.parts));
-    boolean lets = false;
-    for (Map<String, Object> b : Ticks.autoBodies(c, lifted, true)) lets |= "availability".equals(b.get("intent")) && Boolean.TRUE.equals(b.get("on"));
-    assertTrue("what it shares again lets availability go by itself", lets);
-    assertFalse("shown off once the block is switched off", Save.formUrgent(log, c, false, null, lifted));
-    end = Save.circleForm(log, c, false, null, Save.formUrgent(log, c, false, null, lifted), lifted, null);
-    assertEquals(Boolean.FALSE, leaf(end, "circle.name", null).get("urgent"));
-    assertEquals("its switch goes off although the policy lets it go", Boolean.FALSE, leaf(end, "auto_switch.set", "availability").get("on"));
-    assertTrue(lines(end).toString(), lines(end).contains(off) && !lines(end).contains(on));
-    assertTrue(post(Circles.CHANGES, end) instanceof String);
-    assertTrue(!log.blocks(c) && !log.circleUrgent(c) && !log.autoOn(c, "availability"));
-
-    // switched on by him in the Save that ends the block: kept, and the sheet says it is on
-    world("automatic");
-    assertTrue(post(Circles.CHANGES, Save.urgent(log, c, true)) instanceof String);
-    assertTrue(post(Circles.CHANGES, Save.policy(c, Circles.policy2(log, c, new Ticks.Choice(null, null, true)))) instanceof String);
-    Ticks.Choice open = Save.formChoice(log, c, false, false, NONE, NONE);
-    assertTrue(Save.formUrgent(log, c, false, true, open));
-    Save mine = Save.circleForm(log, c, false, null, Save.formUrgent(log, c, false, true, open), open, null);
-    assertTrue(lines(mine).toString(), lines(mine).contains(on));
   }
 
   /** A counted word the server vendored (circle.count, with its {n}) is found as well as the app's own ones. */

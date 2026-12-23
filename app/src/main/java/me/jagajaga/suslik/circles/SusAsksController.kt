@@ -50,10 +50,8 @@ private val WRITTEN_SAYS_NOTHING = setOf("ready", "needs_answer")
  * Asks (docs/CIRCLES.md §8.1, §8.3–§8.5, §15.1; design 07, 07b): the Questions tab of the Circles hub
  * ([SusCirclesHubController]); push kind `asks` and suslik://asks open the hub on it.
  * The tab is the cards (design 07): on top one line, "Suslik wrote an answer to each question. Nothing goes out until
- * you tap Send." (only while every word is true: [AskCard.showsIntro]), and what Suslik worked out (a trip it found,
- * who is told, and "Not right?"). There is no digest block here: no counts and no "Send N ready". Under the questions,
- * the digest's "Calendar changes since you last looked" and lapsed quotes, each in a card of its own ("Is this your
- * calendar?" is Settings'), then today's automatic answers, opened from its sealed summary.
+ * you tap Send." (only while every word is true: [AskCard.showsIntro]). There is no digest block here: no counts and
+ * no "Send N ready". Under the questions, the digest's lapsed quotes, each in a card of its own.
  * Then one card per ask, each verified before it is shown ([AskCard]): the person and circle from the verified log
  * (their row opens their page), "Dana asks" over the question in the fixed "someone else's words" component (with a
  * machine translation inside it, labelled), then the answer Suslik wrote, verified as the drafter signed it for this
@@ -71,8 +69,6 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   /** The digest's questions that checked out, and how many did not. */
   private var opened: Digest.Opened? = null
   private var cards: List<AskCard> = emptyList()
-  /** The settings answer, for the trips Suslik found (suslik#247). */
-  private var settings: JSONObject? = null
 
   /** The app's own name (the Circles hub's Questions tab), never the server's. */
   override fun getName(): CharSequence = SusCirclesHubController.questions().orEmpty()
@@ -85,14 +81,13 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     a.optJSONObject("banner")?.let { text(line(it, "text"), it.optString("tone") == "warning") }
     unset()
     // design 07: one line on what this tab is, only while every word of it is true ([AskCard.showsIntro]): each card
-    // shows an answer Suslik wrote, none failed its check, no circle answers automatically and nothing went so today
-    val summary = summary()
+    // shows an answer Suslik wrote and none failed its check
     val shown = cards.filter { !it.waitsForLog(SusCirclesStore.logFailure != null) && !(it.ok() && it.wasDeclined()) }
     // the phones to confirm go on top; "an answer to each question" is not true while one holds a question back, or
     // while someone's question waits for a circle
     val phones = toConfirm()
     val toPlace = firstAsks()
-    if (phones.none { it.second } && toPlace.isEmpty() && AskCard.showsIntro(shown, SusCirclesStore.log(context()), summary?.sentCount ?: 0, now())) text(said("asks.intro"))
+    if (phones.none { it.second } && toPlace.isEmpty() && AskCard.showsIntro(shown, now())) text(said("asks.intro.send"))
     for ((rows, _) in phones) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(rows)
@@ -127,37 +122,27 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
         row(R.id.btn_suslikAsksCollapsed, R.drawable.baseline_group_24, line(o, "line", "person" to personName(o.optString("person"))).orEmpty(), null, SusMemoryRows.AMBER, o)
       })
     }
-    // phase 3: what went out automatically today and what fell back to him, opened from the digest's sealed parts
-    // (§6), a card of its own under the questions
-    summary?.let { s -> summaryRows(s).takeIf { it.isNotEmpty() }?.let { add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL)); addCard(it) } }
   }
 
   /**
-   * The digest's questions this tab asks ([Digest.ON_THE_TAB]), verified and opened with the audit key: each in a card,
-   * its text, every change its answer signs ("Seen all": each calendar change), and its answer worded by what it signs
-   * ([Signing.answerLabel]). One that did not check out is never shown as one, and its absence is said. "Is this your
-   * calendar?" is not asked here (design 07): Settings sorts calendars, under the names these questions gave them.
+   * The digest's questions, verified and opened with the audit key: each in a card, its text and its answer worded by
+   * what it signs ([Signing.answerLabel]). One that did not check out is never shown as one, and its absence is said.
    */
   private fun MutableList<ListItem>.digestQuestions() {
     val o = opened ?: return
     if (o.failed > 0) w("digest.unverified")?.let { add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL)); addCard(listOf(note(R.id.btn_suslikAsksQuestion, it, SusTextBlock.Tone.BAD))) }
-    for (q in Digest.onTheTab(o)) {
+    for (q in o.questions) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(questionRows(q))
     }
   }
 
-  /**
-   * One question: its text, then everything its answer would sign, a row each ("Seen all": every calendar change), and
-   * its answers, each chip worded by what it signs ([Signing.answerLabel]), never by the question.
-   */
+  /** One question: its text, then its answers, each chip worded by what it signs ([Signing.answerLabel]), never by the question. */
   private fun questionRows(q: Digest.Question): List<ListItem> {
     val rows = ArrayList<ListItem>()
-    val lines = (if (q.entries.isEmpty()) q.detail else "").takeIf { it.isNotEmpty() && it !in q.text }
+    val lines = q.detail.takeIf { it.isNotEmpty() && it !in q.text }
     // every text on a card is a text block; only its chip acts
     rows += textBlock(R.id.btn_suslikAsksQuestion, null, q.text, lines, wide = true)
-    val event = said("digest.removed_title") ?: return rows
-    for (e in q.entries) Signing.entryLine(e, event).let { rows += textBlock(R.id.btn_suslikAsksQuestion, null, it.title, it.detail, wide = true) }
     if (mayApprove()) q.answers.mapNotNull { a -> Signing.answerLabel(a) { key -> w(key) }?.let { SusChipsView.Chip(R.drawable.baseline_check_24, it) to { answerQuestion(q, a, it) } } }
       .takeIf { it.isNotEmpty() }?.let { rows += chipsRow(R.id.btn_suslikAsksQuestionChips, Chips(it, wide = true)) }
     return rows
@@ -172,14 +157,6 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
       load()
     }) { it.answer(q, a) }
 
-  /** Today's automatic answers, opened from the digest's sealed summary, or null when there is none. */
-  private fun summary(): me.jagajaga.suslik.core.circles.AutoSummary? {
-    val s = digest?.optJSONObject("summary") ?: return null
-    @Suppress("UNCHECKED_CAST")
-    val map = me.jagajaga.suslik.core.circles.Dcbor.fromJson(s.toString()) as? Map<String, Any> ?: return null
-    return me.jagajaga.suslik.core.circles.AutoSummary.open(map, SusCirclesStore.auditSeeds(context()))
-  }
-
   /** His name or his home time zone is not signed: nothing is drafted until it is, so each is said here with the page that asks for it. */
   private fun MutableList<ListItem>.unset() {
     val ask = SusOwnerHomeController.missing(context()) ?: return
@@ -190,57 +167,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     ))
   }
 
-  /**
-   * What Suslik worked out, as information (design 07b): each trip it found in his calendar, where and when in the
-   * app's short days ("You're in Varmond, 21–27 Dec (from your calendar)."), who is told of it, and "Not right?", a text
-   * link: his word on those days. It never asks "Is this a trip?". A trip held back (told to no one) says so in the
-   * server's own line instead of who is told.
-   */
-  private fun MutableList<ListItem>.found() {
-    val trips = settings?.optJSONArray("trips") ?: return
-    for (t in (0 until trips.length()).mapNotNull { trips.optJSONObject(it) }) {
-      if (!isFoundTrip(t)) continue
-      val (place, days) = foundTripPlace(t) ?: continue
-      // where it was found, only as the trip row says it (its `sources`), never guessed from what it names
-      val from = foundTripSource(t)?.let { said("found.from.$it") }
-      val text = (if (from != null) said("found.trip.from", "place" to place, "dates" to days, "from" to from) else said("found.trip", "place" to place, "dates" to days)) ?: continue
-      val told = if (t.optString("state") == "held") line(t, "line") else said("found.told", "place" to place)
-      // design 07b: no icon column, the text and its link from the card's own inset
-      val rows = arrayListOf(textBlock(R.id.btn_suslikAsksFound, said("found.title"), text, told, payload = t, wide = true))
-      if (mayApprove()) said("found.notRight")?.let { rows += chipsRow(R.id.btn_suslikAsksFoundChips, Chips(listOf(SusChipsView.Chip(0, it, link = true) to { notRight(t) }), wide = true)) }
-      add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-      addCard(rows)
-    }
-  }
-
   private fun now() = System.currentTimeMillis()
-
-  /**
-   * Today's automatic answers, one row each so every entry reads on its own: the title with the count, each answer that
-   * went (who · what: the answer), then the ones that came back to him under their own count, each with its reason.
-   * A card of text alone, with no icon on any row: its text starts at the card's inset, as the calendar changes' does.
-   */
-  private fun summaryRows(sum: me.jagajaga.suslik.core.circles.AutoSummary): List<ListItem> {
-    val title = w("dailySummary") ?: return emptyList()
-    val rows = ArrayList<ListItem>()
-    rows += textBlock(R.id.btn_suslikAsksSummary, null, title, wn("summary.line", sum.sentCount), wide = true)
-    for (x in sum.sent) {
-      val who = personName(x["person"] as String)
-      val body = x["body"] as String
-      // who · what over the answer that went, and the same answer in his own language (desk-core's preview) when it differs
-      val preview = (x["preview"] as? String)?.takeIf { it.isNotBlank() && it != body }?.let { p -> w("label.inYourLanguage")?.let { "$it: $p" } ?: p }
-      rows += textBlock(R.id.btn_suslikAsksSummaryLine, who + " · " + cw.intents(x["intent"] as String), me.jagajaga.suslik.core.circles.AskText.foreign(body), preview, wide = true)
-    }
-    // the ones that came back to him are not automatic answers: their own count and label, or not listed at all
-    if (sum.fellBack.isNotEmpty()) wn("summary.fell_back", sum.fellBackCount)?.let { label ->
-      rows += note(R.id.btn_suslikAsksSummaryLine, label, wide = true)
-      for (x in sum.fellBack) {
-        val who = personName(x["person"] as String)
-        rows += textBlock(R.id.btn_suslikAsksSummaryLine, who, cw.reason(x["reason"] as String, who).orEmpty(), wide = true)
-      }
-    }
-    return rows
-  }
 
   private fun cardRows(c: AskCard): List<ListItem> {
     val rows = ArrayList<ListItem>()
@@ -292,11 +219,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     // template's text ([AskCard.showsTemplate]), never under the draft that goes
     val template = c.showsTemplate(answered, mine?.drafted == true, now())
     if (template && !noFacts) rows += leftOutRows(c, mine)
-    // Suslik's draft goes by itself at desk-core's release time unless he answers first: said plainly, at the phone's
-    // time; never once he answered, here or on the server ([AskCard.autoLineAt])
-    c.autoLineAt(answered || queued)?.let { at -> said("auto.goes", "time" to clock(at))?.let { rows += note(R.id.btn_suslikAsksPart, it) } }
     if (c.open() && !queued && SusCirclesStore.ownTexts(context()).has(c.ask(), now())) said("own.notSent")?.let { rows += note(R.id.btn_suslikAsksOwn, it) }
-    // a card held as a whole (suspended, no_approval) says why once, the way a hold is said, unless a part already
+    // a card held as a whole (suspended) says why once, the way a hold is said, unless a part already
     // does or the status line above already reads the same
     if (drafted && c.readyCode in HELD_WHOLE && c.parts().none { it["status"] != "draft" && it["reason"] == c.readyCode }) {
       val why = cw.reason(c.readyCode, person)
@@ -534,15 +458,6 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     return true
   }
 
-  /** The demo captures (demo-circles-open-seenCard): the digest's first question on the tab ("Calendar changes…") at the top. */
-  fun demoScrollToQuestion(): Boolean {
-    if (!ready) return false
-    val i = adapter.items.indexOfFirst { item -> item.id == R.id.btn_suslikAsksQuestion }
-    if (i < 0) return false
-    (getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.scrollToPositionWithOffset(i, org.thunderdog.challegram.tool.Screen.dp(12f))
-    return true
-  }
-
   /** The demo captures (demo-circles-open-heldMore-in-hold): there is no More now, so the first card held with its person, at the top. */
   fun demoMoreHeld(): Boolean = demoScrollToHeld()
 
@@ -579,9 +494,6 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   private fun sendParts(c: AskCard) {
     sendOther(c, w("sendPartsICan") ?: return, c.partial() ?: return)
   }
-
-  /** [ms] as the phone shows a time of day (core When: its own zone, its own 12 or 24 hours, one unbreakable unit). */
-  private fun clock(ms: Long): String = me.jagajaga.suslik.core.When.time(ms / 1000L)
 
   /**
    * Decline is quiet (the owner's decision D1): unsigned, it sends nothing and only dismisses, so they see "No answer"
@@ -645,10 +557,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
       }
     }
     api("GET", Circles.ASKERS) { o -> SusCirclesStore.keepAskers(context(), o); verify() }
-    // the digest for today's automatic answers and its questions (all opened, so Settings knows the calendars' names)
+    // the digest's questions
     api("GET", Circles.DIGEST) { o -> digest = o; openQuestions(o); rebuild() }
-    // the trips Suslik found, shown as what it worked out
-    api("GET", Circles.SETTINGS) { o -> settings = o; rebuild() }
     api("GET", Circles.ASKS + "?state=open") { o ->
       answer = o
       verify()

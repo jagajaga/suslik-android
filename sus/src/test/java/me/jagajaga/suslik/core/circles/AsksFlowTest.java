@@ -340,25 +340,6 @@ public class AsksFlowTest {
     } catch (Chains.ChainException expected) { /* refused */ }
   }
 
-  /** Both of the demo's questions, opened, answered with one tap each, and gone from the next digest. */
-  @Test public void theDigestsQuestionsAreAnsweredAndGone () throws Exception {
-    List<byte[]> seed = DemoCircles.auditSeeds();
-    Digest.Memory memory = new Digest.Memory();
-    Digest.Opened got = Digest.openAll(log, get(Circles.DIGEST).getJSONArray("questions"), seed, memory);
-    assertEquals(0, got.failed);
-    assertEquals(2, got.questions.size());
-    long ctr = 110;
-    for (Digest.Question q : got.questions) {
-      Signing.Approved a = TestLog.signing(log).answer(q, q.answers.get(0));
-      Object r = post("POST", Circles.CHANGES, Circles.body(sign(a.op, a.leaves, ctr++), a.extra));
-      assertTrue(String.valueOf(r), r instanceof String);
-      memory.answer(q.topic, q.seq);
-      log.merge(get(Circles.LOGS + "?since=" + log.since()));
-    }
-    assertEquals("Rowing club", memory.calendar(DemoCircles.ROWING));
-    assertTrue(Digest.openAll(log, get(Circles.DIGEST).getJSONArray("questions"), seed, memory).questions.isEmpty());
-  }
-
   @Test public void enrolmentFromTheTerminalQr () throws Exception {
     DemoCircles.setState("enrol");
     JSONObject g = get(Circles.GENESIS);

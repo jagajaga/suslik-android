@@ -175,7 +175,6 @@ controller SusTripController glass list page (SusCirclesBase → SusList), Memor
 controller SusTravelController glass list page (SusCirclesBase → SusList), Memory ▸ Travel, the trips: frosted bar, inset cards, glass header buttons
 controller SusCirclesController glass list page (SusCirclesBase → SusList), the Circles hub's Circles tab and Circles settings: frosted bar, inset cards, glass header buttons
 controller SusCircleController glass list page (SusCirclesBase → SusList), Settings ▸ Circles ▸ a circle: frosted bar, inset cards, glass header buttons
-controller SusCircleAutoController glass list page (SusCirclesBase → SusList), a circle ▸ automatic sending: frosted bar, inset cards, glass header buttons
 controller SusCircleFactsController glass list page (SusCirclesBase → SusList), a circle ▸ a topic's facts: frosted bar, inset cards, glass header buttons
 controller SusAskQuotesController glass list page (SusCirclesBase → SusList), a question ▸ the facts Suslik's answer came from: frosted bar, inset cards, glass header buttons
 controller SusAskersController glass list page (SusCirclesBase → SusList), Circles ▸ people who can ask: frosted bar, inset cards, glass header buttons

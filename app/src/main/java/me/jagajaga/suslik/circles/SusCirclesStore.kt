@@ -175,7 +175,7 @@ object SusCirclesStore {
   val asksWaitingListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
 
   /**
-   * What this device saw and answered of the digest's questions, and the calendars' names from them ([Digest.Memory]),
+   * What this device saw and answered of the digest's questions ([Digest.Memory]),
    * kept between runs: an older question never comes back, and an answered one is not asked twice.
    */
   fun digestMemory(c: Context): Digest.Memory {
