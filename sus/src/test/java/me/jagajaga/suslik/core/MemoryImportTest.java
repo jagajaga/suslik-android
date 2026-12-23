@@ -184,6 +184,14 @@ public class MemoryImportTest {
   }
 
   @Test
+  public void weeklyImportPauseDoesNotImplyTheWholeAccountIsExhausted () throws Exception {
+    MemoryImport m = MemoryImport.parse("{\"state\":\"paused\",\"ai\":\"subscription\",\"paused_reason\":\"subscription\","
+      + "\"cap\":{\"share\":0.30},\"spent\":{\"share\":0.30},\"episodes\":{\"total\":10,\"done\":9,\"left\":1}}");
+    assertEquals("Paused · Memory imports reached their weekly limit", MemoryImportText.headline(m, NOW, BERLIN, true));
+    assertEquals("30% of 30%", MemoryImportText.spent(m.spent, m.cap));
+  }
+
+  @Test
   public void pausesAsSpecified () throws Exception {
     MemoryImport cap = demo("paused");
     assertEquals("Paused by your cap until 17:00", MemoryImportText.headline(cap, NOW, BERLIN, true));
@@ -197,9 +205,9 @@ public class MemoryImportTest {
     sub.state = MemoryImport.State.PAUSED;
     sub.pausedReason = MemoryImport.PauseReason.SUBSCRIPTION;
     sub.pausedUntil = at(11, 30, 19, 0);
-    assertEquals("Paused until Mon 19:00: your Claude subscription's weekly limit is used up", MemoryImportText.headline(sub, NOW, BERLIN, true));
+    assertEquals("Paused until Mon 19:00 · Memory imports reached their weekly limit", MemoryImportText.headline(sub, NOW, BERLIN, true));
     sub.pausedUntil = 0;
-    assertEquals("Paused: your Claude subscription's weekly limit is used up", MemoryImportText.headline(sub, NOW, BERLIN, true));
+    assertEquals("Paused · Memory imports reached their weekly limit", MemoryImportText.headline(sub, NOW, BERLIN, true));
 
     // a pause whose end has passed (the next refresh will say more) shows no stale time
     cap.pausedUntil = NOW - 60;
@@ -358,7 +366,7 @@ public class MemoryImportTest {
     assertEquals("Telegram · 14 Mar 2024", MemoryImportText.now(a, NOW));
     assertTrue(a.isMoving(NOW));
     assertTrue(b.live.sending.get(0).episodes != a.live.sending.get(0).episodes || b.lastAddedAt() != a.lastAddedAt());
-    assertEquals("Paused until Fri 21:00: your Claude subscription's weekly limit is used up",
+    assertEquals("Paused until Fri 21:00 · Memory imports reached their weekly limit",
       MemoryImportText.headline(demo("subscription-paused"), NOW, BERLIN, true));
   }
 }
