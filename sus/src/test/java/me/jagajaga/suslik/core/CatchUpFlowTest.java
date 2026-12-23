@@ -64,9 +64,39 @@ public class CatchUpFlowTest {
     @Override public void request (String method, String path, String json, Callback<String> cb) { demo.request(method, path, json, cb); }
     @Override public void passkeyLogin (String r, String j, String d, Callback<SusModel.Session> cb) { demo.passkeyLogin(r, j, d, cb); }
     @Override public void listChats (Callback<List<SusModel.ChatInfo>> cb) { demo.listChats(cb); }
-    @Override public void history (long chatId, long beforeId, int limit, Callback<SusModel.HistoryPage> cb) { demo.history(chatId, beforeId, limit, cb); }
+    volatile boolean longChat;
+    volatile int failuresLeft;
+    final List<Long> beforeIds = new ArrayList<>();
+
+    @Override public void history (long chatId, long beforeId, int limit, Callback<SusModel.HistoryPage> cb) {
+      if (!longChat) {
+        demo.history(chatId, beforeId, limit, cb);
+        return;
+      }
+      beforeIds.add(beforeId);
+      if (failuresLeft > 0) {
+        failuresLeft--;
+        cb.onResult(null, new SusException(503, "offline"));
+        return;
+      }
+      SusModel.HistoryPage page = new SusModel.HistoryPage();
+      long last = beforeId == 0 ? 106 : beforeId - 1;
+      long first = Math.max(1, last - limit + 1);
+      for (long id = first; id <= last; id++) page.messages.add(new SusModel.MessageInfo(id, chatId, true, "row " + id, id));
+      page.hasMore = first > 1;
+      cb.onResult(page, null);
+    }
     @Override public void historyAfter (long chatId, long afterId, int limit, Callback<SusModel.HistoryPage> cb) {
       afterCalls++;
+      if (longChat) {
+        SusModel.HistoryPage page = new SusModel.HistoryPage();
+        for (long id = afterId + 1; id <= 106 && page.messages.size() < limit; id++) {
+          page.messages.add(new SusModel.MessageInfo(id, chatId, true, "row " + id, id));
+        }
+        page.hasMore = afterId + limit < 106;
+        cb.onResult(page, null);
+        return;
+      }
       demo.historyAfter(chatId, afterId, limit, (page, error) -> {
         Runnable r = beforeAfterAnswer;
         beforeAfterAnswer = null;
@@ -139,7 +169,12 @@ public class CatchUpFlowTest {
   private long chatId;
 
   private void signInAndOpenChat () throws Exception {
+    signInAndOpenChat(false);
+  }
+
+  private void signInAndOpenChat (boolean longChat) throws Exception {
     backend = new Cuttable();
+    backend.longChat = longChat;
     SusEngine.setBackendFactory((url, token) -> backend);
     File dir = Files.createTempDirectory("sus").toFile();
     client = Client.create(updates::add, Throwable::printStackTrace, Throwable::printStackTrace);
@@ -153,8 +188,54 @@ public class CatchUpFlowTest {
     chatId = chats.chatIds[0];
     // What MessagesController does when the chat is opened.
     call(client, new TdApi.OpenChat(chatId));
-    call(client, new TdApi.GetChatHistory(chatId, 0, 0, 50, false));
+    call(client, new TdApi.GetChatHistory(chatId, 0, 0, longChat ? 41 : 50, false));
     assertNotNull(await(TdApi.UpdateConnectionState.class, u -> u.state instanceof TdApi.ConnectionStateReady, 5000));
+  }
+
+  private TdApi.Object older (long anchor) throws InterruptedException {
+    return call(client, new TdApi.GetChatHistory(chatId, TdFactory.toTdMessageId(anchor), 0, 50, false));
+  }
+
+  @Test
+  public void isolatedEditDoesNotSkipPagesBeforeMessage66 () throws Exception {
+    signInAndOpenChat(true);
+    backend.engine.onMessage(new SusModel.MessageInfo(1, chatId, true, "old edit", 1));
+    TdApi.Messages local = (TdApi.Messages) call(client, new TdApi.GetChatHistory(chatId, 0, 0, 50, true));
+    assertEquals("local history stops at the hole", 41, local.messages.length);
+    TdApi.Messages page = (TdApi.Messages) older(66);
+    assertEquals(Long.valueOf(66), backend.beforeIds.get(1));
+    assertEquals(50, page.messages.length);
+    for (int i = 0; i < 50; i++) assertEquals(TdFactory.toTdMessageId(66 - i), page.messages[i].id);
+    TdApi.Messages first = (TdApi.Messages) older(17);
+    assertEquals(17, first.messages.length);
+    assertEquals(TdFactory.toTdMessageId(1), first.messages[16].id);
+    assertEquals(1, ((TdApi.Messages) older(1)).messages.length);
+    assertEquals("real end is remembered", 3, backend.beforeIds.size());
+  }
+
+  @Test
+  public void retryOutsideSavedWindowFetchesTheMissingAnchor () throws Exception {
+    signInAndOpenChat(true);
+    backend.failuresLeft = 1;
+    TdApi.Messages recovered = (TdApi.Messages) older(61);
+    assertEquals(java.util.Arrays.asList(0L, 62L, 62L), backend.beforeIds);
+    assertEquals(50, recovered.messages.length);
+    assertEquals(TdFactory.toTdMessageId(61), recovered.messages[0].id);
+    assertEquals(TdFactory.toTdMessageId(12), recovered.messages[49].id);
+  }
+
+  @Test
+  public void transientPageFailureRetriesOnceAndDoesNotClaimEnd () throws Exception {
+    signInAndOpenChat(true);
+    backend.failuresLeft = 1;
+    TdApi.Messages recovered = (TdApi.Messages) older(66);
+    assertEquals(50, recovered.messages.length);
+    assertEquals(java.util.Arrays.asList(0L, 66L, 66L), backend.beforeIds);
+    backend.failuresLeft = 2;
+    assertTrue("anchor alone would mark the end", older(16) instanceof TdApi.Error);
+    assertEquals(5, backend.beforeIds.size());
+    assertEquals("the next scroll can still fetch", 16, ((TdApi.Messages) older(16)).messages.length);
+    assertEquals(6, backend.beforeIds.size());
   }
 
   private TdApi.Message send (String text) throws InterruptedException {
