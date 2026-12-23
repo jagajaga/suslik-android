@@ -160,6 +160,45 @@ public final class Save {
     return n == null ? s : s.named(n, textOf(n));
   }
 
+  /**
+   * The circle form's one Save (the owner's reset of 2026-12-23: a circle is its people and checkboxes over his facts):
+   * its name and "urgent" when either changed ([name] null: as signed), policy.set3 when [choice] differs from what the
+   * log reads back (an older form reads back as nothing ticked), the names of the topics it ticks that were never signed
+   * (from [names], null: none here; contour.name leaves only), and the people when they changed ([people]
+   * null: as they are). One fingerprint signs it all. Null when nothing changed.
+   */
+  public static Save circleFacts (CircleLog log, String id, boolean isNew, String name, boolean urgent, FactTicks choice, List<String> people, ContourNames names) {
+    List<Map<String, Object>> l = new ArrayList<>();
+    Circles.Named n = null;
+    String signedName = log.circleName(id);
+    urgent &= !choice.blocked;
+    if (isNew || name != null && !name.equals(signedName) || urgent != log.circleUrgent(id)) {
+      String nm = name != null ? name : signedName;
+      if (nm == null || nm.trim().isEmpty()) throw new IllegalArgumentException("a circle is signed with its name");
+      n = Circles.circleName(log, id, nm, urgent);
+      l.add(n.leaf);
+    }
+    FactTicks.Signed f = null;
+    if (isNew || !choice.equals(isNew ? FactTicks.none() : FactTicks.of(log, id))) {
+      f = FactTicks.sign(log, id, choice);
+      l.add(f.leaf);
+    }
+    // the topics it ticks under a name he never signed: their names in the same envelope, after the policy (an
+    // envelope's op is its first leaf's), so one fingerprint gives them
+    Map<Circles.Named, String> named = new LinkedHashMap<>();
+    if (f != null && names != null) {
+      List<ContourNames.Waiting> wait = names.unsignedOf(choice.parts);
+      if (!wait.isEmpty()) l.addAll(names.nameLeaves(wait, named));
+    }
+    if (people != null && !people.equals(log.members(id)) && !(isNew && people.isEmpty())) l.add(Circles.members(log, id, people));
+    if (l.isEmpty()) return null;
+    Save s = new Save(isNew ? "POST" : "PATCH", isNew ? Circles.TRUST_CIRCLES : circle(id), id, l);
+    if (n != null) s.named(n, textOf(n));
+    if (f != null) for (Map.Entry<String, Map<String, Object>> e : f.rows.entrySet()) s.with(e.getKey(), e.getValue(), f.texts.get(e.getKey()));
+    for (Map.Entry<Circles.Named, String> e : named.entrySet()) s.named(e.getKey(), e.getValue());
+    return s;
+  }
+
   private static String textOf (Circles.Named n) {
     return (String) n.row.get("text");
   }

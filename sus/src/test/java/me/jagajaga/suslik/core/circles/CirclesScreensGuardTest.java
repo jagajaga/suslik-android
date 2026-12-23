@@ -262,8 +262,10 @@ public class CirclesScreensGuardTest {
     assertTrue("the tab asks only Digest.ON_THE_TAB", flat.contains("for (q in Digest.onTheTab(o)) {") && !flat.contains("for (q in o.questions)") && !flat.contains("opened?.questions"));
     assertTrue("one that did not check out is said", flat.contains("if (o.failed > 0) w(\"digest.unverified\")"));
     assertTrue("its chip is worded by what it signs", flat.contains("Signing.answerLabel(a) { key -> w(key) }") && flat.contains("answerQuestion(q, a, it)"));
-    assertTrue("digest questions sit between the cards and the summary",
-      flat.indexOf("for (c in declined) {") < flat.indexOf("digestQuestions()") && flat.indexOf("digestQuestions()") < flat.indexOf("summary?.let { s -> summaryRows(s)"));
+    // calendar is out (the owner's reset, 2026-12-23): neither the calendar's questions nor a trip found in it is on the tab
+    String items = flat.substring(flat.indexOf("override fun items(): List<ListItem> = buildList {"), flat.indexOf("summary?.let { s -> summaryRows(s)"));
+    assertFalse("no calendar questions on the tab", items.contains("digestQuestions()"));
+    assertFalse("no trip found in the calendar on the tab", items.contains("found()"));
   }
 
   /**
@@ -532,10 +534,9 @@ public class CirclesScreensGuardTest {
     requireVendored(List.of());
   }
 
-  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json as experimental has it after
-  // suslik#335, with the counted contour.new and contour.new.text of the one Confirm for the parts Suslik found
-  // (feat/circles-auto-confirm): re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
-  static final String CORE_WORDS_SHA256 = "792aea85bc4af05a0cd56cd265a7bfbe099ccfdca8c062722b3514b9b6b939b6";
+  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json as suslik#349 (one-circle-server)
+  // has it at 581d4130 (suggestion.failed.no_facts and facts_late, text.circles of circles as selections of facts): re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
+  static final String CORE_WORDS_SHA256 = "cee1bf0f08a94d3aeaa9351e3048d89f5d418328dca170b057208f9177c2d09e";
 
   // desk-core's language packs (the demo renders answers, previews, days and its own trip question with them) are
   // jagajaga/suslik frontdesk/lang/<lang>.json at fix/circles-core-decide-lock, byte for byte
@@ -1259,7 +1260,7 @@ public class CirclesScreensGuardTest {
     // what the template leaves out and where it was learned: only under the template (AskCard.showsTemplate), never
     // under the draft Suslik wrote that the card shows (review of suslik-mac #115)
     assertTrue("the template's own lines", rows.contains("val template = c.showsTemplate(answered, mine?.drafted == true, now())")
-      && rows.contains("if (template) rows += leftOutRows(c, mine)") && rows.contains("if (template) (c.item[\"learned\"]"));
+      && rows.contains("if (template && !noFacts) rows += leftOutRows(c, mine)") && rows.contains("if (template) (c.item[\"learned\"]"));
     // each of them stands there once: none is drawn a second time without its condition
     for (String once : new String[] {"answerRows(c,", "leftOutRows(", "warningRow(", "c.risks()", "c.widen()", "\"learned\""}) assertEquals(once, 2, rows.split(Pattern.quote(once), -1).length);
     assertFalse("the draft's text is drawn by answerRows alone", rows.contains("c.bodyText()") || rows.contains("c.preview()"));
@@ -1286,7 +1287,9 @@ public class CirclesScreensGuardTest {
     String known = buttons.replace("c.readyCode == \"unconfirmed\" ->", "").replace("c.readyCode !in HELD_WHOLE && c.readyCode != \"hold\" ->", "")
       .replace("if (c.readyCode == \"suspended\")", "");
     assertFalse(known.contains("readyCode") || known.contains("reason"));
-    assertTrue("Edit, always", buttons.contains("\n    (said(\"suggestion.edit\") ?: w(\"edit\"))?.let { add("));
+    // Write in its place when there is nothing to send (no answer in what his circles share)
+    assertTrue("Edit, always", buttons.contains("\n    (write ?: said(\"suggestion.edit\") ?: w(\"edit\"))?.let { add("));
+    assertTrue("Write when nothing would be sent and nothing was written", buttons.contains("val write = if (c.cardSend(now()) == null && s == null) said(\"suggestion.write\") else null"));
     assertTrue("Decline, always", buttons.contains("\n    decline()?.let { add("));
     assertFalse("no More, no Later", asks.contains("w(\"more\")") || asks.contains("w(\"later\")") || asks.contains("private fun more("));
   }
@@ -1629,7 +1632,7 @@ public class CirclesScreensGuardTest {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
     assertTrue("Send is the card's primary chip", asks.contains("SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off, primary = true)"));
     // Confirm it's {person} (and nothing after it), or Send (what Suslik wrote or the template, as cardSend has it): one on a card
-    String chooser = asks.substring(asks.indexOf("private fun actions("), asks.indexOf("(said(\"suggestion.edit\")"));
+    String chooser = asks.substring(asks.indexOf("private fun actions("), asks.indexOf("(write ?: said(\"suggestion.edit\")"));
     assertEquals("one primary chip on the asks card", 3, chooser.split("primary = true", -1).length);
     // a phone to confirm is a card of its own on top, with its own one primary chip (ConfirmPhoneScreensGuardTest), and
     // the cards that place someone in a circle have theirs (CircleSetsScreensGuardTest)

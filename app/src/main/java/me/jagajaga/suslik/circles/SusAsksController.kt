@@ -97,7 +97,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(rows)
     }
-    found()
+    // calendar is out (the owner's reset, 2026-12-23): no trip Suslik worked out from it, nor the calendar's questions
     for (rows in toPlace) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(rows)
@@ -127,9 +127,6 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
         row(R.id.btn_suslikAsksCollapsed, R.drawable.baseline_group_24, line(o, "line", "person" to personName(o.optString("person"))).orEmpty(), null, SusMemoryRows.AMBER, o)
       })
     }
-    // the day signer's "Calendar changes since you last looked" and desk-export's lapsed quote, each a card of its own:
-    // an automatic answer falls back while calendar changes are unseen, and nowhere else can he see them (review of #65)
-    digestQuestions()
     // phase 3: what went out automatically today and what fell back to him, opened from the digest's sealed parts
     // (§6), a card of its own under the questions
     summary?.let { s -> summaryRows(s).takeIf { it.isNotEmpty() }?.let { add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL)); addCard(it) } }
@@ -262,6 +259,9 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     // Suslik wrote an answer the card shows, or is writing one: the head never says to write it yourself (design 07)
     val written = c.showsSuggestion(now()) || suggestion?.state == "drafting"
     val came = (c.card["received_at"] as? Long)?.let { ago(it) }
+    // nothing he shares answers it: the card's one line says so and what he can do ("No answer in what you share.
+    // Write your own or decline."), never a second "write it yourself", nor why a kind of question goes unanswered
+    val noFacts = suggestion?.state == "failed" && suggestion.why == "no_facts"
     val status = when {
       queued -> w("willSendOnline")
       c.answered() -> Circles.decidedLine(decided!!)
@@ -269,6 +269,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
       // what Suslik wrote says where it came from: the head row says when the question came ("12 min ago"), and what
       // else the card waits for, never the template's "write it yourself"
       written -> listOfNotNull(came, cw.ready(c, person).takeUnless { DigestGroups.group(c.readyCode) in WRITTEN_SAYS_NOTHING }).joinToString("\n").ifEmpty { null }
+      noFacts -> came
       else -> listOfNotNull(came, cw.ready(c, person)).joinToString("\n").ifEmpty { null }
     }.let { line ->
       // an answer that came back unsent, or that he took back: what became of it, then what the card waits for now
@@ -290,7 +291,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     // what Suslik wrote is the answer: what the template leaves out, and where it was learned, are said only under the
     // template's text ([AskCard.showsTemplate]), never under the draft that goes
     val template = c.showsTemplate(answered, mine?.drafted == true, now())
-    if (template) rows += leftOutRows(c, mine)
+    if (template && !noFacts) rows += leftOutRows(c, mine)
     // Suslik's draft goes by itself at desk-core's release time unless he answers first: said plainly, at the phone's
     // time; never once he answered, here or on the server ([AskCard.autoLineAt])
     c.autoLineAt(answered || queued)?.let { at -> said("auto.goes", "time" to clock(at))?.let { rows += note(R.id.btn_suslikAsksPart, it) } }
@@ -386,7 +387,9 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     // what Send signs is the answer the card shows, or there is no Send ([AskCard.cardSend]): what Suslik wrote as his
     // own words; the template only on a card that shows the template
     if (c.cardSend(now()) != null) send?.let { add(SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off, primary = true) to { sendOne(c) }) }
-    (said("suggestion.edit") ?: w("edit"))?.let { add(SusChipsView.Chip(R.drawable.baseline_edit_24, it, off = off) to { navigateTo(SusAskEditController(context(), tdlib, c, answer)) }) }
+    // nothing to send (no answer in what his circles share): Write his own, or Decline
+    val write = if (c.cardSend(now()) == null && s == null) said("suggestion.write") else null
+    (write ?: said("suggestion.edit") ?: w("edit"))?.let { add(SusChipsView.Chip(R.drawable.baseline_edit_24, it, off = off) to { navigateTo(SusAskEditController(context(), tdlib, c, answer)) }) }
     decline()?.let { add(SusChipsView.Chip(R.drawable.baseline_close_24, it) to { decline(c) }) }
     val on = !SusCirclesStore.stopHolds(context())
     if (c.holdToRelease()) w("releaseHold")?.let { add(SusChipsView.Chip(R.drawable.baseline_undo_24, it) to { releaseHold(c) }) }
@@ -620,6 +623,10 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   override fun onClick(v: View) {
     when (v.id) {
       R.id.btn_suslikAsksCard -> (payload(v.tag as? ListItem) as? AskCard)?.let { openPerson(it) }
+      // "From 3 facts": the facts Suslik's answer was written from
+      R.id.btn_suslikAsksQuotes -> (payload(v.tag as? ListItem) as? AskCard)?.suggestion()?.takeIf { it.quotes.isNotEmpty() }?.let { s ->
+        navigateTo(SusAskQuotesController(context(), tdlib, counted("suggestion.quotes", s.quotes.size.toLong()).orEmpty(), s.quotes))
+      }
       R.id.btn_suslikAsksPlace -> (payload(v.tag as? ListItem) as? String)?.let { navigateTo(SusAskerController(context(), tdlib, it)) }
       R.id.btn_suslikAsksConfirm -> (payload(v.tag as? ListItem) as? String)?.let { navigateTo(SusAskerController(context(), tdlib, it)) }
       R.id.btn_suslikAsksUnset -> SusOwnerHomeController.missing(context())?.let { navigateTo(SusOwnerHomeController(context(), tdlib, it)) }

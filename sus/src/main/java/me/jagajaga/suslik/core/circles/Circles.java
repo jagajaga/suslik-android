@@ -41,6 +41,8 @@ public final class Circles {
   public static final String DISMISS = ASKS + "/dismiss";
   public static final String TRUST_CIRCLES = "/api/v1/trust-circles";
   public static final String PEOPLE = "/api/v1/circles/people";
+  /** One topic (part) of his facts: GET …/parts/:ct/facts lists its facts for a circle's ticks (policy.set3). */
+  public static final String PARTS = "/api/v1/circles/parts";
   public static final String ASKERS = "/api/v1/askers";
   public static final String INVITES = ASKERS + "/invites";
   public static final String REINVITE_ALL = ASKERS + "/reinvite-all";

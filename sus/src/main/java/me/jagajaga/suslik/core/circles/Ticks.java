@@ -400,6 +400,13 @@ public final class Ticks {
    * unticking Blocked ends it. The marker goes only into a policy.set2 body; desk-core refuses it in a policy.set.
    */
   public static Choice ticksOf (String op, Map<String, Object> policy, Map<String, Map<String, Object>> contours) {
+    // a circle of ticked facts (policy.set3): no kind, each ticked topic on
+    if (FactTicks.OP.equals(op)) {
+      Map<String, Object> parts = new TreeMap<>();
+      boolean blocked = blocks(op, policy);
+      if (!blocked && policy != null && policy.get("parts") instanceof List) for (Object p : (List<?>) policy.get("parts")) if (p instanceof String) parts.put((String) p, 1L);
+      return new Choice(null, parts, blocked);
+    }
     if ("policy.set2".equals(op)) {
       Choice c = read(policy, contours);
       // a body desk-core would have refused reads back as nothing ticked, marked Blocked when it blocks (a marker that
@@ -515,7 +522,7 @@ public final class Ticks {
    * A policy.set (the old form, signed before the marker) still blocks when it shares nothing, until he saves it again.
    */
   public static boolean blocks (String op, Object body) {
-    if ("policy.set2".equals(op)) return body instanceof Map && ((Map<?, ?>) body).containsKey("blocked");
+    if (FactTicks.OP.equals(op) || "policy.set2".equals(op)) return body instanceof Map && ((Map<?, ?>) body).containsKey("blocked");
     // an old form that carries a marker (desk-core refuses it) blocks too, as ticks.blocks reads it: fail closed
     return "policy.set".equals(op) && (body instanceof Map && ((Map<?, ?>) body).containsKey("blocked") || sharesNothing(op, body));
   }
@@ -612,6 +619,7 @@ public final class Ticks {
    */
   public static String formOf (String op, Map<String, Object> policy, Map<String, Boolean> auto, Map<String, Map<String, Object>> contours) {
     if (policy == null) return auto.containsValue(Boolean.TRUE) ? "old" : "ticks";
+    if (FactTicks.OP.equals(op)) return "ticks";
     Choice tk = ticksOf(op, policy, contours);
     if ("policy.set2".equals(op)) return switchesMatch(tk, auto) ? "ticks" : "old";
     // an old-form list that shares nothing blocks until he saves it again, as Blocked or as sharing nothing: he decides

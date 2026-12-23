@@ -759,7 +759,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
         # page#end: the page scrolled to its end (a long sheet's last cards), captured as <name>-end.
         end=""; case "$page" in *'#end') page=${page%'#end'}; end=1 ;; esac
         case "$page" in *-ru) phone_lang ru ;; *) phone_lang en ;; esac
-        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|connectors|extensions|live|selection|chipwrap|attach-plus|draft-versions|backup-destination) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_TEST_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *demo-organiser-note|*demo-organiser-failed) front_link "$page"; sleep 4 ;; *demo-organiser-tidy*) front_link "$page"; sleep 2 ;; *) front_link "$page" ;; esac
+        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|connectors|extensions|live|selection|chipwrap|attach-plus|draft-versions|backup-destination|circle-taps) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_TEST_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *demo-organiser-note|*demo-organiser-failed) front_link "$page"; sleep 4 ;; *demo-organiser-tidy*) front_link "$page"; sleep 2 ;; *) front_link "$page" ;; esac
         sleep 3
         name=${page##*/}; name=${name//\?tab=/-}; name=${name%%.md}; name=${name//%20/-}
         if [ -n "$end" ]; then
@@ -4386,6 +4386,48 @@ PY
             else fail "tidy ($T): no Retry row on the failed card"; fi ;;
           # The offline refusal is a toast (3.5 s): captured at once, before calm's UI dumps.
           *demo-newthread-offline) cap "$OUT/capture-${1%%x*}-$theme-$name.png"; echo "shot capture-${1%%x*}-$theme-$name" ;;
+          circle-taps)
+            # Real taps on a circle's topics (circles as selections of facts, the demo's Close friends: Family and Tennis
+            # ticked, Work not). A tap on the rest of Work's row opens its facts: none ticked, none tappable while Work is
+            # off; a tap on its box ticks it and the page stays, with Save; its facts then are ticked and tappable.
+            T="capture-${1%%x*}-$theme-circle-taps"
+            read -r TW TH <<< "$(adb shell wm size | tr -d '\r' | tail -1 | sed 's/.*: //; s/x/ /')"
+            # the Work rows' nodes: "<desc>|<selected>|<enabled>|x1,y1,x2,y2"
+            tnodes() { python3 -c 'import re,sys
+for m in re.finditer(r"<node [^>]*>", open(sys.argv[1]).read()):
+  n=m.group(0); d=re.search(r"content-desc=\"([^\"]*)\"", n); b=re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", n)
+  if d and b and d.group(1): print(d.group(1)+"|"+re.search(r"selected=\"(\w+)\"", n).group(1)+"|"+re.search(r"enabled=\"(\w+)\"", n).group(1)+"|"+",".join(b.groups()))' "$1"; }
+            tmid() { awk -F'|' -v d="$2" '$1 == d { split($4, b, ","); print int((b[1] + b[3]) / 2), int((b[2] + b[4]) / 2); exit }' "$1"; }
+            front_link settings/demo-circles-open-circle-in-facts; sleep 6
+            # the first page of a run may still be loading its answer: a few looks before it counts as missing
+            for _ in 1 2 3 4; do
+              dump "$OUT/.ct.xml"; tnodes "$OUT/.ct.xml" > "$OUT/.ct.txt"
+              WROW=$(grep -m1 '^Work, ' "$OUT/.ct.txt" | cut -d'|' -f1); [ -n "$WROW" ] && break; sleep 3
+            done
+            [ -n "$WROW" ] || { fail "circle-taps ($T): no Work row on the circle"; continue; }
+            grep -q '^Work|false|' "$OUT/.ct.txt" || fail "circle-taps ($T): Work's box is not there, or ticked already ($(grep '^Work' "$OUT/.ct.txt" | tr '\n' ';'))"
+            # the row, right of its box: its facts
+            read -r x y <<< "$(tmid "$OUT/.ct.txt" "$WROW")"; adb shell input tap $((TW * 70 / 100)) "$y"; sleep 4
+            dump "$OUT/.ct.xml"; tnodes "$OUT/.ct.xml" > "$OUT/.ct.txt"; shot "$T-1-facts-off"
+            if grep -q '^A note in this topic|' "$OUT/.ct.txt"; then echo "circle-taps: the row opened Work's facts"; else fail "circle-taps ($T): a tap on Work's row did not open its facts"; fi
+            grep -q '^A note in this topic|[a-z]*|false|' "$OUT/.ct.txt" && echo "circle-taps: Work off, its fact not tappable" || fail "circle-taps ($T): a fact of the unticked Work is tappable"
+            adb shell input keyevent 4; sleep 3
+            # the box: Work ticked, the page stays
+            dump "$OUT/.ct.xml"; tnodes "$OUT/.ct.xml" > "$OUT/.ct.txt"
+            read -r x y <<< "$(tmid "$OUT/.ct.txt" Work)"; [ -n "$x" ] && adb shell input tap "$x" "$y"; sleep 3
+            dump "$OUT/.ct.xml"; tnodes "$OUT/.ct.xml" > "$OUT/.ct.txt"; shot "$T-2-ticked"
+            if grep -q '^Work|true|' "$OUT/.ct.txt" && grep -q "^$WROW|" "$OUT/.ct.txt"; then echo "circle-taps: the box ticked Work, the page stayed"; else fail "circle-taps ($T): a tap on Work's box did not tick it in place ($(grep '^Work' "$OUT/.ct.txt" | tr '\n' ';'))"; fi
+            for _ in 1 2 3 4; do adb shell input swipe $((TW / 2)) $((TH * 80 / 100)) $((TW / 2)) $((TH * 20 / 100)) 300; sleep 1; done; sleep 2
+            dump "$OUT/.ct.xml"; tnodes "$OUT/.ct.xml" > "$OUT/.ct.txt"; shot "$T-3-save"
+            grep -q '^Save|' "$OUT/.ct.txt" && echo "circle-taps: Save is there" || fail "circle-taps ($T): no Save after ticking Work"
+            grep -qi '^Answer automatically|' "$OUT/.ct.txt" && fail "circle-taps ($T): the circle still offers Answer automatically"
+            # its facts now: ticked and tappable
+            for _ in 1 2 3 4; do adb shell input swipe $((TW / 2)) $((TH * 20 / 100)) $((TW / 2)) $((TH * 80 / 100)) 300; sleep 1; done; sleep 2
+            dump "$OUT/.ct.xml"; tnodes "$OUT/.ct.xml" > "$OUT/.ct.txt"
+            read -r x y <<< "$(tmid "$OUT/.ct.txt" "$WROW")"; [ -n "$y" ] && adb shell input tap $((TW * 70 / 100)) "$y"; sleep 4
+            dump "$OUT/.ct.xml"; tnodes "$OUT/.ct.xml" > "$OUT/.ct.txt"; shot "$T-4-facts-on"
+            grep -q '^A note in this topic|[a-z]*|true|' "$OUT/.ct.txt" && echo "circle-taps: Work on, its fact tappable" || fail "circle-taps ($T): Work ticked, its fact still not tappable"
+            adb shell input keyevent 4; sleep 2 ;;
           *) shot "capture-${1%%x*}-$theme-$name" ;;
         esac
         adb shell input keyevent 4; sleep 1

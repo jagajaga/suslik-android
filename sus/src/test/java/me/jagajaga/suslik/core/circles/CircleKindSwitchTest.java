@@ -119,21 +119,12 @@ public class CircleKindSwitchTest {
   }
 
   /**
-   * The form's kind rows, read from its code: a switch whose tap is [Save.kindSwitched]; under an on one its level in the
-   * registry's words; a kind with no enforced level a row saying so and no switch. Nothing lists a kind's levels, so no
-   * level is offered that does nothing ("· not yet" taps that did nothing, 2026-12-21).
+   * Circles of ticked facts (the owner's reset of 2026-12-23): the form has no kind of data and no level at all, only
+   * its topics' switches ([CircleFactsTest] tests what they sign).
    */
-  @Test public void theFormOffersNoLevelThatDoesNothing () throws Exception {
+  @Test public void theFormOffersNoKindAndNoLevel () throws Exception {
     String form = flat("SusCircleController.kt");
-    String shares = fun(form, "private fun MutableList<ListItem>.shares(");
-    assertTrue("a switch", shares.contains("toggle(R.id.btn_suslikCircleKind, icon, title, Toggle(Ticks.on(v), SusMemoryRows.GREEN, k))"));
-    assertTrue("what goes out, under it", shares.contains("if (Ticks.on(v)) Ticks.levelWord(lang, k, v)?.let { note(R.id.btn_suslikCircleKindNote, it, payload = k) }"));
-    assertTrue("no switch with nothing to switch on", shares.contains("if (!Ticks.on(v) && !Ticks.on(Ticks.kindOn(k))) return@flatMap listOf(row(R.id.btn_suslikCircleKindNotYet,"));
-    assertTrue("a tap switches it", form.contains("R.id.btn_suslikCircleKind -> (payload(item) as? String)?.let { k -> levelEdits[k] = Save.kindSwitched(choice(log), k) rebuild() }"));
-    assertEquals("the kind rows only", 1, form.split("R\\.id\\.btn_suslikCircleKind,", -1).length - 1);
-    for (String gone : new String[] {"pickLevel", "Ticks.levels(", "pickOne(", "\"cell.ask\"", "levelEdits[k] = levels["})
-      assertFalse("the form lists no level: " + gone, form.contains(gone));
-    int edits = form.split("levelEdits\\[", -1).length - 1;
-    assertEquals("every level the form sets is Save.kindSwitched's", form.split("levelEdits\\[k\\] = Save\\.kindSwitched\\(choice\\(log\\), k\\)", -1).length - 1, edits);
+    for (String gone : new String[] {"R.id.btn_suslikCircleKind", "levelEdits", "Ticks.kinds(\"kind\")", "Ticks.levelWord(", "pickLevel", "Ticks.levels(", "\"cell.ask\""})
+      assertFalse("the form has no kind and no level: " + gone, form.contains(gone));
   }
 }

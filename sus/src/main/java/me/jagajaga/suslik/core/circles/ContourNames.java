@@ -111,10 +111,43 @@ public final class ContourNames {
    * leaf, then the contours.set that holds every contour he signed, as he signed it, and the added ones as Memory has them.
    */
   public Save save (List<Waiting> names) {
-    if (names.isEmpty() || !waiting.containsAll(names)) throw new IllegalArgumentException("a name that does not wait");
+    if (names.isEmpty()) throw new IllegalArgumentException("a name that does not wait");
+    Map<Circles.Named, String> texts = new LinkedHashMap<>();
+    Save s = Save.contourNames(leaves(names, texts));
+    for (Map.Entry<Circles.Named, String> t : texts.entrySet()) s.text(t.getKey(), t.getValue());
+    return s;
+  }
+
+  /** The names that wait for [topics] whose name was never signed: a circle's Save signs them with it. */
+  public List<Waiting> unsignedOf (java.util.Collection<String> topics) {
+    List<Waiting> out = new ArrayList<>();
+    for (Waiting w : waiting) if (w.isNew() && topics.contains(w.id)) out.add(w);
+    return out;
+  }
+
+  /**
+   * [names]' contour.name leaves alone, each name's row and text into [texts]: what a circle's Save carries (its routes
+   * take contour.name beside policy.set3, not the contours' list).
+   */
+  public List<Map<String, Object>> nameLeaves (List<Waiting> names, Map<Circles.Named, String> texts) {
+    if (!waiting.containsAll(names)) throw new IllegalArgumentException("a name that does not wait");
+    List<Map<String, Object>> leaves = new ArrayList<>();
+    for (Waiting w : names) {
+      Circles.Named n = Circles.contourName(log, w.id, w.name);
+      leaves.add(n.leaf);
+      texts.put(n, w.name);
+    }
+    return leaves;
+  }
+
+  /**
+   * [names]' leaves: their contour.name leaves, then the contours.set when one of them joins the list or brings its kind;
+   * each name's row and text into [texts].
+   */
+  public List<Map<String, Object>> leaves (List<Waiting> names, Map<Circles.Named, String> texts) {
+    if (!waiting.containsAll(names)) throw new IllegalArgumentException("a name that does not wait");
     List<Map<String, Object>> leaves = new ArrayList<>(), list = new ArrayList<>();
     for (Map<String, Object> c : log.contours().values()) list.add(new LinkedHashMap<>(c));
-    Map<Circles.Named, String> texts = new LinkedHashMap<>();
     boolean added = false;
     for (Waiting w : names) {
       Circles.Named n = Circles.contourName(log, w.id, w.name);
@@ -131,9 +164,7 @@ public final class ContourNames {
       }
     }
     if (added) leaves.add(Circles.contoursSet(log, list));
-    Save s = Save.contourNames(leaves);
-    for (Map.Entry<Circles.Named, String> t : texts.entrySet()) s.text(t.getKey(), t.getValue());
-    return s;
+    return leaves;
   }
 
   /** A contour of the Memory page as contours.set holds it. */

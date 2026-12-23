@@ -296,6 +296,21 @@ public final class DemoCircles {
           throw new IllegalStateException(e);
         }
         return true;
+      // facts (foundDone, Close friends saved as a circle of ticked facts, policy.set3; the Questions tab with
+      // only two cards: Suslik's answer from three facts, and one no ticked fact answers)
+      case "facts":
+        enabled = true;
+        reset("ready");
+        try {
+          me.jagajaga.suslik.core.DemoContours.found(false);
+          confirmNames();
+          me.jagajaga.suslik.core.DemoContours.found(true);
+          confirmNames();
+          seedFactsCircle();
+        } catch (Exception e) {
+          throw new IllegalStateException(e);
+        }
+        return true;
       case "days": case "unread":
         enabled = true;
         reset("ready");
@@ -1017,6 +1032,88 @@ public final class DemoCircles {
         ownerLang(), l("q:" + INES + ":st_varnholm"), l()));
   }
 
+  // ------------------------------------------------------------------------------------------ circles of ticked facts (policy.set3)
+
+  /** How many facts each topic has (invented): the trust circles' `parts_count`. */
+  static final Map<String, Long> PART_COUNTS = new LinkedHashMap<>();
+
+  static {
+    long[] n = {5876, 34528, 12407, 2241, 4410, 1032, 8613, 1975, 6120, 3388};
+    String[] ids = {"ct_tr6vp4jc", "ct_fa2lk6xe", "ct_wb5tq2ny", "ct_ts3gu7ko", "ct_hq4mzk2a", "ct_tennisq2xab", "ct_budgetsr4kc", "ct_cookingm7pd", "ct_launchesv3e", "ct_kidsschoolf"};
+    for (int i = 0; i < ids.length; i++) PART_COUNTS.put(ids[i], n[i]);
+  }
+
+  /** Each topic's newest facts (invented), newest first: {text, "private" when the labeller flagged it}. */
+  private static String[][] facts (String topic) {
+    switch (topic) {
+      case "ct_fa2lk6xe": return new String[][] {
+        {own("Moved into the flat on Linden Street in March", "В марте переехал в квартиру на Липовой улице"), ""},
+        {own("Mira's birthday dinner is usually at the harbour restaurant", "Ужин на день рождения Миры обычно в ресторане у гавани"), ""},
+        {own("Monthly rent goes out on the 3rd", "Аренда списывается третьего числа"), "private"},
+        {own("Prefers to visit his parents on Sunday afternoons", "Родителей навещает по воскресеньям днём"), ""},
+        {own("Bought a second-hand piano for the living room", "Купил подержанное пианино в гостиную"), ""},
+        {own("Mira is learning Portuguese", "Мира учит португальский"), ""},
+        {own("Blood pressure was a little high at the check-up", "На осмотре давление было немного повышено"), "private"},
+        {own("Plans to repaint the kitchen in spring", "Весной собирается перекрасить кухню"), ""},
+        {own("Keeps the spare key with Dana", "Запасной ключ хранится у Даны"), ""},
+        {own("The neighbours' cat often visits the balcony", "Соседская кошка часто заходит на балкон"), ""},
+        {own("Hosts a board game evening on the first Friday of the month", "В первую пятницу месяца устраивает вечер настольных игр"), ""},
+      };
+      case "ct_tennisq2xab": return new String[][] {
+        {own("Plays doubles at the Rivermouth club on Saturdays", "По субботам играет пары в клубе «Ривермаут»"), ""},
+        {own("Switched to a lighter racket in October", "В октябре перешёл на ракетку полегче"), ""},
+        {own("Club fees are paid every quarter", "Взносы в клуб платит раз в квартал"), "private"},
+        {own("Lost the club final in three sets", "Проиграл финал клуба в трёх сетах"), ""},
+        {own("Prefers clay courts", "Предпочитает грунтовые корты"), ""},
+        {own("Brings spare grips to every match", "На каждый матч берёт запасные обмотки"), ""},
+      };
+      default: return new String[][] {{own("A note in this topic", "Заметка в этой теме"), ""}};
+    }
+  }
+
+  static String factRef (String topic, int i) {
+    return "edge:" + topic.substring(3) + "-" + i;
+  }
+
+  /** GET …/parts/:ct/facts: the topic's facts, newest first, eight a page (cursor: where the next page starts). */
+  static JSONObject factsAnswer (String topic, String full) throws JSONException {
+    String[][] all = facts(topic);
+    int from = 0;
+    if (full.contains("cursor=")) try {
+      from = Integer.parseInt(full.substring(full.indexOf("cursor=") + 7).split("&")[0]);
+    } catch (NumberFormatException ignored) { }
+    JSONArray items = new JSONArray();
+    long now = System.currentTimeMillis() / 1000;
+    int to = Math.min(all.length, from + 8);
+    for (int i = from; i < to; i++) items.put(new JSONObject().put("ref", factRef(topic, i)).put("text", all[i][0]).put("at", now - i * 86400L * 3).put("private", "private".equals(all[i][1])));
+    return new JSONObject().put("items", items).put("more", to < all.length).put("cursor", to < all.length ? (Object) String.valueOf(to) : JSONObject.NULL)
+      .put("total", PART_COUNTS.containsKey(topic) ? PART_COUNTS.get(topic) : (long) all.length);
+  }
+
+  /**
+   * Close friends as a circle of ticked facts: Home and Tennis ticked, one fact of Home left out. The Questions tab
+   * then has two cards only: Dana's, with Suslik's answer from three facts, and Tomas', which no ticked fact answers.
+   */
+  private static void seedFactsCircle () throws Exception {
+    Map<String, String> rows = new HashMap<>();
+    CircleLog log = log();
+    String off = row(rows, FactTicks.text(l2(factRef("ct_fa2lk6xe", 9))));
+    Map<String, Object> body = m("circle", CLOSE, "parts", l("ct_fa2lk6xe", "ct_tennisq2xab"), "facts_off", off, "facts_on", null);
+    sign(l3(Circles.change(log, "release", FactTicks.OP, "policy:" + CLOSE, body)), rows);
+    cards.clear();
+    long now = System.currentTimeMillis();
+    List<Object> other = l(part(0, "other", null, null, "none", "no_draft", "other"));
+    String[][] tennis = facts("ct_tennisq2xab");
+    Map<String, Object> answer = draft("answer", own("Bring your racket and a spare grip. We play doubles at Rivermouth on Saturdays, and they're on clay.",
+      "Бери ракетку и запасную обмотку. По субботам играем пары в «Ривермауте», там грунт."), null, "en", l(), l());
+    answer.put("quotes", l(m("id", factRef("ct_tennisq2xab", 0), "text", tennis[0][0]), m("id", factRef("ct_tennisq2xab", 4), "text", tennis[4][0]),
+      m("id", factRef("ct_tennisq2xab", 5), "text", tennis[5][0])));
+    addCard("ak_DANATENNIS000006", AS_DANA, DANA, CLOSE, "What should I bring to tennis on Saturday?", "en", "Europe/Lisbon",
+      other, null, null, true, false, null, now - 40 * 60000L, false, answer);
+    addCard("ak_TOMASBUDGET00007", AS_TOMAS, TOMAS, WORK, "How did the budget review go?", "en", "Europe/Berlin",
+      other, null, null, true, false, null, now - 2 * 3600000L, false, m("state", "failed", "why", "no_facts"));
+  }
+
   static final String PARTS = "ak_DANAPARTS00000005";
 
   /**
@@ -1123,6 +1220,10 @@ public final class DemoCircles {
       "ready", draft && receipt, "ready_reason", draft ? (receipt ? "ready" : "first_ask") : "no_draft", "state", "open",
       "received_at", at, "expires_at", at + 7L * 86400000, "heads", m(), "export_seq", 41L);
     if (suggested != null) card.put("suggestion", suggested.containsKey("state") ? m("state", suggested.get("state"), "why", suggested.get("why"), "signed", null)
+      : suggested.containsKey("quotes") ? m("state", "ready", "why", null, "quotes", suggested.get("quotes"), "signed", signedObj("desk-llm-proxy", "draft", m("v", 1L, "k", "draft", "ask_sha256", askSha, "asker", asker,
+        "context_sha256", Proto.hex(Proto.sha256(ask.getBytes(StandardCharsets.UTF_8))), "dropped", 0L, "kind", suggested.get("kind"), "why", null,
+        "text", suggested.get("text"), "preview", suggested.get("preview"), "lang", suggested.get("lang"), "used", suggested.get("used"), "missing", suggested.get("missing"),
+        "model", "demo", "at", at + 2000)))
       : m("state", "ready", "why", null, "signed", signedObj("desk-llm-proxy", "draft", m("v", 1L, "k", "draft", "ask_sha256", askSha, "asker", asker,
         "context_sha256", Proto.hex(Proto.sha256(ask.getBytes(StandardCharsets.UTF_8))), "dropped", 0L, "kind", suggested.get("kind"), "why", null,
         "text", suggested.get("text"), "preview", suggested.get("preview"), "lang", suggested.get("lang"), "used", suggested.get("used"), "missing", suggested.get("missing"),
@@ -1403,6 +1504,7 @@ public final class DemoCircles {
       return no != null ? no : approvers().toString();
     }
     if (p.equals(Circles.TRUST_CIRCLES + "/proposals")) return proposalsAnswer().toString();
+    if (p.startsWith(Circles.PARTS + "/") && p.endsWith("/facts")) return factsAnswer(p.substring(Circles.PARTS.length() + 1, p.length() - "/facts".length()), full).toString();
     if (p.startsWith(Circles.TRUST_CIRCLES + "/proposals/")) {
       Object r = proposal(p.substring((Circles.TRUST_CIRCLES + "/proposals/").length()), b);
       return r instanceof JSONObject ? r.toString() : r;
@@ -1895,6 +1997,10 @@ public final class DemoCircles {
     contours.put(new JSONObject().put("id", MONEY).put("never_out", true).put("quotable_ok", false).put("name_sha", JSONObject.NULL)
       .put("unsigned_name", own("Money", "Деньги")));
     o.put("contours", contours);
+    // how many facts each topic has (policy.set3's editor)
+    JSONObject counts = new JSONObject();
+    for (Map.Entry<String, Long> e : PART_COUNTS.entrySet()) counts.put(e.getKey(), e.getValue());
+    o.put("parts_count", counts);
     JSONArray several = new JSONArray();
     for (String pe : log.people()) if (log.circlesOf(pe).size() > 1) several.put(new JSONObject().put("person", pe).put("circles", new JSONArray(log.circlesOf(pe))));
     o.put("several", several);

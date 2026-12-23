@@ -79,15 +79,12 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     lostDevices(log)
     if (part == Part.CIRCLES) {
       addDevice()
-      // the parts Suslik found, waiting for his one Confirm: on top, as the one thing to do before a circle can have them
-      contourNames(circles?.optJSONArray("contours"))
+      // a circle of ticked facts (the owner's reset of 2026-12-23): the topics' names are signed in a circle's own
+      // Save, so no Confirm card, no proposals and no part kinds here
       circlesList(log)
-      proposalCards(log)
-      partKinds(log)
       return@buildList
     }
     lateJobs(st.optJSONArray("jobs"))
-    contourNames(circles?.optJSONArray("contours"))
     // no intro line (design 16): the server's text.settings names the old page's rows ("the words answers use"); the
     // group headers say what each part is
     addDevice()
@@ -97,7 +94,6 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     val home = OwnerHome.zone(log)
     val seeYou = listOfNotNull(
       w("displayName")?.let { said("settings.name")?.let { label -> row(R.id.btn_suslikCirclesName, R.drawable.baseline_person_24, label, name ?: w("displayName.unset"), if (name == null) SusMemoryRows.AMBER else SusMemoryRows.BLUE) } },
-      w("homeTimeZone")?.let { said("settings.zone")?.let { label -> row(R.id.btn_suslikCirclesHome, R.drawable.baseline_public_24, label, home?.let { z -> Zones.line(z, cw.lang) } ?: w("homeTimeZone.unset"), if (home == null) SusMemoryRows.AMBER else SusMemoryRows.BLUE) } },
     )
     if (seeYou.isNotEmpty()) {
       said("settings.seeYou")?.let { addHeader(it) }
@@ -200,13 +196,12 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
    */
   private fun MutableList<ListItem>.circlesList(log: CircleLog) {
     text(line(circles, "text"))
-    val lang = cw.lang
     val contours = log.contours()
     val rows = ArrayList<ListItem>()
     for (c in log.circles()) {
       val tk = log.ticks(c)
-      val shares = Ticks.kinds("kind").filter { Ticks.on(tk.levels[it]) }.mapNotNull { Ticks.kindWord(lang, it) } +
-        tk.parts.filter { (p, v) -> Ticks.on(v) && Ticks.shareable(p, contours) }.keys.map { contourName(it, null) }
+      // its ticked topics (policy.set3); an older form reads back as nothing ticked
+      val shares = if (log.policyOp(c) == me.jagajaga.suslik.core.circles.FactTicks.OP) tk.parts.filter { (p, v) -> Ticks.on(v) && Ticks.shareable(p, contours) }.keys.map { contourName(it, null) } else emptyList()
       val members = log.members(c)
       val who = peopleLine(members)
       val old = if (log.oldForm(c)) w("circle.oldForm") else null
