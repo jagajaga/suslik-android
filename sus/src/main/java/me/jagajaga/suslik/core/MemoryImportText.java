@@ -162,8 +162,8 @@ public final class MemoryImportText {
         return "Paused: your monthly AI limit is reached" + to;
       case SUBSCRIPTION:
       default:
-        // owner: the plain reason, the time first
-        return (until == null ? "Paused" : "Paused until " + until) + ": your Claude subscription's weekly limit is used up";
+        // The server identifies the import allowance, without naming the subscription provider.
+        return "Paused" + to + " · Memory imports reached their weekly limit";
     }
   }
 
