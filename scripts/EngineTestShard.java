@@ -31,8 +31,15 @@ public class EngineTestShard {
       Class<?> c = Class.forName(args[i]);
       List<Description> leaves = new ArrayList<>();
       collect(Request.aClass(c).getRunner().getDescription(), leaves);
+      // The backup sign-in tests both bind rclone's fixed callback port 53682.
+      // Keep them in one JVM so a test never simulates another app holding the port
+      // while its sibling is checking that the port is free.
+      boolean together = c.getName().equals("me.jagajaga.suslik.core.BackupCopiesTest");
+      int classShard = index % count;
       for (Description d : leaves) {
-        if (index++ % count == shard - 1) mine.computeIfAbsent(c, k -> new HashSet<>()).add(d);
+        int assigned = together ? classShard : index % count;
+        index++;
+        if (assigned == shard - 1) mine.computeIfAbsent(c, k -> new HashSet<>()).add(d);
       }
     }
     JUnitCore core = new JUnitCore();
