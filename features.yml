@@ -984,8 +984,7 @@ features:
     gateway: "GET /api/v1/devices, DELETE /api/v1/devices/:id"
   - id: settings.time_zone
     title: "Time zone: the one his morning messages follow, where it came from, and his own choice"
-    android: missing
-    android_deferred: "jagajaga/suslik-android#60 experimental: spike does not merge cleanly"
+    android: done
     mac: done
     ios: done
     gateway: "GET /api/v1/settings/time-zone, PUT /api/v1/settings/time-zone"
@@ -1251,9 +1250,7 @@ features:
     ios_deferred: "jagajaga/suslik-mac#36 iPhone: the offline cache for Asks, Circles and Contours"
   - id: asks.decide
     title: "Asks: Send, Edit (an empty editor, Adjust, Add a sentence), Remember, Send the parts I can answer, Send at this detail once, the polite no; one biometric per batch, owner-written answers checked first"
-    android: partial
-    android_notes: "Send, Edit, Add a sentence, the parts I can answer and the polite no; no Adjust, Remember or Send at this detail once yet"
-    android_deferred: "jagajaga/suslik-android#53 Android: Asks: Adjust, Remember, Send at this detail once"
+    android: done
     mac: done
     ios: partial
     gateway: "POST /api/v1/asks/decisions, POST /api/v1/asks/:id/check, GET /api/v1/asks/:id/check"
@@ -1312,7 +1309,7 @@ features:
     android: partial
     mac: partial
     ios: partial
-    gateway: "GET /api/v1/trust-circles, POST /api/v1/trust-circles, PATCH /api/v1/trust-circles/:id, DELETE /api/v1/trust-circles/:id, PUT /api/v1/trust-circles/:id/members, PUT /api/v1/trust-circles/:id/policy, GET /api/v1/trust-circles/:id/auto, PUT /api/v1/trust-circles/:id/auto, GET /api/v1/trust-circles/proposals, POST /api/v1/trust-circles/proposals/:id/accept, POST /api/v1/trust-circles/proposals/:id/rename, POST /api/v1/trust-circles/proposals/:id/delete"
+    gateway: "GET /api/v1/trust-circles, POST /api/v1/trust-circles, PATCH /api/v1/trust-circles/:id, DELETE /api/v1/trust-circles/:id, PUT /api/v1/trust-circles/:id/members, PUT /api/v1/trust-circles/:id/policy, GET /api/v1/trust-circles/:id/auto, PUT /api/v1/trust-circles/:id/auto, GET /api/v1/circles/parts/:ct/facts, GET /api/v1/trust-circles/proposals, POST /api/v1/trust-circles/proposals/:id/accept, POST /api/v1/trust-circles/proposals/:id/rename, POST /api/v1/trust-circles/proposals/:id/delete"
     notes: "circles phases 2 and 3 (docs/API.md \"Circles: asks, approval, circles, askers\"); without circles every route answers 404 and the apps show nothing"
     android_notes: "budgets (limits) can't be read or set, and the proposed circles (one per job, hobby and family group) aren't shown; members, policy, presets and the automatic-answer switch are built"
     android_deferred: "jagajaga/suslik-android#51 Android: the rest of Settings ▸ Circles"
@@ -1463,48 +1460,42 @@ features:
     ios_deferred: "jagajaga/suslik-mac#36 iPhone: the offline cache for Asks, Circles and Contours"
   - id: peers.pair
     title: "Settings ▸ Connected Susliks: connect a Suslik (this owner's invite as a QR and a link; theirs scanned, pasted or opened from suslik://peer), whose Suslik it is, and federation's cards"
-    android: missing
-    android_deferred: "jagajaga/suslik-android#52 Android: connected Susliks and Asked by me"
+    android: done
     mac: done
     ios: done
     gateway: "POST /api/v1/peers/invites, POST /api/v1/peers/accept, GET /api/v1/peers, POST /api/v1/peers/:fp/bind, GET /api/v1/peers/cards, POST /api/v1/peers/cards/:id/dismiss"
     notes: "circles phase 4, Suslik to Suslik (docs/CIRCLES.md §10.4, §14.1, §15); without federation every route answers 404 and the apps show no entry"
   - id: peers.verify
     title: "A connected Suslik's safety number, worked out on the device, its QR, and Matches"
-    android: missing
-    android_deferred: "jagajaga/suslik-android#52 Android: connected Susliks and Asked by me"
+    android: done
     mac: done
     ios: done
     gateway: "GET /api/v1/peers/:fp/safety, POST /api/v1/peers/:fp/verify"
     notes: "circles phase 4, Suslik to Suslik (docs/CIRCLES.md §10.4, §14.1, §15); without federation every route answers 404 and the apps show no entry"
   - id: peers.ask
     title: "Ask their Suslik, from a connected Suslik's page and from the person's page"
-    android: missing
-    android_deferred: "jagajaga/suslik-android#52 Android: connected Susliks and Asked by me"
+    android: done
     mac: done
     ios: done
     gateway: "POST /api/v1/peers/:fp/asks"
     notes: "circles phase 4, Suslik to Suslik (docs/CIRCLES.md §10.4, §14.1, §15); without federation every route answers 404 and the apps show no entry"
   - id: peers.remove
     title: "Remove a connected Suslik, and optionally block it"
-    android: missing
-    android_deferred: "jagajaga/suslik-android#52 Android: connected Susliks and Asked by me"
+    android: done
     mac: done
     ios: done
     gateway: "DELETE /api/v1/peers/:fp"
     notes: "circles phase 4, Suslik to Suslik (docs/CIRCLES.md §10.4, §14.1, §15); without federation every route answers 404 and the apps show no entry"
   - id: peers.rejoin
     title: "After a restore: rejoin the connected Susliks, and accept a restored Suslik's rejoin"
-    android: missing
-    android_deferred: "jagajaga/suslik-android#52 Android: connected Susliks and Asked by me"
+    android: done
     mac: done
     ios: done
     gateway: "POST /api/v1/peers/rejoin, POST /api/v1/peers/rejoin/accept"
     notes: "circles phase 4, Suslik to Suslik (docs/CIRCLES.md §10.4, §14.1, §15); without federation every route answers 404 and the apps show no entry"
   - id: peers.revoke
     title: "The pre-signed revocation: kept on the device, sent straight to every connected Suslik if the server is taken over"
-    android: missing
-    android_deferred: "jagajaga/suslik-android#52 Android: connected Susliks and Asked by me"
+    android: done
     mac: done
     ios: done
     gateway: "POST /api/v1/peers/revocation"
@@ -1512,8 +1503,7 @@ features:
     notes: "circles phase 4, Suslik to Suslik (docs/CIRCLES.md §10.4, §14.1, §15); without federation every route answers 404 and the apps show no entry"
   - id: asks.outgoing
     title: "Asks ▸ Asked by me: questions to other people's Susliks and their answers"
-    android: missing
-    android_deferred: "jagajaga/suslik-android#52 Android: connected Susliks and Asked by me"
+    android: done
     mac: done
     ios: done
     gateway: "GET /api/v1/asks/outgoing"
