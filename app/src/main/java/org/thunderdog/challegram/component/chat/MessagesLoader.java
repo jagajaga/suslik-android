@@ -307,6 +307,17 @@ public class MessagesLoader implements Client.ResultHandler {
           }
           case TdApi.Error.CONSTRUCTOR: {
             Log.w(Log.TAG_MESSAGES_LOADER, "Received error: %s", TD.toErrorString(object));
+            // An older page failed. Release this request so the next scroll can retry it.
+            // Only a successful empty page may turn off canLoadTop.
+            if (loadingMode == MODE_MORE_TOP && mergeMode == MERGE_MODE_NONE && specialMode == SPECIAL_MODE_NONE) {
+              synchronized (lock) {
+                if (lastHandler == this && contextId == currentContextId) {
+                  lastHandler = null;
+                  isLoading = false;
+                }
+              }
+              return;
+            }
             messages = new TdApi.Message[0];
             knownTotalCount = -1;
             nextSearchOffset = null; nextSearchFromMessageId = 0;
@@ -1200,7 +1211,8 @@ public class MessagesLoader implements Client.ResultHandler {
         if (Log.isEnabled(Log.TAG_MESSAGES_LOADER)) {
           Log.i(Log.TAG_MESSAGES_LOADER, "Loading more messages on top.");
         }
-        load(startTop, 0, count, MODE_MORE_TOP, onlyLocal, true, false);
+        // The first result is the inclusive anchor and is discarded as already visible.
+        load(startTop, 0, Math.max(2, count), MODE_MORE_TOP, onlyLocal, true, false);
         return true;
       }
     } else {

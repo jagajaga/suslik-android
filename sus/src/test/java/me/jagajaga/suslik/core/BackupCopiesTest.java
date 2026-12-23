@@ -295,12 +295,8 @@ public class BackupCopiesTest {
       assertTrue(ok, ok.startsWith("HTTP/1.1 200"));
       assertTrue(ok, ok.contains(BackupCopies.DONE));
       assertEquals("http://localhost:53682/?state=" + STATE + "&code=4%2Fabc", got.poll(5, TimeUnit.SECONDS));
-      // it closed after its answer: the port is free again, on both addresses
-      // (a listener closed while its thread waits in accept lets the port go when that thread leaves it)
-      for (int i = 0; i < 100 && !(free(v4, 53682) && (!hasV6() || free(v6, 53682))); i++) Thread.sleep(20);
       assertTrue("closed", held.isClosed());
-      assertTrue("127.0.0.1 free again", free(v4, 53682));
-      if (hasV6()) assertTrue("::1 free again", free(v6, 53682));
+      awaitPortRelease();
     } finally {
       held.close();
     }
@@ -332,6 +328,15 @@ public class BackupCopiesTest {
       assertTrue(ok.startsWith("HTTP/1.1 200"));
       assertEquals("http://localhost:53682/?state=" + STATE + "&code=c", got.poll(5, TimeUnit.SECONDS));
     }
+    awaitPortRelease();
+  }
+
+  // A listener closed during accept releases the address when the waiting thread returns.
+  private static void awaitPortRelease () throws Exception {
+    InetAddress v4 = InetAddress.getByName("127.0.0.1"), v6 = InetAddress.getByName("::1");
+    for (int i = 0; i < 100 && !(free(v4, 53682) && (!hasV6() || free(v6, 53682))); i++) Thread.sleep(20);
+    assertTrue("127.0.0.1 free again", free(v4, 53682));
+    if (hasV6()) assertTrue("::1 free again", free(v6, 53682));
   }
 
   // ---------------------------------------------------------------- Copy now

@@ -19,7 +19,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.NavigableMap;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -282,7 +281,8 @@ public final class SusEngine implements Client.Engine {
   private static final class ChatState {
     SusModel.ChatInfo info;
     final TreeMap<Long, SusModel.MessageInfo> messages = new TreeMap<>();
-    boolean historyComplete;
+    /** All pages up to this gateway id have been read. Newer live updates may still have holes. */
+    long historyThrough;
     boolean opened;
     boolean typing;
     /** Newest gateway message id already notified about (or known when the chat appeared). */
@@ -2861,7 +2861,7 @@ public final class SusEngine implements Client.Engine {
   /** Too far behind to catch up message by message: forget the held window; history loads afresh. */
   private void dropWindow (ChatState c) {
     c.messages.clear();
-    c.historyComplete = false;
+    c.historyThrough = 0;
     c.catchingUp = false;
     c.catchUpAgain = false;
     c.recheckAgain = false;
@@ -4471,39 +4471,62 @@ public final class SusEngine implements Client.Engine {
   }
 
   private void olderHistory (Pending p, TdApi.GetChatHistory g, ChatState c, int limit, int offset, long fromGateway) {
-    // Messages at or below the anchor, newest first, then `-offset` newer ones.
-    NavigableMap<Long, SusModel.MessageInfo> older = c.messages.headMap(fromGateway, true).descendingMap();
-    int needOlder = limit + offset;
-    if (older.size() < needOlder && !c.historyComplete && !g.onlyLocal && backend != null) {
-      long before = c.messages.isEmpty() ? 0 : c.messages.firstKey();
-      if (fromGateway != Long.MAX_VALUE && c.messages.isEmpty()) {
-        before = fromGateway + 1;
-      }
-      SusBackend b = backend;
-      b.history(c.info.id, before, Math.max(needOlder, 30), onThread((page, error) -> {
-        if (backend != b) return;
-        if (error != null) {
-          // Offline or the server not answering: what the phone holds (its saved window) rather than nothing.
-          if (!c.messages.isEmpty()) answerHistory(p, c, fromGateway, limit, offset);
-          else reply(p, toError(error));
-          return;
-        }
-        for (SusModel.MessageInfo m : page.messages) {
-          m.chatId = c.info.id;
-          c.messages.put(m.id, m);
-          reconcile(c, m);
-        }
-        if (!page.hasMore || page.messages.isEmpty()) {
-          c.historyComplete = true;
-        }
-        answerHistory(p, c, fromGateway, limit, offset);
-      }));
-      return;
-    }
-    answerHistory(p, c, fromGateway, limit, offset);
+    olderHistory(p, g, c, limit, offset, fromGateway, true);
   }
 
-  private void answerHistory (Pending p, ChatState c, long fromGateway, int limit, int offset) {
+  private void olderHistory (Pending p, TdApi.GetChatHistory g, ChatState c, int limit, int offset, long fromGateway, boolean retry) {
+    // A live edit can put an isolated old row below the saved window. Read from the first gap
+    // under the requested anchor, never from that isolated row. Deleted ids are legal gaps too:
+    // use the actual page returned by the gateway, even when its ids are not consecutive.
+    int needOlder = limit + offset;
+    long top = fromGateway == Long.MAX_VALUE ? c.lastGatewayId() : fromGateway;
+    int held = 0;
+    while (held < needOlder && top - held > c.historyThrough && c.messages.containsKey(top - held)) held++;
+    long missing = top - held;
+    if (held >= needOlder || (top > 0 && missing <= c.historyThrough)) {
+      answerHistory(p, c, fromGateway, limit, offset, 0);
+      return;
+    }
+    boolean scrolling = fromGateway != Long.MAX_VALUE && offset == 0;
+    if (g.onlyLocal || backend == null) {
+      // Never jump past an unverified hole during a local-first load.
+      answerHistory(p, c, fromGateway, limit, offset, missing + 1);
+      return;
+    }
+    long before = fromGateway == Long.MAX_VALUE && held == 0 ? 0 : missing + 1;
+    SusBackend b = backend;
+    b.history(c.info.id, before, Math.max(needOlder, 30), onThread((page, error) -> {
+      if (backend != b || chats.get(c.info.id) != c) {
+        reply(p, notFound("Chat"));
+        return;
+      }
+      if (error != null) {
+        // An anchor alone is discarded by the loader. Returning it as a successful page
+        // would permanently mark the top reached. Keep offline opening fast and retry only
+        // a scroll with no usable older row, once, on a transient failure.
+        if (scrolling && missing >= fromGateway - 1) {
+          if (retry && error.retryAfterSeconds <= 0 && (error.code == 0 || error.code >= 500 || error.code == 408)) {
+            postDelayed(() -> {
+              if (backend == b && chats.get(c.info.id) == c) olderHistory(p, g, c, limit, offset, fromGateway, false);
+              else reply(p, notFound("Chat"));
+            }, 350);
+          } else reply(p, toError(error));
+        } else if (!c.messages.isEmpty()) {
+          answerHistory(p, c, fromGateway, limit, offset, scrolling ? missing + 1 : 0);
+        } else reply(p, toError(error));
+        return;
+      }
+      for (SusModel.MessageInfo m : page.messages) {
+        m.chatId = c.info.id;
+        if (!CatchUp.stale(c.messages.get(m.id), m)) c.messages.put(m.id, m);
+        reconcile(c, m);
+      }
+      if (!page.hasMore) c.historyThrough = Math.max(c.historyThrough, top == 0 ? c.lastGatewayId() : top);
+      answerHistory(p, c, fromGateway, limit, offset, 0);
+    }));
+  }
+
+  private void answerHistory (Pending p, ChatState c, long fromGateway, int limit, int offset, long floor) {
     List<TdApi.Message> out = new ArrayList<>();
     if (offset < 0) {
       List<SusModel.MessageInfo> newer = new ArrayList<>(c.messages.tailMap(fromGateway, false).values());
@@ -4515,7 +4538,7 @@ public final class SusEngine implements Client.Engine {
     int newerCount = out.size();
     boolean reachedEnd = true;
     for (SusModel.MessageInfo m : c.messages.headMap(fromGateway, true).descendingMap().values()) {
-      if (out.size() >= limit) {
+      if (m.id < floor || out.size() >= limit) {
         reachedEnd = false;
         break;
       }
