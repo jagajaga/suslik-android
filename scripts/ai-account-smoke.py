@@ -57,7 +57,7 @@ def check(dp, height, night):
     rows = bounds("AI account")
     if b"connect screen: SusAiAccountController" not in adb("logcat", "-d", "-s", "Suslik:I"):
         raise RuntimeError("Only run on the offline demo")
-    modes = [rows[name][0] for name in ("Claude", "Codex", "Claude API key", "Codex API key")]
+    modes = [rows[name][0] for name in ("Claude, In use", "Codex, Connected", "Claude API key, Connected", "Codex API key, Connected")]
     assert all(a[3] <= b[1] for a, b in zip(modes, modes[1:]))
     (OUT / f"{dp}-accounts.png").write_bytes(adb("exec-out", "screencap", "-p"))
     shell("input", "tap", width // 2, modes[-1][3] + 68)
@@ -79,6 +79,25 @@ def check(dp, height, night):
     shell("input", "keyevent", "4")
     bounds("AI account")
     shell("input", "keyevent", "4")
+    for page, title in (("chat", "Claude, Used for chats"), ("switch", "Codex, Switching…"), ("pair", "Copy code")):
+        time.sleep(0.7)
+        shell("am", "start", "-a", "android.intent.action.VIEW", "-d", "suslik://settings/demo-ai-" + page, PKG)
+        screen = bounds(title)
+        (OUT / f"{dp}-{page}.png").write_bytes(adb("exec-out", "screencap", "-p"))
+        if page == "switch":
+            assert "Claude, In use" in screen
+            assert "Codex API key, Connected" in screen
+            tap(screen["Claude API key, Connected"][0])
+            assert "Claude, In use" in bounds(title)
+        elif page == "pair":
+            assert "DEMO-CODE" in screen
+            x, y, right, bottom = screen[title][0]
+            assert bottom - y >= 96 and 0 <= x < right <= width
+            tap(screen[title][0])
+            time.sleep(0.5)
+            if shell("getprop", "ro.build.version.sdk") == "34":
+                assert "ClipboardOverlay" in shell("dumpsys", "window", "windows"), "Expected Android 14 clipboard preview"
+        shell("input", "keyevent", "4")
     print(f"{dp} dp controls {first}, {second}, {up}. Reorder and removal passed.", flush=True)
 
 

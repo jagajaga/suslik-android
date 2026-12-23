@@ -54,6 +54,25 @@ public final class AiAccount {
     return result;
   }
 
+  /** A switch stays pending until the server supplies a fresh status. Older servers only returned busy. */
+  public static final class Status {
+    public AiAccount account;
+    public boolean busy;
+    public Mode target;
+
+    public void start (String operation, Mode mode) {
+      busy = true;
+      target = "use".equals(operation) ? mode : null;
+    }
+
+    public void update (JSONObject data) {
+      busy = data.has("busy");
+      if (data.has("ready")) account = new AiAccount(data);
+      if (!"use".equals(data.optString("busy"))) target = null;
+      else if (data.has("target")) target = Mode.parse(data.optString("target"));
+    }
+  }
+
   public final Mode selected, chat;
   public final List<Mode> connected, order;
   public final boolean hasCircle;

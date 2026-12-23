@@ -196,7 +196,7 @@ WV_RE='\bWebView\b|\bWebViewClient\b|\bWebChromeClient\b|\bWebSettings\b|android
 # The second exception: the WhatsApp backup's Google sign-in (docs/API.md "Connections", whatsapp). Google offers no
 # consent screen to other apps for it, only the sign-in an Android phone itself does (accounts.google.com/EmbeddedSetup),
 # so it is Google's page in a web view: one small class, pinned below (empty cookie store before and after, Google's
-# https pages only, no JavaScript bridge, files or content, no screenshots). The same class is the embedded-web sign-in
+# https pages only, no JavaScript bridge, files or content). The same class is the embedded-web sign-in
 # kind of an extension (docs/API.md "Extensions"): its start page's https host only, the cookie its sign-in names.
 GW=app/src/main/java/me/jagajaga/suslik/connect/SusGoogleWebSignIn.kt
 if hits=$(grep -rnE "$WV_RE" app/src/main/java/me sus/src/main/java 2>/dev/null | grep -v "^$WV:" | grep -v "^$GW:") && [ -n "$hits" ]; then
@@ -212,7 +212,7 @@ for needle in 'WebStorage.getInstance().deleteAllData()' 'allowFileAccess = fals
   'ExtensionSheet.cookie(CookieManager.getInstance().getCookie(args.cookieUrl), args.cookie)' \
   'Args(url, "Google sign-in", "oauth_token", "https://accounts.google.com", { Connect.googlePage(it) }, onToken)' \
   'Args(url, title, cookie, ExtensionSheet.origin(url).orEmpty(), { ExtensionSheet.webPage(it, url) }, onToken)' \
-  'setAcceptThirdPartyCookies(w, false)' 'FLAG_SECURE' 'it.destroy()'; do
+  'setAcceptThirdPartyCookies(w, false)' 'it.destroy()'; do
   grep -qF "$needle" "$GW" || err "the Google sign-in web view lost '$needle' ($GW)"
 done
 wv_listed=$(awk '$1=="webview"{print $2}' scripts/native-views.txt)

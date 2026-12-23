@@ -17,6 +17,10 @@ import org.thunderdog.challegram.R
 object SusDemoLinks {
   fun open(activity: MainActivity, page: String): Boolean {
     if (!me.jagajaga.suslik.settings.SusDemo.isActive) return false
+    if (page == "demo-ai-pair" || page == "demo-ai-switch" || page == "demo-ai-chat") {
+      activity.navigation().navigateTo(me.jagajaga.suslik.connect.SusAiAccountController(activity, activity.currentTdlib(), demoStatus = page))
+      return true
+    }
     if (TidyDemo.open(activity, page)) return true // feature: chats.folders.tidy
     if (NewThreadDemo.open(activity, page)) return true // feature: chats.new_thread
     if (OrganiserDemo.open(activity, page)) return true // feature: chats.organiser

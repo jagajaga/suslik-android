@@ -11,8 +11,10 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import me.jagajaga.suslik.core.AiAccount
 import me.jagajaga.suslik.core.AiAccount.Mode
+import me.jagajaga.suslik.core.Connect
 import me.jagajaga.suslik.core.SecretsClient
 import me.jagajaga.suslik.core.SusEngine
+import me.jagajaga.suslik.secure.SusKeySheet
 import me.jagajaga.suslik.secure.action
 import me.jagajaga.suslik.secure.multi
 import me.jagajaga.suslik.settings.SusDemo
@@ -32,7 +34,7 @@ import org.thunderdog.challegram.ui.ListItem
 import java.util.concurrent.Executors
 
 /** Bound to one app sign-in. No links, tickets or codes in preferences, navigation arguments or logs. */
-internal class AiSession {
+internal class AiSession(private val demoStatus: String? = null) {
   private val demo = SusDemo.isActive
   private val login = SusEngine.signIn()
   private var ticket: String? = null
@@ -47,6 +49,11 @@ internal class AiSession {
 
   fun request(action: String, mode: Mode? = null, rule: JSONObject? = null, done: (JSONObject?) -> Unit) {
     if (demo) {
+      when (demoStatus) {
+        "demo-ai-pair" -> return done(JSONObject().put("busy", "connect").put("code", "DEMO-CODE"))
+        "demo-ai-switch" -> return done(example.put("busy", "use").put("target", Mode.CODEX.id))
+        "demo-ai-chat" -> example.put("selected", JSONObject.NULL).put("chat", Mode.CLAUDE.id)
+      }
       if (action == "circle") example.put("circle", rule).put("result", "saved")
       if (action == "use") example.put("selected", mode?.id).put("result", "switched")
       return done(example)
@@ -75,13 +82,17 @@ internal class AiSession {
 }
 
 // feature: connect.extensions
-internal class SusAiAccountController(context: Context, tdlib: Tdlib) : SusConnectPage(context, tdlib) {
+internal class SusAiAccountController(context: Context, tdlib: Tdlib, demoStatus: String? = null) : SusConnectPage(context, tdlib) {
   override fun getId() = R.id.controller_suslikAi
   override fun getName() = "AI account"
-  private val session = AiSession()
+  private val session = AiSession(demoStatus)
   private val timer = Handler(Looper.getMainLooper())
   private val poll = Runnable { if (isFocused && !isDestroyed) reload() }
-  private var state: AiAccount? = null
+  private val status = AiAccount.Status()
+  private val state get() = status.account
+  private val locked get() = status.busy || failed || state == null
+  private fun switchingNote() = "Switching" + (status.target?.let { " to ${it.title}" } ?: " accounts") +
+    " in the background. You can leave this page."
   private var message = "Checking your accounts…"
   private var deviceCode: String? = null
   private var loading = false
@@ -105,15 +116,18 @@ internal class SusAiAccountController(context: Context, tdlib: Tdlib) : SusConne
     timer.removeCallbacks(poll)
     loading = true
     if (operation != "status" || failed) {
-      state = null
       failed = false
-      message = if (operation == "connect") "Starting sign-in…" else "Checking your account…"
+      status.start(operation, mode)
+      message = when (operation) {
+        "connect" -> "Starting sign-in…"
+        "use" -> switchingNote()
+        else -> "Checking your account…"
+      }
       rebuild()
     }
     session.request(operation, mode) { data ->
       if (isDestroyed) return@request
       loading = false
-      state = null
       deviceCode = null
       if (data != null) reconnect = 0
       when {
@@ -127,14 +141,15 @@ internal class SusAiAccountController(context: Context, tdlib: Tdlib) : SusConne
           reconnect = 0
         }
         data.has("busy") -> {
+          status.update(data)
           deviceCode = data.optString("code").takeIf { it.matches(Regex("[A-Z0-9-]{6,24}")) }
-          message = if (data.optString("busy") == "use") "Switching accounts…" else "Waiting for OpenAI approval…"
+          message = if (data.optString("busy") == "use") switchingNote() else "Waiting for OpenAI approval…"
           reconnect = 1
           timer.postDelayed(poll, 2500)
         }
         data.has("ready") -> {
-          val account = AiAccount(data)
-          state = account
+          status.update(data)
+          val account = status.account
           val result = when (data.optString("result")) {
             "saved" -> "Circle saved. "
             "connected" -> "Codex connected. Choose it to switch. "
@@ -158,28 +173,17 @@ internal class SusAiAccountController(context: Context, tdlib: Tdlib) : SusConne
     if (failed) addCard(listOf(action(R.id.btn_suslikAiRetry, R.drawable.baseline_sync_24, "Refresh")))
     deviceCode?.let { code ->
       addCard(listOf(multi(0, 0, "Enter this code on OpenAI", code, code.length),
+        action(R.id.btn_suslikAiCopy, R.drawable.baseline_content_copy_24, "Copy code"),
         action(R.id.btn_suslikAiOpen, R.drawable.baseline_open_in_browser_24, "Open OpenAI")))
       addNote("Only enter the code if you started this sign-in. Return here after approving it.")
     }
-    val account = state ?: return@buildList
+    val account = state
     addHeader("Accounts")
     addCard(Mode.values().map { mode ->
-      val active = mode == account.selected
-      val status = when {
-        active -> "Active"
-        mode in account.connected -> "Connected"
-        mode == Mode.CODEX -> "Connect with ChatGPT"
-        mode.paid() -> "Add a key in Secrets"
-        else -> "Connect Claude on your server"
-      }
-      val icon = when {
-        active -> R.drawable.baseline_check_circle_24
-        mode.paid() -> R.drawable.baseline_vpn_key_24
-        else -> R.drawable.baseline_account_circle_24
-      }
-      multi(R.id.btn_suslikAiAccount, icon, "$status · ${mode.detail}", mode.title, payload = mode)
+      val icon = if (mode.paid()) R.drawable.baseline_vpn_key_24 else R.drawable.baseline_account_circle_24
+      ListItem(ListItem.TYPE_INFO_MULTILINE, R.id.btn_suslikAiAccount, icon, "", false).setData(mode)
     })
-    if (account.hasCircle) {
+    if (account != null && account.hasCircle) {
       val rule = when {
         !account.enabled -> "Off"
         account.selected !in account.order -> "Paused"
@@ -190,13 +194,54 @@ internal class SusAiAccountController(context: Context, tdlib: Tdlib) : SusConne
     }
   }
 
+  override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
+    val mode = item.data as? Mode
+    val moving = mode != null && mode == status.target
+    view.setInProgress(moving, false)
+    view.isEnabled = !locked || item.id !in listOf(R.id.btn_suslikAiAccount, R.id.btn_suslikAiCircle)
+    if (mode == null) {
+      view.setSuslikIconTile(0)
+      view.setDrawModifier(null)
+      super.bind(item, view, isUpdate)
+      if (item.id == R.id.btn_suslikAiCopy) view.contentDescription = "Copy code"
+      return
+    }
+    val account = state
+    val active = mode == (account?.selected ?: account?.chat)
+    val ready = account?.connected?.contains(mode) == true
+    val detail = when {
+      moving -> "Switching…"
+      active && account?.selected == null -> "Used for chats"
+      active -> "In use"
+      account == null -> ""
+      ready -> "Connected"
+      mode == Mode.CODEX -> "Connect with ChatGPT"
+      mode.paid() -> "Add a key in Secrets"
+      else -> "Connect Claude on your server"
+    }
+    val tile = when {
+      moving -> Connect.Tone.MOVING
+      active -> Connect.Tone.CONNECTED
+      ready -> Connect.Tone.ON
+      else -> Connect.Tone.OFF
+    }
+    val lines = if (moving) detail else listOf(detail, mode.detail).filter(String::isNotEmpty).joinToString(" · ")
+    bindTitledRow(view, mode.title, lines, toneTile(tile),
+      if (active && !moving) Connect.Tone.CONNECTED else null, listOf(mode.title, detail).filter(String::isNotEmpty).joinToString(", "))
+  }
+
   override fun onClick(v: View) {
+    if (locked && (v.id == R.id.btn_suslikAiAccount || v.id == R.id.btn_suslikAiCircle)) return
     when (v.id) {
       R.id.btn_suslikAiRetry -> reload()
+      R.id.btn_suslikAiCopy -> deviceCode?.let { code ->
+        SusKeySheet.copy(context(), code, "Codex code")
+        if (android.os.Build.VERSION.SDK_INT < 33) UI.showToast("Code copied", android.widget.Toast.LENGTH_SHORT)
+      }
       R.id.btn_suslikAiOpen -> if (deviceCode != null) openBrowser("https://auth.openai.com/codex/device")
       R.id.btn_suslikAiCircle -> state?.let { navigateTo(SusExtensionRouter.circle(context(), tdlib, session, it)) }
       R.id.btn_suslikAiAccount -> {
-        val mode = ((v.tag as? ListItem)?.data as? me.jagajaga.suslik.secure.Multi)?.payload as? Mode ?: return
+        val mode = (v.tag as? ListItem)?.data as? Mode ?: return
         val current = state ?: return
         if (mode == current.selected) return
         if (mode !in current.connected) {
@@ -210,7 +255,7 @@ internal class SusAiAccountController(context: Context, tdlib: Tdlib) : SusConne
         showOptions("Use ${mode.title} for chats, agents and memory? $billing",
           intArrayOf(R.id.btn_suslikAiAccount, R.id.btn_cancel), arrayOf("Use ${mode.title}", "Cancel"),
           intArrayOf(OptionColor.NORMAL, OptionColor.NORMAL), intArrayOf(R.drawable.baseline_check_24, R.drawable.baseline_cancel_24)) { _, button ->
-          if (button == R.id.btn_suslikAiAccount) request("use", mode)
+          if (!locked && button == R.id.btn_suslikAiAccount) request("use", mode)
           true
         }
       }

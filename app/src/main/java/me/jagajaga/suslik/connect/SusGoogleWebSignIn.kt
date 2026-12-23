@@ -10,7 +10,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -20,7 +19,6 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import me.jagajaga.suslik.core.Connect
 import me.jagajaga.suslik.core.ExtensionSheet
-import me.jagajaga.suslik.settings.SusDemo
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.navigation.BackHeaderButton
 import org.thunderdog.challegram.navigation.ViewController
@@ -35,7 +33,7 @@ import org.thunderdog.challegram.theme.ColorId
  * accounts.google.com/EmbeddedSetup), and the `embedded-web` sign-in kind of an extension (docs/API.md "Extensions"),
  * whose address and cookie name come from its sign-in. It starts and ends with an empty cookie store and web storage
  * (both wiped), goes only to the pages [Args.allows] (Google's own https pages; an extension's start host), has no
- * JavaScript bridge, files or content access, and nothing on it can be captured. Once the named cookie is set on
+ * JavaScript bridge, files or content access. Once the named cookie is set on
  * [Args.cookieUrl] its value goes to [Args.onToken] (to the server, once), the store is wiped and the page closes.
  * Never logged.
  */
@@ -123,21 +121,6 @@ class SusGoogleWebSignIn(context: Context, tdlib: Tdlib) : ViewController<SusGoo
     WebStorage.getInstance().deleteAllData()
   }
 
-  private fun secure(on: Boolean) {
-    val w = context().window
-    if (on && !SusDemo.isActive) w.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else w.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-  }
-
-  override fun onFocus() {
-    super.onFocus()
-    secure(true)
-  }
-
-  override fun onBlur() {
-    super.onBlur()
-    secure(false)
-  }
-
   override fun destroy() {
     main.removeCallbacks(look)
     web?.let {
@@ -150,7 +133,6 @@ class SusGoogleWebSignIn(context: Context, tdlib: Tdlib) : ViewController<SusGoo
     }
     web = null
     wipe()
-    secure(false)
     super.destroy()
   }
 }

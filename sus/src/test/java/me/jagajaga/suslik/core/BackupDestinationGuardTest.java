@@ -21,7 +21,7 @@ import java.util.stream.Stream;
 /**
  * Where backups go, read from the app's sources (run from sus/, as CI does): one form (settings/
  * SusBackupDestinationController.kt) is the only place that builds or sends backup.destination, and the Backups page
- * opens it and nothing else; the form is a secrets page (no screenshots, typed values forgotten); the secret key is a
+ * opens it and nothing else; the form is a secrets page (typed values forgotten); the secret key is a
  * secret field taken (and blanked) right before sending, goes beside the signed payload, and into no log line or toast.
  */
 public class BackupDestinationGuardTest {
