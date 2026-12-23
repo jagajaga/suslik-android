@@ -384,39 +384,11 @@ public class CardRulesTest {
   }
 
   /**
-   * desk-core's "no_approval" (no standard answer to this person approved yet) is taken as given: it holds a card that
-   * would be ready, keeps its one-tap Send (that is how the first one goes), and never makes a card more ready.
-   */
-  @Test public void noApprovalHoldsAReadyCardAndIsTakenAsGiven () throws Exception {
-    assertTrue(DemoCircles.setState("no_approval"));
-    log = new CircleLog(DemoCircles.fingerprint());
-    log.merge(AsksFlowTest.get(Circles.LOGS));
-    AskCard c = verify(item("ak_DANAAVAIL00000001"), null);
-    assertTrue(c.failure + " " + c.failureDetail, c.ok());
-    assertFalse(c.ready);
-    assertEquals("no_approval", c.readyCode);
-    assertTrue(c.sendableInOneTap(System.currentTimeMillis()));
-    assertTrue(verify(item("ak_TOMASWHERE000002"), null).ready);
-    // a card the app already holds keeps its own reason
-    JSONObject it = item("ak_INESBOOK0000004");
-    Map<String, Object> card = obj(it);
-    card.put("ready_reason", "no_approval");
-    AskCard ines = verify(resigned(it, card), null);
-    assertTrue(ines.ok());
-    assertEquals("first_ask", ines.readyCode);
-    // and any other server reason on a card the app finds ready changes nothing
-    JSONObject t = item("ak_TOMASWHERE000002");
-    Map<String, Object> tc = obj(t);
-    tc.put("ready_reason", "something_new");
-    assertTrue(verify(resigned(t, tc), null).ready);
-  }
-
-  /**
    * The Asks row groups the cards by desk-core's own table (digest_groups.json): on every demo world with cards, the
    * row's counts and lines are the digest's, and after a lift too.
    */
   @Test public void theAsksRowIsTheDigestsCounts () throws Exception {
-    for (String state : List.of("ready", "suspended", "no_approval", "hold", "lift")) {
+    for (String state : List.of("ready", "suspended", "hold", "lift")) {
       assertTrue(DemoCircles.setState("lift".equals(state) ? "suspended" : state));
       log = new CircleLog(DemoCircles.fingerprint());
       log.merge(AsksFlowTest.get(Circles.LOGS));

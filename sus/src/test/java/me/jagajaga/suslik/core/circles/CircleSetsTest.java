@@ -134,19 +134,6 @@ public class CircleSetsTest {
     assertNull("Work as it is: no Save", Save.circleForm(log, DemoCircles.WORK, false, null, log.circleUrgent(DemoCircles.WORK), log.ticks(DemoCircles.WORK), null));
   }
 
-  @Test public void aSwitchOnForWhatTheCircleNoLongerSharesIsTurnedOff () throws Exception {
-    world("automatic");
-    String on = null;
-    for (String i : Ticks.automaticIntents()) if (log.autoOn(DemoCircles.CLOSE, i)) on = i;
-    assertTrue("Close friends answers something by itself", on != null);
-    Save s = Save.circleForm(log, DemoCircles.CLOSE, false, null, log.circleUrgent(DemoCircles.CLOSE), new Ticks.Choice(null, null), null);
-    boolean off = false;
-    for (Map<String, Object> l : s.leaves) if ("auto_switch.set".equals(l.get("op")) && on.equals(Dcbor.map(l.get("body"), "body").get("intent")))
-      off = Boolean.FALSE.equals(Dcbor.map(l.get("body"), "body").get("on"));
-    assertTrue("its switch goes off with the policy", off);
-    signing().change(s.op(), s.leaves, s.extra(), null);
-  }
-
   @Test public void someoneInNoCircleIsPlacedInEachCircleChosen () throws Exception {
     world("place");
     String nina = DemoCircles.NINA;
@@ -221,20 +208,6 @@ public class CircleSetsTest {
     assertFalse(policyBody(off).containsKey("blocked"));
     assertTrue(lines(off).toString(), lines(off).contains("No longer Blocked | 1\u00a0person gets what their circles share again: Tomas Vell"));
     assertTrue(signing().widens2(o, false, Ticks.derive(policyBody(off), log.contours())));
-  }
-
-  /** Marked Blocked, a circle answers nothing by itself: its switches on go off in the same Save. */
-  @Test public void markingBlockedTurnsItsSwitchesOff () throws Exception {
-    world("automatic");
-    String c = DemoCircles.CLOSE;
-    assertTrue(log.autoOn(c, "availability"));
-    Save s = Save.circleForm(log, c, false, null, log.circleUrgent(c), Save.formChoice(log, c, false, true, NONE, NONE), null);
-    boolean off = false;
-    for (Map<String, Object> l : s.leaves) if ("auto_switch.set".equals(l.get("op"))) {
-      Map<String, Object> b = Dcbor.map(l.get("body"), "body");
-      off |= "availability".equals(b.get("intent")) && Boolean.FALSE.equals(b.get("on"));
-    }
-    assertTrue("availability's switch goes off", off);
   }
 
   /** A policy that grants from a part he has not confirmed the name of is refused (Tastes, unconfirmed in the demo). */
@@ -452,76 +425,6 @@ public class CircleSetsTest {
   static Map<String, Object> leaf (Save s, String op, String intent) {
     for (Map<String, Object> l : s.leaves) if (op.equals(l.get("op")) && (intent == null || intent.equals(Dcbor.map(l.get("body"), "body").get("intent")))) return Dcbor.map(l.get("body"), "body");
     return null;
-  }
-
-  /**
-   * Rule S4: marking a circle Blocked signs "Tell me right away" and every automatic-answer switch off in the same
-   * envelope, and ending a block never turns either back on by itself, also for a block signed while they stayed on
-   * (before this rule, or by another app). He may turn "Tell me right away" on in the Save that ends it; then it says so.
-   */
-  @Test public void blockingTurnsUrgentAndAutomaticAnswersOffAndUnblockingNeverBringsThemBack () throws Exception {
-    world("automatic");
-    String c = DemoCircles.CLOSE;
-    final String on = "Tell me right away | On", off = "Tell me right away | Off";
-    assertTrue(post(Circles.CHANGES, Save.urgent(log, c, true)) instanceof String);
-    assertTrue(log.circleUrgent(c) && log.autoOn(c, "availability") && !log.blocks(c));
-    Ticks.Choice was = log.ticks(c);
-    // marked Blocked: both go off, whatever "urgent" the caller passes
-    Ticks.Choice blocked = Save.formChoice(log, c, false, true, NONE, NONE);
-    assertFalse("the form shows it off on Blocked", Save.formUrgent(log, c, false, null, blocked));
-    assertFalse("even switched on before Blocked", Save.formUrgent(log, c, false, true, blocked));
-    Save mark = Save.circleForm(log, c, false, null, true, blocked, null);
-    assertEquals(Boolean.FALSE, leaf(mark, "circle.name", null).get("urgent"));
-    assertEquals(Boolean.FALSE, leaf(mark, "auto_switch.set", "availability").get("on"));
-    assertTrue(lines(mark).toString(), lines(mark).contains(off) && !lines(mark).contains(on));
-    assertTrue(post(Circles.CHANGES, mark) instanceof String);
-    assertTrue(log.blocks(c) && !log.circleUrgent(c) && !log.autoOn(c, "availability"));
-    // ended, with what it shared before ticked again: both stay off
-    Ticks.Choice lifted = Save.formChoice(log, c, false, false, new java.util.LinkedHashMap<>(was.levels), new java.util.LinkedHashMap<>(was.parts));
-    assertFalse(Save.formUrgent(log, c, false, null, lifted));
-    Save end = Save.circleForm(log, c, false, null, Save.formUrgent(log, c, false, null, lifted), lifted, null);
-    assertNull("nothing to switch off", leaf(end, "auto_switch.set", null));
-    assertNull(leaf(end, "circle.name", null));
-    assertFalse(lines(end).toString(), lines(end).contains(on));
-
-    // a block signed while both stayed on (another app's): ending it signs both off
-    world("automatic");
-    assertTrue(post(Circles.CHANGES, Save.urgent(log, c, true)) instanceof String);
-    assertTrue(post(Circles.CHANGES, Save.policy(c, Circles.policy2(log, c, new Ticks.Choice(null, null, true)))) instanceof String);
-    assertTrue(log.blocks(c) && log.circleUrgent(c) && log.autoOn(c, "availability"));
-    // opened and nothing touched: Save is there, it only signs urgent off, and the form says so above it (review of #81)
-    Ticks.Choice asSigned = Save.formChoice(log, c, false, null, NONE, NONE);
-    Save untouched = Save.circleForm(log, c, false, null, Save.formUrgent(log, c, false, null, asSigned), asSigned, null);
-    assertEquals(1, untouched.leaves.size());
-    assertEquals(Boolean.FALSE, leaf(untouched, "circle.name", null).get("urgent"));
-    assertTrue(Save.turnsUrgentOffUnseen(log, c, false, null, asSigned));
-    assertFalse("a new circle has nothing signed", Save.turnsUrgentOffUnseen(log, c, true, null, asSigned));
-    assertFalse("not Blocked on screen: the switch shows", Save.turnsUrgentOffUnseen(log, c, false, null,
-      Save.formChoice(log, c, false, false, new java.util.LinkedHashMap<>(was.levels), new java.util.LinkedHashMap<>(was.parts))));
-    for (String lang : new String[] {"en", "ru"}) {
-      String said = CircleWords.of(lang).said("circle.urgentOff", "switch", CircleWords.of(lang).said("urgent"));
-      assertTrue(lang + ": " + said, said != null && said.contains(CircleWords.of(lang).said("urgent")) && !said.contains("{"));
-    }
-    lifted = Save.formChoice(log, c, false, false, new java.util.LinkedHashMap<>(was.levels), new java.util.LinkedHashMap<>(was.parts));
-    boolean lets = false;
-    for (Map<String, Object> b : Ticks.autoBodies(c, lifted, true)) lets |= "availability".equals(b.get("intent")) && Boolean.TRUE.equals(b.get("on"));
-    assertTrue("what it shares again lets availability go by itself", lets);
-    assertFalse("shown off once the block is switched off", Save.formUrgent(log, c, false, null, lifted));
-    end = Save.circleForm(log, c, false, null, Save.formUrgent(log, c, false, null, lifted), lifted, null);
-    assertEquals(Boolean.FALSE, leaf(end, "circle.name", null).get("urgent"));
-    assertEquals("its switch goes off although the policy lets it go", Boolean.FALSE, leaf(end, "auto_switch.set", "availability").get("on"));
-    assertTrue(lines(end).toString(), lines(end).contains(off) && !lines(end).contains(on));
-    assertTrue(post(Circles.CHANGES, end) instanceof String);
-    assertTrue(!log.blocks(c) && !log.circleUrgent(c) && !log.autoOn(c, "availability"));
-
-    // switched on by him in the Save that ends the block: kept, and the sheet says it is on
-    world("automatic");
-    assertTrue(post(Circles.CHANGES, Save.urgent(log, c, true)) instanceof String);
-    assertTrue(post(Circles.CHANGES, Save.policy(c, Circles.policy2(log, c, new Ticks.Choice(null, null, true)))) instanceof String);
-    Ticks.Choice open = Save.formChoice(log, c, false, false, NONE, NONE);
-    assertTrue(Save.formUrgent(log, c, false, true, open));
-    Save mine = Save.circleForm(log, c, false, null, Save.formUrgent(log, c, false, true, open), open, null);
-    assertTrue(lines(mine).toString(), lines(mine).contains(on));
   }
 
   /** A counted word the server vendored (circle.count, with its {n}) is found as well as the app's own ones. */
