@@ -262,6 +262,9 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     // Suslik wrote an answer the card shows, or is writing one: the head never says to write it yourself (design 07)
     val written = c.showsSuggestion(now()) || suggestion?.state == "drafting"
     val came = (c.card["received_at"] as? Long)?.let { ago(it) }
+    // nothing he shares answers it: the card's one line says so and what he can do ("No answer in what you share.
+    // Write your own or decline."), never a second "write it yourself", nor why a kind of question goes unanswered
+    val noFacts = suggestion?.state == "failed" && suggestion.why == "no_facts"
     val status = when {
       queued -> w("willSendOnline")
       c.answered() -> Circles.decidedLine(decided!!)
@@ -269,6 +272,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
       // what Suslik wrote says where it came from: the head row says when the question came ("12 min ago"), and what
       // else the card waits for, never the template's "write it yourself"
       written -> listOfNotNull(came, cw.ready(c, person).takeUnless { DigestGroups.group(c.readyCode) in WRITTEN_SAYS_NOTHING }).joinToString("\n").ifEmpty { null }
+      noFacts -> came
       else -> listOfNotNull(came, cw.ready(c, person)).joinToString("\n").ifEmpty { null }
     }.let { line ->
       // an answer that came back unsent, or that he took back: what became of it, then what the card waits for now
@@ -290,7 +294,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     // what Suslik wrote is the answer: what the template leaves out, and where it was learned, are said only under the
     // template's text ([AskCard.showsTemplate]), never under the draft that goes
     val template = c.showsTemplate(answered, mine?.drafted == true, now())
-    if (template) rows += leftOutRows(c, mine)
+    if (template && !noFacts) rows += leftOutRows(c, mine)
     // Suslik's draft goes by itself at desk-core's release time unless he answers first: said plainly, at the phone's
     // time; never once he answered, here or on the server ([AskCard.autoLineAt])
     c.autoLineAt(answered || queued)?.let { at -> said("auto.goes", "time" to clock(at))?.let { rows += note(R.id.btn_suslikAsksPart, it) } }

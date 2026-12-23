@@ -1258,7 +1258,7 @@ public class CirclesScreensGuardTest {
     // what the template leaves out and where it was learned: only under the template (AskCard.showsTemplate), never
     // under the draft Suslik wrote that the card shows (review of suslik-mac #115)
     assertTrue("the template's own lines", rows.contains("val template = c.showsTemplate(answered, mine?.drafted == true, now())")
-      && rows.contains("if (template) rows += leftOutRows(c, mine)") && rows.contains("if (template) (c.item[\"learned\"]"));
+      && rows.contains("if (template && !noFacts) rows += leftOutRows(c, mine)") && rows.contains("if (template) (c.item[\"learned\"]"));
     // each of them stands there once: none is drawn a second time without its condition
     for (String once : new String[] {"answerRows(c,", "leftOutRows(", "warningRow(", "c.risks()", "c.widen()", "\"learned\""}) assertEquals(once, 2, rows.split(Pattern.quote(once), -1).length);
     assertFalse("the draft's text is drawn by answerRows alone", rows.contains("c.bodyText()") || rows.contains("c.preview()"));
