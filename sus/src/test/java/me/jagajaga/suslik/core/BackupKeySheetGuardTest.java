@@ -17,8 +17,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The backup key's sheet (app secure/SusKeySheet.kt), read from its source (run from sus/, as CI does): its own window
- * is FLAG_SECURE before the key is drawn, in the demo too; the key's text is not selectable, not saved, marked
+ * The backup key's sheet (app secure/SusKeySheet.kt), read from its source (run from sus/, as CI does): the key's text is not selectable, not saved, marked
  * sensitive; Copy marks the clip sensitive and clears it after a minute; the key comes only from its own export's
  * answer (BackupPage.keyOf) and goes into no log line, toast or notification.
  */
@@ -34,16 +33,8 @@ public class BackupKeySheetGuardTest {
     }
   }
 
-  @Test public void theSheetsWindowIsSecureBeforeTheKeyIsDrawnAndInTheDemoToo () {
-    String src = read(SHEET);
-    int shown = src.indexOf("val dialog = page.showAlert(b)");
-    int secure = src.indexOf("dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)");
-    int filled = src.indexOf("groups.forEachIndexed");
-    assertTrue("shown, then FLAG_SECURE, then the groups filled in", shown > 0 && secure > shown && filled > secure);
-    String between = src.substring(shown, filled);
-    assertFalse("no UI.post or other wait between showing it and making it secure", between.contains("UI.post") || between.contains("postDelayed"));
-    assertFalse("never skipped in the demo", src.contains("SusDemo.isActive) w.") || between.contains("SusDemo"));
-    assertFalse("never cleared", src.contains("clearFlags"));
+  @Test public void theSheetUsesTheSameScreenshotPolicyAsTheRestOfSuslik () {
+    assertFalse(read(SHEET).contains("FLAG_SECURE"));
   }
 
   @Test public void theKeysTextIsNotSelectableSavedOrReadOut () {

@@ -19,7 +19,6 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.GridLayout
 import android.widget.LinearLayout
@@ -43,8 +42,7 @@ import java.security.SecureRandom
 /**
  * The sheet that shows a key once and asks it back (the backup key now; the vault key later, with its own
  * [BackupPage.KeySpec]). The key comes only from its own signed export (never from the page, the overview or a poll of
- * another change); its window is FLAG_SECURE (also in the demo: no screenshot, no screen recording, no recent-apps
- * thumbnail), its text is not selectable, not saved with the view state and marked data-sensitive for accessibility
+ * another change). Its text is not selectable, not saved with the view state and marked data-sensitive for accessibility
  * services; it is never logged or toasted. Copy (the owner's choice, 5 Dec 2026) puts it on the clipboard marked
  * sensitive and clears it after a minute when it is still ours. "I've saved it" hides it and asks for three of its
  * groups, sent beside the signed confirm. Closing the sheet drops the key; an answer that comes after is thrown away.
@@ -194,8 +192,6 @@ object SusKeySheet {
       .setNegativeButton(Lang.getString(R.string.Cancel)) { _, _ -> close(s) }
       .setOnCancelListener { close(s) }
     val dialog = page.showAlert(b) ?: return close(s)
-    // Before the first frame with the key in it (the groups are filled in below, in this same call).
-    dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
     s.dialog = dialog
     dialog.setOnDismissListener { if (s.dialog === dialog) close(s) }
     groups.forEachIndexed { i, g ->
@@ -305,9 +301,9 @@ object SusKeySheet {
    * Puts [key] on the clipboard marked sensitive (the system's copy preview hides it), and clears it after a minute
    * when nothing was copied since: what he copies after it is never touched.
    */
-  internal fun copy(ctx: Context, key: String) {
+  internal fun copy(ctx: Context, key: String, label: String = "Suslik key") {
     val cm = ctx.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    val clip = ClipData.newPlainText("Suslik key", key)
+    val clip = ClipData.newPlainText(label, key)
     clip.description.extras = PersistableBundle().apply {
       putBoolean(if (Build.VERSION.SDK_INT >= 33) ClipDescription.EXTRA_IS_SENSITIVE else "android.content.extra.IS_SENSITIVE", true)
     }

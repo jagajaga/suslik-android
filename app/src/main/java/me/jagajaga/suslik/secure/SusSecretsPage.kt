@@ -9,7 +9,6 @@ import android.content.Intent
 import android.net.Uri
 import android.text.InputType
 import android.view.View
-import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.Toast
@@ -102,8 +101,7 @@ internal fun byText(by: String): String = when {
 }
 
 /**
- * A page of Settings → Secrets (Telegram X list rows on the shared glass cards, as every settings page): nothing on it
- * may be captured (FLAG_SECURE; the offline demo has no real data and is screenshotted by the smoke run), what he types
+ * A page of Settings → Secrets on the shared glass cards. What the owner types
  * lives only in [draft] and its fields, and leaving the page forgets it. Reloads when it comes back into view, also
  * from the browser after a Google or Slack sign-in.
  */
@@ -131,25 +129,14 @@ abstract class SusSecretsPage(context: Context, tdlib: Tdlib) : SusList(context,
     reload()
   }
 
-  // ---------------------------------------------------------------- nothing on these pages leaves the phone
-
-  private fun secure(on: Boolean) {
-    val w = context().window
-    if (on && !SusDemo.isActive) w.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else w.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-  }
+  // ---------------------------------------------------------------- forget drafts in the background
 
   private var focusedOnce = false
 
   override fun onFocus() {
     super.onFocus()
-    secure(true)
     if (focusedOnce) reload() // back from a page under this one
     focusedOnce = true
-  }
-
-  override fun onBlur() {
-    super.onBlur()
-    secure(false)
   }
 
   override fun onActivityResume() {
@@ -165,7 +152,6 @@ abstract class SusSecretsPage(context: Context, tdlib: Tdlib) : SusList(context,
   override fun destroy() {
     forgetTyped()
     SusSecrets.unlisten(onFollowed)
-    secure(false)
     super.destroy()
   }
 

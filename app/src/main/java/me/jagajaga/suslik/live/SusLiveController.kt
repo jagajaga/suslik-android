@@ -11,7 +11,6 @@ import android.net.Uri
 import android.provider.Settings
 import android.view.MotionEvent
 import android.view.View
-import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.Toast
 import me.jagajaga.suslik.core.LiveQuick
@@ -41,8 +40,6 @@ import org.thunderdog.challegram.widget.MaterialEditTextGroup
  *    (type, or hold the mic row and speak); answer cards with the moments they quote; the transcript as it comes;
  *  - after Stop: Saving…, then the Meetings entry opens.
  *
- * Nothing on it can be captured (FLAG_SECURE, as the Mac's panel is left out of screen sharing; the offline demo is
- * captured by the smoke run).
  */
 // feature: live.session
 class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
@@ -559,23 +556,11 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
 
   override fun onFocus() {
     super.onFocus()
-    secure(true)
     update()
-  }
-
-  override fun onBlur() {
-    super.onBlur()
-    secure(false)
-  }
-
-  private fun secure(on: Boolean) {
-    val w = context().window
-    if (on && !SusDemo.isActive) w.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else w.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
   }
 
   override fun destroy() {
     super.destroy()
-    secure(false)
     SusLive.removeListener(onChange)
     SusLive.unfollow()
     UI.removePendingRunnable(ticker)

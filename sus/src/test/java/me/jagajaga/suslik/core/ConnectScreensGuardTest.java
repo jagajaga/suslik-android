@@ -20,7 +20,7 @@ import java.util.stream.Stream;
 
 /**
  * Settings ▸ Connections (app connect/), the rules for what passes through it, read from the sources (run from sus/,
- * as CI does): every page keeps the Secrets pages' protections (no screenshots, a typed token or password forgotten
+ * as CI does): every page keeps the Secrets pages' protections (a typed token or password forgotten
  * in the background) by extending SusConnectPage; the bot token and the two-step password are secret fields, taken
  * out (and blanked) before the request that carries them; nothing logs a token, password, code or cookie; the
  * loopback listener is on 127.0.0.1 only and passes on a code only with its sign-in's state; links open only as https;
@@ -69,14 +69,21 @@ public class ConnectScreensGuardTest {
         }
         if (name.equals("SusGoogleWebSignIn")) continue; // a web page, guarded by scripts/check-native.sh section 6
         if (base.startsWith("ViewController") || base.equals("SusList") || base.startsWith("RecyclerViewController")) {
-          throw new AssertionError(name + " (" + p.getFileName() + ") must extend SusConnectPage (no screenshots, typed values forgotten)");
+          throw new AssertionError(name + " (" + p.getFileName() + ") must extend SusConnectPage (typed values forgotten)");
         }
         if (base.equals("SusConnectPage")) pages++;
       }
     }
     assertTrue("found the pages", pages >= 2);
-    String web = read(CONNECT.resolve("SusGoogleWebSignIn.kt"));
-    assertTrue("the web sign-in cannot be captured either", web.contains("w.addFlags(WindowManager.LayoutParams.FLAG_SECURE)") && web.contains("secure(true)"));
+    assertFalse("the sign-in page also allows screenshots", read(CONNECT.resolve("SusGoogleWebSignIn.kt")).contains("FLAG_SECURE"));
+  }
+
+  @Test public void codexCopiesOnlyTheCurrentCodeThroughTheExpiringSensitiveClipboard () {
+    String ai = read(CONNECT.resolve("SusAiAccount.kt"));
+    assertTrue(ai.contains("action(R.id.btn_suslikAiCopy,"));
+    assertTrue(ai.contains("R.id.btn_suslikAiCopy -> deviceCode?.let { code ->"));
+    assertTrue(ai.contains("SusKeySheet.copy(context(), code, "));
+    assertFalse(ai.contains("setPrimaryClip("));
   }
 
   @Test public void tokenAndPasswordAreSecretFieldsTakenBeforeSending () throws IOException {

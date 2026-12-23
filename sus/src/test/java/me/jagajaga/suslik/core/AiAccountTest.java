@@ -9,6 +9,38 @@ import static me.jagajaga.suslik.core.AiAccount.Mode.*;
 import static org.junit.Assert.*;
 
 public class AiAccountTest {
+  @Test public void keepTheConfirmedAccountUntilTheSwitchFinishes () throws Exception {
+    AiAccount.Status status = new AiAccount.Status();
+    JSONObject current = new JSONObject().put("selected", "claude").put("ready", new JSONArray().put("claude").put("codex"));
+    status.update(current);
+    status.start("use", CODEX);
+    assertTrue(status.busy);
+    assertEquals(CODEX, status.target);
+    assertEquals(CLAUDE, status.account.selected);
+    status.update(new JSONObject().put("busy", "use"));
+    assertTrue(status.busy);
+    assertEquals(CLAUDE, status.account.selected);
+    assertEquals(CODEX, status.target);
+    status.update(current.put("selected", "codex"));
+    assertFalse(status.busy);
+    assertNull(status.target);
+    assertEquals(CODEX, status.account.selected);
+  }
+
+  @Test public void reopenedDuringSwitchOrPairing () throws Exception {
+    AiAccount.Status status = new AiAccount.Status();
+    status.update(new JSONObject().put("busy", "use").put("target", "codex").put("ready", new JSONArray()).put("chat", "claude"));
+    assertTrue(status.busy);
+    assertEquals(CODEX, status.target);
+    assertNull(status.account.selected);
+    assertEquals(CLAUDE, status.account.chat);
+    status.update(new JSONObject().put("busy", "connect"));
+    assertTrue(status.busy);
+    assertNull(status.target);
+    assertEquals(CLAUDE, status.account.chat);
+  }
+
+
   @Test public void ticketIsOnlyReadFromTheOwnerEntryAndNeverKept () throws Exception {
     String token = new String(new char[43]).replace('\0', 'a');
     JSONObject link = new JSONObject().put("url", "https://example.test/secure/app" + AiAccount.CONTROL + "#" + token);

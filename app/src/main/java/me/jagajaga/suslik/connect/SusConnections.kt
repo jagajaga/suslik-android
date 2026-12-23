@@ -169,7 +169,7 @@ internal fun bindQrRow(view: View, modules: Array<BooleanArray>, listWidth: Int)
 /**
  * The polling every Connections page does while it is in view: every 1.5 s while something moves (a switch, a
  * sign-in), every 10 s otherwise; nothing while it is covered or gone. Reloads when it comes back (a page over it, the
- * browser after Google's or Tailscale's sign-in) come from SusSecretsPage, which also keeps it off screenshots and
+ * browser after Google's or Tailscale's sign-in) come from SusSecretsPage, which also
  * forgets a typed token or password when the app goes to the background.
  */
 abstract class SusConnectPage(context: Context, tdlib: Tdlib) : SusSecretsPage(context, tdlib) {

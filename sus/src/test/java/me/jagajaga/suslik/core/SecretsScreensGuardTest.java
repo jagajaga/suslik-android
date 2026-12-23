@@ -21,8 +21,7 @@ import java.util.stream.Stream;
 
 /**
  * Settings → Secrets, the rules for what he types (secrets-in-apps.md §3: "never keep a typed value after sending"),
- * read from the app's sources (run from sus/, as CI does): every page is a SusSecretsPage, which forbids screenshots
- * (FLAG_SECURE; the offline demo only), every field is incognito for the keyboard and closed to autofill, a value or a
+ * read from the app's sources (run from sus/, as CI does): every page is a SusSecretsPage, every field is incognito for the keyboard and closed to autofill, a value or a
  * card is taken out of its fields (and blanked) before the change that carries it is built, nothing logs a value, links
  * open only as https in a Custom Tab, and nothing goes through the engine's generic Api call (a 401 there signs out).
  */
@@ -65,7 +64,7 @@ public class SecretsScreensGuardTest {
       while (m.find()) {
         if (m.group(1).equals("SusSecretsPage")) continue;
         n++;
-        assertEquals(m.group(1) + " (" + p.getFileName() + ") must extend SusSecretsPage (no screenshots, typed values forgotten)", "SusSecretsPage", m.group(2).replaceAll(".*\\.", ""));
+        assertEquals(m.group(1) + " (" + p.getFileName() + ") must extend SusSecretsPage (typed values forgotten)", "SusSecretsPage", m.group(2).replaceAll(".*\\.", ""));
       }
     }
     assertTrue("found the pages", n >= 10);
@@ -73,12 +72,15 @@ public class SecretsScreensGuardTest {
     assertTrue("abstract class SusSecretsPage(context: Context, tdlib: Tdlib) : SusList(", base.contains("abstract class SusSecretsPage(context: Context, tdlib: Tdlib) : SusList("));
   }
 
-  @Test public void noScreenshotsOfTheseScreens () {
-    String base = read(SECURE.resolve("SusSecretsPage.kt"));
-    // Set while a page is in view; the only exception is the offline demo (sample data, captured by the smoke run).
-    assertTrue(base.contains("if (on && !SusDemo.isActive) w.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else w.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)"));
-    assertTrue("onFocus turns it on", function(base, "onFocus").contains("secure(true)"));
-    assertFalse("nothing else clears it early", function(base, "onFocus").contains("secure(false)"));
+  @Test public void suslikScreensAllowCaptureIncludingOutsideTheDemo () throws IOException {
+    try (Stream<Path> paths = Files.walk(SECURE.getParent())) {
+      for (Path p : paths.filter(f -> f.toString().endsWith(".kt") || f.toString().endsWith(".java"))
+          .collect(Collectors.toList())) {
+        String source = read(p);
+        assertFalse(p + " must allow screenshots", source.contains("FLAG_SECURE") ||
+          source.contains("shouldDisallowScreenshots(") || source.contains("setSecure(true)"));
+      }
+    }
   }
 
   @Test public void everyFieldIsIncognitoAndClosedToAutofill () throws IOException {
