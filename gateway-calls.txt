@@ -39,6 +39,7 @@ GET /api/v1/connect/:id/login                                  # app/connect/Sus
 POST /api/v1/connect/:id/login                                 # app/connect/SusConnections.kt:1195 ($cid), :884/:1208 + app/connect/SusGoogleSetup.kt:651 (google, core/GoogleSetup.java:31), app/connect/SusConnections.kt:1234 + app/connect/SusWhatsappPhone.kt:248 (whatsapp), app/connect/SusConnections.kt:1251 (bot), :1258 (telegram)
 PUT /api/v1/connect/:id/module                                 # app/connect/SusConnections.kt:290
 POST /api/v1/connect/:id/restart                               # core/Connect.java:1189, app/connect/SusConnectors.kt:895
+POST /api/v1/connect/ai                                         # app/connect/SusAiAccount.kt
 GET /api/v1/connect/backup/copies/:id                          # core/BackupCopies.java:44, app/connect/SusAddons.kt:246
 PUT /api/v1/connect/backup/copies/:id                          # core/BackupCopies.java:370, app/connect/SusAddons.kt:439
 POST /api/v1/connect/backup/copies/:id/now                     # app/connect/SusAddons.kt:360
@@ -48,6 +49,7 @@ POST /api/v1/connect/backup/copies/:id/signin/input            # app/connect/Sus
 POST /api/v1/connect/backup/now                                # core/BackupPage.java:248, app/settings/SusBackupsController.kt:247
 POST /api/v1/connect/custom                                    # app/connect/SusConnectors.kt:1107
 DELETE /api/v1/connect/custom/:id                              # app/connect/SusConnections.kt:381
+GET /api/v1/connect/ext/:id                                    # app/connect/SusAiAccount.kt
 PUT /api/v1/connect/ext/:id  # app/connect/SusExtensions.kt:879 (path builder), :1105, :1162, :1167
 DELETE /api/v1/connect/ext/:id/accounts/:label  # app/connect/SusExtensions.kt:1173; core/GoogleSetup.java:330 (google-drive) sent app/connect/SusConnections.kt:911
 POST /api/v1/connect/ext/:id/run/:run  # app/connect/SusExtensions.kt:1133

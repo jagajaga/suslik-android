@@ -420,8 +420,11 @@ public final class Connect {
         JSONObject s = x.optJSONObject(i) == null ? null : x.optJSONObject(i).optJSONObject("signin");
         if (s != null) s.put("login", JSONObject.NULL);
       }
+      // AI account links contain a one-time owner ticket in both catalogue shapes.
+      scrubAccountLinks(x);
       copy.put("busy", JSONObject.NULL);
       JSONObject more = copy.optJSONObject("more");
+      if (more != null) scrubAccountLinks(more.optJSONArray("connectors"));
       JSONArray custom = more == null ? null : more.optJSONArray("custom");
       if (custom != null) for (int i = 0; i < custom.length(); i++) {
         JSONObject c = custom.optJSONObject(i);
@@ -432,6 +435,14 @@ public final class Connect {
       return copy.toString();
     } catch (Exception e) { // org.json's JSONException is checked on Android
       return null;
+    }
+  }
+
+  private static void scrubAccountLinks (JSONArray entries) {
+    if (entries == null) return;
+    for (int i = 0; i < entries.length(); i++) {
+      JSONObject row = entries.optJSONObject(i);
+      if (row != null && AiAccount.ID.equals(row.optString("id"))) row.remove("link");
     }
   }
 

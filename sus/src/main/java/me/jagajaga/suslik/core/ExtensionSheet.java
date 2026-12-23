@@ -196,6 +196,7 @@ public final class ExtensionSheet {
 
   /** A link or Memory opens the extension sheet: [usesSheet], or a service neither list has (the sheet follows the server). */
   public static boolean opensSheet (Connect.Overview o, String id) {
+    if (AiAccount.ID.equals(id)) return true;
     if (usesSheet(o, id)) return true;
     return o != null && id != null && !id.isEmpty() && !isOwnId(id) && (o.extensions != null || o.isCached())
       && o.get(id) == null && o.extension(id) == null && (o.more == null || o.more.get(id) == null);

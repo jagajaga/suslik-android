@@ -176,7 +176,12 @@ object SusExtensionRouter {
    */
   fun has(id: String): Boolean = SusConnect.overview?.let { ExtensionSheet.opensSheet(it, id) } ?: false
 
-  fun sheet(context: Context, tdlib: Tdlib, id: String): SusExtensionSheetController = SusExtensionSheetController(context, tdlib, id)
+  fun sheet(context: Context, tdlib: Tdlib, id: String): ViewController<*> =
+    if (id == me.jagajaga.suslik.core.AiAccount.ID) SusAiAccountController(context, tdlib)
+    else SusExtensionSheetController(context, tdlib, id)
+
+  internal fun circle(context: Context, tdlib: Tdlib, session: AiSession, state: me.jagajaga.suslik.core.AiAccount) =
+    SusCircleController(context, tdlib, session, state)
 
   fun open(host: ViewController<*>, id: String) = host.navigateTo(sheet(host.context(), host.tdlib(), id))
 
