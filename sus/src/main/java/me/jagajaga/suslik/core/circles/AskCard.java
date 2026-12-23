@@ -791,7 +791,7 @@ public final class AskCard {
   public static final class Suggestion {
     public static final int MAX_TEXT = 1200;
     static final Set<String> STATES = Proto.set("drafting", "ready", "failed");
-    static final Set<String> WHY = Proto.set("paused", "no_ai", "changed", "model", "unsafe_text", "no_facts");
+    static final Set<String> WHY = Proto.set("paused", "no_ai", "changed", "model", "unsafe_text", "no_facts", "facts_late");
     static final Set<String> KINDS = Proto.set("answer", "holding", "decline");
     public static final List<String> MISSING = Collections.unmodifiableList(Arrays.asList("calendar", "travel", "own_parts"));
 
