@@ -584,10 +584,10 @@ public final class Signing {
       "recovery.cancel", "contours.set", "statement.mark", "quote.mark", "policy.widen", "calendar.classify"}) m.put(op, Proto.set(op));
     // a new circle comes with its policy (and the people of a circle Suslik proposed); the circle form's one Save
     // carries the name, the policy, the people and the automatic switches its new policy no longer grants, turned off
-    m.put("circle.name", Proto.set("circle.name", "policy.set", "policy.set2", "circle.members", "auto_switch.set", FactTicks.OP, "contour.name", "contours.set"));
-    // a circle of ticked facts: its policy, the names of the topics it ticks that were never signed (with the list
-    // that adds them), and its people, in one Save
-    m.put(FactTicks.OP, Proto.set(FactTicks.OP, "contour.name", "contours.set", "circle.members"));
+    m.put("circle.name", Proto.set("circle.name", "policy.set", "policy.set2", "circle.members", "auto_switch.set", FactTicks.OP, "contour.name"));
+    // a circle of ticked facts: its policy, the names of the topics it ticks that were never signed, and its people,
+    // in one Save
+    m.put(FactTicks.OP, Proto.set(FactTicks.OP, "contour.name", "circle.members"));
     m.put("policy.set2", Proto.set("policy.set2", "circle.members", "auto_switch.set"));
     m.put("circle.members", Proto.set("circle.members", "policy.widen"));     // moving a person voids what was remembered
     m.put("owner.name", Proto.set("owner.name", "home.set"));                 // the set-up's last step asks for both

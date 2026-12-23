@@ -75,6 +75,8 @@ public class CircleFactsTest {
     assertEquals(List.of(HOME, TRAVEL), body.get("parts"));
     assertEquals("[\"edge:a\",\"edge:b\"]", s.texts.get(body.get("facts_off")));
     assertEquals("[\"edge:p\"]", s.texts.get(body.get("facts_on")));
+    assertEquals("a row's refs are sorted, each once", "[\"edge:a\",\"edge:b\"]", FactTicks.text(List.of("edge:b", "edge:a", "edge:b")));
+    assertNull("a row of refs out of order is no list", FactTicks.refs("[\"edge:b\",\"edge:a\"]"));
     Map<String, Object> rows = Dcbor.map(s.extra().get("content"), "content");
     assertTrue("each list rides beside it", rows.containsKey(body.get("facts_off")) && rows.containsKey(body.get("facts_on")));
     // nothing left out, no private fact ticked: no list at all

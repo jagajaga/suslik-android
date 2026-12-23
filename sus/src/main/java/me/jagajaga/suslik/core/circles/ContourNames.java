@@ -126,6 +126,21 @@ public final class ContourNames {
   }
 
   /**
+   * [names]' contour.name leaves alone, each name's row and text into [texts]: what a circle's Save carries (its routes
+   * take contour.name beside policy.set3, not the contours' list).
+   */
+  public List<Map<String, Object>> nameLeaves (List<Waiting> names, Map<Circles.Named, String> texts) {
+    if (!waiting.containsAll(names)) throw new IllegalArgumentException("a name that does not wait");
+    List<Map<String, Object>> leaves = new ArrayList<>();
+    for (Waiting w : names) {
+      Circles.Named n = Circles.contourName(log, w.id, w.name);
+      leaves.add(n.leaf);
+      texts.put(n, w.name);
+    }
+    return leaves;
+  }
+
+  /**
    * [names]' leaves: their contour.name leaves, then the contours.set when one of them joins the list or brings its kind;
    * each name's row and text into [texts].
    */

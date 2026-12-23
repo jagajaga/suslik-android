@@ -33,10 +33,6 @@ import org.thunderdog.challegram.ui.ListItem
 class SusCircleController(context: Context, tdlib: Tdlib, private var circle: String, private val newName: String? = null) : SusCirclesBase(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikCircle
 
-  init {
-    // its Save signs the names of the topics it ticks that were never signed, with the list that adds them
-    signsContours = true
-  }
   override fun getName(): CharSequence = nameEdit ?: (if (isNew()) newName else circleName(circle)).orEmpty()
 
   /** What he changed and has not saved: each null while it is as the log has it. */

@@ -187,9 +187,6 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     return ContourNames(log, listed, contourPage?.takeIf { it.state == Contours.State.READY }?.contours, ContourNames.going(SusCirclesStore.outbox(context())?.held().orEmpty()))
   }
 
-  /** Whether this page's Saves may sign topics' names and the list that adds them: then they are read as the Contours page words them. */
-  protected var signsContours = false
-
   private fun mayConfirmNames() = mayApprove() && SusCirclesStore.deviceState(context()) == me.jagajaga.suslik.core.circles.CircleLog.DeviceState.APPROVER
 
   /**
@@ -692,7 +689,7 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     title: String, method: String, path: String, about: String, needsServer: Boolean = false, read: SusCirclesStore.Read = SusCirclesStore.Read.FITS,
     stopped: () -> Unit = {}, remake: SusCirclesStore.Remake? = null, done: (String?) -> Unit = { load() }, make: (Signing) -> Signing.Approved,
   ) {
-    val a = try { make(if (signsContours) SusCirclesStore.contourSigning(context(), answer, contourPage) else SusCirclesStore.signing(context(), answer)) } catch (e: RuntimeException) {
+    val a = try { make(SusCirclesStore.signing(context(), answer)) } catch (e: RuntimeException) {
       stopped()
       return SusCirclesStore.sayRefused(context(), e)
     }

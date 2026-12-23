@@ -164,7 +164,7 @@ public final class Save {
    * The circle form's one Save (the owner's reset of 2026-12-23: a circle is its people and checkboxes over his facts):
    * its name and "urgent" when either changed ([name] null: as signed), policy.set3 when [choice] differs from what the
    * log reads back (an older form reads back as nothing ticked), the names of the topics it ticks that were never signed
-   * (from [names], null: none here) with the contours.set that adds them, and the people when they changed ([people]
+   * (from [names], null: none here; contour.name leaves only), and the people when they changed ([people]
    * null: as they are). One fingerprint signs it all. Null when nothing changed.
    */
   public static Save circleFacts (CircleLog log, String id, boolean isNew, String name, boolean urgent, FactTicks choice, List<String> people, ContourNames names) {
@@ -188,7 +188,7 @@ public final class Save {
     Map<Circles.Named, String> named = new LinkedHashMap<>();
     if (f != null && names != null) {
       List<ContourNames.Waiting> wait = names.unsignedOf(choice.parts);
-      if (!wait.isEmpty()) l.addAll(names.leaves(wait, named));
+      if (!wait.isEmpty()) l.addAll(names.nameLeaves(wait, named));
     }
     if (people != null && !people.equals(log.members(id)) && !(isNew && people.isEmpty())) l.add(Circles.members(log, id, people));
     if (l.isEmpty()) return null;
