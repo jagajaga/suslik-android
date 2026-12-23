@@ -155,18 +155,14 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
     }
     if (!isNew()) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-      addCard(listOfNotNull(
-        // a Blocked circle answers nothing automatically (its people get nothing): no switch to offer, a switch still on
-        // as signed says nothing here either
-        if (choice.blocked) null else w("autoSwitch")?.let { button(R.id.btn_suslikCircleAuto, R.drawable.baseline_flash_auto_24, it, SusMemoryRows.PURPLE) },
-        w("delete")?.let { button(R.id.btn_suslikCircleDelete, R.drawable.baseline_delete_24, it, SusMemoryRows.RED) },
-      ))
+      // every answer is his to send now: no "Answer automatically" here
+      addCard(listOfNotNull(w("delete")?.let { button(R.id.btn_suslikCircleDelete, R.drawable.baseline_delete_24, it, SusMemoryRows.RED) }))
     }
   }
 
   /**
-   * What Suslik may answer from: how many facts and topics he has, then each topic with its switch and how many facts it
-   * has (the server's `parts_count`), most first. A tap on its switch ticks it; a tap on the row opens its facts.
+   * What Suslik may answer from: how many facts and topics he has, then each topic with its tick box and how many facts
+   * it has (the server's `parts_count`), most first. A tap on its box ticks it; a tap on the rest of the row opens its facts.
    */
   private fun MutableList<ListItem>.topics(a: JSONObject, log: CircleLog, f: FactTicks) {
     val counts = a.optJSONObject("parts_count")
@@ -178,8 +174,8 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
     if (!f.sharesAny()) said("circle.empty")?.let { text(it) }
     if (ids.isEmpty()) return
     addCard(ids.map { id ->
-      topicRow(R.id.btn_suslikCircleTopic, R.drawable.baseline_label_24, contourName(id, contourHint(a, id)), grouped("circle.facts.count", counts?.optLong(id) ?: 0L),
-        Toggle(id in f.parts, SusMemoryRows.GREEN, id))
+      check(R.id.btn_suslikCircleTopic, contourName(id, contourHint(a, id)), id in f.parts, grouped("circle.facts.count", counts?.optLong(id) ?: 0L),
+        opens = true, payload = id)
     })
   }
 
@@ -216,7 +212,6 @@ class SusCircleController(context: Context, tdlib: Tdlib, private var circle: St
       R.id.btn_suslikCircleMembers -> members()
       R.id.btn_suslikCircleMember -> (payload(item) as? String)?.let { navigateTo(SusAskerController(context(), tdlib, it)) }
       R.id.btn_suslikCircleSave -> saveForm(log)
-      R.id.btn_suslikCircleAuto -> navigateTo(SusCircleAutoController(context(), tdlib, circle))
       R.id.btn_suslikCircleDelete -> confirm(circleName(circle).orEmpty(), w("delete") ?: return, R.drawable.baseline_delete_24) {
         save(w("delete") ?: "", Save.deleteCircle(log, circle)) { navigateBack() }
       }
@@ -339,10 +334,11 @@ class SusCircleFactsController(context: Context, tdlib: Tdlib, private val edito
     val log = SusCirclesStore.log(context())?.takeIf { it.verified() } ?: return@buildList
     val f = editor.facts(log)
     val on = topic in f.parts
-    addCard(listOf(toggle(R.id.btn_suslikCircleTopic, R.drawable.baseline_label_24, editor.topicName(topic), Toggle(on, SusMemoryRows.GREEN))))
+    addCard(listOf(check(R.id.btn_suslikCircleTopic, editor.topicName(topic), on)))
     if (facts.isEmpty()) return@buildList
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    addCard(facts.map { x -> tick(R.id.btn_suslikCircleFact, x.text, f.has(topic, x.ref, x.isPrivate)).setData(x) } +
+    // the topic unticked: none of its facts is shared, so none is ticked, each dimmed and not tappable until it is
+    addCard(facts.map { x -> check(R.id.btn_suslikCircleFact, x.text, f.has(topic, x.ref, x.isPrivate), off = !on, payload = x) } +
       listOfNotNull(if (more) (w("more") ?: said("more"))?.let { button(R.id.btn_suslikCircleFactsMore, R.drawable.baseline_keyboard_arrow_down_24, it) } else null))
   }
 
@@ -351,7 +347,7 @@ class SusCircleFactsController(context: Context, tdlib: Tdlib, private val edito
     val log = SusCirclesStore.log(context()) ?: return
     when (v.id) {
       R.id.btn_suslikCircleTopic -> editor.setTopic(log, topic, topic !in editor.facts(log).parts)
-      R.id.btn_suslikCircleFact -> (item.data as? Fact)?.let { x ->
+      R.id.btn_suslikCircleFact -> (payload(item) as? Fact)?.let { x ->
         val f = editor.facts(log)
         if (topic in f.parts) editor.setFact(log, x.ref, x.isPrivate, !f.has(topic, x.ref, x.isPrivate))
       }

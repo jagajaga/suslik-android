@@ -344,6 +344,7 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     is Tile -> d.payload
     is SusMemoryRows.Info -> d.payload
     is Toggle -> d.payload
+    is Check -> d.payload
     is Text -> d.payload
     else -> null
   }
@@ -386,16 +387,20 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     }
 
   /** A switch row. */
-  protected class Toggle(val on: Boolean, val tile: Int, val payload: Any? = null, val lines: String? = null)
+  protected class Toggle(val on: Boolean, val tile: Int, val payload: Any? = null)
+
+  /** A [check] row: [count] at its end; [opens]: a chevron after it; [off]: dimmed and not tappable. */
+  protected class Check(val count: String?, val opens: Boolean, val off: Boolean, val payload: Any?)
 
   /**
-   * A row that opens something, with its own switch: the title over a line ([lines]), the switch at its end. A tap on
-   * the switch is [toggled]; a tap on the row is the page's onClick.
+   * A tick box row, the box at its start (a topic, a fact): the label wraps, never cut. [opens]: the box is its own
+   * target (the row's first [CHECK_COLUMN_DP], at least 48 dp), a tap on it is [toggled], a tap on the rest of the row is
+   * the page's onClick and opens what the row names (the chevron says so); otherwise the whole row is the page's onClick.
    */
-  protected fun topicRow(id: Int, icon: Int, label: String, lines: String?, t: Toggle): ListItem =
-    ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, id, icon, label, false).setData(Toggle(t.on, t.tile, t.payload, lines))
+  protected fun check(id: Int, label: String, on: Boolean, count: String? = null, opens: Boolean = false, off: Boolean = false, payload: Any? = null): ListItem =
+    ListItem(ListItem.TYPE_CHECKBOX_OPTION_REVERSE, id, 0, label, on).setData(Check(count, opens, off, payload))
 
-  /** A [topicRow]'s switch tapped. */
+  /** A [check] row's box tapped, on a row that [Check.opens]. */
   protected open fun toggled(item: ListItem) {}
 
   /** A counted word with its number grouped as the phone's language groups it ("272,695 facts"). */
@@ -523,11 +528,13 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   protected fun chipsRow(id: Int, chips: Chips): ListItem = ListItem(ROW_CHIPS, id).setData(chips)
 
   /** A card of this screen: the chips stand right under what they act on, and text under the row it is about, with no line between. */
+  private val chevron by lazy { org.thunderdog.challegram.util.EndIconModifier(R.drawable.round_keyboard_arrow_right_24, ColorId.icon) }
+
   protected fun MutableList<ListItem>.addCard(rows: List<ListItem>) {
     val from = size
     addCard(rows) { it.viewType == ROW_CHIPS || it.viewType == ROW_TEXT }
     // a tick box row has no icon column: the line above it runs the card's width, as over Telegram X's own tick lists
-    for (i in from + 1 until size) if (this[i - 1].viewType == ListItem.TYPE_SEPARATOR && this[i].viewType == ListItem.TYPE_CHECKBOX_OPTION_MULTILINE) this[i - 1] = ListItem(ListItem.TYPE_SEPARATOR_FULL)
+    for (i in from + 1 until size) if (this[i - 1].viewType == ListItem.TYPE_SEPARATOR && this[i].viewType == ListItem.TYPE_CHECKBOX_OPTION_REVERSE) this[i - 1] = ListItem(ListItem.TYPE_SEPARATOR_FULL)
   }
 
   /** A QR code row: the code drawn from [text] (an invite link, a device key, the pins), on the card's filling. */
@@ -637,17 +644,26 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
         view.setAllowMultiLineName(true)
         view.contentDescription = item.string.toString()
       }
-      ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER -> {
-        val t = item.data as? Toggle ?: return
-        view.setSuslikIconTile(t.tile)
-        view.setData(t.lines)
-        view.toggler.setRadioEnabled(t.on, isUpdate)
-        // the switch is its own target: the row opens what it names
-        view.toggler.setOnClickListener { toggled(item) }
-        view.contentDescription = item.string.toString()
+      ListItem.TYPE_CHECKBOX_OPTION_REVERSE -> {
+        val c = item.data as? Check ?: return
+        // a fact is a sentence: wrapped, never cut with "…"
+        view.setAllowMultiLineName(true)
+        view.setData(c.count)
+        view.forcePadding(org.thunderdog.challegram.tool.Screen.dp(CHECK_COLUMN_DP.toFloat()), if (c.opens) org.thunderdog.challegram.tool.Screen.dp(32f) else 0)
+        view.setDrawModifier(if (c.opens) chevron else null)
+        view.findCheckBox()?.alpha = if (c.off) OFF_TEXT_ALPHA else 1f
+        if (c.off) {
+          view.setDisabledAlpha(OFF_TEXT_ALPHA)
+          view.setEnabled(false)
+        }
+        // the box's own target, over the row's start: a tap there ticks, the rest of the row opens
+        val box = (0 until view.childCount).map { view.getChildAt(it) }.firstOrNull { it.getTag(R.id.btn_suslikCircleTopic) == true } ?: boxTarget(view)
+        box.visibility = if (c.opens && !c.off) View.VISIBLE else View.GONE
+        box.setOnClickListener { toggled(item) }
+        box.contentDescription = item.string.toString()
+        box.isSelected = item.isSelected
+        view.contentDescription = listOfNotNull(item.string.toString(), c.count).joinToString(", ")
       }
-      // a fact is a sentence: wrapped, never cut with "…"
-      ListItem.TYPE_CHECKBOX_OPTION_MULTILINE -> view.setAllowMultiLineName(true)
       ListItem.TYPE_SETTING -> {
         val t = item.data as? Tile
         view.setSuslikIconTile(t?.tile ?: SusMemoryRows.BLUE)
@@ -659,6 +675,16 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
         view.contentDescription = item.string
       }
     }
+  }
+
+  /** A [check] row's box target: nothing drawn, the row's first [CHECK_COLUMN_DP] its own tap. */
+  private fun boxTarget(row: SettingView): View {
+    val b = View(context())
+    b.setTag(R.id.btn_suslikCircleTopic, true)
+    b.layoutParams = android.widget.FrameLayout.LayoutParams(org.thunderdog.challegram.tool.Screen.dp(CHECK_COLUMN_DP.toFloat()),
+      android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.START)
+    row.addView(b)
+    return b
   }
 
   // ---------------------------------------------------------------- writes
@@ -945,6 +971,8 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     val OFF_TILE = SusMemoryRows.GREY and 0x00FFFFFF or 0x4D000000
     /** An off button's text: the row's own text colour at this alpha. */
     const val OFF_TEXT_ALPHA = .4f
+    /** A [check] row's box column: the box's own tap target, wider than 48 dp. */
+    const val CHECK_COLUMN_DP = 60
 
     /** The widest a circles list gets (a tablet): its cards in the middle. */
     const val MAX_WIDTH_DP = 720f

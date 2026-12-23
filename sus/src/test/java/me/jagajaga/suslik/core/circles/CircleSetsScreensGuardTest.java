@@ -49,18 +49,11 @@ public class CircleSetsScreensGuardTest {
     assertTrue("a member blocked elsewhere is said so on the form", form.contains("log.blockedBy(p).filter { it != circle }"));
   }
 
-  /**
-   * A Blocked circle's form offers no "Answer automatically": its people get nothing, so there is nothing to answer for
-   * them, and a switch still on as signed says nothing there either (nothing is signed for it). Every btn_suslikCircleAuto
-   * row on the form is behind that test.
-   */
-  @Test public void aBlockedCircleOffersNoAutomaticAnswers () throws IOException {
-    String form = flat("SusCircleController.kt");
-    String row = "button(R.id.btn_suslikCircleAuto,";
-    int rows = form.split(java.util.regex.Pattern.quote(row), -1).length - 1;
-    assertTrue("one automatic row", rows == 1);
-    assertTrue("left out when the circle on screen is Blocked",
-      form.contains("if (choice.blocked) null else w(\"autoSwitch\")?.let { " + row));
+  /** The circle's form offers no "Answer automatically": every answer is his to send (the owner's reset, 2026-12-23). */
+  @Test public void theFormOffersNoAutomaticAnswers () throws IOException {
+    String form = fun(flat("SusCircleController.kt"), "override fun items(");
+    assertFalse("no automatic row", form.contains("R.id.btn_suslikCircleAuto,") || form.contains("w(\"autoSwitch\")"));
+    assertTrue("Delete stays", form.contains("button(R.id.btn_suslikCircleDelete,"));
   }
 
   /**
@@ -196,12 +189,26 @@ public class CircleSetsScreensGuardTest {
     assertFalse("no home time zone row", tab.contains("R.id.btn_suslikCirclesHome"));
   }
 
-  @Test public void aFactReadsWholeOnItsTickRow () throws IOException {
+  @Test public void topicsAndFactsAreTickBoxes () throws IOException {
     String base = flat("SusCirclesBase.kt");
-    assertTrue("a fact wraps, never cut with an ellipsis", base.contains("ListItem.TYPE_CHECKBOX_OPTION_MULTILINE -> view.setAllowMultiLineName(true)"));
-    assertTrue("the line over a tick runs the card's width (no icon column to start at)",
-      base.contains("this[i].viewType == ListItem.TYPE_CHECKBOX_OPTION_MULTILINE) this[i - 1] = ListItem(ListItem.TYPE_SEPARATOR_FULL)"));
-    assertTrue("the facts are tick rows", flat("SusCircleController.kt").contains("tick(R.id.btn_suslikCircleFact, x.text,"));
+    String bind = base.substring(base.indexOf("ListItem.TYPE_CHECKBOX_OPTION_REVERSE -> {"));
+    bind = bind.substring(0, bind.indexOf("view.contentDescription"));
+    assertTrue("a fact wraps, never cut with an ellipsis", bind.contains("view.setAllowMultiLineName(true)"));
+    assertTrue("a row that opens shows a chevron", bind.contains("view.setDrawModifier(if (c.opens) chevron else null)"));
+    assertTrue("its box is a target of its own, at least 48 dp", base.contains("const val CHECK_COLUMN_DP = 60")
+      && base.contains("android.widget.FrameLayout.LayoutParams(org.thunderdog.challegram.tool.Screen.dp(CHECK_COLUMN_DP.toFloat()), android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.START)")
+      && bind.contains("box.visibility = if (c.opens && !c.off) View.VISIBLE else View.GONE") && bind.contains("box.setOnClickListener { toggled(item) }"));
+    assertTrue("an off row is dimmed, its box too, and not tappable", bind.contains("view.findCheckBox()?.alpha = if (c.off) OFF_TEXT_ALPHA else 1f")
+      && bind.contains("if (c.off) { view.setDisabledAlpha(OFF_TEXT_ALPHA) view.setEnabled(false) }"));
+    assertTrue("the line over a tick box runs the card's width (no icon column to start at)",
+      base.contains("this[i].viewType == ListItem.TYPE_CHECKBOX_OPTION_REVERSE) this[i - 1] = ListItem(ListItem.TYPE_SEPARATOR_FULL)"));
+    String form = flat("SusCircleController.kt");
+    assertTrue("a topic: its box, its count, and it opens its facts",
+      form.contains("check(R.id.btn_suslikCircleTopic, contourName(id, contourHint(a, id)), id in f.parts, grouped(\"circle.facts.count\", counts?.optLong(id) ?: 0L), opens = true, payload = id)"));
+    assertTrue("the facts page's topic is a tick box too", form.contains("addCard(listOf(check(R.id.btn_suslikCircleTopic, editor.topicName(topic), on)))"));
+    assertTrue("a fact of an unticked topic is off: never shown as shared",
+      form.contains("check(R.id.btn_suslikCircleFact, x.text, f.has(topic, x.ref, x.isPrivate), off = !on, payload = x)"));
+    assertFalse("no switch for a topic", form.contains("topicRow(") || base.contains("TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER"));
   }
 
   @Test public void theFormGoesNameWhatItSharesPeopleUrgent () throws IOException {
