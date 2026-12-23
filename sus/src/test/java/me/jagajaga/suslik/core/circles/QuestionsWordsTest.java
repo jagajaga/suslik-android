@@ -55,8 +55,8 @@ public class QuestionsWordsTest {
     assertEquals("You're in Varmond, 21–27 Dec (from your notes).", plain(en.said("found.trip.from", "place", "Varmond", "dates", en.span("2026-12-21", "2026-12-27", "2026-12-19"), "from", en.said("found.from.notes"))));
     assertEquals("a trip whose row does not say where it was found says nothing of it", "You're in Varmond, 21–27 Dec.", plain(en.said("found.trip", "place", "Varmond", "dates", en.span("2026-12-21", "2026-12-27", "2026-12-19"))));
     assertEquals("Circles that can learn your whereabouts are told “in Varmond”. The others aren't told where you are.", en.said("found.told", "place", "Varmond"));
-    // suslik#301: true of automatic circles too
-    assertEquals("Suslik wrote an answer to each question. Nothing goes out until you tap Send, except in circles you set to answer automatically: there it goes at the time shown unless you answer first.", en.said("asks.intro"));
+    // nothing answers by itself any more: what Suslik wrote waits for his Send
+    assertEquals("Suslik wrote an answer to each question. Nothing goes out until you tap Send.", en.said("asks.intro"));
     assertEquals("Suslik wrote this from your calendar", en.said("suggestion.from", "from", en.said("suggestion.from.calendar")));
     assertEquals("Suslik wrote this from your whereabouts", en.said("suggestion.from", "from", en.said("suggestion.from.travel")));
   }
