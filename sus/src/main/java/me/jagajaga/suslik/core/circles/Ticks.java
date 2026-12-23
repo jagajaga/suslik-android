@@ -448,67 +448,6 @@ public final class Ticks {
     return ASK.equals(c) ? OFF : c;
   }
 
-  public static final String PROPOSAL_PREFIX = "pp_";
-
-  /**
-   * The circles Suslik proposes from his own parts (ticks.proposals, for the demo's server; the app signs what a real
-   * server offers, checked by {@link #set2Body}): one per part whose kind the registry's `proposals` lists, that part
-   * alone at its kind's `own` level, the kind levels the registry sets; never for a part of no kind, never shared,
-   * deleted, already on alone in a circle ([taken]) or deleted as a proposal ([dismissed]). Each is
-   * {id, part, kind, ticks: Choice}. Sorted by the registry's kinds, then by part.
-   */
-  public static List<Map<String, Object>> proposals (Map<String, Map<String, Object>> contours, java.util.Collection<String> taken, java.util.Collection<String> dismissed) {
-    JSONObject pr = table().optJSONObject("proposals");
-    List<String> order = kinds("part");
-    List<Map<String, Object>> out = new ArrayList<>();
-    for (String cid : new java.util.TreeSet<>(contours.keySet())) {
-      String kind = partKind(cid, contours);
-      String pid = PROPOSAL_PREFIX + cid;
-      if (kind == null || !pr.has(kind) || !cid.startsWith(PART_PREFIX) || !shareable(cid, contours) || taken.contains(cid) || dismissed.contains(pid)) continue;
-      JSONObject x = pr.optJSONObject(kind);
-      Map<String, Object> levels = new LinkedHashMap<>();
-      JSONObject lv = x.optJSONObject("levels");
-      for (Iterator<String> it = lv.keys(); it.hasNext(); ) {
-        String k = it.next();
-        Object v = lv.opt(k);
-        levels.put(k, v instanceof Number ? (Object) ((Number) v).longValue() : v);
-      }
-      Map<String, Object> parts = new TreeMap<>();
-      parts.put(cid, x.optLong("own"));
-      Map<String, Object> one = new LinkedHashMap<>();
-      one.put("id", pid);
-      one.put("part", cid);
-      one.put("kind", kind);
-      one.put("ticks", effective(new Choice(levels, parts), contours));
-      out.add(one);
-    }
-    out.sort((a, b) -> {
-      int k = Integer.compare(order.indexOf(a.get("kind")), order.indexOf(b.get("kind")));
-      return k != 0 ? k : ((String) a.get("part")).compareTo((String) b.get("part"));
-    });
-    return out;
-  }
-
-  /** A choice as an answer has it ({levels, parts}: a proposal's `ticks`); null when it is not one. */
-  public static Choice choiceOf (JSONObject o) {
-    if (o == null || !(o.opt("levels") instanceof JSONObject) || !(o.opt("parts") instanceof JSONObject)) return null;
-    // the marker is `true` or left out (ticks.blocked_refusals)
-    if (o.has("blocked") && !Boolean.TRUE.equals(o.opt("blocked"))) return null;
-    Map<String, Object> levels = new LinkedHashMap<>(), parts = new TreeMap<>();
-    for (String[] side : new String[][] {{"levels"}, {"parts"}}) {
-      JSONObject x = o.optJSONObject(side[0]);
-      Map<String, Object> to = "levels".equals(side[0]) ? levels : parts;
-      for (Iterator<String> it = x.keys(); it.hasNext(); ) {
-        String k = it.next();
-        Object v = x.opt(k);
-        if (v instanceof Number && ((Number) v).doubleValue() == ((Number) v).longValue()) to.put(k, ((Number) v).longValue());
-        else if (v instanceof String) to.put(k, v);
-        else return null;
-      }
-    }
-    return new Choice(levels, parts, o.has("blocked"));
-  }
-
   /** Whether [v] lets something go (a level, not ask, off or never). */
   public static boolean on (Object v) {
     return v != null && !NONE.contains(v);
@@ -674,32 +613,6 @@ public final class Ticks {
     JSONObject in = w.optJSONObject(lang) != null ? w.optJSONObject(lang) : w.optJSONObject("en");
     String s = in.optString(key, null);
     return s == null ? null : Circles.filled(s, fill);
-  }
-
-  /**
-   * What a proposal's [ticks] share, in short lines of the registry's words: "Shares: {what}" with each kind that is on
-   * at its level, then each part that is on at its level ("Rowing club: What you marked, …"), as the sheet that adds it
-   * says them; a proposal that shares no kind names its parts in the first line. [partName] names a part by its id.
-   * Empty when nothing is on, or the registry has no proposal.shares.
-   */
-  public static List<String> shares (String lang, Choice ticks, Map<String, Map<String, Object>> contours, java.util.function.Function<String, String> partName) {
-    List<String> out = new ArrayList<>();
-    if (ticks == null || word(lang, "proposal.shares", "what", "") == null) return out;
-    List<String> kinds = new ArrayList<>(), names = new ArrayList<>(), parts = new ArrayList<>();
-    for (String k : kinds("kind")) {
-      String w = on(ticks.levels.get(k)) ? levelWord(lang, k, ticks.levels.get(k)) : null;
-      if (w != null) kinds.add(w);
-    }
-    for (Map.Entry<String, Object> e : ticks.parts.entrySet()) {
-      if (!on(e.getValue())) continue;
-      String name = partName.apply(e.getKey()), level = levelWord(lang, partKind(e.getKey(), contours), e.getValue());
-      names.add(name);
-      parts.add(level == null ? name : name + ": " + level);
-    }
-    String what = kinds.isEmpty() ? String.join(", ", names) : String.join("; ", kinds);
-    if (!what.isEmpty()) out.add(word(lang, "proposal.shares", "what", what));
-    out.addAll(parts);
-    return out;
   }
 
   /** A kind's name ("Availability"). */

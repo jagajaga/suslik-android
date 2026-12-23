@@ -97,6 +97,8 @@ public class AutoSummaryTest {
   }
 
   @Test public void theDemoSummaryOpensWithTheDemoSeed () throws Exception {
+    // the demo's seeds are whatever the last test left: a state of its own, as theCountIsTheListedAnswers has
+    DemoCircles.setState("ready");
     Map<String, Object> demo = Dcbor.map(Dcbor.fromJson(DemoCircles.autoSummary(DAY).toString()), "summary");
     AutoSummary s = AutoSummary.open(demo, DemoCircles.auditSeeds());
     assertEquals(0, s.unopened);

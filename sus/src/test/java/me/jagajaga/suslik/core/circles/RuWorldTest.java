@@ -153,7 +153,7 @@ public class RuWorldTest {
     }
   }
 
-  /** The check sees what it must: the English world's circle names, previews and digest question all fail it. */
+  /** The check sees what it must: the English world's circle names and previews fail it (the demo forges no digest question). */
   @Test public void theCheckCatchesAnEnglishWorld () throws Exception {
     Locale.setDefault(Locale.ENGLISH);
     Set<String> allowed = new LinkedHashSet<>();
@@ -165,7 +165,7 @@ public class RuWorldTest {
         raw.add(e.getKey());
         caught.add(e.getKey().replaceAll("^ak_[A-Z0-9]+ ", "card ").replaceAll(" \\d+", ""));
       }
-    for (String k : List.of("asks.title", "digest.title", "question", "question detail", "question answer", "card circle", "card preview", "card translation"))
+    for (String k : List.of("asks.title", "digest.title", "card circle", "card preview", "card translation"))
       assertTrue(k + " in " + caught, caught.contains(k));
     // an answer to an English asker stays theirs; one to a Spanish asker is in the owner's language (no Spanish pack)
     for (String k : List.of("ak_DANAAVAIL00000001 body", "ak_TOMASWHERE000002 body")) assertTrue(k + " stays: " + raw, !raw.contains(k));

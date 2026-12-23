@@ -139,26 +139,6 @@ public class TicksTest {
     }
   }
 
-  @Test public void proposalsOnePerJobHobbyAndFamilyPart () throws Exception {
-    for (Map<String, Object> c : cases("proposals")) {
-      Map<String, Map<String, Object>> cs = contours(c.get("contours"));
-      @SuppressWarnings("unchecked") List<String> taken = (List<String>) c.get("taken"), dismissed = (List<String>) c.get("dismissed");
-      List<Map<String, Object>> got = Ticks.proposals(cs, taken, dismissed);
-      @SuppressWarnings("unchecked") List<Object> want = (List<Object>) c.get("proposals");
-      assertEquals("taken " + taken + ", dismissed " + dismissed, want.size(), got.size());
-      for (int i = 0; i < want.size(); i++) {
-        Map<String, Object> w = map(want.get(i)), g = got.get(i);
-        assertEquals(w.get("id"), g.get("id"));
-        assertEquals(w.get("part"), g.get("part"));
-        assertEquals(w.get("kind"), g.get("kind"));
-        Ticks.Choice tk = (Ticks.Choice) g.get("ticks");
-        assertEquals(w.get("id") + ": levels", map(w.get("ticks")).get("levels"), new LinkedHashMap<>(tk.levels));
-        assertEquals(w.get("id") + ": parts", map(w.get("ticks")).get("parts"), new LinkedHashMap<>(tk.parts));
-        assertEquals(w.get("id") + ": the body Add this circle signs", w.get("set2"), Ticks.set2Body("tc_x", tk, cs));
-      }
-    }
-  }
-
   /** Only the Blocked marker blocks (any `blocked` key: fail closed), or an old-form record that shares nothing. */
   @Test public void aCircleMarkedBlockedBlocks () throws Exception {
     boolean some = false, none = false, marked = false;
@@ -189,15 +169,12 @@ public class TicksTest {
     int n = 0;
     for (Map<String, Object> c : cases("blocked_refusals")) {
       Map<String, Object> ch = map(c.get("choice"));
-      JSONObject json = new JSONObject(ch);
-      if (!Boolean.TRUE.equals(ch.get("blocked"))) {
-        assertNull(c.get("why") + ": the app reads no such choice", Ticks.choiceOf(json));
-      } else {
-        try {
-          Ticks.set2Body("tc_x", choice(ch), contours(c.get("contours")));
-          fail(c.get("why") + ": made a policy.set2 body");
-        } catch (Ticks.TickError expected) { }
-      }
+      // a marker that is not true came only in a proposal's choice, and proposals are gone
+      if (!Boolean.TRUE.equals(ch.get("blocked"))) continue;
+      try {
+        Ticks.set2Body("tc_x", choice(ch), contours(c.get("contours")));
+        fail(c.get("why") + ": made a policy.set2 body");
+      } catch (Ticks.TickError expected) { }
       n++;
     }
     assertTrue(n > 0);

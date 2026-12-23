@@ -262,16 +262,4 @@ public class CardSendTest {
     }
     assertTrue("some demo card shows no draft", sawTemplate);
   }
-
-  @Test public void aFoundTripSaysWhereItWasFoundOnlyAsItsRowDoes () {
-    assertEquals("calendar", Circles.foundTripSource(Arrays.asList("calendar")));
-    assertEquals("notes", Circles.foundTripSource(Arrays.asList("notes")));
-    assertEquals("calendar_notes", Circles.foundTripSource(Arrays.asList("notes", "calendar")));
-    assertNull("not said, not guessed", Circles.foundTripSource(null));
-    assertNull(Circles.foundTripSource(Arrays.asList("email")));
-    CircleWords en = CircleWords.of("en");
-    for (String k : new String[] {"calendar", "notes", "calendar_notes"}) assertNotNull(k, en.said("found.from." + k));
-    assertEquals("You're in Varmond, 8–12 Jan 2027 (from your notes).", en.said("found.trip.from", "place", "Varmond", "dates", "8–12 Jan 2027", "from", en.said("found.from.notes")));
-    assertEquals("You're in Portugal, 8–12 Jan 2027.", en.said("found.trip", "place", "Portugal", "dates", "8–12 Jan 2027"));
-  }
 }

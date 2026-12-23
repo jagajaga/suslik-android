@@ -165,8 +165,7 @@ object SusDemoLinks {
         // the signing sheets: Blocked switched off (-in-blocking; -in-blockurgent: with "Tell me right away" still on as
         // signed, which the Save signs off), Work
         // marked Blocked, the old-form block switched off or saved as it reads (-in-oldblock); Tomas taken out of Blocked
-        // on its members sheet, Ines put on it beside him (-in-blocking); and Add this circle on a proposal that leaves
-        // Tomas out (-in-blocking)
+        // on its members sheet, Ines put on it beside him (-in-blocking)
         "blockedOffSign", "workBlockedSign", "oldBlockOffSign", "oldBlockKeepSign", "blockedRemoveSign", "blockedAddSign" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib,
           when (screen) { "workBlockedSign" -> "tc_work5col"; "blockedOffSign", "blockedRemoveSign", "blockedAddSign" -> "tc_block9ed"; else -> "tc_oldbk4ex" }).also { c ->
           var tries = 0
@@ -178,7 +177,6 @@ object SusDemoLinks {
           }
           org.thunderdog.challegram.tool.UI.post({ sign() }, 1500)
         }
-        "acceptProposal" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib, "acceptProposal", me.jagajaga.suslik.circles.SusCirclesController.Part.CIRCLES)
         // the Questions tab with Nina's first question on top (-in-place), and its Choose a circle sheet open
         "place", "placeChoose" -> (questionsTab(activity, tdlib) ?: return false).also { c ->
           var tries = 0

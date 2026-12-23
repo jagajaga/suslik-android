@@ -581,7 +581,7 @@ public final class Signing {
     Map<String, Set<String>> m = new HashMap<>();
     for (String op : new String[] {"policy.set", "circle.delete", "home.set", "settings.set", "trip.confirm", "stop.all", "lift.stop", "asks.undo",
       "hold.lift", "auto_switch.set", "asker.invite", "asker.confirm", "asker.revoke", "asker.suspend", "approver.add", "approver.revoke",
-      "recovery.cancel", "contours.set", "statement.mark", "quote.mark", "policy.widen", "calendar.classify"}) m.put(op, Proto.set(op));
+      "recovery.cancel", "contours.set", "statement.mark", "quote.mark", "policy.widen"}) m.put(op, Proto.set(op));
     // a new circle comes with its policy (and the people of a circle Suslik proposed); the circle form's one Save
     // carries the name, the policy, the people and the automatic switches its new policy no longer grants, turned off
     m.put("circle.name", Proto.set("circle.name", "policy.set", "policy.set2", "circle.members", "auto_switch.set", FactTicks.OP, "contour.name"));
@@ -600,7 +600,6 @@ public final class Signing {
   /** What else a change's line needs, which its leaf names only by a hash or an id. */
   public static final class Beside {
     private final Map<String, String> texts = new HashMap<>();
-    private final Map<String, String> calendars = new HashMap<>();
     private final Map<String, String> asks = new HashMap<>();
     private final Set<String> stops = new HashSet<>();
     private Set<String> devices;
@@ -626,22 +625,6 @@ public final class Signing {
       return this;
     }
 
-    /** A calendar (its hash) as a verified digest question named it. */
-    public Beside calendar (String hash, String named) {
-      calendars.put(hash, named);
-      return this;
-    }
-
-    /**
-     * The city a found trip's card named ("You're in Varmond"), for "Not right?": the change signs its country, so the
-     * sheet names both, as the card did and as signed.
-     */
-    public Beside foundTrip (String trip, String city) {
-      if (trip != null && city != null && !city.isEmpty()) foundCities.put(trip, city);
-      return this;
-    }
-
-    private final Map<String, String> foundCities = new HashMap<>();
 
     /** An ask's question, for Undo. */
     public Beside ask (String ask, String question) {
@@ -829,18 +812,6 @@ public final class Signing {
       case "settings.set":
         return setting(b);
       case "trip.confirm": {
-        if (b.containsKey("from") || b.get("sha") == null) {
-          // "Not right?" under a trip Suslik found: only ever deleted, with its days and country and nothing else
-          exact(b, "trip", "sha", "contours", "deleted", "from", "to", "country");
-          if (b.get("sha") != null || !Boolean.TRUE.equals(b.get("deleted")) || !Dcbor.list(b.get("contours"), "contours").isEmpty()
-            || !Circles.foundTrip(String.valueOf(b.get("trip")))) throw new Refused(WRONG_CHANGE, "a found trip is only ever said not right");
-          String place = foundPlace(cw, b.get("country") instanceof String ? (String) b.get("country") : null, null);
-          String days = b.get("from") instanceof String && b.get("to") instanceof String ? days((String) b.get("from"), (String) b.get("to")) : null;
-          if (place == null || days == null) throw new Refused(NO_LINE, "a found trip whose days and country are not here");
-          // the card named its city: so does the sheet, before the country that is signed
-          String city = beside == null ? null : AskText.line(String.valueOf(beside.foundCities.getOrDefault(String.valueOf(b.get("trip")), "")));
-          return one((city == null || city.isEmpty() ? "" : city + ", ") + place + ", " + days, cw.said("trip.notRight.sign"));
-        }
         exact(b, "trip", "sha", "contours", "deleted");
         boolean deleted = Boolean.TRUE.equals(b.get("deleted"));
         String text = textOf(b.get("sha"), rows, used);
@@ -913,12 +884,6 @@ public final class Signing {
         if (!Boolean.TRUE.equals(b.get("void"))) throw new Refused(WRONG_CHANGE, "a widening outside its card");
         return one(person(b.get("person"), false), word("revoke") + ": " + (b.get("contour") instanceof String
           ? cw.get("widen.contour", "contour", contour(b.get("contour"), false)) : cw.intent((String) b.get("intent"))));
-      case "calendar.classify": {
-        calendar(leaf);
-        String named = blankToNull(beside.calendars.get(b.get("calendar")));
-        if (named == null) throw new Refused(UNSIGNED_NAME, "no verified question named this calendar");
-        return one(named, word(calendarWord((String) b.get("class"))));
-      }
       case "contours.set":
         return contoursSet(b, made);
       case "statement.mark":
@@ -1040,17 +1005,6 @@ public final class Signing {
     return p == null ? null : p[0] + ", " + p[1];
   }
 
-  /**
-   * Where a trip Suslik found is, as he reads it: the [city] it names, else its [country] (ISO 3166-1 alpha-2) by the
-   * country's name in his language; null when the code names no country.
-   */
-  public static String foundPlace (CircleWords cw, String country, String city) {
-    if (city != null && !AskText.line(city).isEmpty()) return AskText.line(city);
-    if (country == null || !country.matches("[A-Z]{2}")) return null;
-    String name = new java.util.Locale("", country).getDisplayCountry(new java.util.Locale(cw.lang));
-    return name.isEmpty() || name.equals(country) ? null : name;
-  }
-
   /** A trip's days ("21 Jan – 27 Jan 2027") and its place; null when the content is not a trip with both. */
   public static String[] tripParts (String content) {
     try {
@@ -1075,48 +1029,15 @@ public final class Signing {
 
   // ------------------------------------------------------------------------------------------ the digest's questions
 
-  private static final java.util.regex.Pattern HASH = java.util.regex.Pattern.compile("[0-9a-f]{64}");
-
-  /** Throws unless [leaf] is exactly one calendar's calendar.classify. */
-  private static void calendar (Map<String, Object> leaf) {
-    Map<String, Object> b = Dcbor.map(leaf.get("body"), "body");
-    exact(b, "calendar", "class");
-    Object h = b.get("calendar");
-    if (!(h instanceof String) || !HASH.matcher((String) h).matches() || !("calendar:" + h).equals(leaf.get("obj"))
-      || !"changes".equals(leaf.get("chain")) || calendarWord(String.valueOf(b.get("class"))) == null) {
-      throw new Refused(WRONG_CHANGE, "not one calendar's class");
-    }
-  }
-
-  /** The words key of a calendar's class, or null for a class there is none of. */
-  static String calendarWord (String cls) {
-    switch (cls) {
-      case "mine": return "mine";
-      case "shared": return "shared";
-      case "not_mine": return "notMine";
-      default: return null;
-    }
-  }
-
   /**
    * An answer's button, worded by what it signs: never the label the question came with. Null when the answer's word
    * did not come (its button is left out).
    */
   public static String answerLabel (Digest.Answer a, Words w) {
     switch (a.op) {
-      case "calendar.classify": return w.get(calendarWord((String) a.body.get("class")));
-      case "calendar.seen": return w.get("seenAll");
       case "quote.mark": return w.get("withdrawQuote");
       default: return null;
     }
-  }
-
-  /**
-   * A calendar change's row: its title, then what became of it, its day and time. A removed one comes without its title:
-   * [event] ("Event") stands for it, so it reads like the rows next to it.
-   */
-  public static Line entryLine (Digest.Entry e, String event) {
-    return new Line(e.title.isEmpty() ? event : e.title, e.label + " \u00b7 " + e.date + ", " + e.time);
   }
 
   /** One tap on a digest question's answer: the change the checked question holds, and the lines it showed. */
@@ -1124,9 +1045,7 @@ public final class Signing {
     if (!q.answers.contains(a)) throw new Refused(WRONG_CHANGE, "an answer of another question");
     String label = answerLabel(a, words);
     if (label == null) throw new Refused(NO_WORDS, a.op);
-    List<Line> lines = one(q.name.isEmpty() ? q.text : q.name, label);
-    for (Digest.Entry e : q.entries) lines.add(entryLine(e, said("digest.removed_title")));
-    return new Approved(a.op, Collections.singletonList(Proto.changeLeaf(a.chain, a.op, a.obj, log.version(a.chain, a.obj), a.body)), null, lines);
+    return new Approved(a.op, Collections.singletonList(Proto.changeLeaf(a.chain, a.op, a.obj, log.version(a.chain, a.obj), a.body)), null, one(q.text, label));
   }
 
   // ------------------------------------------------------------------------------------------ texts and decisions

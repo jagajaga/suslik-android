@@ -258,8 +258,8 @@ public class CirclesScreensGuardTest {
     assertEquals("the intro is core's to decide", 1, tab.split("asks\\.intro", -1).length - 1);
     for (String lang : new String[] {"en", "ru"}) assertNotNull(lang, CircleWords.of(lang).said("asks.intro"));
     // the digest's questions he can answer nowhere else (review of #65): only core's kinds for the tab, each its own card
-    assertTrue("every kind is opened (Settings learns calendar names)", flat.contains("opened = Digest.openAll(SusCirclesStore.log(context()), d.optJSONArray(\"questions\"), SusCirclesStore.auditSeeds(context()), SusCirclesStore.digestMemory(context()))"));
-    assertTrue("the tab asks only Digest.ON_THE_TAB", flat.contains("for (q in Digest.onTheTab(o)) {") && !flat.contains("for (q in o.questions)") && !flat.contains("opened?.questions"));
+    assertTrue("every question is opened", flat.contains("opened = Digest.openAll(SusCirclesStore.log(context()), d.optJSONArray(\"questions\"), SusCirclesStore.auditSeeds(context()), SusCirclesStore.digestMemory(context()))"));
+    assertTrue("the tab asks what Digest.openAll opened (the lapsed marks only)", flat.contains("for (q in o.questions) {") && !flat.contains("opened?.questions"));
     assertTrue("one that did not check out is said", flat.contains("if (o.failed > 0) w(\"digest.unverified\")"));
     assertTrue("its chip is worded by what it signs", flat.contains("Signing.answerLabel(a) { key -> w(key) }") && flat.contains("answerQuestion(q, a, it)"));
     // calendar is out (the owner's reset, 2026-12-23): neither the calendar's questions nor a trip found in it is on the tab
@@ -270,8 +270,8 @@ public class CirclesScreensGuardTest {
 
   /**
    * A card as design 07 has it: the head says when the question came ("12 min ago"), never the template's "Write the
-   * answer yourself" while Suslik wrote or is writing an answer; the asker by first name; a found trip in the app's
-   * short days with who is told and "Not right?" as a link; and the Questions tab only ever in the hub.
+   * answer yourself" while Suslik wrote or is writing an answer; the asker by first name; and the Questions tab only
+   * ever in the hub.
    */
   @Test public void aCardReadsAsDesign07 () throws IOException {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
@@ -286,14 +286,7 @@ public class CirclesScreensGuardTest {
       && flat.contains("(line(d, \"tell_no\", \"person\" to first) ?: w(\"tellNo\", \"person\" to first))")
       && flat.contains("said(\"confirm.button\", \"person\" to firstName(person))"));
     String base = code(read(DIR.resolve("SusCirclesBase.kt")));
-    assertTrue("a found trip's days are the app's short ones", base.contains("val days = cw.span(t.optString(\"from\"), t.optString(\"to\"), SusCirclesStore.today()) ?: return null"));
-    assertTrue("who is told, and Not right? as a link", flat.contains("val told = if (t.optString(\"state\") == \"held\") line(t, \"line\") else said(\"found.told\", \"place\" to place)")
-      && flat.contains("SusChipsView.Chip(0, it, link = true) to { notRight(t) }), wide = true))"));
-    assertTrue("where a trip was found only as its row says", flat.contains("val from = foundTripSource(t)?.let { said(\"found.from.$it\") }")
-      && !asks.contains("found.from.calendar") && base.contains("Circles.foundTripSource(t.optJSONArray(\"sources\")"));
-    assertTrue("Not right?'s sheet names the city the card did",
-      base.contains("save(said(\"found.notRight\").orEmpty(), s, beside = Signing.Beside().foundTrip(t.optString(\"id\"), t.optString(\"city\").takeIf { !t.isNull(\"city\") }))"));
-    assertTrue("the found trip has no icon column", flat.contains("textBlock(R.id.btn_suslikAsksFound, said(\"found.title\"), text, told, payload = t, wide = true)"));
+    assertFalse("no trip Suslik found on the tab", asks.contains("btn_suslikAsksFound") || base.contains("notRight("));
     assertTrue("a declined card's question was asked", flat.contains("c.translations().firstOrNull()?.get(\"text\") as? String, c, asked = true)"));
     assertTrue("the draft's label joins its sources with desk-core's own and",
       base.replaceAll("\\s+", " ").contains("val joined = from.reduceRight { a, b -> said(\"suggestion.from.and\", \"a\" to a, \"b\" to b) ?: a } return said(\"suggestion.from\", \"from\" to joined)"));
@@ -582,7 +575,6 @@ public class CirclesScreensGuardTest {
     assertTrue("kept from every approvers answer", store.contains("keepApprovers(c, JSONObject(it))") && code(read(DIR.resolve("SusApproversController.kt"))).contains("SusCirclesStore.keepApprovers(context(), a)"));
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
     assertTrue("no card actions", asks.contains("if (mayApprove() && !queued && c.open()) actions(c)"));
-    assertTrue("no Not right?", asks.contains("if (mayApprove()) said(\"found.notRight\")"));
     String ap = code(read(DIR.resolve("SusApproversController.kt")));
     int hide = ap.indexOf("if (!mayApprove()) return@buildList");
     assertTrue("no add, remove or recovery", hide >= 0 && hide < ap.indexOf("w(\"addDevice\")?.let { button(") && ap.contains("it.kind == \"hardware\" && mayApprove()"));
@@ -771,7 +763,7 @@ public class CirclesScreensGuardTest {
     assertFalse("no recovery page of its own", code(read(DIR.resolve("SusApproversController.kt"))).contains("recovery: Boolean"));
     // every group under its own heading, in the design's order (none of them a card standing untitled)
     int at = -1;
-    for (String h : new String[] {"seeYou", "people", "tells", "calendars", "safety"}) {
+    for (String h : new String[] {"seeYou", "people", "tells", "safety"}) {
       int k = settings.indexOf("said(\"settings." + h + "\")?.let { addHeader(it) }");
       assertTrue("a heading over " + h + ", after the one before it", k > at);
       at = k;
@@ -1503,7 +1495,7 @@ public class CirclesScreensGuardTest {
   static {
     // the sheet read before the fingerprint (SusSignSheet) is Telegram X's own option sheet: its rows go with it
     STATIC_TILE_ROWS_LEFT.put("btn_suslikSignLine", "A3");
-    for (String id : new String[] {"btn_suslikAskerHistoryItem", "btn_suslikContourName"}) STATIC_TILE_ROWS_LEFT.put(id, "A4");
+    for (String id : new String[] {"btn_suslikAskerHistoryItem"}) STATIC_TILE_ROWS_LEFT.put(id, "A4");
     // the outbox's rows (what is on its way) stand on every circles page, with their chips: their own change
     STATIC_TILE_ROWS_LEFT.put("btn_suslikCirclesNarrow", "A7");
   }

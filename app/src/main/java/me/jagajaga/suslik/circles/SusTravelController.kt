@@ -18,8 +18,8 @@ import org.thunderdog.challegram.ui.ListItem
 
 /**
  * Memory ▸ Travel (design: trips moved out of circle settings, audit 24 and 32): the trips the settings answer lists,
- * each with where and when. One Suslik found itself only ever says "Not right?"; one he added or confirmed opens confirm
- * (a candidate), edit and delete; "Add a trip" adds one. Each is one signed trip.confirm (POST /api/v1/circles/changes),
+ * each with where and when. One Suslik found itself is not listed (found trips fed only the old whereabouts answers);
+ * one he added or confirmed opens confirm (a candidate), edit and delete; "Add a trip" adds one. Each is one signed trip.confirm (POST /api/v1/circles/changes),
  * as before on Settings ▸ Circles. Reached from the Memory page once circles is set up on this phone.
  */
 // feature: circles.trips
@@ -36,13 +36,8 @@ class SusTravelController(context: Context, tdlib: Tdlib, private var demoOpen: 
     val trips = s.optJSONArray("trips")
     if (trips != null) for (i in 0 until trips.length()) {
       val t = trips.optJSONObject(i) ?: continue
-      // a trip Suslik found (suslik#247): where and when, its line, and only "Not right?" behind it
-      if (isFoundTrip(t)) {
-        foundTripPlace(t)?.let { (place, days) ->
-          said("found.trip", "place" to place, "dates" to days)?.let { rows += row(R.id.btn_suslikCirclesTrip, R.drawable.baseline_flight_24, it, line(t, "line"), SusMemoryRows.AMBER, t) }
-        }
-        continue
-      }
+      // a trip Suslik found in his calendar (suslik#247) is not his: calendar answers are gone, so it is not listed
+      if (isFoundTrip(t)) continue
       val candidate = t.optString("state") == "candidate"
       // the dates as days ("21 Jan – 27 Jan"), the place and the server's line ("Confirmed trip") under them; the line
       // alone when the content is not here
@@ -68,7 +63,6 @@ class SusTravelController(context: Context, tdlib: Tdlib, private var demoOpen: 
 
   /** A trip: confirm a candidate, edit it on its page (dates, country, city), or delete it; each a signed trip.confirm. */
   private fun trip(t: JSONObject) {
-    if (isFoundTrip(t)) return said("found.notRight")?.let { n -> choose(listOf(n)) { notRight(t) } } ?: Unit
     val id = t.optString("id")
     val sha = t.optString("sha")
     val actions = ArrayList<Pair<String, () -> Unit>>()
@@ -89,6 +83,9 @@ class SusTravelController(context: Context, tdlib: Tdlib, private var demoOpen: 
   private fun candidate(): JSONObject? = answer?.optJSONArray("trips")?.let { trips ->
     (0 until trips.length()).mapNotNull { trips.optJSONObject(it) }.firstOrNull { it.optString("state") == "candidate" && !isFoundTrip(it) }
   }
+
+  /** A trip the settings answer lists that Suslik found itself (`tf_`, no content of his). */
+  private fun isFoundTrip(t: JSONObject): Boolean = Circles.foundTrip(t.optString("id")) && t.isNull("sha")
 
   /** The demo's captures (SusDemoLinks), once: the candidate trip's sheet ("trip"), a new trip's page with its first-day picker ("addTrip"), or the candidate's page ("editTrip"). */
   private fun demoSheet() {

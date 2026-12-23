@@ -190,8 +190,8 @@ public final class DemoCircles {
   /**
    * ready (an enrolled world with asks), enrol (no genesis yet, the terminal's set-up), enrolApp (no genesis yet, on a
    * server that takes the one-tap set-up: suslik#248's app path), enrolAppSlow (the same, its set-up written but not yet
-   * read, as on an experimental instance, for as long as the page is open), forged (one card's signature broken, and one
-   * digest question not the one its signer sealed), empty (no asks),
+   * read, as on an experimental instance, for as long as the page is open), forged (one card's signature broken), empty
+   * (no asks),
    * stopped (ready, a confirmed trip, then Stop all release),
    * suspended (ready, Tomas suspended: his card held with no body, as desk-core redrafts it), no_approval (ready, Dana's
    * card not ready until a standard answer to her is approved: Close friends answers availability automatically),
@@ -480,7 +480,7 @@ public final class DemoCircles {
         .put("agreeFiles", new JSONObject(agreeFiles)).put("wrapFiles", pairs(wrapFiles)).put("seeds", new JSONArray(hex(deviceSeeds)))
         .put("device", pendingDevice == null ? JSONObject.NULL : pendingDevice).put("pins", pendingPins == null ? JSONObject.NULL : pendingPins)
         .put("trip", candidateTrip == null ? JSONObject.NULL : candidateTrip).put("tripSha", candidateSha == null ? JSONObject.NULL : candidateSha)
-        .put("proposals", proposalsDone).put("firstAsks", firstAsks);
+        .put("firstAsks", firstAsks);
       java.io.File tmp = new java.io.File(storage.getPath() + ".tmp");
       try (java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
         out.write(o.toString().getBytes(StandardCharsets.UTF_8));
@@ -538,7 +538,6 @@ public final class DemoCircles {
       pendingPins = o.optJSONObject("pins");
       candidateTrip = o.isNull("trip") ? null : o.getString("trip");
       candidateSha = o.isNull("tripSha") ? null : o.getString("tripSha");
-      if (o.optJSONObject("proposals") != null) proposalsDone = o.getJSONObject("proposals");
       if (o.optJSONArray("firstAsks") != null) firstAsks = o.getJSONArray("firstAsks");
       return true;
     } catch (Exception e) {
@@ -577,7 +576,6 @@ public final class DemoCircles {
     content.clear();
     candidateTrip = null;
     candidateSha = null;
-    proposalsDone = new JSONObject();
     firstAsks = new JSONArray();
     cards.clear();
     askerPubs.clear();
@@ -1503,12 +1501,7 @@ public final class DemoCircles {
       SusException no = approverChange(b);
       return no != null ? no : approvers().toString();
     }
-    if (p.equals(Circles.TRUST_CIRCLES + "/proposals")) return proposalsAnswer().toString();
     if (p.startsWith(Circles.PARTS + "/") && p.endsWith("/facts")) return factsAnswer(p.substring(Circles.PARTS.length() + 1, p.length() - "/facts".length()), full).toString();
-    if (p.startsWith(Circles.TRUST_CIRCLES + "/proposals/")) {
-      Object r = proposal(p.substring((Circles.TRUST_CIRCLES + "/proposals/").length()), b);
-      return r instanceof JSONObject ? r.toString() : r;
-    }
     if (p.startsWith(Circles.PEOPLE + "/") && p.endsWith("/place")) {
       Object r = place(p.substring(Circles.PEOPLE.length() + 1, p.length() - "/place".length()), b);
       return r instanceof JSONObject ? r.toString() : r;
@@ -1803,56 +1796,9 @@ public final class DemoCircles {
     if (held > 0) lines.put(new JSONObject().put("id", "held").put("text", Plural.word(words(), "lines.held", held)));
     o.put("lines", lines);
     o.put("expiring", new JSONArray());
-    JSONArray qs = new JSONArray();
-    // the day signer's questions, as desk_digest.py builds them: one calendar it has no class for, and the changes since
-    // he last looked ("Seen all"), until he answers each
-    if (genesis != null && !cards.isEmpty()) {
-      CircleLog log = log();
-      if (log.state().latest("changes", "calendar:" + ROWING) == null) {
-        JSONObject q = question(8, calendarQuestion());
-        if (forged) q.put("sealed", question(8, seenQuestion()).get("sealed"));
-        qs.put(q);
-      }
-      if (log.state().latest("changes", "seen") == null) qs.put(question(9, seenQuestion()));
-    }
-    o.put("questions", qs).put("marks", new JSONArray()).put("summary", genesis != null && !cards.isEmpty() ? autoSummary(day(0)) : JSONObject.NULL);
+    // no question of the day signer's: calendar answers are gone, so nothing asks about calendars
+    o.put("questions", new JSONArray()).put("marks", new JSONArray()).put("summary", genesis != null && !cards.isEmpty() ? autoSummary(day(0)) : JSONObject.NULL);
     return o;
-  }
-
-  /** The demo's calendars as the server names them in public: the hash of their id. The second has no class yet. */
-  static final String HOME = Proto.hx(Proto.ascii("cal_home")), ROWING = Proto.hx(Proto.ascii("cal_rowing"));
-
-  private static JSONObject question (long seq, Map<String, Object> q) throws JSONException {
-    String sealed = Seal.seal(auditPub(), "digest", Dcbor.encode(q)), id = Proto.dhash(q).substring(0, 32);
-    Map<String, Object> item = m("v", 1L, "k", "digest", "id", id, "kind", q.get("kind"), "seq", seq, "sealed_sha256", Proto.hx(Proto.ascii(sealed)));
-    return new JSONObject().put("id", id).put("from", "day-signer").put("item", Dcbor.toJson(signedObj("day-signer", "digest", item))).put("sealed", sealed);
-  }
-
-  private static Map<String, Object> calendarQuestion () {
-    String name = own("Rowing club", "Гребной клуб");
-    List<Object> answers = l();
-    for (String cls : new String[] {"mine", "shared", "not_mine"}) {
-      answers.add(m("id", cls, "label", t("digest." + cls), "change", m("chain", "changes", "op", "calendar.classify", "obj", "calendar:" + ROWING, "body", m("calendar", ROWING, "class", cls))));
-    }
-    return m("v", 1L, "kind", "calendar", "text", t("digest.calendar", "name", name), "detail", t("digest.calendar_detail", "account", own("home", "дом"), "events", "4"), "answers", answers, "name", name);
-  }
-
-  private static Map<String, Object> seenQuestion () {
-    String[][] changes = {   // invented: a lunch that left the calendar, a dentist moved, a dinner new
-      {"ev_lunch", "removed", "2", "14:00", null}, {"ev_dentist", "changed", "3", "11:00", own("Dentist", "Стоматолог")}, {"ev_dinner", "new", "4", "19:00", own("Dinner with Ines", "Ужин с Инес")},
-    };
-    List<Object> items = l(), entries = l();
-    StringBuilder detail = new StringBuilder();
-    for (String[] c : changes) {
-      boolean removed = "removed".equals(c[1]);
-      List<Object> it = l(c[0], removed ? "" : "2026-12-10T08:00:00Z", removed ? "" : Proto.hx(Proto.ascii(c[0])));
-      String date = ownDay(Integer.parseInt(c[2])), label = t("digest." + c[1]);
-      items.add(it);
-      entries.add(m("item", it, "kind", c[1], "label", label, "date", date, "time", c[3], "title", c[4]));
-      detail.append(detail.length() == 0 ? "" : "\n").append(t("digest.seen_line", "date", date, "when", c[3], "title", removed ? "(" + label + ")" : c[4]));
-    }
-    return m("v", 1L, "kind", "seen", "text", t("digest.seen", "count", String.valueOf(changes.length)), "detail", detail.toString(), "answers",
-      l(m("id", "seen_all", "label", t("digest.seen_all"), "change", m("chain", "changes", "op", "calendar.seen", "obj", "seen", "body", m("items", items)))), "entries", entries);
   }
 
   /** A person's past questions and answers as desk-core's audit rows, each sealed to the audit key (purpose audit; invented). */
@@ -2008,116 +1954,6 @@ public final class DemoCircles {
     return o;
   }
 
-  // ------------------------------------------------------------------------------------------ proposed circles (suslik#273)
-
-  /** What he did with each proposal: {pp_…: {state: accepted | deleted, name, circle}}. */
-  private static JSONObject proposalsDone = new JSONObject();
-
-  /** The people the demo's facts name in each part (invented): who the graph would suggest for its circle. */
-  private static final Map<String, String[]> PART_PEOPLE = new LinkedHashMap<>();
-
-  static {
-    PART_PEOPLE.put("ct_fa2lk6xe", new String[] {DANA});
-    // Tomas too: in the blocking world a circle blocks him, so the card leaves him out
-    PART_PEOPLE.put("ct_tr6vp4jc", new String[] {DANA, INES, TOMAS});
-  }
-
-  /** The proposals offered now, as desk-core's _offered and the gateway's withPeople make them. */
-  private static List<Map<String, Object>> offered (CircleLog log) {
-    java.util.Set<String> alone = new java.util.HashSet<>(), dismissed = new java.util.HashSet<>();
-    for (String c : log.circles()) {
-      Map<String, Object> pv = log.policyView(c);
-      List<String> on = Circles.contours(pv);
-      if (on.size() == 1) alone.add(on.get(0));
-    }
-    for (java.util.Iterator<String> it = proposalsDone.keys(); it.hasNext(); ) {
-      String k = it.next();
-      String st = proposalsDone.optJSONObject(k).optString("state");
-      if ("accepted".equals(st) || "deleted".equals(st)) dismissed.add(k);
-    }
-    return Ticks.proposals(log.contours(), alone, dismissed);
-  }
-
-  static JSONObject proposalsAnswer () throws JSONException {
-    CircleLog log = log();
-    String lang = ownerLang();
-    JSONObject w = new JSONObject();
-    JSONObject reg = Ticks.table().getJSONObject("words");
-    JSONObject in = reg.has(lang) ? reg.getJSONObject(lang) : reg.getJSONObject("en");
-    for (java.util.Iterator<String> it = in.keys(); it.hasNext(); ) {
-      String k = it.next();
-      w.put(k, in.get(k));
-    }
-    JSONArray ps = new JSONArray();
-    for (Map<String, Object> pr : offered(log)) {
-      String part = (String) pr.get("part"), kind = (String) pr.get("kind");
-      Ticks.Choice tk = (Ticks.Choice) pr.get("ticks");
-      JSONObject done = proposalsDone.optJSONObject((String) pr.get("id"));
-      JSONArray people = new JSONArray();
-      String[] named = PART_PEOPLE.get(part);
-      if (named != null) for (int i = 0; i < named.length; i++) {
-        people.put(new JSONObject().put("id", named[i]).put("facts", 6 - 2 * i).put("why", new JSONObject().put("key", "proposal.people.why").put("part", part)));
-      }
-      ps.put(new JSONObject().put("id", pr.get("id")).put("part", part).put("kind", kind)
-        .put("ticks", new JSONObject().put("levels", new JSONObject(tk.levels)).put("parts", new JSONObject(tk.parts)).put("automatic", false))
-        .put("name", new JSONObject().put("key", "proposal." + kind).put("part", part).put("text", done == null || !done.has("name") ? JSONObject.NULL : done.get("name")))
-        .put("why", new JSONObject().put("key", "proposal." + kind + ".why").put("part", part))
-        .put("people", people));
-    }
-    return new JSONObject().put("title", w.optString("proposal.title")).put("empty", w.optString("proposal.none")).put("words", w)
-      .put("people_known", true).put("proposals", ps);
-  }
-
-  /** accept (signed), rename and delete (unsigned) of [rest] = "pp_…/accept", as desk-core's routes. */
-  private static Object proposal (String rest, JSONObject b) throws JSONException, Chains.ChainException {
-    int slash = rest.indexOf('/');
-    if (slash < 0) return error(404, "Not found", "not_found");
-    String pid = rest.substring(0, slash), what = rest.substring(slash + 1);
-    CircleLog log = log();
-    Map<String, Object> pr = null;
-    for (Map<String, Object> x : offered(log)) if (pid.equals(x.get("id"))) pr = x;
-    if (pr == null) return error(404, "No such proposal.", "no_proposal");
-    JSONObject done = proposalsDone.optJSONObject(pid) == null ? new JSONObject() : proposalsDone.getJSONObject(pid);
-    switch (what) {
-      case "rename": {
-        String name = b.optString("name").trim();
-        if (name.isEmpty() || name.length() > 80) return error(422, "A name of 1 to 80 characters.", "bad_name");
-        proposalsDone.put(pid, done.put("name", name));
-        return new JSONObject().put("renamed", pid);
-      }
-      case "delete":
-        proposalsDone.put(pid, done.put("state", "deleted"));
-        return new JSONObject().put("deleted", pid);
-      case "accept": {
-        // exactly the ticks offered, for one new circle (desk-core's proposal_accept), before anything is appended
-        List<Map<String, Object>> leaves = new ArrayList<>();
-        for (Object o : Dcbor.list(Dcbor.map(Dcbor.fromJsonValue(b), "a signed write").get("leaves"), "leaves")) leaves.add(Dcbor.map(Dcbor.map(o, "a leaf").get("leaf"), "leaf"));
-        String cid = null;
-        List<Object> set2 = new ArrayList<>();
-        for (Map<String, Object> l : leaves) {
-          Map<String, Object> body = Dcbor.map(l.get("body"), "body");
-          if ("circle.name".equals(l.get("op"))) cid = cid == null ? (String) body.get("circle") : "";
-          if ("policy.set2".equals(l.get("op"))) set2.add(body);
-        }
-        if (cid == null || cid.isEmpty() || log.circles().contains(cid)) return error(400, "A proposal becomes one new circle.", "bad_leaf");
-        if (!set2.equals(java.util.Collections.singletonList(Ticks.set2Body(cid, (Ticks.Choice) pr.get("ticks"), log.contours())))) {
-          return error(409, "This proposal changed. Look again.", "proposal_changed");
-        }
-        // nobody a circle blocks (desk-core's proposal_accept: 409 blocked_member)
-        for (Map<String, Object> l : leaves) if ("circle.members".equals(l.get("op"))) {
-          for (Object pe : Dcbor.list(Dcbor.map(l.get("body"), "body").get("people"), "people")) {
-            if (!log.blockedBy(String.valueOf(pe)).isEmpty()) return error(409, coreWords().getJSONObject(ownerLang()).optString("circle.member.blocked.accept"), "blocked_member");
-          }
-        }
-        appendJson(b);
-        proposalsDone.put(pid, done.put("state", "accepted").put("circle", cid));
-        return new JSONObject().put("applied", applied()).put("circle", cid);
-      }
-      default:
-        return error(404, "Not found", "not_found");
-    }
-  }
-
   // ------------------------------------------------------------------------------------------ someone to place (suslik#259)
 
   static final String NINA = "pe_nina6ber", AS_NINA = "as_nina6ber";
@@ -2266,9 +2102,6 @@ public final class DemoCircles {
   /** Where the demo's trips are, as its calendar names them (the trip contents' place part). */
   static final String TRIP_PLACES = "Marvelia, Port Ostrin", STOPPED_TRIP_PLACES = "Velmora, Castrel";
 
-  /** The trip the demo's Suslik found in his calendar and notes (invented: five days in Varmond), by trip_detect's kind of id. */
-  static final String FOUND_TRIP = "tf_5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a";
-
   /** The candidate trip the demo's calendar suggests (invented: a week in Marvelia), until he confirms or deletes it. */
   private static String candidateTrip, candidateSha;
 
@@ -2313,11 +2146,6 @@ public final class DemoCircles {
       out.put(new JSONObject().put("id", candidateTrip).put("sha", candidateSha).put("state", "candidate")
         .put("line", words().optString("isThisATrip")));
     }
-    // a trip Suslik found itself (suslik#247), until he says it is not right: none in the set-up states
-    if (candidateTrip != null && !latest.containsKey(FOUND_TRIP)) {
-      out.put(new JSONObject().put("id", FOUND_TRIP).put("sha", JSONObject.NULL).put("state", "candidate").put("from", day(20)).put("to", day(24))
-        .put("country", "PT").put("city", "Varmond").put("sources", new JSONArray().put("calendar")).put("line", words().optString("line.trip.found")));
-    }
     return out;
   }
 
@@ -2333,14 +2161,7 @@ public final class DemoCircles {
     o.put("delivery", "slots").put("send_now_line", words().getString("delivery.nowUnavailable"));
     o.put("urgent", new JSONArray().put(CLOSE));
     o.put("wording", new JSONArray());
-    // the server words each calendar's, trip's and the asker address's line (core words); empty: none read yet
-    JSONArray cals = new JSONArray();
-    if (!"empty".equals(state)) {
-      cals.put(new JSONObject().put("id", HOME).put("class", "mine").put("line", words().optString("calendar.mine")));
-      Chains.Record c = log().state().latest("changes", "calendar:" + ROWING);
-      if (c != null) cals.put(new JSONObject().put("id", ROWING).put("class", c.body().get("class")).put("line", words().optString("calendar." + c.body().get("class"))));
-    }
-    o.put("calendars", cals);
+    // the server words each trip's and the asker address's line (core words); no calendars: calendar answers are gone
     o.put("segments", new JSONObject().put("tz", "Europe/Lisbon").put("days", new JSONArray()));
     o.put("trips", trips());
     o.put("budgets", new JSONObject());

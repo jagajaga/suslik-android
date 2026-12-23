@@ -189,77 +189,6 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
 
   private fun mayConfirmNames() = mayApprove() && SusCirclesStore.deviceState(context()) == me.jagajaga.suslik.core.circles.CircleLog.DeviceState.APPROVER
 
-  /**
-   * A circle takes a contour only under a name he signed, so the names that wait are confirmed here: each as it will
-   * read, the one it takes the place of, and one save for all of them. [listed]: the trust circles' `contours`. Nothing
-   * without every word of it (a server that does not take the names yet).
-   */
-  protected fun MutableList<ListItem>.contourNames(listed: org.json.JSONArray?) {
-    if (listed == null || !mayConfirmNames()) return
-    val log = SusCirclesStore.log(context())?.takeIf { it.verified() } ?: return
-    val says = w("contour.name.text") ?: return
-    val unsigned = w("contour.name.unsigned") ?: return
-    val one = w("contour.name.confirm") ?: return
-    val all = w("contour.name.confirmAll") ?: return
-    val names = ContourNames(log, listed, contourPage?.takeIf { it.state == Contours.State.READY }?.contours, ContourNames.going(SusCirclesStore.outbox(context())?.held().orEmpty()))
-    if (names.waiting.isEmpty()) return
-    if (foundParts(names, unsigned)) return
-    val single = names.waiting.size == 1
-    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    addCard(names.waiting.flatMap { n ->
-      val lock = n.neverOut() || (0 until listed.length()).any { i -> listed.optJSONObject(i)?.let { it.optString("id") == n.id && it.optBoolean("never_out") } == true }
-      listOfNotNull(
-        row(R.id.btn_suslikContourName, if (lock) R.drawable.baseline_lock_24 else R.drawable.baseline_label_24, n.name,
-          n.signed?.let { w("contour.name.renamed", "name" to n.name, "old" to it) } ?: unsigned, SusMemoryRows.AMBER),
-        // a contour that joins the list is signed with it, so then every name goes in one save
-        if (single || names.addsToList()) null
-        else chipsRow(R.id.btn_suslikContourNameChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_check_24, one) to { confirmNames(one, names, listOf(n)) }))),
-      )
-    } + (if (single) one else all).let { label ->
-      chipsRow(R.id.btn_suslikContourNameChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_check_24, label) to { confirmNames(label, names, names.waiting) })))
-    })
-    text(says)
-  }
-
-  /**
-   * The parts Suslik found (the parts job's, each with its kind) as one line, "Suslik found 23 parts of your data", with one
-   * Confirm for every name that waits: one fingerprint signs their names, the kinds the parts job gave them and the list
-   * that adds them (the owner: "no-one will label anything, do that automatically"). The signing sheet lists each name
-   * and kind. Any other name that waits is said under it, in the same save. False (the per-name card instead) when
-   * Suslik found none, or the server has not the words.
-   */
-  private fun MutableList<ListItem>.foundParts(names: ContourNames, unsigned: String): Boolean {
-    val found = names.found().takeIf { it > 0 } ?: return false
-    val title = wn("contour.new", found) ?: return false
-    val text = w("contour.new.text") ?: return false
-    val confirm = w("confirm") ?: return false
-    // the other names that wait (a part renamed in Memory, one he added there) go in the same save: each said under
-    // the text, as its own row would say it, so the one Confirm signs nothing he was not shown
-    val renamed = names.waiting.filter { it.kind == null }.map { n -> n.signed?.let { w("contour.name.renamed", "name" to n.name, "old" to it) } ?: "${n.name}: $unsigned" }
-    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    // text, not a tile row (nothing to tap but its one button), as "Pause all answers" says it on top
-    addCard(listOf(
-      textBlock(R.id.btn_suslikContourFound, null, title, (listOf(text) + renamed).joinToString("\n"), wide = true, style = SusTextBlock.Style.HEADING),
-      chipsRow(R.id.btn_suslikContourNameChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_check_24, confirm, primary = true) to { confirmNames(confirm, names, names.waiting) }), wide = true)),
-    ))
-    return true
-  }
-
-  private fun confirmNames(title: String, names: ContourNames, chosen: List<ContourNames.Waiting>) {
-    val log = SusCirclesStore.log(context()) ?: return
-    val save = names.save(chosen)
-    val a = try {
-      SusCirclesStore.contourSigning(context(), answer, contourPage).change(ContourNames.OP, save.leaves, save.extra(), null)
-    } catch (e: RuntimeException) {
-      return SusCirclesStore.sayRefused(context(), e)
-    }
-    SusCirclesStore.signed(this, tdlib, title, answer?.optString("title").orEmpty(), a, save.method, save.path, save.about, SusCirclesStore.Read.FITS, false,
-      { e -> refusedWrite(e) }, {}) {
-      save.texts.forEach { (hash, text) -> log.putContent(hash, text) }
-      if (!isDestroyed) load()
-    }
-  }
-
   private var showsNarrowings = false
 
   /**
@@ -476,32 +405,6 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     // "From 3 facts": the facts it was written from, a tap away
     if (s.quotes.isNotEmpty()) counted("suggestion.quotes", s.quotes.size.toLong())?.let { rows += row(R.id.btn_suslikAsksQuotes, R.drawable.baseline_format_quote_close_24, it, null, SusMemoryRows.BLUE, c) }
     return rows
-  }
-
-  // ---------------------------------------------------------------- trips Suslik found (suslik#247)
-
-  /** A trip the settings answer lists that Suslik found itself (`tf_`, no content of his): only ever said not right. */
-  protected fun isFoundTrip(t: JSONObject): Boolean = Circles.foundTrip(t.optString("id")) && t.isNull("sha")
-
-  /** Where and when a found trip is, as he reads it ("Varmond", "21–27 Dec": the app's short days); null when it does not say. */
-  protected fun foundTripPlace(t: JSONObject): Pair<String, String>? {
-    val place = Signing.foundPlace(cw, t.optString("country"), t.optString("city").takeIf { !t.isNull("city") }) ?: return null
-    val days = cw.span(t.optString("from"), t.optString("to"), SusCirclesStore.today()) ?: return null
-    // the days on one line: a narrow screen broke "9–13 Jan" after its dash (word joiners hold the range together)
-    return place to days.replace("–", "\u2060–\u2060")
-  }
-
-  /** Where a found trip was found, only as its row's `sources` say ([Circles.foundTripSource]); null when it does not say. */
-  protected fun foundTripSource(t: JSONObject): String? =
-    Circles.foundTripSource(t.optJSONArray("sources")?.let { a -> (0 until a.length()).map { a.optString(it) } })
-
-  /** "Not right?": his word on a found trip's days, so no circle is told of it ([Save.notRight]); the sheet names the city the card did. */
-  protected fun notRight(t: JSONObject) {
-    val log = SusCirclesStore.log(context()) ?: return
-    val s = try { Save.notRight(log, t.optString("id"), t.optString("from"), t.optString("to"), t.optString("country")) } catch (e: RuntimeException) {
-      return SusCirclesStore.sayRefused(context(), e)
-    }
-    save(said("found.notRight").orEmpty(), s, beside = Signing.Beside().foundTrip(t.optString("id"), t.optString("city").takeIf { !t.isNull("city") }))
   }
 
   /**

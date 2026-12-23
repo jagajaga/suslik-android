@@ -147,50 +147,6 @@ public class CircleSetsTest {
     assertFalse("no marker in an old-form body", String.valueOf(body).contains("blocked"));
   }
 
-  @Test public void whatAPartIsIsSignedAsALineOfItsOwn () throws Exception {
-    String work = "ct_wb5tq2ny", tastes = "ct_ts3gu7ko", home = "ct_fa2lk6xe";
-    assertNull("a job already", Save.contourKind(log, work, "work"));
-    Save s = Save.contourKind(log, work, "interests");
-    assertEquals("contours.set", s.op());
-    List<Object> rows = Dcbor.list(Dcbor.map(s.leaves.get(0).get("body"), "body").get("contours"), "contours");
-    for (Object o : rows) {
-      Map<String, Object> c = Dcbor.map(o, "a contour"), was = log.contours().get(c.get("id"));
-      if (work.equals(c.get("id"))) assertEquals("interests", c.get("kind"));
-      else assertEquals("every other part as signed", was, c);
-    }
-    List<Signing.Line> lines = signing().change(s.leaves.get(0)).lines;
-    assertTrue("Work: A hobby, said", lines.stream().anyMatch(l -> "Work".equals(l.title) && "A hobby".equals(l.detail)));
-    // taken away: said too; set on a part that had none: said as what it is now
-    assertTrue(signing().change(Save.contourKind(log, home, null).leaves.get(0)).lines.stream().anyMatch(l -> "Home".equals(l.title) && "Not set".equals(l.detail)));
-    try {
-      Save.contourKind(log, work, "money");
-      fail("a kind the registry does not have");
-    } catch (IllegalArgumentException expected) { }
-    // a contours.set naming a kind the registry does not have is refused, never shown as something else
-    Map<String, Object> leaf = s.leaves.get(0);
-    Map<String, Object> body = new java.util.LinkedHashMap<>(Dcbor.map(leaf.get("body"), "body"));
-    List<Object> bad = new ArrayList<>();
-    for (Object o : rows) {
-      Map<String, Object> c = new java.util.LinkedHashMap<>(Dcbor.map(o, "a contour"));
-      if (work.equals(c.get("id"))) c.put("kind", "money");
-      bad.add(c);
-    }
-    body.put("contours", bad);
-    Map<String, Object> badLeaf = new java.util.LinkedHashMap<>(leaf);
-    badLeaf.put("body", body);
-    try {
-      signing().change(badLeaf);
-      fail("signed a kind the registry does not have");
-    } catch (Signing.Refused expected) {
-      assertEquals(Signing.WRONG_CHANGE, expected.code);
-    }
-    // Tastes has no signed name: its kind waits for it (the line needs the name he confirmed)
-    try {
-      signing().change(Save.contourKind(log, tastes, "interests").leaves.get(0));
-      fail("a kind for a part with no signed name");
-    } catch (Signing.Refused expected) { }
-  }
-
   @Test public void theFormSavesTheOldFormOnceAndNothingWhenNothingChanged () throws Exception {
     assertTrue("Close friends was saved as policy.set", log.oldForm(DemoCircles.CLOSE));
     assertFalse(log.oldForm(DemoCircles.WORK));
@@ -342,14 +298,12 @@ public class CircleSetsTest {
     }
   }
 
-  /** A marker beside another key reads as no body; a proposal's marker is kept; refused bodies block, as the server reads them. */
+  /** A marker beside another key reads as no body; refused bodies block, as the server reads them. */
   @Test public void theMarkerIsReadExactlyAndFailsClosed () throws Exception {
     Map<String, Object> body = new java.util.LinkedHashMap<>(Ticks.set2Body("tc_x", new Ticks.Choice(null, null, true), log.contours()));
     assertTrue(Ticks.read(body, log.contours()).blocked);
     body.put("extra", 1L);
     assertNull("the marker with another key", Ticks.read(body, log.contours()));
-    org.json.JSONObject o = new org.json.JSONObject().put("levels", new org.json.JSONObject()).put("parts", new org.json.JSONObject()).put("blocked", true);
-    assertTrue("a proposal marked Blocked stays marked", Ticks.choiceOf(o).blocked);
     Map<String, Object> no = new java.util.LinkedHashMap<>(Ticks.set2Body("tc_x", new Ticks.Choice(null, null, true), log.contours()));
     no.put("blocked", false);
     assertTrue("a marker that is not true: blocks and reads back Blocked", Ticks.blocks("policy.set2", no) && Ticks.ticksOf("policy.set2", no, log.contours()).blocked);
@@ -362,36 +316,6 @@ public class CircleSetsTest {
     assertFalse(Ticks.blocks("policy.set", old));
     old.put("blocked", true);
     assertTrue("an old form with a marker blocks", Ticks.blocks("policy.set", old));
-  }
-
-  /** Someone a circle blocks is left out of a proposal's people (desk-core refuses them, 409 blocked_member). */
-  @Test public void aProposalLeavesOutWhoACircleBlocks () throws Exception {
-    world("blocking");
-    List<String> named = List.of(DemoCircles.DANA, DemoCircles.TOMAS);
-    assertEquals(List.of(DemoCircles.TOMAS), Save.blocked(log, named));
-    Map<String, Object> pr = Ticks.proposals(log.contours(), new ArrayList<>(), new ArrayList<>()).get(0);
-    Save s = Save.acceptProposal(log, (String) pr.get("id"), "tc_prop1te", "Travel", (Ticks.Choice) pr.get("ticks"), named);
-    for (Map<String, Object> l : s.leaves) if ("circle.members".equals(l.get("op"))) assertEquals(List.of(DemoCircles.DANA), Dcbor.map(l.get("body"), "body").get("people"));
-    assertEquals("a proposal makes a new circle: it frees nobody", List.of(), unblocks(s));
-  }
-
-  /** A proposal card says each part it shares at its level, as the sheet that adds it does (review of #78, low). */
-  @Test public void aProposalSaysEachPartAtItsLevel () throws Exception {
-    Map<String, Object> pr = Ticks.proposals(log.contours(), new ArrayList<>(), new ArrayList<>()).get(0);
-    Ticks.Choice t = (Ticks.Choice) pr.get("ticks");
-    String part = (String) pr.get("part"), name = log.contourName(part);
-    String level = Ticks.levelWord("en", Ticks.partKind(part, log.contours()), t.parts.get(part));
-    List<String> shares = Ticks.shares("en", t, log.contours(), log::contourName);
-    assertEquals(shares.toString(), 2, shares.size());
-    assertTrue(shares.toString(), shares.get(0).startsWith("Shares: ") && !shares.get(0).contains(name));
-    assertEquals(name + ": " + level, shares.get(1));
-    // the sheet that adds it says the same of the part
-    Save s = Save.acceptProposal(log, (String) pr.get("id"), "tc_prop2te", name, t, List.of());
-    assertTrue(lines(s).toString(), lines(s).contains(name + " | " + level));
-    assertEquals(name + ": " + Ticks.levelWord("ru", Ticks.partKind(part, log.contours()), t.parts.get(part)), Ticks.shares("ru", t, log.contours(), log::contourName).get(1));
-    // a proposal that shares no kind names its parts in its first line
-    Map<String, Object> none = new java.util.LinkedHashMap<>();
-    assertEquals(List.of("Shares: " + name, name + ": " + level), Ticks.shares("en", new Ticks.Choice(none, t.parts), log.contours(), log::contourName));
   }
 
   /** The lines that say a block ends, of any envelope. */
