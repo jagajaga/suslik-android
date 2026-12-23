@@ -103,19 +103,18 @@ public class SuggestionTest {
   }
 
   @Test public void aDraftStillBeingWrittenOrOneThatToldNothingSaysSo () throws Exception {
-    DemoCircles.setState("parts");
+    JSONObject tomas = item("ak_TOMASWHERE000002");
+    AskCard holding = verify(with(tomas, draft(tomas, "desk-llm-proxy", "kind", "holding", "text", "None of those times work for me, sorry.",
+      "used", DemoCircles.l(), "missing", DemoCircles.l("calendar"))));
+    assertEquals("holding", holding.suggestion().kind);
+    assertTrue("it tells no row: \"Suggested by Suslik\"", holding.suggestionFrom().isEmpty());
+    assertEquals(Collections.singletonList("calendar"), holding.suggestion().missing);
+    DemoCircles.setState("unread");
     log = new CircleLog(DemoCircles.fingerprint());
     log.merge(AsksFlowTest.get(Circles.LOGS));
-    AskCard parts = verify(item(DemoCircles.PARTS));
-    assertEquals("drafting", parts.suggestion().state);
-    assertTrue(parts.suggestionFrom().isEmpty());
-    DemoCircles.setState("reasons");
-    log = new CircleLog(DemoCircles.fingerprint());
-    log.merge(AsksFlowTest.get(Circles.LOGS));
-    AskCard reasons = verify(item(DemoCircles.REASONS));
-    assertEquals("holding", reasons.suggestion().kind);
-    assertTrue("it tells no row: \"Suggested by Suslik\"", reasons.suggestionFrom().isEmpty());
-    assertEquals(Collections.singletonList("calendar"), reasons.suggestion().missing);
+    AskCard drafting = verify(item("ak_DANAAVAIL00000001"));
+    assertEquals("drafting", drafting.suggestion().state);
+    assertTrue(drafting.suggestionFrom().isEmpty());
   }
 
   @Test public void onlyTheProxysDraftForThisAskAndAskerIsShown () throws Exception {
@@ -193,16 +192,16 @@ public class SuggestionTest {
   }
 
   @Test public void whereItCameFromIsThePartsWhoseRowsItTells () throws Exception {
-    DemoCircles.setState("parts");
-    log = new CircleLog(DemoCircles.fingerprint());
-    log.merge(AsksFlowTest.get(Circles.LOGS));
-    JSONObject parts = item(DemoCircles.PARTS);
+    // Dana asks three things at once: two days, and a bakery
+    JSONObject parts = item("ak_DANAAVAIL00000001");
     Map<String, Object> card = obj(parts);
     // the desk lists each part's rows: only the parts with a row it tells count
     List<Object> ps = new java.util.ArrayList<>();
     String[] rows = {"d:a", "d:b", "q:c"};
     int i = 0;
-    for (Object p : Dcbor.list(card.get("parts"), "parts")) {
+    for (Object p : DemoCircles.l(DemoCircles.part(0, "availability", DemoCircles.day(9), DemoCircles.day(9), "segments", "draft", null),
+      DemoCircles.part(1, "availability", DemoCircles.day(10), DemoCircles.day(10), "segments", "no_draft", "away"),
+      DemoCircles.part(2, "recommendation", null, null, "quotable", "no_draft", "no_match"))) {
       Map<String, Object> m = new LinkedHashMap<>(Dcbor.map(p, "part"));
       m.put("rows", DemoCircles.l(rows[i++]));
       ps.add(m);

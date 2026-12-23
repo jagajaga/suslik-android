@@ -407,18 +407,7 @@ public class CirclesVectorsTest {
     }
   }
 
-  // ------------------------------------------------------------------------------------------ render.json, sender-checks.json
-
-  /** The server's renders: body and preview hash as dhash({"text": T}), the hash the app's leaves carry. */
-  @Test public void renderHashesAreTheLeavesOwn () throws IOException {
-    List<Object> cases = l(vec("render.json").get("cases"));
-    assertTrue(cases.size() > 0);
-    for (Object o : cases) {
-      Map<String, Object> c = m(o);
-      assertEquals(s(c.get("name")), c.get("body_sha256"), AskCard.bodySha(s(c.get("body"))));
-      assertEquals(s(c.get("name")), c.get("preview_sha256"), AskCard.bodySha(s(c.get("preview"))));
-    }
-  }
+  // ------------------------------------------------------------------------------------------ sender-checks.json
 
   /**
    * The decisions desk-gate's sender checks: the chain replays here, every envelope's commitment is the app's, each
@@ -437,7 +426,6 @@ public class CirclesVectorsTest {
     for (Object o : l(v.get("cases"))) {
       Map<String, Object> c = m(o);
       String name = s(c.get("name")), code = s(c.get("code"));
-      // phase 3's automatic answers carry no device decision: the gate checks them alone (PROTOCOL.md §10)
       if (!(m(c.get("item")).get("decision") instanceof Map)) continue;
       decisions++;
       Map<String, Object> d = m(m(c.get("item")).get("decision"));
@@ -455,8 +443,8 @@ public class CirclesVectorsTest {
         String text = s(m(sl.get("body")).get("text"));
         // a body the sender passes is already in canonical form (the hidden-character refusal is the server's)
         if (!"canonical_format".equals(code)) assertEquals(name, text, Canonical.form(text));
-        // an owner body is the whole answer; an added sentence follows the template body, so it hashes on its own
-        if ("owner".equals(sl.get("kind"))) assertEquals(name, AskCard.bodySha(text), sl.get("body_sha256"));
+        // an owner body is the whole answer: its hash is the leaves' dhash({"text": T}), unless the case is that it is not
+        if ("owner".equals(sl.get("kind")) && !"body_hash_mismatch".equals(code)) assertEquals(name, AskCard.bodySha(text), sl.get("body_sha256"));
       }
       // the batch op: what the sender refuses there (an owner body, a held second step) the app never batches
       if (Circles.DECIDE.equals(env.get("op"))) {
@@ -468,14 +456,18 @@ public class CirclesVectorsTest {
     }
     assertTrue("no decisions in the vectors", decisions > 10);
     assertTrue("no batch cases in the vectors", batchCases >= 3);
-    // the app's own template decision has exactly the fields of the sender's "ok" one
+    // the app's own decision in his words has exactly the fields of the sender's "ok" one
     Map<String, Object> ok = m(m(m(l(v.get("cases")).get(0)).get("item")).get("decision"));
     DemoCircles.setState("ready");
     CircleLog log = new CircleLog(DemoCircles.fingerprint());
     log.merge(AsksFlowTest.get(Circles.LOGS));
     AskCard card = AskCard.verify(CardRulesTest.item("ak_DANAAVAIL00000001"), log, new AsksFlowTest().keys(), System.currentTimeMillis(),
       new java.text.SimpleDateFormat("yyyy-MM-dd").format(new java.util.Date()));
-    List<Map<String, Object>> mine = card.leaves(new AskCard.Send(), log.heads().get("approvers"), System.currentTimeMillis());
+    AskCard.Send own = new AskCard.Send();
+    own.kind = "owner";
+    own.ownerText = "Free on Saturday.";
+    assertEquals("owner", m(m(ok.get("sender")).get("leaf")).get("kind"));
+    List<Map<String, Object>> mine = card.leaves(own, log.heads().get("approvers"), System.currentTimeMillis());
     assertEquals(new java.util.TreeSet<>(m(m(ok.get("page")).get("leaf")).keySet()), new java.util.TreeSet<>(mine.get(0).keySet()));
     assertEquals(new java.util.TreeSet<>(m(m(ok.get("sender")).get("leaf")).keySet()), new java.util.TreeSet<>(mine.get(1).keySet()));
   }

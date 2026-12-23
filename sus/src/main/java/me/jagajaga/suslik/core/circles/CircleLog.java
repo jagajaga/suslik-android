@@ -491,22 +491,14 @@ public final class CircleLog {
     return out;
   }
 
-  /** A circle's automatic switches as signed, for the registry's automatic intents (intent → on). */
-  public Map<String, Boolean> autos (String circle) {
-    Map<String, Boolean> out = new LinkedHashMap<>();
-    for (String i : Ticks.automaticIntents()) out.put(i, autoOn(circle, i));
-    return out;
-  }
-
   /** "old" when the circle's records are not what their read-back signs, so he checks and saves it ({@link Ticks#formOf}). */
   public String form (String circle) {
-    return Ticks.formOf(policyOp(circle), policy(circle), autos(circle), contours());
+    return Ticks.formOf(policyOp(circle), policy(circle), contours());
   }
 
   /**
    * A circle saved in the old form (policy.set) whose records are not what the registry's form would sign: the form
-   * says so and its Save signs policy.set2. A policy.set2 is never "old" here: a switch on beside it is the automatic
-   * answers page's to change.
+   * says so and its Save signs policy.set2.
    */
   public boolean oldForm (String circle) {
     return "policy.set".equals(policyOp(circle)) && "old".equals(form(circle));
@@ -524,12 +516,6 @@ public final class CircleLog {
       if (!Boolean.TRUE.equals(r.body().get("void")) && !Boolean.TRUE.equals(r.body().get("once"))) out.add(r);
     }
     return out;
-  }
-
-  /** Whether the phase-3 switch is on for a circle × intent. */
-  public boolean autoOn (String circle, String intent) {
-    Chains.Record r = latest("release", "auto:" + circle + ":" + intent);
-    return r != null && Boolean.TRUE.equals(r.body().get("on"));
   }
 
   /** An asker as the askers chain says: who it is for, its devices' states (cred hash → pending | confirmed | revoked). */

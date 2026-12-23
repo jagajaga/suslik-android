@@ -169,7 +169,6 @@ controller SusContourFloorsController glass list page (SusContoursBase → SusLi
 controller SusCirclesBase glass list page (SusList → RecyclerViewController), the Circles screens' base: frosted bar, inset cards, glass header buttons
 controller SusCirclesHubController glass the side menu's Circles: the shared profile pager as a section (the usual bar, its glass tabs), each tab a glass list page (SusAsksController, SusCirclesController)
 controller SusAsksController glass list page (SusCirclesBase → SusList), the Circles hub's Questions tab: frosted bar, inset cards, glass header buttons
-controller SusAsksBatchController glass list page (SusCirclesBase → SusList), Asks ▸ Send N ready: frosted bar, inset cards, glass header buttons
 controller SusAskEditController glass list page (SusCirclesBase → SusList), Asks ▸ Edit a draft: frosted bar, inset cards, glass header buttons
 controller SusTripController glass list page (SusCirclesBase → SusList), Memory ▸ Travel ▸ a trip: frosted bar, inset cards, glass header buttons
 controller SusTravelController glass list page (SusCirclesBase → SusList), Memory ▸ Travel, the trips: frosted bar, inset cards, glass header buttons

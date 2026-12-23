@@ -14,7 +14,8 @@ import java.util.Map;
 /**
  * A person's past asks and answers (GET /api/v1/circles/people/&lt;id&gt;/asks): desk-core's audit rows, each sealed to the
  * audit key under the purpose `audit` as dCBOR of that row's texts (frontdesk/core_db.py). What was asked is
- * {question}, an answer he wrote {do, body}, an automatic one {auto}; the other rows (a card's hash, a deny) hold no text
+ * {question}, an answer he wrote {do, body}, an automatic one {auto} (none is sent any more, but the rows of those sent
+ * before stay in his history); the other rows (a card's hash, a deny) hold no text
  * to read and are left out, as is one this device's key does not open.
  */
 public final class AskHistory {

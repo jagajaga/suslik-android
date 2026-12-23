@@ -65,7 +65,7 @@ public class AppSigningVectorsTest {
 
   @Test public void aDecisionSignsTheTextOnScreen () throws Exception {
     AskCard card = DemoCircles.verifiedCards("2026-12-17").stream().filter(c -> c.ask().equals("ak_DANAAVAIL00000001")).findFirst().get();
-    int ok = 0;
+    int ok = 0, templates = 0;
     for (Map<String, Object> c : cases("bodies", 19)) {
       Map<String, Object> shown = m(c.get("shown")), want = m(c.get("leaf"));
       AskCard.Send send = new AskCard.Send();
@@ -75,10 +75,17 @@ public class AppSigningVectorsTest {
       } else {
         send.text = s(shown.get("text"));
         send.preview = s(shown.get("preview"));
-        if (shown.get("parts") != null) send.parts = l(shown.get("parts"));
-        if (c.get("sentence") != null) {
-          send.sentence = s(c.get("sentence"));
+      }
+      // a template body (Send, Adjust, Add a sentence, the parts): the senders refuse it now, and nothing signs one
+      if (!"owner".equals(send.kind) && !"refusal".equals(send.kind)) {
+        try {
+          card.leaves(send, "h", System.currentTimeMillis());
+          fail(s(c.get("name")) + ": a template body was signed");
+        } catch (ProtoException e) {
+          assertTrue(e.getMessage(), e.getMessage().startsWith("template"));
         }
+        templates++;
+        continue;
       }
       // the two strings on screen are the two the leaf binds
       String[] texts = card.texts(send);
@@ -90,7 +97,8 @@ public class AppSigningVectorsTest {
       assertEquals(s(c.get("name")), c.get("ok"), same);
       if (same) ok++;
     }
-    assertTrue("only " + ok + " ok", ok >= 7);
+    assertTrue("only " + ok + " ok", ok >= 2);
+    assertTrue(templates > 0);
   }
 
   @Test public void aRememberIsOneIntentOrOneContour () throws Exception {

@@ -2,7 +2,6 @@
  "about": "Words the app keeps itself: those agreed with desk-core and the Mac app that the vendored words.json and core_words.json do not have yet, each gone from here once they do, and the sheet words desk-core no longer sends (suslik #249) that the app still signs under (PendingWordsTest).",
  "langs": {
   "en": {
-   "asks.intro.send": "Suslik wrote an answer to each question. Nothing goes out until you tap Send.",
    "circle.blocking.line#one": "{n} person will get nothing from any circle: {people}",
    "circle.blocking.line#other": "{n} people will get nothing from any circle: {people}",
    "circle.facts.count#one": "{n} fact",
@@ -33,7 +32,6 @@
    "widenings.held": "Held while a circle blocks them: none of this goes to them"
   },
   "ru": {
-   "asks.intro.send": "Суслик написал ответ на каждый вопрос. Ничего не уйдёт, пока вы не нажмёте «Отправить».",
    "circle.blocking.line#few": "{n} человека ничего не будут получать ни от одного круга: {people}",
    "circle.blocking.line#many": "{n} человек ничего не будут получать ни от одного круга: {people}",
    "circle.blocking.line#one": "{n} человек ничего не будет получать ни от одного круга: {people}",

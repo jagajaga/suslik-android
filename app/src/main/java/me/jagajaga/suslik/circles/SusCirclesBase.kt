@@ -279,41 +279,21 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   }
 
   /**
-   * A card's answer as text blocks, each under its label: what the asker will see ("Dana will see this"), then the same
-   * answer in his own language when it differs ("In your language": the preview is no translation, §15). None without a body.
+   * An answer he signed as text blocks, each under its label: what the asker will see ("Dana will see this"), then the
+   * same answer in his own language when it differs ("In your language": the preview is no translation, §15).
    */
-  protected fun answerRows(c: me.jagajaga.suslik.core.circles.AskCard, person: String, payload: Any? = null): List<ListItem> =
-    if (c.hasBody()) textRows(c.bodyText(), c.preview(), person, payload) else emptyList()
-
-  /** The same for an answer he signed: what goes out, whatever the draft says. */
-  protected fun answerRows(a: SignedAnswers.Answer, person: String, payload: Any? = null): List<ListItem> = textRows(a.text, a.preview, person, payload)
-
-  private fun textRows(text: String, preview: String?, person: String, payload: Any?): List<ListItem> {
+  protected fun answerRows(a: SignedAnswers.Answer, person: String, payload: Any? = null): List<ListItem> {
     val rows = ArrayList<ListItem>()
-    rows += textBlock(R.id.btn_suslikAsksBody, w("askerWillSee", "person" to person), text, payload = payload)
-    preview?.takeIf { it.isNotBlank() && it != text }?.let {
+    rows += textBlock(R.id.btn_suslikAsksBody, w("askerWillSee", "person" to person), a.text, payload = payload)
+    a.preview?.takeIf { it.isNotBlank() && it != a.text }?.let {
       rows += textBlock(R.id.btn_suslikAsksBody, w("label.inYourLanguage"), it, payload = payload)
     }
     return rows
   }
 
-  /** The days the day signer's statement warns about, in red above the buttons: it is sent alone, with his eyes on it. */
-  protected fun warningRow(c: me.jagajaga.suslik.core.circles.AskCard, person: String): ListItem? = c.warnedDays(System.currentTimeMillis())?.let { days ->
-    note(R.id.btn_suslikAsksRisk, Signing.warning(cw, c, person, days), SusTextBlock.Tone.BAD)
-  }
-
   /** A note in a card: the text block's quieter line alone (a reason, a warning in [tone]), nothing to tap. */
   protected fun note(id: Int, text: String, tone: SusTextBlock.Tone = SusTextBlock.Tone.PLAIN, payload: Any? = null, wide: Boolean = false): ListItem =
     textBlock(id, null, "", text, noteTone = tone, payload = payload, wide = wide)
-
-  /**
-   * Every asked part [c]'s own text leaves out, or [signed] when he signed less of it, and why: one row for each kind of
-   * question, a line for each of its days ([CircleWords.leftOut]). What Send signs says it too.
-   */
-  protected fun leftOutRows(c: me.jagajaga.suslik.core.circles.AskCard, signed: SignedAnswers.Answer? = null): List<ListItem> =
-    cw.leftOut(c.parts().filter { if (signed == null) it["status"] != "draft" else signed.leftOut.contains(it["n"] as? Long) }, c.readyCode == "hold", personName(c.person())).map { (title, lines) ->
-      note(R.id.btn_suslikAsksPart, listOfNotNull(title, lines).joinToString("\n"))
-    }
 
   /** A switch row. */
   protected class Toggle(val on: Boolean, val tile: Int, val payload: Any? = null)
@@ -636,8 +616,8 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   // ---------------------------------------------------------------- his own words
 
   /**
-   * His own words (Send of what Suslik wrote, Edit, Add a sentence: PROTOCOL.md §10, `kind: "owner"` or a template with
-   * his sentence): the decision is signed and posted at once, as every other send, where he reads it as [read]. Nothing
+   * His own words (Send of what Suslik wrote, Edit: PROTOCOL.md §10, `kind: "owner"`): the decision is signed and
+   * posted at once, as every other send, where he reads it as [read]. Nothing
    * checks the text first: draft-check is gone. [idle]: nothing was signed or it was refused; [sent]: it was posted, or
    * queued while offline.
    */

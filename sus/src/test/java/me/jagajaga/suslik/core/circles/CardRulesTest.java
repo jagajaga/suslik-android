@@ -24,13 +24,14 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 /**
  * The rules a card, an assertion and a log must pass, one case each, against the demo front desk: a card whose
  * question hash is not its ask's, an assertion from a passkey the askers chain never recorded or that skipped user
- * verification or that another key signed, the ready rules (an unconfirmed device, a quote without quotes_auto), the
+ * verification or that another key signed, the ready rules (an unconfirmed device, a hold, a suspension), the
  * sender leaf naming its page leaf, and the chains (a record that does not follow the one before it, a key used against
  * an approvers head older than the key, the head-behind alarm, a genesis this device did not pin).
  */
@@ -99,12 +100,11 @@ public class CardRulesTest {
 
   /**
    * draft-check is gone: his own words (Send of what Suslik wrote, Edit) are one decision with their body and nothing
-   * else, no `check` and no `second`, and a card is ready without any check of its text.
+   * else, no `check` and no `second`, and what Suslik wrote goes in one tap without any check of its text.
    */
   @Test public void hisOwnWordsGoWithNoCheck () throws Exception {
     AskCard dana = verify(item("ak_DANAAVAIL00000001"), null);
-    assertTrue(dana.ready);
-    assertTrue(dana.sendableInOneTap(System.currentTimeMillis()));
+    assertEquals("owner", dana.cardSend(System.currentTimeMillis()).kind);
     AskCard.Send s = new AskCard.Send();
     s.kind = "owner";
     s.ownerText = "Free on Thursday evening.";
@@ -118,17 +118,17 @@ public class CardRulesTest {
     assertEquals(Circles.DECIDE1, Circles.decideOp(leaves));
   }
 
-  /** A batch (asks.decide) is plain sends: a change leaf, an owner body, a body with its check, or second refuse it. */
+  /** A batch (asks.decide) is polite noes: a change leaf, an owner body, a body with its check, or second refuse it. */
   @Test public void aBatchNeverCarriesAChangeLeafAnOwnerBodyOrASecondStep () throws Exception {
     String ha = log.heads().get("approvers");
     AskCard dana = verify(item("ak_DANAAVAIL00000001"), null), tomas = verify(item("ak_TOMASWHERE000002"), null);
-    List<Map<String, Object>> one = dana.leaves(new AskCard.Send(), ha, System.currentTimeMillis());
+    List<Map<String, Object>> one = dana.leaves(dana.refusal(), ha, System.currentTimeMillis());
     assertEquals(Circles.DECIDE1, Circles.decideOp(one));
     // both ops sign under "suslik-decide-v1"
     assertTrue(Arrays.equals(Proto.LABEL_DECIDE, Proto.labelFor(Circles.DECIDE1)));
     assertTrue(Arrays.equals(Proto.LABEL_DECIDE, Proto.labelFor(Circles.DECIDE)));
     List<Map<String, Object>> two = new ArrayList<>(one);
-    two.addAll(tomas.leaves(new AskCard.Send(), ha, System.currentTimeMillis()));
+    two.addAll(tomas.leaves(tomas.refusal(), ha, System.currentTimeMillis()));
     assertEquals(Circles.DECIDE, Circles.decideOp(two));
     // each of these refuses the batch on its own
     List<java.util.function.Consumer<List<Map<String, Object>>>> spoil = new ArrayList<>();
@@ -185,10 +185,10 @@ public class CardRulesTest {
     for (String[] x : held) {
       AskCard c = verify(item(x[0]), null);
       assertTrue(c.failure + " " + c.failureDetail, c.ok() && c.open());
-      assertTrue("as desk-core signs it", c.parts().isEmpty() && !c.hasBody());
+      assertTrue("as desk-core signs it", c.parts().isEmpty() && !c.showsSuggestion(now));
       assertEquals(x[1], c.readyCode);
       assertEquals(DigestGroups.HELD, DigestGroups.group(c.readyCode));
-      assertFalse(c.ready || c.sendableInOneTap(now) || c.goesTogether(now));
+      assertNull(c.cardSend(now));
       assertTrue(c.holdToRelease());
       for (String lang : new String[] {"en", "ru"}) assertNotEquals(CircleWords.of(lang).get("ready.no_draft"), CircleWords.of(lang).ready(c.readyCode, "Dana"));
       // once answered there is nothing left to release on it
@@ -213,7 +213,7 @@ public class CardRulesTest {
     assertTrue(String.valueOf(r), r instanceof String);
     assertEquals("[\"" + held[0][0] + "\"]", new JSONObject((String) r).getJSONArray("released").toString());
     AskCard free = verify(item(held[0][0]), null);
-    assertTrue(free.hasBody() && !free.holdToRelease());
+    assertTrue(free.showsSuggestion(System.currentTimeMillis()) && !free.holdToRelease());
     assertNotEquals("hold", free.readyCode);
     assertEquals(Collections.emptyList(), heldPeople());
     assertEquals(0, DemoCircles.asksAnswer(false).getJSONArray("collapsed").length());
@@ -239,14 +239,13 @@ public class CardRulesTest {
       parts.add(p);
     }
     card.put("parts", parts);
-    card.put("body", null);
-    card.put("flag", null);
+    card.put("suggestion", null);
     card.put("ready_reason", "made_up_later_too");
     AskCard c = verify(resigned(it, card), null);
     assertTrue(c.failure + " " + c.failureDetail, c.ok() && c.open());
     assertEquals("no_draft", c.readyCode);
     long now = System.currentTimeMillis();
-    assertFalse("nothing to send, alone or with others, and no hold", c.ready || c.sendableInOneTap(now) || c.goesTogether(now) || c.holdToRelease());
+    assertFalse("nothing to send in one tap, and no hold", c.cardSend(now) != null || c.holdToRelease());
     assertNotNull(c.refusal());
     Signing.Approved no = TestLog.signing(log).decision(c, c.refusal());
     assertEquals(Circles.DECIDE1, no.op);
@@ -268,15 +267,13 @@ public class CardRulesTest {
           parts.add(p);
         }
         card.put("parts", parts);
-        card.put("body", null);
-        card.put("flag", null);
       }
       if (!"parts".equals(by)) card.put("ready_reason", "hold");
       AskCard c = verify(resigned(it, card), null);
       assertTrue(by + " " + c.failure + " " + c.failureDetail, c.ok());
       assertFalse(c.parts().isEmpty());
       assertEquals(by, "hold", c.readyCode);
-      assertFalse(by, c.ready || c.goesTogether(System.currentTimeMillis()));
+      assertNull(by, c.cardSend(System.currentTimeMillis()));
       assertTrue(by, c.holdToRelease());
       // it can be "Stop all release" as well: no reason is claimed
       assertEquals(by, "On hold", CircleWords.of("en").ready(c, "Dana"));
@@ -289,8 +286,6 @@ public class CardRulesTest {
     p.put("status", "no_draft");
     p.put("reason", "over_budget");
     card.put("parts", new ArrayList<>(java.util.Arrays.asList(p)));
-    card.put("body", null);
-    card.put("flag", null);
     card.put("ready_reason", "over_budget");
     AskCard c = verify(resigned(it, card), null);
     assertEquals("over_budget", c.readyCode);
@@ -298,10 +293,11 @@ public class CardRulesTest {
     assertFalse("a question nobody holds", verify(item("ak_DANAAVAIL00000001"), null).holdToRelease());
   }
 
-  /** The demo's suspended state: Tomas' card as desk-core holds it, no body and "suspended", his device still confirmed. */
+  /** The demo's suspended state: Tomas' card as desk-core holds it, "suspended", his device still confirmed. */
   @Test public void aSuspendedAskersCardIsHeldAndItsDeviceStaysConfirmed () throws Exception {
+    long now = System.currentTimeMillis();
     AskCard plain = verify(item("ak_TOMASWHERE000002"), null);
-    assertTrue(plain.ready);
+    assertNotNull(plain.cardSend(now));
     assertTrue(DemoCircles.setState("suspended"));
     log = new CircleLog(DemoCircles.fingerprint());
     log.merge(AsksFlowTest.get(Circles.LOGS));
@@ -310,12 +306,10 @@ public class CardRulesTest {
     assertTrue(c.failure + " " + c.failureDetail, c.ok());
     assertTrue(c.deviceConfirmed);
     assertTrue(c.suspended(log));
-    assertFalse(c.hasBody());
-    assertFalse(c.ready);
     assertEquals("suspended", c.readyCode);
-    assertFalse(c.sendableInOneTap(System.currentTimeMillis()));
+    assertNull(c.cardSend(now));
     // the others are as they were
-    assertTrue(verify(item("ak_DANAAVAIL00000001"), null).ready);
+    assertNotNull(verify(item("ak_DANAAVAIL00000001"), null).cardSend(now));
     // lifting it (asker.suspend on: false, posted as a change) drafts his card again
     Map<String, Object> lift = Circles.suspend(log, DemoCircles.AS_TOMAS, false);
     Proto.Prepared p = Circles.prepare(log, "asker.suspend", Proto.keyId(DemoCircles.devicePub()), 950, Collections.singletonList(lift));
@@ -324,8 +318,7 @@ public class CardRulesTest {
     log.merge(AsksFlowTest.get(Circles.LOGS + "?since=" + log.since()));
     assertFalse(log.askers().get(DemoCircles.AS_TOMAS).suspended);
     AskCard lifted = verify(item("ak_TOMASWHERE000002"), null);
-    assertTrue(lifted.hasBody());
-    assertTrue(lifted.ready);
+    assertNotNull(lifted.cardSend(now));
   }
 
   Map<String, Object> suspendWire (Map<String, Object> leaf, long ctr) {
@@ -341,7 +334,7 @@ public class CardRulesTest {
   }
 
   /**
-   * The log alone holds a card: a suspension the card does not show yet (its body still there) is held all the same,
+   * The log alone holds a card: a suspension the card does not show yet (its reason not "suspended") is held all the same,
    * one without a boolean `on` changes nothing, a re-invite keeps it, and `on: false` lifts it.
    */
   @Test public void aSuspensionIsTheLogsAndOnlyABooleanOnChangesIt () throws Exception {
@@ -350,11 +343,10 @@ public class CardRulesTest {
     log.merge(AsksFlowTest.get(Circles.LOGS + "?since=" + log.since()));
     AskCard c = verify(item("ak_TOMASWHERE000002"), null);
     assertTrue(c.failure + " " + c.failureDetail, c.ok());
-    assertTrue(c.hasBody());
+    assertNotEquals("suspended", AskCard.str(c.card, "ready_reason"));
     assertTrue(c.deviceConfirmed);
-    assertFalse(c.ready);
     assertEquals("suspended", c.readyCode);
-    assertFalse(c.sendableInOneTap(System.currentTimeMillis()));
+    assertNull(c.cardSend(System.currentTimeMillis()));
     Map<String, Object> noOn = new LinkedHashMap<>();
     noOn.put("asker", DemoCircles.AS_TOMAS);
     suspendRecord(noOn, ++ctr);
@@ -380,7 +372,7 @@ public class CardRulesTest {
     suspendRecord(lift, ++ctr);
     assertFalse(log.askers().get(DemoCircles.AS_TOMAS).suspended);
     AskCard lifted = verify(item("ak_TOMASWHERE000002"), null);
-    assertTrue(lifted.ready);
+    assertNotNull(lifted.cardSend(System.currentTimeMillis()));
   }
 
   /**
@@ -417,7 +409,6 @@ public class CardRulesTest {
       for (int i = 0; i < dl.length(); i++) if (DigestGroups.grouped(dl.getJSONObject(i).getString("id"))) lines.add(dl.getJSONObject(i).getString("text"));
       assertEquals(state, lines, DigestGroups.lines(by, asks.getJSONObject("words")));
       if ("suspended".equals(state)) assertTrue(state + " " + by, by.get(DigestGroups.HELD) > 0);
-      if ("no_approval".equals(state)) assertTrue(state + " " + by, by.get(DigestGroups.REVIEW) > 0);
     }
     // a decided ask, or one whose decision waits in the queue, no longer counts
     assertTrue(DemoCircles.setState("ready"));
@@ -434,18 +425,16 @@ public class CardRulesTest {
     String src = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/main/java/me/jagajaga/suslik/core/circles/AskCard.java")), java.nio.charset.StandardCharsets.UTF_8);
     java.util.regex.Matcher m = java.util.regex.Pattern.compile("readyCode = \"([a-z_]+)\"").matcher(src);
     JSONObject reasons = DigestGroups.table().getJSONObject("reasons");
-    int n = 0;
-    for (; m.find(); n++) {
-      String code = m.group(1);
-      // drafted again since it was checked: only this phone can tell, and it counts as review
-      assertTrue(code + " has no group", reasons.has(code) || "checked_again".equals(code) && "review".equals(DigestGroups.group(code)));
-    }
-    assertTrue(n > 10);
-    assertEquals("held", DigestGroups.group("check_held"));
+    java.util.Set<String> codes = new java.util.TreeSet<>();
+    while (m.find()) codes.add(m.group(1));
+    // and the parts' reasons it takes as the card's
+    m = java.util.regex.Pattern.compile("\"([a-z_]+)\"\\.equals\\(reason\\)").matcher(src);
+    while (m.find()) codes.add(m.group(1));
+    assertEquals("[hold, no_draft, over_budget, owner_only, stale, suspended, unconfirmed]", codes.toString());
+    for (String code : codes) assertTrue(code + " has no group", reasons.has(code));
     assertEquals("held", DigestGroups.group("suspended"));
-    assertEquals("review", DigestGroups.group("no_approval"));
+    assertEquals("review", DigestGroups.group("unconfirmed"));
     assertEquals("needs_answer", DigestGroups.group("no_draft"));
-    assertEquals("ready", DigestGroups.group("ready"));
     assertEquals("a reason desk-core adds later counts as review, as desk-core counts it", "review", DigestGroups.group("something_new"));
   }
 
@@ -460,7 +449,6 @@ public class CardRulesTest {
     card.put("parts", parts);
     AskCard c = verify(resigned(it, card), null);
     assertTrue(c.failure + " " + c.failureDetail, c.ok());
-    assertFalse(c.ready);
     assertEquals("suspended", c.readyCode);
   }
 
@@ -481,31 +469,9 @@ public class CardRulesTest {
     assertTrue(c.failure + " " + c.failureDetail, c.ok());
     assertTrue(c.receiptVerified);
     assertFalse(c.deviceConfirmed);
-    assertFalse(c.ready);
+    assertNull(c.cardSend(System.currentTimeMillis()));
     assertEquals("unconfirmed", c.readyCode);
-  }
-
-  @Test public void aQuoteIsNeverReadyWithoutQuotesAuto () throws Exception {
-    JSONObject it = item("ak_TOMASWHERE000002");
-    Map<String, Object> card = obj(it);
-    List<Object> parts = new ArrayList<>(Dcbor.list(card.get("parts"), "parts"));
-    Map<String, Object> part = new LinkedHashMap<>(Dcbor.map(parts.get(0), "part"));
-    part.put("intent", "status");
-    parts.set(0, part);
-    card.put("parts", parts);
-    Map<String, Object> parse = sub(card, "parse");
-    Map<String, Object> po = sub(parse, "obj");
-    Map<String, Object> pp = sub(po, "parse");
-    List<Object> asks = new ArrayList<>(Dcbor.list(pp.get("asks"), "asks"));
-    Map<String, Object> a0 = new LinkedHashMap<>(Dcbor.map(asks.get(0), "ask"));
-    a0.put("intent", "status");
-    asks.set(0, a0);
-    pp.put("asks", asks);
-    card.put("parse", DemoCircles.signedObj("desk-llm-proxy", "parse", po));
-    AskCard c = verify(resigned(it, card), null);
-    assertTrue(c.failure + " " + c.failureDetail, c.ok());
-    assertFalse(c.ready);
-    assertEquals("quote", c.readyCode);
+    assertEquals("without a receipt too", "unconfirmed", verify(item("ak_INESBOOK0000004"), null).readyCode);
   }
 
   /** A field desk-llm-proxy adds to its parse later (the time the question was asked) is taken as signed, and only as signed. */
@@ -524,8 +490,7 @@ public class CardRulesTest {
       assertTrue(c.failure + " " + c.failureDetail, c.ok());
       assertTrue(c.parseVerified);
       assertEquals("nothing else about the card changes", before.readyCode, c.readyCode);
-      assertEquals(before.ready, c.ready);
-      assertEquals(before.sendableInOneTap(System.currentTimeMillis()), c.sendableInOneTap(System.currentTimeMillis()));
+      assertEquals(before.cardSend(System.currentTimeMillis()) != null, c.cardSend(System.currentTimeMillis()) != null);
       // changed, taken out or put in after desk-llm-proxy signed: refused, though desk-core signed the card around it
       Map<String, Object> changed = new LinkedHashMap<>(po), without = new LinkedHashMap<>(po);
       changed.put("asked_at", 1797519420001L);
@@ -546,7 +511,7 @@ public class CardRulesTest {
 
   @Test public void theSenderLeafNamesItsPageLeaf () throws Exception {
     AskCard c = AskCard.verify(item("ak_DANAAVAIL00000001"), log, keys(null), System.currentTimeMillis(), today);
-    List<Map<String, Object>> leaves = c.leaves(new AskCard.Send(), log.heads().get("approvers"), System.currentTimeMillis());
+    List<Map<String, Object>> leaves = c.leaves(c.refusal(), log.heads().get("approvers"), System.currentTimeMillis());
     Map<String, Object> page = leaves.get(0), sender = leaves.get(1);
     assertEquals("decision.page", page.get("t"));
     assertEquals("decision.sender", sender.get("t"));
@@ -560,7 +525,7 @@ public class CardRulesTest {
   @Test public void aPageLeafAboutAnotherCardIsRefusedBeforeSigning () throws Exception {
     AskCard c = verify(item("ak_DANAAVAIL00000001"), null);
     String heads = log.heads().get("approvers");
-    List<Map<String, Object>> leaves = c.leaves(new AskCard.Send(), heads, System.currentTimeMillis());
+    List<Map<String, Object>> leaves = c.leaves(AskCard.Send.own("Free on Thursday evening."), heads, System.currentTimeMillis());
     for (String how : List.of("other ask", "no ask", "extra key")) {
       Map<String, Object> page = new LinkedHashMap<>(leaves.get(0)), sender = new LinkedHashMap<>(leaves.get(1));
       if ("other ask".equals(how)) page.put("ask", "ak_TOMASWHERE000002");
@@ -600,22 +565,7 @@ public class CardRulesTest {
     to.put("channel", "group");
     to.put("asker", c.asker());
     to.put("person", c.person());
-    for (Map<String, Object> leaf : c.leaves(new AskCard.Send(), log.heads().get("approvers"), System.currentTimeMillis())) assertEquals(to, leaf.get("to"));
-  }
-
-  @Test public void addASentenceSignsTheTemplateBodyThenTheSentence () throws Exception {
-    AskCard c = AskCard.verify(item("ak_DANAAVAIL00000001"), log, keys(null), System.currentTimeMillis(), today);
-    AskCard.Send s = new AskCard.Send();
-    s.sentence = "Bring the board game.";
-    List<Map<String, Object>> leaves = c.leaves(s, log.heads().get("approvers"), System.currentTimeMillis());
-    Map<String, Object> page = leaves.get(0), sender = leaves.get(1);
-    String body = c.bodyText() + "\n\nBring the board game.";
-    assertEquals(AskCard.bodySha(body), page.get("body_sha256"));
-    assertEquals(AskCard.bodySha(body), sender.get("body_sha256"));
-    assertEquals(AskCard.bodySha(c.preview() + "\n\nBring the board game."), sender.get("preview_sha256"));
-    assertEquals("template", sender.get("kind"));
-    assertEquals("Bring the board game.", Dcbor.map(sender.get("body"), "body").get("text"));
-    assertFalse("no check goes with it", sender.containsKey("check"));
+    for (Map<String, Object> leaf : c.leaves(AskCard.Send.own("Free on Thursday evening."), log.heads().get("approvers"), System.currentTimeMillis())) assertEquals(to, leaf.get("to"));
   }
 
   // ------------------------------------------------------------------------------------------ assertions

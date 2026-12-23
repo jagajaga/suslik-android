@@ -29,7 +29,7 @@ import java.util.Set;
  * Two kinds of write end unsent, and {@link #ended} says so: a decision too old to be taken ({@link
  * Circles.Write#tooOld}), and a change he has since taken back with a narrowing of the same thing ({@link #add}).
  *
- * A narrowing (Stop all, a revocation, an undo, an automatic switch off) also goes straight to desk-gate on the asker
+ * A narrowing (Stop all, a revocation, an undo) also goes straight to desk-gate on the asker
  * host, at the same moment. The two ways do not wait for each other, each tries again on its own, and {@link Narrowing}
  * says which has it: until one does, it is "not sent yet".
  *

@@ -263,25 +263,21 @@ public class ConfirmNumberTest {
   }
 
   /**
-   * The review's HIGH: a new invitee's first ask comes from a phone the log has not confirmed, and its ready code stops
-   * at "first_ask" before the device is looked at. The card offers "Confirm it's {person}" and Decline only: no Send of
-   * what Suslik wrote, no Edit's send, no parts, no polite no, no batch, and nothing signs an answer to that phone.
+   * The review's HIGH: a new invitee's first ask comes from a phone the log has not confirmed (its ready code once
+   * stopped at "first_ask" before the device was looked at). The card offers "Confirm it's {person}" and Decline only: no
+   * Send of what Suslik wrote, no Edit's send, no polite no, no batch, and nothing signs an answer to that phone.
    * Once the log confirms the phone, the same question has its Send.
    */
   @Test public void aFirstAskFromAnUnconfirmedPhoneHasConfirmAndNoSend () throws Exception {
     long now = System.currentTimeMillis();
     AskCard ines = SigningTest.card("ak_INESBOOK0000004");
     assertTrue(ines.ok());
-    assertEquals("the case the review found: first_ask, not unconfirmed", "first_ask", ines.readyCode);
+    assertEquals("unconfirmed", ines.readyCode);
     assertFalse(ines.deviceConfirmed);
     assertTrue("what Suslik wrote is on the card", ines.showsSuggestion(now));
     assertTrue("the card offers Confirm", ines.awaitsConfirm());
     assertNull("no Send", ines.cardSend(now));
-    assertFalse(ines.sendableInOneTap(now));
-    assertFalse("never in a batch", ines.goesTogether(now) || ines.mayTickFirst());
-    ines.item.put("partial", DemoCircles.m("parts", java.util.Collections.singletonList(DemoCircles.m("n", 0L)), "text", "A book.", "preview", "A book."));
     ines.item.put("refusal", DemoCircles.m("text", "No.", "preview", "No."));
-    assertNull("no parts", ines.partial());
     assertNull("no polite no", ines.refusal());
     // its status line says "phone", as its chip and the screen it opens do, not desk-core's "Confirm the device first"
     assertEquals("Confirm the phone first", CircleWords.of("en").ready(ines, "Ines"));
@@ -291,7 +287,11 @@ public class ConfirmNumberTest {
     AskCard.Send own = new AskCard.Send();
     own.kind = "owner";
     own.ownerText = "A book.";
-    for (AskCard.Send s : new AskCard.Send[] {new AskCard.Send(), own}) {
+    AskCard.Send no = new AskCard.Send();
+    no.kind = "refusal";
+    no.text = "No.";
+    no.preview = "No.";
+    for (AskCard.Send s : new AskCard.Send[] {no, own}) {
       try {
         TestLog.signing(log).decision(ines, s);
         throw new AssertionError("signed an answer to an unconfirmed phone");

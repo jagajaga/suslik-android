@@ -306,7 +306,7 @@ public class SigningTest {
   @Test public void aBatchShowsEveryTextAndPreviewItSigns () throws Exception {
     // two cards from confirmed phones (Ines' is not: nothing is signed for it, ConfirmNumberTest)
     List<AskCard> cs = Arrays.asList(card("ak_DANAAVAIL00000001"), card("ak_TOMASWHERE000002"));
-    Signing.Approved a = TestLog.signing(log).decisions(cs, Arrays.asList(new AskCard.Send(), new AskCard.Send()));
+    Signing.Approved a = TestLog.signing(log).decisions(cs, Arrays.asList(cs.get(0).refusal(), cs.get(1).refusal()));
     List<String> signed = new ArrayList<>(), shown = new ArrayList<>();
     for (Map<String, Object> l : a.leaves) if ("decision.sender".equals(l.get("t"))) signed.addAll(Arrays.asList((String) l.get("body_sha256"), (String) l.get("preview_sha256")));
     for (Signing.Line l : a.lines) shown.add(AskCard.bodySha(l.title));
@@ -315,30 +315,12 @@ public class SigningTest {
     for (AskCard c : cs) assertTrue(a.text(), a.text().contains(log.personName(c.person()) + " will see this"));
   }
 
-  @Test public void partsAndAPoliteNoShowTheirOwnTexts () throws Exception {
-    Map<String, Object> p0 = DemoCircles.m("n", 0L, "intent", "availability", "status", "draft"), p1 = DemoCircles.m("n", 1L, "intent", "whereabouts", "status", "held");
-    AskCard whole = card("ak_DANAAVAIL00000001");
-    Map<String, Object> obj = new LinkedHashMap<>(whole.card);
-    obj.put("parts", Arrays.asList(p0, p1));
-    AskCard c = TestLog.card(obj);
+  @Test public void aPoliteNoShowsItsOwnTexts () throws Exception {
+    AskCard c = TestLog.card(new LinkedHashMap<>(card("ak_DANAAVAIL00000001").card));
     c.deviceConfirmed = true;   // Dana's phone, as verify finds it (nothing is signed for a phone not confirmed)
-    c.item.put("partial", DemoCircles.m("parts", Collections.singletonList(DemoCircles.m("n", 0L)), "text", "Free on Tuesday.", "preview", "You are free on Tuesday."));
     c.item.put("refusal", DemoCircles.m("text", "Alex can't answer this one.", "preview", "You can't answer this one."));
-    AskCard.Send parts = c.partial();
-    Signing.Approved a = TestLog.signing(log).decision(c, parts);
-    assertEquals(Arrays.asList("Free on Tuesday. · Dana Kirsch will see this", "You are free on Tuesday. · In your language", CircleWords.of("en").intent("whereabouts") + ": Left out"), texts(a));
-    // the parts ride exactly as desk-core listed them, never wrapped again
-    assertEquals(Collections.singletonList(DemoCircles.m("n", 0L)), a.leaves.get(1).get("parts"));
-    assertEquals(Arrays.asList("Alex can't answer this one. · Dana Kirsch will see this", "You can't answer this one. · In your language", CircleWords.of("en").intent("whereabouts") + ": Left out"),
+    assertEquals(Arrays.asList("Alex can't answer this one. · Dana Kirsch will see this", "You can't answer this one. · In your language"),
       texts(TestLog.signing(log).decision(c, c.refusal())));
-    c.item.put("partial", DemoCircles.m("parts", Collections.singletonList(DemoCircles.m("n", 0L, "quotes", true)), "text", "x"));
-    assertEquals("a part field it does not know", null, c.partial());
-    AskCard.Send unknown = new AskCard.Send();
-    unknown.parts = new ArrayList<>(Collections.singletonList(DemoCircles.m("n", 7L)));
-    try {
-      TestLog.signing(log).decision(c, unknown);
-      fail("a part the card does not have");
-    } catch (ProtoException expected) { /* refused */ }
   }
 
   @Test public void aWideningIsForThisAnswerAlone () throws Exception {
@@ -380,6 +362,7 @@ public class SigningTest {
     for (String text : new String[] {"Free on ‮yadseuT‬.", "Free\u0007.", "​", ""}) for (boolean preview : new boolean[] {false, true}) {
       if (preview && AskText.line(text).isEmpty()) continue;   // no preview: there is none to show
       AskCard.Send s = new AskCard.Send();
+      s.kind = "refusal";
       s.text = preview ? "Free on Tuesday." : text;
       s.preview = preview ? text : "You are free on Tuesday.";
       refused(Signing.NO_LINE, "\"" + text + "\"", () -> TestLog.signing(log).decision(c, s));
@@ -412,7 +395,7 @@ public class SigningTest {
 
   @Test public void aDecisionSignedAgainIsTheSameOneAtTheNewHeads () throws Exception {
     AskCard c = card("ak_DANAAVAIL00000001");
-    Signing.Approved a = TestLog.signing(log).decision(c, new AskCard.Send());
+    Signing.Approved a = TestLog.signing(log).decision(c, AskCard.Send.own("Free on Tuesday."));
     TestLog.append(log, Circles.change(log, "approvers", "approver.add", "approver:" + Proto.keyId(DemoCircles.pub("other")),
       DemoCircles.m("key", Proto.keyId(DemoCircles.pub("other")), "pub", DemoCircles.pub("other"), "kind", "hardware", "agree_sha256", Proto.hex(Proto.sha256(Proto.ascii("agree"))), "wraps_sha256", Proto.hex(Proto.sha256(Proto.ascii("wraps"))))));
     Signing.Approved b = Signing.again(a, log);

@@ -39,14 +39,12 @@
   <item name="btn_suslikAskersPerson" type="id"/>
   <item name="btn_suslikAskerWidening" type="id"/>
   <item name="btn_suslikCircles" type="id"/>
-  <item name="btn_suslikAsksBatchSend" type="id"/>
   <item name="btn_suslikAsksBody" type="id"/>
   <item name="btn_suslikAsksCard" type="id"/>
   <item name="btn_suslikAsksChips" type="id"/>
   <item name="btn_suslikAsksCollapsed" type="id"/>
   <item name="btn_suslikAsksDigest" type="id"/>
   <item name="btn_suslikAsksDigestLine" type="id"/>
-  <item name="btn_suslikAsksLearned" type="id"/>
   <item name="btn_suslikAsksPart" type="id"/>
   <item name="btn_suslikAsksPrevious" type="id"/>
   <item name="btn_suslikAsksQuestion" type="id"/>
@@ -128,7 +126,6 @@
   <item name="controller_suslikAskers" type="id"/>
   <item name="controller_suslikAskPreview" type="id"/>
   <item name="controller_suslikAsks" type="id"/>
-  <item name="controller_suslikAsksBatch" type="id"/>
   <item name="controller_suslikCircle" type="id"/>
   <item name="controller_suslikCircleFacts" type="id"/>
   <item name="controller_suslikAskQuotes" type="id"/>

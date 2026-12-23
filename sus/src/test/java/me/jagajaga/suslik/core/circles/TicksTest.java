@@ -61,12 +61,6 @@ public class TicksTest {
     return new Ticks.Choice(map(c.get("levels")), map(c.get("parts")), Boolean.TRUE.equals(c.get("blocked")));
   }
 
-  static Map<String, Boolean> auto (Object o) {
-    Map<String, Boolean> out = new LinkedHashMap<>();
-    for (Map.Entry<String, Object> e : map(o).entrySet()) out.put(e.getKey(), Boolean.TRUE.equals(e.getValue()));
-    return out;
-  }
-
   static Map<String, Object> lets (Map<String, Object> intents) {
     Map<String, Object> out = new java.util.TreeMap<>(intents);
     out.values().removeIf("none"::equals);
@@ -110,7 +104,9 @@ public class TicksTest {
       assertEquals(why + ": levels", want.get("levels"), new LinkedHashMap<>(got.levels));
       assertEquals(why + ": parts", want.get("parts"), new LinkedHashMap<>(got.parts));
       assertEquals(why + ": marked Blocked only when the record is", Boolean.TRUE.equals(want.get("blocked")), got.blocked);
-      assertEquals(why + ": form", c.get("form"), Ticks.formOf(op, policy, auto(c.get("auto")), cs));
+      // a case with an automatic switch on is about the switches, which are gone (the server reads none any more)
+      if (map(c.get("auto")) != null && map(c.get("auto")).containsValue(Boolean.TRUE)) continue;
+      assertEquals(why + ": form", c.get("form"), Ticks.formOf(op, policy, cs));
     }
   }
 
@@ -135,7 +131,6 @@ public class TicksTest {
       assertEquals(c.get("choice") + ": levels", want.get("levels"), new LinkedHashMap<>(eff.levels));
       assertEquals(c.get("choice") + ": parts", want.get("parts"), new LinkedHashMap<>(eff.parts));
       assertEquals(c.get("choice") + ": policy.set", c.get("policy"), Ticks.policyBody("tc_x", choice(c.get("choice")), contours(c.get("contours"))));
-      assertEquals(c.get("choice") + ": switches", c.get("auto"), new ArrayList<Object>(Ticks.autoBodies("tc_x", choice(c.get("choice")), Boolean.TRUE.equals(c.get("automatic")))));
     }
   }
 
@@ -196,15 +191,11 @@ public class TicksTest {
     Map<String, Object> levels = new LinkedHashMap<>();
     levels.put("availability", 1L);
     Map<String, Object> own = Ticks.policyBody("tc_x", new Ticks.Choice(levels, null), cs);
-    Map<String, Boolean> none = new LinkedHashMap<>();
-    assertEquals("the registry's own body", "ticks", Ticks.formOf("policy.set", own, none, cs));
+    assertEquals("the registry's own body", "ticks", Ticks.formOf("policy.set", own, cs));
     own.remove("registry");
-    assertEquals("saved before the registry", "old", Ticks.formOf("policy.set", own, none, cs));
+    assertEquals("saved before the registry", "old", Ticks.formOf("policy.set", own, cs));
     Map<String, Object> set2 = Ticks.set2Body("tc_x", new Ticks.Choice(levels, null), cs);
-    Map<String, Boolean> where = new LinkedHashMap<>();
-    where.put("whereabouts", true);
-    assertEquals("a switch on for what it does not share", "old", Ticks.formOf("policy.set2", set2, where, cs));
-    assertEquals("ticks", Ticks.formOf("policy.set2", set2, none, cs));
+    assertEquals("ticks", Ticks.formOf("policy.set2", set2, cs));
   }
 
   @Test public void togetherIsTheFinestOfEachAndNothingWhereNoneShares () {
