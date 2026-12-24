@@ -3623,7 +3623,7 @@ PY
             }
             kdown() { adb shell input swipe $((MW / 12)) $((MH * 80 / 100)) $((MW / 12)) $((MH * 30 / 100)) 1000; sleep 2; }
             kup() { local k; for k in 1 2 3; do adb shell input swipe $((MW / 12)) $((MH * 30 / 100)) $((MW / 12)) $((MH * 90 / 100)) 250; done; sleep 2; }
-            front_link memory; sleep 5
+            front_link memory; sleep 8
             ktitle 1-page Memory
             tap "$OUT/$KP-1-page.xml" text "What Suslik knows. " || fail "memory-cards ($KP): no row for the cards on Memory"
             sleep 3; ktitle 2-subjects "What Suslik knows"

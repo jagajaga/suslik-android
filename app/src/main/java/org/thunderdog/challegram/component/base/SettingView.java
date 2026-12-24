@@ -459,6 +459,10 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
 
   private int getCurrentHeight () {
     int height;
+    if (text != null && icon == null && StringUtils.isEmpty(itemName)) {
+      // Suslik (feature: memory.cards): a row of words alone keeps no room for the grey line it does not have
+      return text.getHeight() + (int) pDataTop - Screen.dp(13f) + Screen.dp(19f) + suslikProgressSpace();
+    }
     if (text != null) {
       height = Math.max(text.getHeight() + (int) pDataTop - Screen.dp(13f) + Screen.dp(12f) + Screen.dp(25), Screen.dp(76f));
     } else {
@@ -716,6 +720,8 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
       }
       if (displayItemName != null) {
         setDisplayItemName(displayItemName, availWidth, Paints.getRegularTextPaint(13f), 13f);
+      } else {
+        displayItemNameText = null; // a row bound again without its grey text does not keep that text's height
       }
     } else {
       if (displayItemData != null) {
