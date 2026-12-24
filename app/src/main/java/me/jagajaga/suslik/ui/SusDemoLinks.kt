@@ -908,6 +908,7 @@ object SusDemoLinks {
         org.thunderdog.challegram.tool.UI.post({
           me.jagajaga.suslik.core.FakeBackend.demoThinking("Code review",
             "What came out of the dinner with Victor?", frozen)
+          if (page.contains("-reconnect")) org.thunderdog.challegram.tool.UI.post({ me.jagajaga.suslik.core.FakeBackend.demoReconnect() }, 9000)
           if (page.contains("-sheet")) org.thunderdog.challegram.tool.UI.post({
             (activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController)?.let { c ->
               me.jagajaga.suslik.core.ThinkingSteps.latest(chat)?.let { SusThinkingSheet.show(c, it) }

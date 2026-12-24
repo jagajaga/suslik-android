@@ -58,6 +58,8 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
   companion object {
     private val EASE = PathInterpolator(0.2f, 0f, 0f, 1f) // Material "emphasized decelerate"
     private const val MAX_ROWS = 10
+    /** After a reconnect the server sends the turns still at work right after its hello: no blink for those. */
+    private const val REPLAY_MS = 1500L
 
     /** One per messages list. */
     @JvmStatic
@@ -70,7 +72,7 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
         ThinkingSteps.addListener(it)
         me.jagajaga.suslik.core.BackgroundWork.addListener(it.background)
         list.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-          override fun onViewAttachedToWindow(v: View) { ThinkingSteps.addListener(it); me.jagajaga.suslik.core.BackgroundWork.addListener(it.background) }
+          override fun onViewAttachedToWindow(v: View) { ThinkingSteps.addListener(it); it.checkLive(); me.jagajaga.suslik.core.BackgroundWork.addListener(it.background) }
           override fun onViewDetachedFromWindow(v: View) { ThinkingSteps.removeListener(it); me.jagajaga.suslik.core.BackgroundWork.removeListener(it.background) }
         })
       }
@@ -137,6 +139,23 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
   override fun onRun(run: ThinkingSteps.Run) {
     if (run.chatId != chatId) return
     UI.post { if (!c.isDestroyed && run.chatId == chatId) apply(run) }
+  }
+
+  override fun onDropped(chatId: Long) {
+    if (chatId == this.chatId) UI.post({ checkLive() }, REPLAY_MS)
+  }
+
+  /** The element on screen goes when its turn is over and the end never came here (missed while disconnected). */
+  private fun checkLive() {
+    val cur = run ?: return
+    if (c.isDestroyed || leaving || ThinkingSteps.live(chatId)?.runId == cur.runId) return
+    presenceAnim?.cancel()
+    presenceAnim = null
+    presence = 0f
+    run = null
+    anchor = null
+    workingAnchor = null
+    relayout()
   }
 
   private fun apply(next: ThinkingSteps.Run) {

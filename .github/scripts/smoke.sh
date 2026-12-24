@@ -3179,6 +3179,9 @@ PY
             adb shell input keyevent 4; sleep 1
             front_link settings/demo-thinking-sheet-at-13000; sleep 7; shot "$T-5-sheet"
             adb shell input keyevent 4; sleep 1
+            # The turn ended while the app was disconnected: its step leaves the open chat after the reconnect.
+            front_link settings/demo-thinking-reconnect-at-6000; sleep 7; snap "$T-6-before-reconnect"; sleep 12; snap "$T-7-after-reconnect"
+            adb shell input keyevent 4; sleep 1
             ;;
           background)
             # Background work (ui/SusBackgroundCards): in "Chat A" the owner's ask, the bot's "started it",

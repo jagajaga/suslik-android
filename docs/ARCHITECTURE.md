@@ -334,7 +334,7 @@ object model. Suslik keeps both interfaces and replaces what is behind them:
   the steps in a bottom sheet. Drawn by an `ItemDecoration` of the messages list (offsets make the space, so it
   scrolls with the messages; no extra views). The chat list and header say "thinking…" instead of "typing…" meanwhile
   (`TdlibStatusManager` asks `ThinkingSteps.isThinking`). Never messages, never notifications. Demo:
-  `suslik://settings/demo-thinking[-expanded][-sheet][-at-<ms>]` (live, or frozen at ms into the 10.8 s demo turn).
+  `suslik://settings/demo-thinking[-expanded][-sheet][-reconnect][-at-<ms>]` (live, or frozen at ms into the 10.8 s demo turn; `-reconnect`: the stream reconnects 9 s later and the turn is gone).
 - Deep glass (`ui/glass/DeepGlass`), the default look: four built-in themes (`Deep Green`,
   `Deep Green Light`, `Deep Blue`, `Deep Blue Light`, picked as a pair in Settings → Themes; the classic themes stay in the
   same list). An account moves once on update (`TdlibSettingsManager.suslikMigrateToDeepGlass`), keeping light or dark; a
