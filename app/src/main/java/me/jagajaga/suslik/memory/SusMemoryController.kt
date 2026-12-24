@@ -12,6 +12,7 @@ import me.jagajaga.suslik.connect.SusImportController
 import me.jagajaga.suslik.core.Connect
 import me.jagajaga.suslik.core.MemoryImport
 import me.jagajaga.suslik.core.MemoryImportText
+import me.jagajaga.suslik.core.MemoryCards
 import me.jagajaga.suslik.core.MemoryHome
 import me.jagajaga.suslik.core.MemoryPage
 import me.jagajaga.suslik.graphs.askInNewChat
@@ -34,8 +35,8 @@ import org.thunderdog.challegram.ui.ListItem
 /**
  * Memory, its own item in the side menu (owner: "Memory etc must be a separate point on the left"), made simple (owner:
  * "this page is so overloaded and impossible to understand"). Three questions first, in one card: is memory working
- * (one status line, core [MemoryHome.status]), what does it know (two numbers and where from) and Ask what Suslik
- * knows; then "Needs you" (only what he can act on, each a count that opens a focused screen: a source's page or
+ * (one status line, core [MemoryHome.status]), what does it know (its cards, [SusMemoryCardsController]; a server without
+ * them: two numbers and where from) and Ask what Suslik knows; then "Needs you" (only what he can act on, each a count that opens a focused screen: a source's page or
  * [SusMemoryReviewController]; none: "Nothing needs you"); then each source once, in its one state (the same words as
  * its own page and Connections); then one Details row ([SusMemoryDetailsController]) for the numbers, the AI limit and
  * how memory is filled. The data problems themselves are never listed here.
@@ -53,6 +54,9 @@ class SusMemoryController(context: Context, tdlib: Tdlib, private var openPart: 
   private var importAnswer: SusMemoryImport.Answer? = null
   private var importLoading = false
   private var overview: Connect.Overview? = SusConnect.overview
+  /** What Suslik knows, card by card; null until it comes and on a server without it. */
+  private var cards: MemoryCards.All? = null
+  private var cardsAsked = false
   private val health: SusDataHealth by lazy { SusDataHealth(this, ::onHealth, sync) }
   /** Your cap, changed here ([SusMemoryCap]); saving reloads the import, whose estimate follows the cap. */
   private val capEditor by lazy { SusMemoryCap(this, { loadImport() }, sync) }
@@ -74,7 +78,10 @@ class SusMemoryController(context: Context, tdlib: Tdlib, private var openPart: 
     // 1. is memory working · what does it know · ask
     val top = ArrayList<ListItem>()
     statusRow()?.let { top += it }
-    MemoryHome.knows(h, health.sources, m)?.let { k ->
+    val known = cards?.line()
+    if (known != null) {
+      top += SusMemoryRows.row(R.id.btn_suslikMemoryKnows, R.drawable.baseline_psychology_24, SusMemoryRows.Info(MemoryCards.title(), known, SusMemoryRows.PURPLE, cut = 1))
+    } else MemoryHome.knows(h, health.sources, m)?.let { k ->
       top += SusMemoryRows.row(R.id.btn_suslikMemoryKnows, R.drawable.baseline_psychology_24, SusMemoryRows.Info(k.title, k.from, SusMemoryRows.PURPLE))
     }
     top += SusMemoryRows.row(R.id.btn_suslikMemoryAsk, R.drawable.baseline_search_24, SusMemoryRows.Info(MemoryHome.askTitle(), MemoryHome.askHint(), SusMemoryRows.BLUE))
@@ -139,6 +146,7 @@ class SusMemoryController(context: Context, tdlib: Tdlib, private var openPart: 
 
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
     view.setSuslikIconTile(0)
+    view.setSuslikNameLines(0)
     if (SusMemoryRows.bind(item, view)) return
     if (SusMemoryImport.bind(item, view)) return
     val c = item.data as? Connect.Connection
@@ -164,7 +172,8 @@ class SusMemoryController(context: Context, tdlib: Tdlib, private var openPart: 
         val st = (data as? SusMemoryRows.Info)?.payload as? MemoryHome.Status
         if (st?.opens == MemoryHome.Opens.CAP && memoryImport?.cap != null) capEditor.edit() else openDetails()
       }
-      R.id.btn_suslikMemoryKnows, R.id.btn_suslikMemoryDetails -> openDetails()
+      R.id.btn_suslikMemoryKnows -> if (cards?.line() != null) openCards() else openDetails()
+      R.id.btn_suslikMemoryDetails -> openDetails()
       R.id.btn_suslikMemoryAsk -> ask()
       R.id.btn_suslikMemoryNeed -> ((data as? SusMemoryRows.Info)?.payload as? MemoryHome.Need)?.let { n ->
         if (n.isReview) navigateTo(SusMemoryReviewController(context(), tdlib, n.kind))
@@ -193,6 +202,11 @@ class SusMemoryController(context: Context, tdlib: Tdlib, private var openPart: 
   /** Details: the numbers, the AI limit and how memory is filled, with what this page already has. */
   fun openDetails() {
     navigateTo(SusMemoryDetailsController(context(), tdlib, memoryImport, health.health))
+  }
+
+  /** What Suslik knows, card by card. */
+  private fun openCards() {
+    navigateTo(SusMemoryCardsController(context(), tdlib, cards))
   }
 
   /** Ask what Suslik knows: a name or a topic, then a new chat with the question as a draft he sends himself. */
@@ -254,6 +268,18 @@ class SusMemoryController(context: Context, tdlib: Tdlib, private var openPart: 
       rebuild()
     }
     health.load(force = healthToo)
+    if (healthToo || !cardsAsked) loadCards()
+  }
+
+  /** The cards, the phone's copy first; a server without them (404, 501) leaves the page as it was. */
+  // feature: memory.cards
+  private fun loadCards() {
+    cardsAsked = true
+    cachedGet(MemoryCards.PATH) { text, _ ->
+      val answer = text?.let { runCatching { MemoryCards.parse(it) }.getOrNull() } ?: return@cachedGet
+      cards = answer
+      rebuild()
+    }
   }
 
   /** Data health answered (or failed): the badge learns it, the page shows it. */
@@ -325,6 +351,7 @@ class SusMemoryController(context: Context, tdlib: Tdlib, private var openPart: 
   fun openPartNow(part: String) {
     when {
       part == "details" -> openDetails()
+      part == "cards" -> openCards()
       part.startsWith("review/") -> navigateTo(SusMemoryReviewController(context(), tdlib, part.substring(7)))
     }
   }
@@ -365,7 +392,7 @@ class SusMemoryController(context: Context, tdlib: Tdlib, private var openPart: 
     @JvmStatic
     fun open(activity: MainActivity) = open(activity, null)
 
-    /** [part]: "details" or "review/<kind>" (suslik://memory/…): that screen over the page, once the page is shown. */
+    /** [part]: "details", "cards" or "review/<kind>" (suslik://memory/…): that screen over the page, once the page is shown. */
     @JvmStatic
     fun open(activity: MainActivity, part: String?) {
       val page = activity.navigation().currentStackItem as? SusMemoryController

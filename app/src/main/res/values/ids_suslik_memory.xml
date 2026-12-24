@@ -29,4 +29,12 @@
   <item name="btn_suslikMemoryDetailCount" type="id"/>
   <item name="btn_suslikMemoryReviewCard" type="id"/>
   <item name="btn_suslikMemoryReviewAction" type="id"/>
+  <!-- what Suslik knows, card by card (memory/SusMemoryCardsController.kt) -->
+  <item name="controller_suslikMemoryCards" type="id"/>
+  <item name="controller_suslikMemorySubject" type="id"/>
+  <item name="controller_suslikMemoryCard" type="id"/>
+  <item name="btn_suslikMemoryCardSubject" type="id"/>
+  <item name="btn_suslikMemoryCard" type="id"/>
+  <item name="btn_suslikMemoryCardFact" type="id"/>
+  <item name="btn_suslikMemoryCardQuote" type="id"/>
 </resources>

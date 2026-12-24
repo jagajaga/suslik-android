@@ -129,6 +129,9 @@ public class SusLinkTest {
     assertEquals(SusLink.memory(), SusLink.parse("suslik://memory"));
     assertEquals("suslik://memory", SusLink.memory().toUri());
     assertNull(SusLink.parse("suslik://memory/x"));
+    assertEquals(SusLink.memory("cards"), SusLink.parse("suslik://memory/cards"));
+    assertEquals("suslik://memory/cards", SusLink.memory("cards").toUri());
+    assertNull(SusLink.parse("suslik://memory/cards/x"));
     // Data health's old place in Graphs opens the Memory page, where it is now.
     assertEquals(SusLink.memory(), SusLink.parse("suslik://graphs/health"));
     assertNull(SusLink.parse("suslik://graphs/health/x"));

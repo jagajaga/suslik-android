@@ -96,6 +96,7 @@ POST /api/v1/folders/rebuild                                   # app/ui/SusFolde
 POST /api/v1/folders/suggestions/:id/accept                    # core/SuggestionSelection.java:156 (sent app/ui/SusFolderSuggestionsController.kt:398), app/ui/SusFolderReview.kt:218
 POST /api/v1/folders/suggestions/:id/dismiss                   # core/SuggestionSelection.java:156 (sent app/ui/SusFolderSuggestionsController.kt:398), app/ui/SusFolderReview.kt:218
 GET /api/v1/graphs                                             # core/Graphs.java:33, app/graphs/SusGraphsController.kt:810
+GET /api/v1/graphs/cards                                       # core/MemoryCards.java, app/memory/SusMemoryCardsController.kt
 PUT /api/v1/graphs/circles/:key/name                           # core/Graphs.java:89, app/graphs/SusGraphsController.kt:555
 POST /api/v1/graphs/facts/:uuid/:action                        # (srv) issue fix path, allowed by core/Graphs.java:990, sent app/graphs/SusDataHealth.kt:467
 GET /api/v1/graphs/health                                      # core/Graphs.java:81, app/graphs/SusDataHealth.kt:141, app/memory/SusMemoryBadge.kt:84

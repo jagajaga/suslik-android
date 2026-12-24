@@ -215,6 +215,9 @@ object model. Suslik keeps both interfaces and replaces what is behind them:
   stall or a source behind only because of it. Demo: `settings/demo-memory-calm` (no badge),
   `settings/demo-memory-attention` (importing; Telegram's import on, its backup behind: its row and the badge),
   `settings/demo-memory-paused` (the same, paused: no row, no badge), `settings/demo-memory-reset` (the start: Telegram's import off), `settings/demo-memory-import-<state>` (also `between-runs`, `stalled`, `subscription-paused`); smoke page `memory`. Tests: `MemoryPageTest`.
+- Memory ▸ What Suslik knows (`memory/SusMemoryCardsController`, suslik://memory/cards; GET /api/v1/graphs/cards, sus
+  `MemoryCards`): the subjects, a subject's cards (now, ended, not yours; searchable), a card with the messages that show
+  it, each opening its note. The Memory page's row opens it; on a server without cards that row is the old numbers.
 - A source's setup (`memory/SusSourceController`, a `SusList` page pushed from a Data health row; sus `MemorySources`,
   GET / PUT /api/v1/memory/sources[/:id], POST /:id/(backup-now|feed-now|remove)): only what the source says it offers,
   each from the answer the list already has (no counting state): the source and how far its memory goes, why it is

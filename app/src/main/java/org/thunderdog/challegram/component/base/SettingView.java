@@ -327,7 +327,7 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
       if (text != null) {
         int paddingLeft = measurePaddingLeft();
         int paddingRight = Screen.dp(17f);
-        text.get(MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight);
+        text.get(MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight - suslikEndSpace());
       }
       if (lastMeasuredWidth != MeasureSpec.getSize(widthMeasureSpec) || lastMeasuredHeight != getCurrentHeight()) {
         buildLayout(MeasureSpec.getSize(widthMeasureSpec), getCurrentHeight());
@@ -346,6 +346,35 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
       super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
     layoutProgress();
+  }
+
+  private int suslikNameLines;
+
+  /** Suslik (feature: memory.cards): the grey text takes at most [lines] lines, then "…" (0: all of them): only for a row whose tap opens the whole. */
+  public void setSuslikNameLines (int lines) {
+    if (this.suslikNameLines != lines) {
+      this.suslikNameLines = lines;
+      buildLayout();
+      requestLayout();
+      invalidate();
+    }
+  }
+
+  private @Nullable String suslikEnd;
+
+  /** Suslik (feature: memory.cards): a quiet word at the end of a TYPE_INFO_MULTILINE row's first line ("Likely"), in the grey text's own size and colour; null for none. */
+  public void setSuslikEnd (@Nullable String end) {
+    if (!StringUtils.equalsOrBothEmpty(this.suslikEnd, end)) {
+      this.suslikEnd = end;
+      buildLayout();
+      requestLayout();
+      invalidate();
+    }
+  }
+
+  /** The room that word takes from the text beside it. */
+  private int suslikEndSpace () {
+    return StringUtils.isEmpty(suslikEnd) ? 0 : (int) Math.ceil(U.measureText(suslikEnd, Paints.getRegularTextPaint(13f))) + Screen.dp(12f);
   }
 
   private int suslikIconTile;
@@ -430,6 +459,10 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
 
   private int getCurrentHeight () {
     int height;
+    if (text != null && icon == null && StringUtils.isEmpty(itemName)) {
+      // Suslik (feature: memory.cards): a row of words alone keeps no room for the grey line it does not have
+      return text.getHeight() + (int) pDataTop - Screen.dp(13f) + Screen.dp(19f) + suslikProgressSpace();
+    }
     if (text != null) {
       height = Math.max(text.getHeight() + (int) pDataTop - Screen.dp(13f) + Screen.dp(12f) + Screen.dp(25), Screen.dp(76f));
     } else {
@@ -568,6 +601,7 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
       displayItemNameText = new Text.Builder(tdlib, str, null, (int) availWidth, Paints.robotoStyleProvider(textSize), this, null)
         .textFlags(Text.FLAG_CUSTOM_LONG_PRESS)
         .singleLine(false)
+        .maxLineCount(suslikNameLines > 0 ? suslikNameLines : -1)
         .view(this)
         .build();
     } else {
@@ -680,12 +714,14 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
         setDisplayItemData(displayItemData, availWidth, Paints.getTextPaint16());
       }
       if (text != null) {
-        text.get(lastTextAvailWidth = (int) availWidth);
+        text.get(lastTextAvailWidth = (int) availWidth - suslikEndSpace());
       } else {
         lastTextAvailWidth = 0;
       }
       if (displayItemName != null) {
         setDisplayItemName(displayItemName, availWidth, Paints.getRegularTextPaint(13f), 13f);
+      } else {
+        displayItemNameText = null; // a row bound again without its grey text does not keep that text's height
       }
     } else {
       if (displayItemData != null) {
@@ -1023,6 +1059,13 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
           text.draw(c, (int) (width - pLeft - text.getWidth()), (int) (width - pLeft), 0, (int) pDataTop - Screen.dp(13f), this, 1f);
         } else {
           text.draw(c, (int) pLeft, (int) (pLeft + text.getWidth()), 0, (int) pDataTop - Screen.dp(13f), this, 1f);
+        }
+        if (!StringUtils.isEmpty(suslikEnd)) {
+          TextPaint paint = Paints.getRegularTextPaint(13f, Theme.getColor(ColorId.textLight));
+          // the first line's own baseline, as Text draws it
+          int baseline = (int) pDataTop - Screen.dp(13f) - Paints.robotoStyleProvider(16f).getTextPaint().getFontMetricsInt().ascent;
+          float end = Screen.dp(17f) + forcedPaddingRight;
+          c.drawText(suslikEnd, rtl ? end : width - end - U.measureText(suslikEnd, paint), baseline, paint);
         }
       }
     } else {

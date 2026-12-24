@@ -1,5 +1,6 @@
 package me.jagajaga.suslik.core;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -18,7 +19,7 @@ import java.util.stream.Stream;
  * A row's grey line wraps, it is never cut with "…": Telegram X's SettingView wraps the subtitle of every info row
  * (TYPE_INFO, TYPE_INFO_COMPACT, TYPE_INFO_SUPERCOMPACT, what Suslik's valued rows are) and grows by its extra lines,
  * and Suslik's list pages (Settings, Memory, Connections, Secrets, Data health) never ellipsize a row's text themselves.
- * Read from the sources (run from sus/).
+ * Two rows are cut on purpose ([onlyTheCardsRowsAreCut]). Read from the sources (run from sus/).
  */
 public class SubtitleWrapGuardTest {
   private static final Path APP = Paths.get("../app/src/main/java");
@@ -57,5 +58,21 @@ public class SubtitleWrapGuardTest {
       }
     }
     assertTrue("a list page cuts a row's text with \"…\" (let the row wrap): " + found, found.isEmpty());
+  }
+
+  /**
+   * The two rows that may end in "…" (the owner's design): the Memory page's list of subjects and a card's text in a
+   * subject's list. A tap on either opens the whole of it; any other row says everything itself.
+   */
+  // feature: memory.cards
+  @Test public void onlyTheCardsRowsAreCut () throws IOException {
+    List<String> cut = new ArrayList<>();
+    try (Stream<Path> s = Files.walk(APP.resolve("me/jagajaga/suslik"))) {
+      for (Path p : s.filter(f -> f.toString().endsWith(".kt")).sorted().collect(Collectors.toList())) {
+        String code = new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
+        for (int at = code.indexOf("cut = "); at >= 0; at = code.indexOf("cut = ", at + 1)) if (Character.isDigit(code.charAt(at + 6)) && code.lastIndexOf("SusMemoryRows.Info(", at) > code.lastIndexOf('\n', at)) cut.add(p.getFileName().toString());
+      }
+    }
+    assertEquals(java.util.Arrays.asList("SusMemoryCardsController.kt", "SusMemoryController.kt"), cut);
   }
 }
