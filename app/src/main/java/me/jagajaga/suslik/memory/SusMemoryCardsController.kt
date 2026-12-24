@@ -68,6 +68,8 @@ abstract class SusMemoryCardsPage(context: Context, tdlib: Tdlib, protected var 
     "health" -> R.drawable.baseline_monitor_heart_24
     "travel", "trips" -> R.drawable.baseline_flight_24
     "people", "family" -> R.drawable.baseline_group_24
+    "friends" -> R.drawable.baseline_person_24
+    "plans" -> R.drawable.deproko_baseline_flag_filled_24
     "money" -> R.drawable.baseline_credit_card_24
     "education" -> R.drawable.baseline_school_24
     else -> R.drawable.baseline_label_24
