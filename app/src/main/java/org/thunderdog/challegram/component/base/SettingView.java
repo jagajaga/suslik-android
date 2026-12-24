@@ -1061,9 +1061,11 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
           text.draw(c, (int) pLeft, (int) (pLeft + text.getWidth()), 0, (int) pDataTop - Screen.dp(13f), this, 1f);
         }
         if (!StringUtils.isEmpty(suslikEnd)) {
-          Paint paint = Paints.getRegularTextPaint(13f, Theme.getColor(ColorId.textLight));
+          TextPaint paint = Paints.getRegularTextPaint(13f, Theme.getColor(ColorId.textLight));
+          // the first line's own baseline, as Text draws it
+          int baseline = (int) pDataTop - Screen.dp(13f) - Paints.robotoStyleProvider(16f).getTextPaint().getFontMetricsInt().ascent;
           float end = Screen.dp(17f) + forcedPaddingRight;
-          c.drawText(suslikEnd, rtl ? end : width - end - U.measureText(suslikEnd, Paints.getRegularTextPaint(13f)), pDataTop + Screen.dp(1f), paint);
+          c.drawText(suslikEnd, rtl ? end : width - end - U.measureText(suslikEnd, paint), baseline, paint);
         }
       }
     } else {
