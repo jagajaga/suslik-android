@@ -1,0 +1,80 @@
+{
+ "view": "cards",
+ "subjects": [
+  {
+   "id": "boats",
+   "title": "Boats",
+   "now": 1,
+   "ended": 1,
+   "not_his": 1,
+   "cards": [
+    {
+     "id": "d1bbe4f8197793cf",
+     "name": "Rowing boat",
+     "also": [
+      "Drum"
+     ],
+     "status": "now",
+     "text": "Kept in the round shed.\nPainted green in 2024.",
+     "since": "2020",
+     "until": "",
+     "sure": "likely",
+     "why": "He says so.",
+     "quotes": [
+      {
+       "text": "it is in the shed",
+       "who": "Bo",
+       "when": "2024-02-02 09:00",
+       "link": "suslik://note/People/Blake%20Ito.md"
+      }
+     ]
+    },
+    {
+     "id": "c4e18b5252be7dc9",
+     "name": "Старая лодка",
+     "also": [],
+     "status": "ended",
+     "text": "Продана соседу.",
+     "since": "2011",
+     "until": "2020",
+     "sure": "certain",
+     "why": "",
+     "quotes": []
+    },
+    {
+     "id": "7be09190a96a60d2",
+     "name": "Ferry",
+     "also": [],
+     "status": "not_his",
+     "text": "The city's.",
+     "since": "",
+     "until": "",
+     "sure": "",
+     "why": "",
+     "quotes": []
+    }
+   ]
+  },
+  {
+   "id": "sheds",
+   "title": "Sheds",
+   "now": 1,
+   "ended": 0,
+   "not_his": 0,
+   "cards": [
+    {
+     "id": "0de2ade77bd61dac",
+     "name": "Round shed",
+     "also": [],
+     "status": "now",
+     "text": "Behind the house.",
+     "since": "",
+     "until": "",
+     "sure": "unsure",
+     "why": "",
+     "quotes": []
+    }
+   ]
+  }
+ ]
+}

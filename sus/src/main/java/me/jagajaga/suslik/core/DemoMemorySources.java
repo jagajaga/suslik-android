@@ -109,7 +109,7 @@ public final class DemoMemorySources {
   // ---------------------------------------------------------------- the copy
 
   private static JSONObject base () throws JSONException {
-    if (base == null) base = new JSONObject(moved(read(), today.get()));
+    if (base == null) base = new JSONObject(moved(read("/demo/memory-sources.json", "{\"sources\":[]}"), today.get()));
     return base;
   }
 
@@ -122,15 +122,16 @@ public final class DemoMemorySources {
     base = null;
   }
 
-  private static String read () {
-    try (InputStream in = DemoMemorySources.class.getResourceAsStream("/demo/memory-sources.json")) {
-      if (in == null) return "{\"sources\":[]}";
+  /** A demo answer kept as a resource; [missing] when it is not there. */
+  static String read (String resource, String missing) {
+    try (InputStream in = DemoMemorySources.class.getResourceAsStream(resource)) {
+      if (in == null) return missing;
       ByteArrayOutputStream out = new ByteArrayOutputStream();
       byte[] buf = new byte[8192];
       for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
       return out.toString(StandardCharsets.UTF_8.name());
     } catch (IOException e) {
-      return "{\"sources\":[]}";
+      return missing;
     }
   }
 

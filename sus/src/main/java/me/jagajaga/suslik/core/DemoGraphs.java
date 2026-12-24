@@ -95,10 +95,11 @@ public final class DemoGraphs {
     try {
       switch (route) {
         case Graphs.BASE: return new JSONObject().put("enabled", true).put("maxNodes", 80).put("maxNetworkNodes", 250).put("circleRename", true)
-          .put("views", new JSONArray().put("network").put("person").put("path").put("meetings").put("pulse").put("health").put("issues")).toString();
+          .put("views", new JSONArray().put("network").put("person").put("path").put("meetings").put("pulse").put("health").put("issues").put("cards")).toString();
         case Graphs.BASE + "/network": return network().toString();
         case Graphs.BASE + "/pulse": return pulse().toString();
         case Graphs.BASE + "/health": return health().toString();
+        case MemoryCards.PATH: return DemoMemorySources.read("/demo/memory-cards.json", "{\"view\":\"cards\",\"subjects\":[]}");
         case Graphs.BASE + "/issues": return issues().toString();
         case Graphs.BASE + "/meetings": return meetings(intParam(path, "days", 60)).toString();
         case Graphs.BASE + "/path": return path(param(path, "to"));

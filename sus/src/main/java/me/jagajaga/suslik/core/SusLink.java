@@ -36,6 +36,7 @@ import java.net.URLEncoder;
  *   suslik://memory                         Memory: is it working, what it knows, what needs you, its sources (also
  *                                           graphs/health, Data health's old place, and settings/memory-import)
  *   suslik://memory/details                 Memory ▸ Details: how memory is filled, the AI limit, the numbers
+ *   suslik://memory/cards                   Memory ▸ What Suslik knows: the subjects, their cards
  *   suslik://memory/review/<kind>           a review screen: duplicate, junk_person or bad_date
  *   suslik://pair?server=&lt;url&gt;&amp;code=&lt;code&gt;   pairing with a server (SusPairLink parses it; parse here returns null)
  *   https://&lt;server&gt;/pair?code=&lt;code&gt;          the pairing landing link (SusPairLink too; null here)
@@ -125,7 +126,7 @@ public final class SusLink {
   public static SusLink inbox (String id) { return new SusLink(Kind.INBOX, 0, 0, id); }
   public static SusLink favourites () { return new SusLink(Kind.FAVOURITES, 0, 0, null); }
   public static SusLink memory () { return new SusLink(Kind.MEMORY, 0, 0, null); }
-  /** A part of Memory: "details", or "review/<kind>" (a review screen, {@link MemoryHome#REVIEW_KINDS}). */
+  /** A part of Memory: "details", "cards", or "review/<kind>" (a review screen, {@link MemoryHome#REVIEW_KINDS}). */
   public static SusLink memory (String part) { return new SusLink(Kind.MEMORY, 0, 0, part); }
   /**
    * The Graphs section: [view] (circles, person, intro, pulse, meetings; null = the section as it was) and its
@@ -320,7 +321,7 @@ public final class SusLink {
         return path.isEmpty() ? favourites() : null;
       case "memory": {
         if (path.isEmpty()) return memory();
-        if ("details".equals(path)) return memory(path);
+        if ("details".equals(path) || "cards".equals(path)) return memory(path);
         if (path.startsWith("review/") && MemoryHome.REVIEW_KINDS.contains(path.substring(7))) return memory(path);
         return null;
       }

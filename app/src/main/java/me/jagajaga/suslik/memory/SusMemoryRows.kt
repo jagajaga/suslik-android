@@ -20,8 +20,12 @@ import org.thunderdog.challegram.util.text.TextWrapper
  */
 // feature: memory.page
 object SusMemoryRows {
-  /** What the row shows; [bar] 0..1 or -1, [negative] draws the title in red (a stalled import). */
-  class Info(val title: String, val lines: String?, val tile: Int, val bar: Float = -1f, val negative: Boolean = false, val payload: Any? = null)
+  /**
+   * What the row shows; [bar] 0..1 or -1, [negative] draws the title in red (a stalled import), [end] is a quiet word at
+   * the title's end, [cut] the most lines [lines] may take (0: all): only for a row whose tap opens the whole of it.
+   */
+  class Info(val title: String, val lines: String?, val tile: Int, val bar: Float = -1f, val negative: Boolean = false, val payload: Any? = null,
+    val end: String? = null, val cut: Int = 0)
 
   val GREEN = 0xFF4CAF50.toInt()
   val BLUE = 0xFF3390EC.toInt()
@@ -40,6 +44,8 @@ object SusMemoryRows {
   fun bind(item: ListItem, view: SettingView): Boolean {
     val d = item.data as? Info ?: return false
     view.setSuslikIconTile(d.tile)
+    view.setSuslikEnd(d.end)
+    view.setSuslikNameLines(d.cut)
     view.setText(TextWrapper(d.title, Paints.robotoStyleProvider(16f), TextColorSets.Regular.NORMAL))
     view.setTextColorId(if (d.negative) ColorId.textNegative else ColorId.text)
     view.setAllowMultiLineName(true)
@@ -47,7 +53,7 @@ object SusMemoryRows {
     view.setName(d.lines?.let { me.jagajaga.suslik.core.MemorySources.note(it) } ?: "")
     view.setSuslikProgress(d.bar)
     // drawn on a canvas: its words for TalkBack and the emulator checks' UI dump
-    view.contentDescription = listOfNotNull(d.title, d.lines).joinToString(". ")
+    view.contentDescription = listOfNotNull(d.title, d.end, d.lines).joinToString(". ")
     view.requestLayout()
     return true
   }

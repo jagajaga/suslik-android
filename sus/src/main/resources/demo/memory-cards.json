@@ -1,0 +1,382 @@
+{
+ "view": "cards",
+ "subjects": [
+  {
+   "id": "vehicles",
+   "title": "Vehicles",
+   "now": 3,
+   "ended": 2,
+   "not_his": 1,
+   "cards": [
+    {
+     "id": "823e0c35c1431de8",
+     "name": "Blue van",
+     "also": [
+      "The van",
+      "Синий фургон"
+     ],
+     "status": "now",
+     "text": "Your van for the workshop. The clutch was replaced in May 2026 and the next service is due in spring. Rick Bennett drives it on delivery days.",
+     "since": "March 2021",
+     "until": "",
+     "sure": "certain",
+     "why": "You write about paying for it, its service and its insurance as your own, and nobody else is named as the owner.",
+     "quotes": [
+      {
+       "text": "Picked up the van today, it is finally ours!",
+       "who": "You",
+       "when": "2021-03-14 18:20",
+       "link": "suslik://note/People/Blake%20Ito.md"
+      },
+      {
+       "text": "Забрал фургон из сервиса. Поменяли сцепление, проверили тормоза и ходовую, сказали приехать ещё раз весной, перед длинной поездкой к морю. Счёт пришлю вечером, там вышло немного больше, чем договаривались.",
+       "who": "You",
+       "when": "2026-05-22 16:05",
+       "link": "suslik://note/Projects/Note%202.md"
+      },
+      {
+       "text": "Can I take your van on Thursday for the deliveries?",
+       "who": "Rick Bennett",
+       "when": "2026-11-19 09:41",
+       "link": "suslik://note/People/Blake%20Ito.md"
+      }
+     ]
+    },
+    {
+     "id": "477086fc1af36581",
+     "name": "Велосипед с синей рамой и корзиной для поездок на рынок",
+     "also": [
+      "Городской велосипед"
+     ],
+     "status": "now",
+     "text": "Городской велосипед, стоит в подвале. Осенью заменили цепь и обе покрышки, зимой на нём не ездите. Запасной ключ от замка лежит у Анны Смирновой.",
+     "since": "лето 2023",
+     "until": "",
+     "sure": "likely",
+     "why": "Вы пишете о нём как о своём, но прямо о покупке нигде не сказано.",
+     "quotes": [
+      {
+       "text": "Велосипед пока в подвале, ключ от замка у Анны.",
+       "who": "You",
+       "when": "2025-11-02 12:10",
+       "link": "suslik://note/People/Blake%20Ito.md"
+      }
+     ]
+    },
+    {
+     "id": "f494960b0d7da5af",
+     "name": "Kayak",
+     "also": [],
+     "status": "now",
+     "text": "A two-seat kayak kept at the lake house.",
+     "since": "2024",
+     "until": "",
+     "sure": "unsure",
+     "why": "It is mentioned twice, once as yours and once as shared with Owen Lawson.",
+     "quotes": [
+      {
+       "text": "Our kayak is still at the lake house, take it any time",
+       "who": "You",
+       "when": "2024-07-08 20:33",
+       "link": "suslik://note/Projects/Note%202.md"
+      }
+     ]
+    },
+    {
+     "id": "34c91c9988d9ea6e",
+     "name": "Silver estate car",
+     "also": [
+      "The old car"
+     ],
+     "status": "ended",
+     "text": "Sold to a neighbour after the van arrived.",
+     "since": "2015",
+     "until": "April 2021",
+     "sure": "certain",
+     "why": "You wrote that it was sold and the plates were handed in.",
+     "quotes": [
+      {
+       "text": "Sold the old car this morning, plates are handed in",
+       "who": "You",
+       "when": "2021-04-03 11:02",
+       "link": "suslik://note/People/Blake%20Ito.md"
+      }
+     ]
+    },
+    {
+     "id": "5e27511a8cb3105e",
+     "name": "Rented scooter",
+     "also": [],
+     "status": "ended",
+     "text": "Rented for one summer in the city.",
+     "since": "June 2019",
+     "until": "August 2019",
+     "sure": "likely",
+     "why": "The rent is mentioned in three messages and never after August.",
+     "quotes": [
+      {
+       "text": "Returned the scooter, deposit is back",
+       "who": "You",
+       "when": "2019-08-30 17:45",
+       "link": "suslik://note/Projects/Note%202.md"
+      }
+     ]
+    },
+    {
+     "id": "d72a46b5b437a232",
+     "name": "Red pickup",
+     "also": [],
+     "status": "not_his",
+     "text": "It belongs to Rick Bennett. You borrowed it once to move furniture.",
+     "since": "",
+     "until": "",
+     "sure": "",
+     "why": "",
+     "quotes": [
+      {
+       "text": "Take my pickup on Saturday, the keys are at the desk",
+       "who": "Rick Bennett",
+       "when": "2022-09-15 14:12",
+       "link": "suslik://note/People/Blake%20Ito.md"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "home",
+   "title": "Home",
+   "now": 2,
+   "ended": 1,
+   "not_his": 0,
+   "cards": [
+    {
+     "id": "02d99bdf3c420795",
+     "name": "Flat on Mill Street",
+     "also": [
+      "Mill Street"
+     ],
+     "status": "now",
+     "text": "Where you live. Two rooms on the third floor, rented until the end of next year.",
+     "since": "September 2022",
+     "until": "",
+     "sure": "certain",
+     "why": "The lease, the bills and the deliveries all name it.",
+     "quotes": [
+      {
+       "text": "We got the keys to Mill Street!",
+       "who": "You",
+       "when": "2022-09-01 10:15",
+       "link": "suslik://note/People/Blake%20Ito.md"
+      }
+     ]
+    },
+    {
+     "id": "9200e824c9bb82ea",
+     "name": "Дача у озера",
+     "also": [
+      "Lake house"
+     ],
+     "status": "now",
+     "text": "Домик, куда вы ездите летом. Крышу починили в 2025 году.",
+     "since": "2018",
+     "until": "",
+     "sure": "likely",
+     "why": "О доме пишут как об общем семейном.",
+     "quotes": [
+      {
+       "text": "Крышу на даче доделали, можно ехать",
+       "who": "Анна Смирнова",
+       "when": "2025-06-11 19:00",
+       "link": "suslik://note/People/Blake%20Ito.md"
+      }
+     ]
+    },
+    {
+     "id": "f7556ea95b04cb66",
+     "name": "Studio by the station",
+     "also": [],
+     "status": "ended",
+     "text": "Your first flat in the city.",
+     "since": "2017",
+     "until": "August 2022",
+     "sure": "certain",
+     "why": "You wrote about moving out of it.",
+     "quotes": [
+      {
+       "text": "Last box is out of the studio",
+       "who": "You",
+       "when": "2022-08-29 21:30",
+       "link": "suslik://note/Projects/Note%202.md"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "work",
+   "title": "Work",
+   "now": 1,
+   "ended": 1,
+   "not_his": 0,
+   "cards": [
+    {
+     "id": "6dae813652ea4d72",
+     "name": "Workshop",
+     "also": [
+      "The shop"
+     ],
+     "status": "now",
+     "text": "The furniture workshop you run with Lydia Haven.",
+     "since": "2019",
+     "until": "",
+     "sure": "certain",
+     "why": "Orders, rent and pay are discussed as yours.",
+     "quotes": [
+      {
+       "text": "The workshop opens at nine from Monday",
+       "who": "Lydia Haven",
+       "when": "2026-10-05 08:00",
+       "link": "suslik://note/People/Blake%20Ito.md"
+      }
+     ]
+    },
+    {
+     "id": "ed4371cd318593aa",
+     "name": "Evening classes",
+     "also": [],
+     "status": "ended",
+     "text": "You taught joinery on Tuesday evenings.",
+     "since": "2020",
+     "until": "2023",
+     "sure": "certain",
+     "why": "The last class is named in a message.",
+     "quotes": [
+      {
+       "text": "Last class today, thank you all",
+       "who": "You",
+       "when": "2023-05-30 21:10",
+       "link": "suslik://note/Projects/Note%202.md"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "health",
+   "title": "Health",
+   "now": 1,
+   "ended": 0,
+   "not_his": 0,
+   "cards": [
+    {
+     "id": "8078c2de5aac2774",
+     "name": "Left knee",
+     "also": [],
+     "status": "now",
+     "text": "Hurts after long runs; exercises twice a week.",
+     "since": "2025",
+     "until": "",
+     "sure": "likely",
+     "why": "You mention it in several messages.",
+     "quotes": [
+      {
+       "text": "Knee again, skipping the run",
+       "who": "You",
+       "when": "2026-09-12 07:20",
+       "link": "suslik://note/People/Blake%20Ito.md"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "travel",
+   "title": "Travel",
+   "now": 0,
+   "ended": 1,
+   "not_his": 0,
+   "cards": [
+    {
+     "id": "defa5b0e05ced4ed",
+     "name": "Trip to Varmond",
+     "also": [
+      "Varmond"
+     ],
+     "status": "ended",
+     "text": "A week by the sea in Strand.",
+     "since": "May 2026",
+     "until": "May 2026",
+     "sure": "certain",
+     "why": "The tickets and the hotel are in your messages.",
+     "quotes": [
+      {
+       "text": "Tram 12 to the quay, early",
+       "who": "You",
+       "when": "2026-05-14 06:50",
+       "link": "suslik://note/People/Blake%20Ito.md"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "people close to you",
+   "title": "People close to you",
+   "now": 1,
+   "ended": 0,
+   "not_his": 0,
+   "cards": [
+    {
+     "id": "fdd317f3e2726c82",
+     "name": "Anna Smirnova",
+     "also": [
+      "Аня"
+     ],
+     "status": "now",
+     "text": "A friend from school. She keeps your spare keys.",
+     "since": "",
+     "until": "",
+     "sure": "certain",
+     "why": "You both say so.",
+     "quotes": [
+      {
+       "text": "Spare keys are with me as always",
+       "who": "Анна Смирнова",
+       "when": "2026-02-02 13:00",
+       "link": "suslik://note/People/Blake%20Ito.md"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "other people's things",
+   "title": "Other people's things",
+   "now": 0,
+   "ended": 0,
+   "not_his": 1,
+   "cards": [
+    {
+     "id": "563131364dfe9297",
+     "name": "Drum kit",
+     "also": [],
+     "status": "not_his",
+     "text": "It belongs to Owen Lawson and is only stored at the workshop.",
+     "since": "",
+     "until": "",
+     "sure": "",
+     "why": "",
+     "quotes": [
+      {
+       "text": "Thanks for keeping my drums",
+       "who": "Owen Lawson",
+       "when": "2026-01-20 18:00",
+       "link": "suslik://note/People/Blake%20Ito.md"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
