@@ -67,7 +67,18 @@ public class ThinkingStepsTest {
     assertTrue(ThinkingSteps.isThinking(7));
     GatewayBackend.dispatch(new JSONObject("{\"type\":\"hello\",\"connected\":true}"), r);
     assertTrue(hello[0]);
+    java.util.List<Long> told = new java.util.ArrayList<>();
+    ThinkingSteps.Listener open = new ThinkingSteps.Listener() {
+      @Override public void onRun (ThinkingSteps.Run run) { }
+      @Override public void onDropped (long chatId) {
+        assertNull("gone before the open chat asks", ThinkingSteps.live(chatId));
+        told.add(chatId);
+      }
+    };
+    ThinkingSteps.addListener(open);
     assertEquals(List.of(7L), ThinkingSteps.dropLive());
+    ThinkingSteps.removeListener(open);
+    assertEquals("the open chat holds a copy of its own", List.of(7L), told);
     assertFalse(ThinkingSteps.isThinking(7));
     assertNull(ThinkingSteps.live(7));
     assertNotNull(ThinkingSteps.latest(8));

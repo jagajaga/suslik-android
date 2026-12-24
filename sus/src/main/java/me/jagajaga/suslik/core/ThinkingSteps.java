@@ -119,6 +119,8 @@ public final class ThinkingSteps {
   public interface Listener {
     /** Any thread. */
     void onRun (Run run);
+    /** The stream reconnected and the chat's live run is forgotten; one still at work comes with the replay. Any thread. */
+    default void onDropped (long chatId) { }
   }
 
   private static final List<Listener> listeners = new CopyOnWriteArrayList<>();
@@ -232,13 +234,22 @@ public final class ThinkingSteps {
    * after its hello), finished ones stay. Returns the chats that had one (owner: chats last active days ago
    * said "thinking…" after the server restarted).
    */
-  public static synchronized List<Long> dropLive () {
+  public static List<Long> dropLive () {
     List<Long> dropped = new ArrayList<>();
-    for (Iterator<Map.Entry<Long, Run>> it = latest.entrySet().iterator(); it.hasNext(); ) {
-      Map.Entry<Long, Run> e = it.next();
-      if (!e.getValue().done()) {
-        dropped.add(e.getKey());
-        it.remove();
+    synchronized (ThinkingSteps.class) {
+      for (Iterator<Map.Entry<Long, Run>> it = latest.entrySet().iterator(); it.hasNext(); ) {
+        Map.Entry<Long, Run> e = it.next();
+        if (!e.getValue().done()) {
+          dropped.add(e.getKey());
+          it.remove();
+        }
+      }
+    }
+    for (long chatId : dropped) {
+      for (Listener l : listeners) {
+        try {
+          l.onDropped(chatId);
+        } catch (Throwable ignored) { }
       }
     }
     return dropped;

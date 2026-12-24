@@ -2939,6 +2939,12 @@ public final class FakeBackend implements SusBackend {
     return true;
   }
 
+  /** Demo only: the live stream reconnects, and the server knows of no turn at work (its end was missed). */
+  public static void demoReconnect () {
+    FakeBackend b = current;
+    if (b != null && b.listener != null) b.listener.onLiveHello();
+  }
+
   @Override
   public void logout () { }
 
