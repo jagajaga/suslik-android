@@ -213,7 +213,8 @@ public final class Extensions {
   /**
    * One way to sign in, drawn by its kind's block; [wire] is the kind as sent (for an UNKNOWN one). The optional parts
    * come only on their kind and are empty (false, "") otherwise: keys a keys way's key names; ownerClient and checks an
-   * oauth2 way with the owner's own client (the guided setup) and its setup checks; inputs what a device-link asks;
+   * oauth2 way with the owner's own client (the guided setup) and its setup checks; catches an oauth2 way with the copying
+   * tool's own client (Dropbox), whose answer comes to this phone as a backup copy's does ([CopyCatch]); inputs what a device-link asks;
    * url (https only) and cookie an embedded-web way's page and the cookie it waits for.
    */
   public static final class Way {
@@ -223,11 +224,11 @@ public final class Extensions {
     public final List<Connect.Field> fields;
     public final List<String> keys;
     public final List<Check> checks;
-    public final boolean ownerClient;
+    public final boolean ownerClient, catches;
     public final List<Input> inputs;
     public final String url, cookie;
 
-    Way (AuthKind kind, String wire, String label, List<String> steps, List<Connect.Field> fields, List<String> keys, boolean ownerClient,
+    Way (AuthKind kind, String wire, String label, List<String> steps, List<Connect.Field> fields, List<String> keys, String client,
          List<Check> checks, List<Input> inputs, String url, String cookie) {
       this.url = url;
       this.cookie = cookie;
@@ -237,7 +238,8 @@ public final class Extensions {
       this.steps = steps;
       this.fields = fields;
       this.keys = keys;
-      this.ownerClient = ownerClient;
+      this.ownerClient = "owner".equals(client);
+      this.catches = "rclone".equals(client);
       this.checks = checks;
       this.inputs = inputs;
     }
@@ -819,7 +821,7 @@ public final class Extensions {
       }
       String cookie = str(o, "cookie");
       ways.add(new Way(AuthKind.of(str(o, "kind")), str(o, "kind"), str(o, "label"), strings(o.optJSONArray("steps")), fields(o.optJSONArray("fields")),
-        strings(o.optJSONArray("keys")), "owner".equals(str(o, "client")), checks, inputs, Secrets.openable(str(o, "url")) ? str(o, "url") : "",
+        strings(o.optJSONArray("keys")), str(o, "client"), checks, inputs, Secrets.openable(str(o, "url")) ? str(o, "url") : "",
         COOKIE.matcher(cookie).matches() ? cookie : ""));
     }
     List<Signed> accounts = new ArrayList<>();

@@ -202,6 +202,16 @@ public class ExtensionsTest {
     assertFalse(w.ownerClient);
   }
 
+  @Test public void theCopyingToolsClientIsCaughtHere () {
+    JSONObject j = new JSONObject().put("id", "dropbox-files").put("signin", new JSONObject().put("ways", new JSONArray()
+      .put(new JSONObject().put("kind", "oauth2").put("client", "rclone")).put(new JSONObject().put("kind", "oauth2").put("client", "owner"))
+      .put(new JSONObject().put("kind", "oauth2"))));
+    Extensions.Extension e = Extensions.extension(j);
+    assertTrue("its answer comes to this phone", e.ways.get(0).catches && !e.ways.get(0).ownerClient);
+    assertTrue("the owner's own client is the guided setup", e.ways.get(1).ownerClient && !e.ways.get(1).catches);
+    assertFalse("a server's own sign-in ends on the server", e.ways.get(2).catches || e.ways.get(2).ownerClient);
+  }
+
   @Test public void aDeviceLinkWayReadsItsInputs () {
     JSONObject j = new JSONObject().put("id", "z").put("signin", new JSONObject().put("ways", new JSONArray().put(new JSONObject()
       .put("kind", "device-link").put("label", "Link").put("inputs", new JSONArray()

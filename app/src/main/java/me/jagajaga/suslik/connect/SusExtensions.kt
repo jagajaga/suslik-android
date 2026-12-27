@@ -11,8 +11,10 @@ import android.text.InputType
 import android.view.View
 import android.widget.Toast
 import me.jagajaga.suslik.core.ActionStatus
+import me.jagajaga.suslik.core.BackupCopies
 import me.jagajaga.suslik.core.Connect
 import me.jagajaga.suslik.ui.SusFollow
+import me.jagajaga.suslik.core.CopyCatch
 import me.jagajaga.suslik.core.ExtensionSheet
 import me.jagajaga.suslik.core.Extensions
 import me.jagajaga.suslik.core.SecretsClient
@@ -399,6 +401,8 @@ class SusExtensionSheetController(context: Context, tdlib: Tdlib, private val ei
   private val checkWhy = mutableMapOf<String, String>()
   private var checking: String? = null
   private var loopback: SusLoopback? = null
+  /** The phone's hold on the copying tool's port, from before the browser opens until its answer (Dropbox). */
+  private var catcher: CopyCatch? = null
 
   // The field rows, by form (a way's key, or LOGIN): kept while the fields stay the same (what he types survives a poll).
   private var forms: Map<String, List<Pair<Connect.Field, ListItem>>> = emptyMap()
@@ -480,7 +484,7 @@ class SusExtensionSheetController(context: Context, tdlib: Tdlib, private val ei
     val e = ext
     if (e != null && ExtensionSheet.endsBrowser(e)) browserUntil = 0L
     if (memoryGoing != null && e?.memory?.let { memoryState(it).on } == memoryGoing) memoryGoing = null
-    if (e?.login == null && loopback != null && sending == null) closeLoopback()
+    if (e?.login == null && (loopback != null || catcher != null) && sending == null) closeLoopback()
     if (SusDemo.isActive) android.util.Log.i("Suslik", "connect connector $eid: state=${e?.state?.wire} fields=${forms.values.flatten().joinToString(",") { it.first.name }} " +
       "ways=${e?.ways?.joinToString(",") { it.wire }} memory=${e?.memory?.let { me.jagajaga.suslik.core.MemorySources.stateOf(it).on }} on=${e?.on} accounts=${e?.accounts?.size ?: 0} " +
       "sending=${sending != null} browser=${browsing()} failed=${failure != null} offline=${unreachable != null} notbuilt=${notBuilt.joinToString(",")}")
@@ -857,7 +861,7 @@ class SusExtensionSheetController(context: Context, tdlib: Tdlib, private val ei
     when (v.id) {
       R.id.btn_suslikConnectRetry -> reload()
       R.id.btn_suslikConnectorKey -> (item?.data as? String)?.let { navigateTo(SusSecretKeyController(context(), tdlib, it)) }
-      R.id.btn_suslikConnectorOauth -> way?.let { signInInBrowser(it) }
+      R.id.btn_suslikConnectorOauth -> way?.let { if (it.catches) catchSignIn(it) else signInInBrowser(it) }
       R.id.btn_suslikConnectorToken, R.id.btn_suslikConnectorConnect -> way?.let { sendFields(it) }
       R.id.btn_suslikExtLoginSend -> sendLoginFields()
       R.id.btn_suslikExtStart -> way?.let { start(it) }
@@ -943,6 +947,34 @@ class SusExtensionSheetController(context: Context, tdlib: Tdlib, private val ei
       browserUntil = System.currentTimeMillis() + 10 * 60_000L
       // The demo has no network: its server finishes the sign-in by itself a moment later.
       if (!SusDemo.isActive) openBrowser(url)
+    }
+  }
+
+  /**
+   * oauth2 with the copying tool's own client (Dropbox): the phone holds the address the browser is sent back to before
+   * anything opens, and hands what came to the server once, which connects it. Nothing opens while another app holds it.
+   */
+  private fun catchSignIn(w: Extensions.Way) {
+    if (SusDemo.isActive) return signInInBrowser(w)
+    if (!canSend()) return
+    closeLoopback()
+    val held = try { CopyCatch.open() } catch (e: java.io.IOException) {
+      return UI.showToast(BackupCopies.PORT_TAKEN, Toast.LENGTH_LONG)
+    }
+    catcher = held
+    call("POST", "/signin", JSONObject().put("way", w.wire), w) { next ->
+      val url = next.login?.url.orEmpty()
+      val state = Connect.query(url, "state")
+      if (url.isEmpty() || state.isEmpty()) return@call closeLoopback()
+      held.expect(state) { redirect ->
+        UI.post {
+          if (isDestroyed || catcher !== held) return@post
+          catcher = null
+          call("POST", "/signin/input", JSONObject().put("values", JSONObject().put("redirect", redirect)), w, SusConnect.SLOW_SECONDS)
+        }
+      }
+      browserUntil = System.currentTimeMillis() + 10 * 60_000L
+      openBrowser(url)
     }
   }
 
@@ -1059,6 +1091,8 @@ class SusExtensionSheetController(context: Context, tdlib: Tdlib, private val ei
   }
 
   private fun closeLoopback() {
+    catcher?.close()
+    catcher = null
     loopback?.close()
     loopback = null
   }
