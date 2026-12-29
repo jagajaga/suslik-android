@@ -22,7 +22,6 @@ import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.SusList
 import me.jagajaga.suslik.settings.UploadRowView
 import me.jagajaga.suslik.settings.rowTime
-import me.jagajaga.suslik.ui.SusStrings
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.data.AvatarPlaceholder
 import org.thunderdog.challegram.navigation.HeaderView
@@ -139,7 +138,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         row.setTitle(d.name.substringBeforeLast('.'))
         val size = d.uploadSize ?: d.size
         val shrinking = d.state == FileUpload.State.Shrinking
-        row.setSubtitle(if (shrinking) SusStrings.get(SusStrings.UP_SHRINKING).format(UploadBook.mb(size)) else buildList {
+        row.setSubtitle(if (shrinking) "%s MB · slow link".format(UploadBook.mb(size)) else buildList {
           add("%s of %s MB".format(UploadBook.mb(d.sent), UploadBook.mb(size)))
           d.speed?.takeIf { it > 0 && d.state == FileUpload.State.Uploading }?.let { add(UploadBook.speed(it)) }
         }.joinToString(" · "))
