@@ -174,32 +174,6 @@ object Shrink {
     private fun MediaFormat.getIntegerOr(key: String, default: Int) = if (containsKey(key)) getInteger(key) else default
 }
 
-/**
- * Whether to send the original after all: when the server already holds part of the original (an upload begun
- * before shrinking was switched on), finishing it is cheaper than a new upload if what is left of it is no bigger
- * than the shrunk copy would be (~1/5 of the original).
- */
-object ShrinkPlan {
-    fun keepOriginal(size: Long, serverHas: Long?): Boolean = serverHas != null && serverHas > 0 && size - serverHas <= size / 5
-
-    /**
-     * Shrinking costs about a quarter of the recording's length on the phone (a 20-minute recording took 5 minutes),
-     * and saves sending 4/5 of the file. With a recording of ~16 KB per second of audio that only pays when the link
-     * carries less than about 50 KB/s: on a good link (the owner's: 6 MB/s) the original is up in seconds while the
-     * shrink would hold the one-at-a-time queue for many minutes. So shrink only when the last measured upload speed,
-     * from the past [FRESH_MS], was below [SLOW_BPS]; with no recent measurement send the original (its upload
-     * measures the link, and a slow one makes the next recordings shrink).
-     */
-    const val SLOW_BPS = 64_000L
-    const val FRESH_MS = 2 * 60 * 60_000L
-
-    fun worthShrinking(lastSpeed: Long?, measuredAt: Long, now: Long): Boolean =
-        lastSpeed != null && lastSpeed > 0 && now - measuredAt in 0..FRESH_MS && lastSpeed < SLOW_BPS
-
-    /** "Voice 261025_153837.wav" -> "Voice 261025_153837.m4a" (the name the server files it under). */
-    fun name(original: String): String = original.substringBeforeLast('.', original) + ".m4a"
-}
-
 /** Mono, 16-bit, from interleaved PCM. */
 object Pcm {
     fun downmix(interleaved: ShortArray, channels: Int): FloatArray {

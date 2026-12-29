@@ -265,6 +265,11 @@ object SusDemoLinks {
           "demo-upload-switched" -> org.thunderdog.challegram.tool.UI.post({ c.demoSwitched(3) }, 1500)
         }
       }
+      // A recording being shrunk because its link is slow (meetingsync ShrinkPlan): never shown as "Uploading".
+      "demo-upload-shrinking" -> {
+        me.jagajaga.suslik.settings.SusDemo.seedShrinking(activity.applicationContext)
+        activity.navigation().navigateTo(me.jagajaga.suslik.settings.SusUploadsController(activity, activity.currentTdlib()))
+      }
       "demo-upload-instant-off" -> me.jagajaga.suslik.meetings.SusUploads.setInstant(activity.applicationContext, false)
       "demo-upload-timeline" -> android.util.Log.i("Suslik", "upload timeline: " + me.jagajaga.suslik.meetings.SusUploads.diagnostics(activity))
       // The cache captures and the offline gate: reads slow, failing at once (no network) or timing out (feature cache.offline).

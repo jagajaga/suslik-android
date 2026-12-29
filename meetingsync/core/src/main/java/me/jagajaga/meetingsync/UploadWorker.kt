@@ -11,6 +11,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
@@ -217,10 +218,11 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val uploader = api.resumable(applicationContext) { ms -> waker.sleep(ms) }
         var lastShown = 0L
         var lastRetryNote = false
+        // Set only while the original goes out and may still be swapped for a shrunk copy.
+        var link: ShrinkPlan.Link? = null
         val onEvent: (UploadEvent) -> Unit = { ev ->
             when (ev) {
                 is UploadEvent.Progress -> {
-                    ev.bytesPerSec?.let { if (it > 0) prefs.recordUploadSpeed(it) }
                     mark(null) {
                         it.copy(state = FileUpload.State.Uploading, sent = ev.sent, uploadSize = ev.total, retryAt = null,
                             speed = ev.bytesPerSec, error = null)
@@ -228,11 +230,13 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                     lastRetryNote = false
                     if (ev.total >= BIG && System.currentTimeMillis() - lastShown > 1_000) {
                         lastShown = System.currentTimeMillis()
-                        runCatching { setForegroundAsync(foregroundInfo(name, ev.sent to ev.total, ev.bytesPerSec)) }
+                        show(name, ev.sent to ev.total, ev.bytesPerSec)
                     }
                     setProgressAsync(workDataOf(SENT to ev.sent, SIZE to ev.total))
+                    if (link?.progressed(ev.sent, SystemClock.uptimeMillis()) == true) throw SlowLink()
                 }
                 is UploadEvent.Retrying -> {
+                    link?.failed()
                     // Routine on a bad link: one calm line in the history per bad spell, not one per failed chunk.
                     mark(if (lastRetryNote) null else "Slow connection — retrying") {
                         it.copy(state = FileUpload.State.Retrying, sent = ev.sent, uploadSize = ev.total,
@@ -243,43 +247,54 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             }
         }
         val recordedAt = Times.recordedAt(modified)
+        fun original() = uploader.upload(name, sha, recordedAt, size, open, onEvent)
+        fun copy(file: File) = uploader.upload(ShrinkPlan.name(name), file.inputStream().use { Hashing.sha256(it) }, recordedAt,
+            file.length(), { file.inputStream() }, onEvent, sourceSha256 = sha)
         try {
-            if (prefs.shrink) {
-                val shrunk = shrunkCopy(prefs, uploader, uri, sha, size, mark)
-                if (shrunk != null) {
-                    val shrunkSha = shrunk.inputStream().use { Hashing.sha256(it) }
-                    return uploader.upload(ShrinkPlan.name(name), shrunkSha, recordedAt, shrunk.length(), { shrunk.inputStream() },
-                        onEvent, sourceSha256 = sha)
-                }
+            if (!prefs.shrink || ShrinkPlan.keepOriginal(size, uploader.partialOffset(sha))) return original()
+            val shrunk = Shrink.cacheFile(applicationContext, sha)
+            if (shrunk.length() > 0) return copy(shrunk) // made earlier (the encoder renames into place only when done)
+            try {
+                link = ShrinkPlan.Link(size)
+                return original()
+            } catch (e: SlowLink) {
+                link = null
             }
-            return uploader.upload(name, sha, recordedAt, size, open, onEvent)
+            return if (shrinkTo(shrunk, uri, name, size, mark)) copy(shrunk) else original()
         } catch (e: NoResumableUploads) {
             return api.upload(name, sha, recordedAt, size, open) // a server older than this app
         }
     }
 
-    /** The AAC 48 kbps copy to send instead of the original, or null to send the original. */
-    private fun shrunkCopy(prefs: Prefs, uploader: ResumableUploader, uri: Uri, sha: String, size: Long,
-                           mark: (String?, (FileUpload) -> FileUpload) -> Unit): File? {
-        if (ShrinkPlan.keepOriginal(size, uploader.partialOffset(sha))) return null // mostly sent already: finish it
-        val out = Shrink.cacheFile(applicationContext, sha)
-        if (out.length() > 0) return out // shrunk earlier (the encoder renames into place only when done)
-        if (!ShrinkPlan.worthShrinking(prefs.lastUploadSpeed, prefs.lastUploadSpeedAt, System.currentTimeMillis())) {
-            mark("Good connection — sending the original") { it }
-            return null
+    /** This recording's own upload is slow enough that a shrunk copy gets there sooner (not an IOException: those are retried). */
+    private class SlowLink : RuntimeException()
+
+    /** Makes the AAC 48 kbps copy in [out]; false when it can't be made, or saves nothing. The list and the notification say so meanwhile. */
+    private fun shrinkTo(out: File, uri: Uri, name: String, size: Long,
+                         mark: (String?, (FileUpload) -> FileUpload) -> Unit): Boolean {
+        mark("Slow connection — shrinking first") {
+            it.copy(state = FileUpload.State.Shrinking, sent = 0, uploadSize = null, speed = null, retryAt = null, error = null)
         }
-        mark("Shrinking before upload") { it }
-        return try {
+        show(name, null, title = "Shrinking recording")
+        val made = try {
             Shrink.encode(applicationContext, uri, out)
-            mark("Shrunk to ${UploadBook.mb(out.length())} MB") { it.copy(uploadSize = out.length()) }
-            out
+            if (out.length() >= size) out.delete() // the original was small for its length already
+            out.length() > 0
         } catch (e: java.io.InterruptedIOException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "could not shrink, sending the original", e)
-            mark("Could not shrink; sending the original") { it }
-            null
+            false
         }
+        mark(if (made) "Shrunk to ${UploadBook.mb(out.length())} MB" else "Could not shrink; sending the original") {
+            it.copy(state = FileUpload.State.Uploading, uploadSize = if (made) out.length() else null)
+        }
+        show(name, null)
+        return made
+    }
+
+    private fun show(name: String, progress: Pair<Long, Long>?, speed: Long? = null, title: String = UPLOADING) {
+        runCatching { setForegroundAsync(foregroundInfo(name, progress, speed, title)) }
     }
 
     private fun paused() {
@@ -295,10 +310,10 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     private fun failed(prefs: Prefs, file: String, name: String, size: Long, why: String) =
         prefs.updateUpload(file, name, size, why) { it.copy(state = FileUpload.State.Failed, error = why, retryAt = null, speed = null) }
 
-    private fun foregroundInfo(name: String, progress: Pair<Long, Long>?, speed: Long? = null): ForegroundInfo {
+    private fun foregroundInfo(name: String, progress: Pair<Long, Long>?, speed: Long? = null, title: String = UPLOADING): ForegroundInfo {
         val b = NotificationCompat.Builder(applicationContext, MeetingSync.host.uploadChannelId)
             .setSmallIcon(MeetingSync.host.uploadSmallIcon)
-            .setContentTitle("Uploading recording")
+            .setContentTitle(title)
             .setContentText(name)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -343,6 +358,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         /** Files at least this big show their progress in the notification. */
         private const val BIG = 4L * 1024 * 1024
         private const val TAG = "MeetingSync"
+        private const val UPLOADING = "Uploading recording"
         private const val NOTIF_ID = 41
         private const val PROBLEM_ID = 42
         /** The row of a recording the server refused (a 401): kept, and tried again when the app is opened. */

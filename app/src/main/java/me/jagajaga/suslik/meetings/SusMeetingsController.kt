@@ -22,6 +22,7 @@ import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.SusList
 import me.jagajaga.suslik.settings.UploadRowView
 import me.jagajaga.suslik.settings.rowTime
+import me.jagajaga.suslik.ui.SusStrings
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.data.AvatarPlaceholder
 import org.thunderdog.challegram.navigation.HeaderView
@@ -64,7 +65,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
   private val selection = MeetingSelection()
 
   private fun uploading(): FileUpload? = Prefs(context()).uploads().values
-    .filter { it.state == FileUpload.State.Uploading || it.state == FileUpload.State.Retrying || it.state == FileUpload.State.WaitingNetwork }
+    .filter { it.state == FileUpload.State.Uploading || it.state == FileUpload.State.Shrinking || it.state == FileUpload.State.Retrying || it.state == FileUpload.State.WaitingNetwork }
     .maxByOrNull { it.updated }
 
   private fun visible(): List<MeetingData.Recording> = all.orEmpty().filter {
@@ -137,18 +138,20 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         row.setSubtitleLines(1)
         row.setTitle(d.name.substringBeforeLast('.'))
         val size = d.uploadSize ?: d.size
-        row.setSubtitle(buildList {
+        val shrinking = d.state == FileUpload.State.Shrinking
+        row.setSubtitle(if (shrinking) SusStrings.get(SusStrings.UP_SHRINKING).format(UploadBook.mb(size)) else buildList {
           add("%s of %s MB".format(UploadBook.mb(d.sent), UploadBook.mb(size)))
           d.speed?.takeIf { it > 0 && d.state == FileUpload.State.Uploading }?.let { add(UploadBook.speed(it)) }
         }.joinToString(" · "))
         row.setTime(when (d.state) {
           FileUpload.State.WaitingNetwork -> "Waiting for network"
           FileUpload.State.Retrying -> "Retrying"
+          FileUpload.State.Shrinking -> "Shrinking"
           else -> "Uploading"
         })
         row.setSideText(null)
         row.setAvatar(null, AvatarPlaceholder.Metadata(TdlibAccentColor(TdlibAccentColor.InternalId.PLACEHOLDER), R.drawable.baseline_file_upload_24))
-        row.progress = if (size > 0) (d.sent.toFloat() / size).coerceIn(0f, 1f) else 0f
+        row.progress = if (shrinking) null else if (size > 0) (d.sent.toFloat() / size).coerceIn(0f, 1f) else 0f
         row.setIsChecked(false, false)
         row.contentDescription = d.name
         row.id = R.id.btn_suslikMeetingUpload
