@@ -84,7 +84,9 @@ public class AvatarPlaceholder {
       }
       if (obj instanceof Metadata) {
         Metadata other = (Metadata) obj;
-        return other.accentColor.equals(this.accentColor) && StringUtils.equalsOrBothEmpty(
+        // Suslik: the icon counts too, or a row whose icon changes (microphone, then a tick) keeps the old one.
+        return other.drawableRes == this.drawableRes && other.extraDrawableRes == this.extraDrawableRes &&
+          other.iconColorId == this.iconColorId && other.accentColor.equals(this.accentColor) && StringUtils.equalsOrBothEmpty(
           other.letters != null ? other.letters.text : null,
           this.letters != null ? this.letters.text : null
         );

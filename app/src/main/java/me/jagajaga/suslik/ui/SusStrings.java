@@ -290,7 +290,7 @@ public final class SusStrings {
     "Your link is ready",
     "Open",
     "Open link",
-    "Slow connection, shrinking · %s MB",
+    "Shrinking · %s MB · slow connection",
   };
 
   public static String get (int id) {
