@@ -162,7 +162,7 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
         val week = System.currentTimeMillis() - 7 * 86_400_000L
         val all = p.uploads().values
         view.setData(String.format(Locale.ROOT, str(SusStrings.MEET_SENT_COUNT), all.count { it.finished && it.updated >= week },
-          all.count { it.state == FileUpload.State.Uploading }))
+          all.count { it.state == FileUpload.State.Uploading || it.state == FileUpload.State.Shrinking }))
       }
     }
   }
@@ -474,6 +474,7 @@ class SusUploadsController(context: Context, tdlib: Tdlib) : SusList(context, td
         add(String.format(str(SusStrings.UP_UPLOADING), mb(f.sent), mb(size)))
         f.speed?.takeIf { it > 0 }?.let { add(UploadBook.speed(it)); add(left((size - f.sent) / it)) }
       }.joinToString(" · ")
+      f?.state == FileUpload.State.Shrinking -> String.format(str(SusStrings.UP_SHRINKING), mb(size))
       f?.state == FileUpload.State.Queued -> String.format(str(SusStrings.UP_WAITING), mb(size))
       f?.state == FileUpload.State.WaitingNetwork -> String.format(str(SusStrings.UP_NETWORK), mb(size))
       f?.state == FileUpload.State.Retrying -> String.format(str(SusStrings.UP_RETRY), mb(size))

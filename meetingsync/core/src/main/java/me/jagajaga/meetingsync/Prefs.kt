@@ -48,14 +48,6 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("shrink", false)
         set(v) = sp.edit().putBoolean("shrink", v).apply()
 
-    /** The most recent upload speed the uploader measured (bytes per second), and when: decides whether to shrink. */
-    val lastUploadSpeed: Long? get() = sp.getLong("last_upload_speed", 0).takeIf { it > 0 }
-    val lastUploadSpeedAt: Long get() = sp.getLong("last_upload_speed_at", 0)
-
-    fun recordUploadSpeed(bytesPerSec: Long, at: Long = System.currentTimeMillis()) {
-        sp.edit().putLong("last_upload_speed", bytesPerSec).putLong("last_upload_speed_at", at).apply()
-    }
-
     var lastUpdateCheck: Long
         get() = sp.getLong("last_update_check", 0)
         set(v) = sp.edit().putLong("last_update_check", v).apply()

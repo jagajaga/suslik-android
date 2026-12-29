@@ -26,8 +26,11 @@ data class FileUpload(
     /** Recent upload rate in bytes/s, while uploading. */
     val speed: Long? = null,
 ) {
-    /** [Held]: kept for its own account, nothing sent ([UploadOwner]); [error] says why. */
-    enum class State { Queued, Uploading, WaitingNetwork, Retrying, Uploaded, AlreadyThere, Failed, Held }
+    /**
+     * [Held]: kept for its own account, nothing sent ([UploadOwner]); [error] says why. [Shrinking]: its link proved
+     * slow and the phone is making the smaller copy, nothing is being sent.
+     */
+    enum class State { Queued, Uploading, Shrinking, WaitingNetwork, Retrying, Uploaded, AlreadyThere, Failed, Held }
     data class Attempt(val t: Long, val text: String)
 
     val finished: Boolean get() = state == State.Uploaded || state == State.AlreadyThere
@@ -154,7 +157,7 @@ object UploadBook {
         FileUpload.State.Failed -> 0
         FileUpload.State.Queued, FileUpload.State.Held -> 1
         FileUpload.State.WaitingNetwork, FileUpload.State.Retrying -> 2
-        FileUpload.State.Uploading -> 3
+        FileUpload.State.Uploading, FileUpload.State.Shrinking -> 3
         FileUpload.State.AlreadyThere, FileUpload.State.Uploaded -> 4
     }
 
@@ -178,6 +181,7 @@ object UploadBook {
                 if (frac == null) mk("Uploading…", UploadRow.Tone.Working)
                 else mk("Uploading ${(frac * 100).toInt()}%$saved$rate", UploadRow.Tone.Working, frac)
             }
+            f.state == FileUpload.State.Shrinking -> mk("Slow connection — shrinking first", UploadRow.Tone.Working)
             f.state == FileUpload.State.Retrying && f.retryAt != null && f.retryAt > now ->
                 mk("Slow connection — retrying in ${inTime(f.retryAt - now)}$saved", UploadRow.Tone.Working, savedFrac)
             f.state == FileUpload.State.Retrying -> mk("Slow connection — retrying$saved", UploadRow.Tone.Working, savedFrac)

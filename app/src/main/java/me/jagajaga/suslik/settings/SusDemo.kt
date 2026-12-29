@@ -147,6 +147,16 @@ object SusDemo {
     context.getSharedPreferences("meeting-sync", Context.MODE_PRIVATE).edit().putString("uploads", UploadBook.toJson(files)).commit()
   }
 
+  /** Sent from this phone while a slow link makes the phone shrink a recording first, with another one waiting. Invented. */
+  fun seedShrinking(context: Context) {
+    val now = System.currentTimeMillis()
+    val files = listOf(
+      FileUpload("demo:z1", "Voice 261204_093015.m4a", 60 * MB, state = FileUpload.State.Shrinking, updated = now),
+      FileUpload("demo:z2", "Voice 261204_090112.m4a", 12 * MB, state = FileUpload.State.Queued, updated = now - 60_000L),
+    ).associateBy { it.key }
+    context.getSharedPreferences("meeting-sync", Context.MODE_PRIVATE).edit().putString("uploads", UploadBook.toJson(files)).commit()
+  }
+
   /**
    * Sent from this phone with two recordings held (meetingsync UploadOwner): one queued under another account, one the
    * server refused; then the usual sample rows. Invented names and sizes.
