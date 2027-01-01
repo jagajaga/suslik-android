@@ -6,6 +6,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -23,6 +25,10 @@ public class FileQueryTest {
   private static final long NOW = 1794992400_000L;
   private static final long H = 3600, D = 86400;
   private static final long T = NOW / 1000;
+
+  @Before public void thatDay () { When.setClock(() -> T); }
+
+  @After public void realTime () { When.setClock(null); }
 
   private static String file (String id, String name, String mime, String kind, long size, long chatId, String chat, long date, boolean bot, String type) {
     return "{\"fileId\":\"" + id + "\",\"name\":\"" + name + "\",\"mimeType\":\"" + mime + "\",\"kind\":\"" + kind + "\",\"size\":" + size

@@ -148,6 +148,7 @@ public class LocalChangesTest {
 
   @Test public void aReworkAskedReadsInItsChangesRow () throws Exception {
     When.use(() -> new When.Style(java.time.ZoneId.of("Europe/Berlin"), java.util.Locale.ENGLISH, true, "d MMM", "d MMM y"));
+    When.setClock(() -> 1796581560L); // the next day: a day in another year has no clock time
     try {
       // an older server (no rework) and none asked: the two ways out, the change blocks
       for (String none : new String[] {null, "null", "{\"state\":\"someday\",\"at\":1}"}) {
@@ -172,6 +173,7 @@ public class LocalChangesTest {
       assertEquals("Being reworked", withRework("{\"state\":\"asked\",\"at\":null}").rows().get(1).label);
     } finally {
       When.use(null);
+      When.setClock(null);
     }
   }
 
