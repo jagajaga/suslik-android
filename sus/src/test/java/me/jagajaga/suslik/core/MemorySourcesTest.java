@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.json.JSONObject;
 import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
 import java.time.LocalDate;
@@ -34,7 +35,10 @@ public class MemorySourcesTest {
   /** 2026-11-26 09:50 UTC. */
   private static final long NOW = 1_795_686_600L;
 
+  @Before public void thatDay () { When.setClock(() -> NOW); }
+
   @After public void forget () {
+    When.setClock(null);
     DemoMemorySources.reset();
     DemoGraphs.setHealthFresh(false);
   }

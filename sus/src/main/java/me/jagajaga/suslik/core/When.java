@@ -15,6 +15,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -73,12 +74,20 @@ public final class When {
 
   /** Now, in epoch seconds. */
   public static long nowSeconds () {
-    return System.currentTimeMillis() / 1000L;
+    return clock.getAsLong();
+  }
+
+  private static final LongSupplier REAL = () -> System.currentTimeMillis() / 1000L;
+  private static volatile LongSupplier clock = REAL;
+
+  /** Tests: the moment it is (null: the real one again). A text with "5 Dec" in it gains its year on 1 January. */
+  static void setClock (LongSupplier seconds) {
+    clock = seconds == null ? REAL : seconds;
   }
 
   /** Today on the phone, as "2026-12-05" (the form the server's days come in). */
   public static String today () {
-    return LocalDate.now(local().zone).toString();
+    return Instant.ofEpochSecond(nowSeconds()).atZone(local().zone).toLocalDate().toString();
   }
 
   // ---- reading the server's times
