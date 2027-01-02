@@ -172,7 +172,7 @@ public abstract class TextEntity {
     if (isStrikeThrough) {
       storage = storage.getStrikeThroughStorage();
     }
-    if (isSmall) {
+    if (isSmall || suslikScale != 1f) {
       storage = storage.getAlternativeSizeStorage();
     }
 
@@ -191,6 +191,9 @@ public abstract class TextEntity {
     if (isSmall) {
       textPaint.setTextSize(textPaint.getTextSize() * .75f);
     }
+    if (suslikScale != 1f) {
+      textPaint.setTextSize(textPaint.getTextSize() * suslikScale);
+    }
 
     return textPaint;
   }
@@ -198,6 +201,12 @@ public abstract class TextEntity {
 
   /** Suslik: set by the text this entity is in, when it is not reading text. */
   boolean suslikNoChip;
+
+  /** Suslik: how much larger than the text a heading's letters are; set by the text this entity is in. */
+  float suslikScale = 1f;
+
+  /** Suslik: the source pill this entity is (a part of), or null; set by the text it is in. */
+  @Nullable me.jagajaga.suslik.core.RichText.Mark suslikPill;
 
   /** Suslik: inline code (not a code block), drawn as a small rounded chip in reading text. */
   public boolean isSuslikCodeChip () {

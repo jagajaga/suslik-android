@@ -24,6 +24,15 @@ object model. Suslik keeps both interfaces and replaces what is behind them:
   - `Markdown` — CommonMark + GFM to TdApi entities (headings bold, lists with bullets and
     indentation, task lists ☐/☑, rules as a dash line, tables as aligned monospace blocks;
     `Markdown.tables()` exposes table data for the table view). Used for bot and user text.
+  - `RichText` is that text plus what entities cannot say: headings' levels, hairlines, source pills and drawings. It is
+    a plain `FormattedText` for everyone else (search, copying, quotes, previews, notifications), where a drawing is its
+    title in brackets. Only `util/text/Text` looks at the marks: each stands in a line of the message's one text layout,
+    over the characters it has there, so selection, links and search need to know nothing about it.
+  - `Drawing`: a fenced `view` (or `svg`) block of a bot's answer, boxes and free svg. Not HTML, no web page: `Markup` reads
+    the tags (untrusted: limits, no scripts, no addresses, never throws), `Drawing` the boxes, `Svg` the pictures, `Lucide`
+    the named icons, `DrawingLayout` places everything for one width as a flat list. The app's `ui/DrawingBlock` is the only
+    painter: on the message's canvas, laid out on the engine's thread as the message is read, kept by drawing, width and
+    text size. While an answer is being written only what is complete and will stay where it is is shown.
   - `SusFiles` — TDLib-style integer file ids, upload/download state, media content (photo, video, voice note,
     audio, document), TDLib "file generation" (voice recordings). File ids are unique per
     process, never per engine: Telegram X closes an unused client and starts a new one in the same process (Tdlib

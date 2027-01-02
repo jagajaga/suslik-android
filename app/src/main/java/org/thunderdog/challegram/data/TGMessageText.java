@@ -258,8 +258,11 @@ public class TGMessageText extends TGMessage {
   }
 
   private boolean setText (TdApi.FormattedText text, boolean parseEntities, boolean forceUpdate, boolean animated) {
-    if (this.text == null || !Td.equalsTo(this.text, text) || forceUpdate) {
+    if (this.text == null || !Td.equalsTo(this.text, text) || !me.jagajaga.suslik.core.RichText.sameMarks(this.text, text) || forceUpdate) {
       animated = animated && Config.ENABLE_TEXT_ANIMATIONS && needAnimateChanges();
+      for (me.jagajaga.suslik.core.RichText.Mark mark : me.jagajaga.suslik.core.RichText.marksOf(text)) {
+        animated &= mark.drawing == null; // Suslik: two copies of a drawing fading into each other would flicker with every new word
+      }
 
       this.text = text;
       TextColorSet colorSet = isErrorMessage() ? TextColorSets.Regular.NEGATIVE : getTextColorSet();
@@ -277,6 +280,7 @@ public class TGMessageText extends TGMessage {
       } else if (text.entities != null || !parseEntities) {
         wrapper = new TextWrapper(text.text, getTextStyleProvider(), colorSet)
           .setEntities(TextEntity.valueOf(tdlib, text, openParameters()), textMediaListener)
+          .setSuslikMarks(text)
           .setHighlightText(getHighlightedText(Highlight.Pool.KEY_TEXT, text.text))
           .setClickCallback(clickCallback());
       } else {
@@ -395,6 +399,7 @@ public class TGMessageText extends TGMessage {
 
   private void suslikReportMonoColumns (int width) {
     if (isOutgoing() || width <= 0) return;
+    me.jagajaga.suslik.ui.DrawingBlock.chatIs(width, getTextStyleProvider().getTextSizeInPixels());
     android.text.TextPaint mono = getTextStyleProvider().getMonospacePaint();
     float cw = mono.measureText("0");
     if (cw <= 0) return;
@@ -505,6 +510,7 @@ public class TGMessageText extends TGMessage {
     TdApi.MessageText oldMessageText = Td.isText(oldContent) ? (TdApi.MessageText) oldContent : null;
     TdApi.MessageText newMessageText = Td.isText(newContent) ? (TdApi.MessageText) newContent : null;
     if (!Td.equalsTo(Td.textOrCaption(oldContent), Td.textOrCaption(newContent)) ||
+        !me.jagajaga.suslik.core.RichText.sameMarks(Td.textOrCaption(oldContent), Td.textOrCaption(newContent)) || // Suslik: a drawing grew
         !Td.equalsTo(oldMessageText != null ? oldMessageText.linkPreview : null,
                      newMessageText != null ? newMessageText.linkPreview : null) ||
         !Td.equalsTo(oldMessageText != null ? oldMessageText.linkPreviewOptions : null,
