@@ -58,6 +58,28 @@ public class EngineFlowTest {
     return p;
   }
 
+  /**
+   * Telegram X opens the next client the moment one says it is closed, and keeps that client's thread as "the" TDLib
+   * thread; an answer of the closed one on any other thread crashes it (Tdlib.ensureTdlibThread).
+   */
+  @Test
+  public void aClosedClientAnswersOnTheThreadOfTheNextOne () throws Exception {
+    BlockingQueue<Thread> next = new ArrayBlockingQueue<>(1);
+    BlockingQueue<Thread> late = new ArrayBlockingQueue<>(1);
+    java.util.concurrent.CountDownLatch asked = new java.util.concurrent.CountDownLatch(1);
+    Client client = Client.create(u -> {
+      if (!(u instanceof TdApi.UpdateAuthorizationState) || !(((TdApi.UpdateAuthorizationState) u).authorizationState instanceof TdApi.AuthorizationStateClosed)) return;
+      try { asked.await(10, TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+      newClient().send(new TdApi.SetOption("use_pfs", new TdApi.OptionValueBoolean(true)), r -> next.add(Thread.currentThread()));
+    }, Throwable::printStackTrace, Throwable::printStackTrace);
+    client.send(new TdApi.Close(), null);
+    client.send(new TdApi.LoadChats(new TdApi.ChatListMain(), 20), r -> late.add(Thread.currentThread()));
+    asked.countDown();
+    Thread a = late.poll(10, TimeUnit.SECONDS);
+    assertNotNull("what was asked before the end is answered", a);
+    assertEquals(next.poll(10, TimeUnit.SECONDS), a);
+  }
+
   @Test
   public void loginListChatsChatAndStream () throws Exception {
     File dir = Files.createTempDirectory("sus").toFile();

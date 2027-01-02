@@ -29,8 +29,8 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * One engine per {@link Client}: serves the TdApi functions the Suslik UI uses and emits the
- * TdApi updates TDLib would, backed by a {@link SusBackend}. All state lives on one thread
- * (named "TDLib thread", like TDLib's receiver thread), so no locking is needed.
+ * TdApi updates TDLib would, backed by a {@link SusBackend}. All state lives on one thread,
+ * the same for all engines (named "TDLib thread", like TDLib's receiver thread), so no locking is needed.
  */
 public final class SusEngine implements Client.Engine {
   /** Creates the backend for a server URL; "demo" gives the built-in offline demo. */
@@ -308,7 +308,17 @@ public final class SusEngine implements Client.Engine {
   private final Client.ResultHandler updateHandler;
   private final Client.ExceptionHandler updateExceptionHandler;
   private final Client.ExceptionHandler defaultExceptionHandler;
-  private final ScheduledExecutorService thread;
+  /**
+   * One for all engines, like TDLib's receiver thread: Telegram X remembers the newest client's thread and crashes when an
+   * answer comes on another one, and a closed engine still answers what was asked before, after the next one has started.
+   */
+  private static final ScheduledExecutorService thread = Executors.newSingleThreadScheduledExecutor(r -> {
+    Thread t = new Thread(r, "TDLib thread");
+    t.setDaemon(true);
+    return t;
+  });
+  /** Closed for good: nothing new is taken, what is already queued still runs. */
+  private volatile boolean ended;
   private final ExecutorService network = Executors.newCachedThreadPool(r -> {
     Thread t = new Thread(r, "Suslik network");
     t.setDaemon(true);
@@ -427,11 +437,6 @@ public final class SusEngine implements Client.Engine {
     this.updateHandler = updateHandler;
     this.updateExceptionHandler = updateExceptionHandler;
     this.defaultExceptionHandler = defaultExceptionHandler;
-    this.thread = Executors.newSingleThreadScheduledExecutor(r -> {
-      Thread t = new Thread(r, "TDLib thread");
-      t.setDaemon(true);
-      return t;
-    });
     synchronized (live) {
       live.add(this);
     }
@@ -447,26 +452,22 @@ public final class SusEngine implements Client.Engine {
   // Threading
 
   private void post (Runnable r) {
-    try {
-      thread.execute(() -> {
-        try {
-          r.run();
-        } catch (Throwable t) {
-          log("engine task failed: %s", t);
-          if (defaultExceptionHandler != null) {
-            defaultExceptionHandler.onException(t);
-          }
+    if (ended) return;
+    thread.execute(() -> {
+      try {
+        r.run();
+      } catch (Throwable t) {
+        log("engine task failed: %s", t);
+        if (defaultExceptionHandler != null) {
+          defaultExceptionHandler.onException(t);
         }
-      });
-    } catch (java.util.concurrent.RejectedExecutionException ignored) {
-      // closed
-    }
+      }
+    });
   }
 
   private void postDelayed (Runnable r, long delayMs) {
-    try {
-      thread.schedule(() -> post(r), delayMs, TimeUnit.MILLISECONDS);
-    } catch (java.util.concurrent.RejectedExecutionException ignored) { }
+    if (ended) return;
+    thread.schedule(() -> post(r), delayMs, TimeUnit.MILLISECONDS);
   }
 
   /** Wraps a backend callback so that it runs on the engine thread. */
@@ -2270,7 +2271,7 @@ public final class SusEngine implements Client.Engine {
     }
     setAuthState(new TdApi.AuthorizationStateClosed());
     network.shutdown();
-    thread.shutdown();
+    ended = true;
   }
 
   // Users
