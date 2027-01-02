@@ -574,6 +574,29 @@ public class DrawingTest {
   }
 
   @Test
+  public void aGridIsDrawnFromItsFirstCellWhereItsColumnsAreSure () {
+    String two = "<grid cols='2' gap='10'><col pad='12' fill='card'><text>one two three four";
+    DrawingLayout l = new DrawingLayout(Drawing.read(two, false), 340, 1, MEASURE);
+    assertEquals("0,0 165", box(panels(l).get(0)).replaceAll("x.*", ""));
+    assertEquals("one two three", shown(l).trim().replaceAll("\\s+", " "));
+    // Three in the same room would each be narrow: a long word to come could make it two.
+    assertEquals(0, new DrawingLayout(Drawing.read(two.replace("'2'", "'3'"), false), 340, 1, MEASURE).ops.size());
+    // What stands in the middle of its cell would sink as the next cell grows.
+    String centred = "<grid cols='2'><col justify='center'><text>a</text></col><col><text>one two three";
+    assertEquals("a", shown(new DrawingLayout(Drawing.read(centred, false), 340, 1, MEASURE)).trim());
+  }
+
+  @Test
+  public void onlyWhatLiesOnTheChatItselfIsBare () {
+    List<DrawingLayout.Panel> p = panels(layout("<col><box h='9' fill='red/15'/><col pad='9' fill='card'><box h='9' fill='red/15'/></col><stack><box h='40' w='40' fill='blue'/><box h='9' w='9' fill='red/15'/></stack></col>", 300));
+    StringBuilder b = new StringBuilder();
+    for (DrawingLayout.Panel x : p) b.append(x.bare ? '1' : '0');
+    assertEquals("11010", b.toString());
+    assertTrue(picture(layout("<svg viewBox='0 0 9 9'><rect width='9' height='9'/></svg>", 300)).bare);
+    assertFalse(picture(layout("<box fill='card'><svg viewBox='0 0 9 9'><rect width='9' height='9'/></svg></box>", 300)).bare);
+  }
+
+  @Test
   public void aPictureKeepsItsRoomFromItsFirstTag () {
     DrawingLayout l = new DrawingLayout(Drawing.read("<svg viewBox='0 0 300 100'><rect width='10' height='10'/><circle r='5", false), 300, 1, MEASURE);
     assertEquals(100, l.height, 0);
@@ -589,6 +612,10 @@ public class DrawingTest {
     assertEquals("a `b`", Drawing.complete("a `b c"));
     assertEquals("see", Drawing.complete("see [the page](https://exam"));
     assertEquals("a **b** c", Drawing.complete("a **b** c d"));
-    assertEquals("2 * 3", Drawing.complete("2 * 3 x"));
+    assertEquals("2 * b", Drawing.complete("2 * b x"));
+    assertEquals("about", Drawing.complete("about 20 mill"));
+    assertEquals("about 20 million", Drawing.complete("about 20 million x"));
+    assertEquals("it is", Drawing.complete("it is 22 750 r"));
+    assertEquals("in 1960", Drawing.complete("in 1960\nx"));
   }
 }

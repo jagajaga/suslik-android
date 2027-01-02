@@ -52,6 +52,7 @@ class DrawingBlock private constructor(@JvmField val drawing: Drawing, private v
     @JvmField var dash: DashPathEffect? = null
     @JvmField var runs: FloatArray? = null
     @JvmField var textScale = 1f
+    @JvmField var bare = false
   }
 
   private fun pieces(p: DrawingLayout.Picture): List<Piece> = p.svg.items.mapIndexed { i, item ->
@@ -80,6 +81,20 @@ class DrawingBlock private constructor(@JvmField val drawing: Drawing, private v
         piece.runs = starts
         piece.textScale = fit.scale
       }
+    }
+  }.also { if (p.bare) findBare(it) }
+
+  /** The first shapes of a picture with no box around it, as far as none lies on another: see [Colors.onGround]. */
+  private fun findBare(pieces: List<Piece>) {
+    val taken = ArrayList<RectF>()
+    for (piece in pieces.take(24)) {
+      val shape = piece.item as? Svg.Shape ?: continue
+      if (shape.fill == null) continue
+      val b = RectF()
+      piece.path!!.computeBounds(b, true)
+      piece.matrix?.mapRect(b)
+      piece.bare = taken.none { RectF.intersects(it, b) }
+      taken.add(b)
     }
   }
 
@@ -123,7 +138,7 @@ class DrawingBlock private constructor(@JvmField val drawing: Drawing, private v
     paint.pathEffect = null
     p.fill?.let {
       paint.style = Paint.Style.FILL
-      paint.color = colors.of(it, null, p.alpha)
+      paint.color = if (p.bare) colors.onGround(it, null, 1f, p.alpha) else colors.of(it, null, p.alpha)
       c.drawRoundRect(l, t, r, b, radius, radius, paint)
     }
     p.stroke?.let {
@@ -153,7 +168,12 @@ class DrawingBlock private constructor(@JvmField val drawing: Drawing, private v
         item.fill?.let {
           paint.style = Paint.Style.FILL
           paint.pathEffect = null
-          ink(it, piece, p.current, p.alpha * item.fillAlpha, colors)
+          if (piece.bare && it.gradient == null) {
+            paint.shader = null
+            paint.color = colors.onGround(it.color, p.current, item.fillAlpha, p.alpha)
+          } else {
+            ink(it, piece, p.current, p.alpha * item.fillAlpha, colors)
+          }
           c.drawPath(piece.path!!, paint)
         }
         item.stroke?.let {
@@ -218,7 +238,7 @@ class DrawingBlock private constructor(@JvmField val drawing: Drawing, private v
     val scale = Math.min(2160f / w, Math.sqrt(12e6 / (w.toDouble() * h)).toFloat()).coerceIn(.25f, 4f)
     val out = Bitmap.createBitmap(Math.max(1, (w * scale).toInt()), Math.max(1, (h * scale).toInt()), Bitmap.Config.ARGB_8888)
     val c = Canvas(out)
-    c.drawColor(if (Theme.isDark()) 0xFF0E1116.toInt() else Color.WHITE)
+    c.drawColor(ground(Theme.isDark()))
     c.scale(scale, scale)
     DrawingBlock(drawing, layout, density).draw(c, margin.toFloat(), margin.toFloat(), textColor, 1f) // this one may be on screen meanwhile
     return out
@@ -233,6 +253,21 @@ class DrawingBlock private constructor(@JvmField val drawing: Drawing, private v
       val token = color.token ?: return fade(color.rgb or (0xFF shl 24), color.alpha * alpha)
       if (token == "current") return if (current == null || current.token == "current") fade(text, color.alpha * alpha) else of(current, null, color.alpha * alpha)
       return fade(named(token), color.alpha * alpha)
+    }
+
+    /**
+     * A light tint of a colour ("red/15") lying on the wallpaper itself. Over a coloured wallpaper it would be another
+     * colour, red over green a brown; so the theme's plain ground goes under it, and a little of the wallpaper still shows.
+     */
+    fun onGround(color: Svg.Color, current: Svg.Color?, strength: Float, alpha: Float): Int {
+      val tint = of(color, current, strength)
+      val own = Color.alpha(tint) / 255f
+      if (own <= 0f || own > .5f || color.token in PLAIN) return fade(tint, alpha)
+      val under = GROUND * (1f - own)
+      val all = own + under
+      val ground = ground(dark)
+      fun mix(a: Int, b: Int) = Math.round((a * own + b * under) / all)
+      return fade(Color.argb(Math.round(all * 255f), mix(Color.red(tint), Color.red(ground)), mix(Color.green(tint), Color.green(ground)), mix(Color.blue(tint), Color.blue(ground))), alpha)
     }
 
     private fun named(token: String): Int = when (token) {
@@ -270,7 +305,17 @@ class DrawingBlock private constructor(@JvmField val drawing: Drawing, private v
       else -> Fonts.getRobotoRegular()
     } ?: Typeface.DEFAULT
 
-    override fun width(text: String, font: DrawingLayout.Font): Float = paint(font, font.size).measureText(text)
+    private var advances = FloatArray(64)
+
+    /** Not measureText: it rounds up, and in units, not pixels, that is a visible gap after every few words. */
+    override fun width(text: String, font: DrawingLayout.Font): Float {
+      if (advances.size < text.length) advances = FloatArray(text.length * 2)
+      val n = paint(font, font.size).getTextWidths(text, advances)
+      var sum = 0f
+      for (i in 0 until n) sum += advances[i]
+      return sum
+    }
+
     override fun ascent(font: DrawingLayout.Font): Float { paint(font, font.size).getFontMetrics(metrics); return -metrics.ascent }
     override fun descent(font: DrawingLayout.Font): Float { paint(font, font.size).getFontMetrics(metrics); return metrics.descent }
   }
@@ -317,6 +362,11 @@ class DrawingBlock private constructor(@JvmField val drawing: Drawing, private v
       Drawing.setAhead { d -> of(d, lastWidth, lastTextSize) }
       Thread({ Lucide.warm() }, "SusIcons").start()
     }
+
+    private const val GROUND = .88f
+    private val PLAIN = setOf("text", "current", "muted", "border", "surface", "card", "bg")
+
+    private fun ground(dark: Boolean): Int = if (dark) 0xFF0E1116.toInt() else Color.WHITE
 
     @JvmStatic fun hairline(textColor: Int): Int = fade(textColor, if (Theme.isDark()) .20f else .15f)
 

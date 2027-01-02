@@ -63,6 +63,8 @@ public final class Drawing {
     Svg.Color fill, stroke;
     Place align = Place.AUTO, justify = Place.AUTO;
     int cols = 1;
+    /** More of it is still to come. */
+    boolean unfinished;
     // A text or an icon.
     TdApi.FormattedText text;
     Svg.Color color = Svg.Color.TEXT;
@@ -159,7 +161,9 @@ public final class Drawing {
   /**
    * Reads {@code source}; {@code closed} is false while the answer is still being written. Then it holds what is complete
    * and will stay where it is: a picture's shapes one by one in their box, a column's parts and the words of its last text
-   * as they come, but a row, a stack or anything centred only once it has ended, because what is still to come moves it.
+   * as they come, a grid's cells
+   * too where its columns are sure to stay ({@link DrawingLayout}), but a row, a stack or anything centred only once it has
+   * ended, because what is still to come moves it.
    */
   public static Drawing read (String source, boolean closed) {
     Markup.Tag tag = Markup.read(source == null ? "" : source);
@@ -250,10 +254,19 @@ public final class Drawing {
         }
         flush(free, into, true);
         boolean unfinished = open && !k.closed;
-        if (unfinished && !still) continue;
+        if (unfinished && !(still && (into.kind != Kind.GRID || steady(into)))) continue;
         Node n = node(k, unfinished);
         if (n != null) into.children.add(n);
       }
+    }
+
+    /** Whether what the cells hold stays at their top when the line they stand in gets higher. */
+    private boolean steady (Node grid) {
+      for (Node c : grid.children) {
+        if (c.kind != Kind.COL && c.kind != Kind.TEXT || c.justify != Place.AUTO && c.justify != Place.START) return false;
+        for (Node in : c.children) if (in.grow > 0) return false;
+      }
+      return true;
     }
 
     private void flush (StringBuilder free, Node into, boolean complete) {
@@ -308,10 +321,11 @@ public final class Drawing {
         if (n.kind == Kind.ROW || n.kind == Kind.STACK) return null;
         if (n.justify != Place.AUTO && n.justify != Place.START) return null;
         // What is not at the start of its line moves as it grows.
-        still = n.kind == Kind.COL && n.align != Place.CENTER && n.align != Place.END;
+        still = n.align != Place.CENTER && n.align != Place.END;
       }
       children(t, n, still);
-      if (unfinished && (n.children.isEmpty() || n.kind == Kind.GRID && n.children.size() < n.cols)) return null;
+      if (unfinished && n.children.isEmpty()) return null;
+      n.unfinished = unfinished;
       // A box with nothing in it is a bar, a dot or a space.
       return !n.children.isEmpty() || n.w.given || n.h.given || n.painted() || n.grow > 0 ? n : null;
     }
@@ -404,8 +418,13 @@ public final class Drawing {
   /** The whole words of a text that is still being written, with the style marks that are open closed. */
   static String complete (String s) {
     int e = s.length();
-    while (e > 0 && !Markup.isSpace(s.charAt(e - 1))) e--;
-    while (e > 0 && Markup.isSpace(s.charAt(e - 1))) e--;
+    // A number waits for the next word: with its unit it may go to the next line.
+    do {
+      while (e > 0 && !Markup.isSpace(s.charAt(e - 1))) e--;
+      boolean lineEnds = false;
+      while (e > 0 && Markup.isSpace(s.charAt(e - 1))) lineEnds |= s.charAt(--e) == '\n';
+      if (lineEnds) break;
+    } while (e > 0 && (s.charAt(e - 1) >= '0' && s.charAt(e - 1) <= '9' || "$€£¥₽№§~≈½¼¾".indexOf(s.charAt(e - 1)) >= 0));
     String t = s.substring(0, e);
     int link = t.lastIndexOf('[');
     if (link >= 0 && t.indexOf(')', link) < 0 && t.length() - link < 300) t = trimEnd(t.substring(0, link));

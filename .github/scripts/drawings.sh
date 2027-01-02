@@ -20,12 +20,13 @@ i = Image.open(sys.argv[1]).convert("L"); w, h = i.size
 print(zlib.crc32(i.crop((0, h * 15 // 100, w * 9 // 10, h * 80 // 100)).tobytes()))' "$OUT/$DR-$d-$n.png" 2>/dev/null || md5sum < "$OUT/$DR-$d-$n.png")
     [ "$cur" = "$prev" ] && { rm -f "$OUT/$DR-$d-$n.png"; break; }
     prev=$cur; echo "shot $DR-$d-$n"
-    adb shell input swipe $((DW / 30)) $((DH * 30 / 100)) $((DW / 30)) $((DH * 80 / 100)) 1200; sleep 1.5
+    # Well inside: at the edge it would be the system's Back.
+    adb shell input swipe $((DW / 2)) $((DH * 25 / 100)) $((DW / 2)) $((DH * 72 / 100)) 1200; sleep 2
   done
   adb shell input keyevent 4; sleep 1
 done
 # Being written: caught at a few points, then whole.
-for p in 20 35 50 70 100; do
+for p in 12 20 30 40 50 62 100; do
   front_link "settings/demo-drawing-live-moon-$p"; sleep $((6 + p / 7)); dsnap "$DR-live-$p"
   adb shell input keyevent 4; sleep 1
 done

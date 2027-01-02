@@ -66,6 +66,8 @@ public final class DrawingLayout {
   public static final class Panel extends Op {
     public float width, height, radius, strokeWidth;
     public Svg.Color fill, stroke;
+    /** Nothing filled is under it, only the chat's own background. */
+    public boolean bare;
   }
 
   /** One run of text; {@link #y} is the line it stands on. */
@@ -87,6 +89,8 @@ public final class DrawingLayout {
     public List<Svg.Fit> fit;
     /** What {@link Svg.Color#CURRENT} is. */
     public Svg.Color current;
+    /** As of a {@link Panel}. */
+    public boolean bare;
   }
 
   public final float width, height;
@@ -108,7 +112,7 @@ public final class DrawingLayout {
       Placed p = place(drawing.root, this.width);
       settle(p, p.height);
       h = Math.min(p.height, Drawing.MAX_HEIGHT);
-      paint(p, 0, 0, 1);
+      paint(p, 0, 0, 1, true);
     }
     this.height = h;
     this.ops = Collections.unmodifiableList(out);
@@ -390,6 +394,12 @@ public final class DrawingLayout {
     for (Drawing.Node c : n.children) need = Math.max(need, min(c));
     int cols = columns(n.cols, n.children.size(), need, n.gap, inner);
     p.cell = (inner - n.gap * (cols - 1)) / cols;
+    // Its first line is still being written: the cells wait for each other when one to come could mean fewer columns.
+    if (n.unfinished && n.children.size() < n.cols) {
+      boolean sure = cols == n.cols;
+      for (Drawing.Node c : n.children) sure &= p.cell - sides(c) >= DrawingText.MIN_COLUMN;
+      if (!sure) return;
+    }
     p.lineGap = n.gap;
     for (int i = 0; i < n.children.size(); i++) {
       Drawing.Node c = n.children.get(i);
@@ -497,7 +507,7 @@ public final class DrawingLayout {
   // ---------------------------------------------------------------------------------------------
   // Painting
 
-  private void paint (Placed p, float x, float y, float alpha) {
+  private void paint (Placed p, float x, float y, float alpha, boolean bare) {
     Drawing.Node n = p.node;
     float a = alpha * n.opacity;
     x += p.x;
@@ -513,6 +523,7 @@ public final class DrawingLayout {
       r.radius = Math.min(n.radius, Math.min(p.width, p.height) / 2);
       r.fill = n.fill;
       r.stroke = n.stroke;
+      r.bare = bare;
       r.strokeWidth = Math.min(n.strokeWidth, Math.min(p.width, p.height) / 2);
       out.add(r);
     }
@@ -553,9 +564,14 @@ public final class DrawingLayout {
       q.y = y + n.pad[0] + (h - q.height) / 2;
       q.fit = n.svg.fit(measure);
       q.current = n.color;
+      q.bare = bare && n.fill == null;
       out.add(q);
     }
-    for (Placed c : p.children) paint(c, x, y, a);
+    bare &= n.fill == null;
+    for (Placed c : p.children) {
+      paint(c, x, y, a, bare);
+      if (n.kind == Drawing.Kind.STACK) bare = false; // the next one lies on it
+    }
   }
 
   private static final Svg.Color ACCENT = Svg.color("accent");
