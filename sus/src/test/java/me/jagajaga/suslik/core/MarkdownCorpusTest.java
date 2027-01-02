@@ -293,7 +293,7 @@ public class MarkdownCorpusTest {
   @Test
   public void htmlAndEntities () {
     check("end &amp; &lt;tag&gt; &#1046; &#x1F600; &bogus; <span>raw</span>", "end & <tag> Ж 😀 &bogus; <span>raw</span>");
-    check("<details>\n<summary>Hi</summary>\n</details>", "<details>\n<summary>Hi</summary>\n</details>");
+    check("<details>\n<summary>Hi</summary>\n</details>", "Hi", "Bold 0+2");
   }
 
   // -------------------------------------------------------------------------------------------
@@ -301,38 +301,10 @@ public class MarkdownCorpusTest {
 
   @Test
   public void simpleTable () {
-    // Aligned columns two spaces apart, a rule under the header; no box, nothing wrapped.
-    check("| a | b |\n|---|---|\n| 1 | 2 |", "a  b\n─  ─\n1  2", "Pre 0+14");
+    // A line per row, its cells two spaces apart: the app draws the columns (RichTextTest has the cells).
+    check("| a | b |\n|---|---|\n| 1 | 2 |", "a  b\n1  2", "Bold 0+1", "Bold 3+1");
     check("Name | Value\n--- | ---\na \\| b | **x**\nemoji 😀 | ok",
-      "Name      Value\n────────  ─────\na | b     x\nemoji 😀  ok", "Pre 0+56");
-  }
-
-  @Test
-  public void tableAlignment () {
-    check("| L | C | R |\n|:--|:-:|--:|\n| left | mid | 1 |\n| x | y | 12345 |",
-      "L     C    R\n────  ───  ─────\nleft  mid      1\nx      y   12345", "Pre 0+63");
-  }
-
-  @Test
-  public void wideTableStacksRowsAndLinksTheWholeTable () {
-    // Owner: a table wider than the bubble came out as 5-line wrapped cells. Now one
-    // block per row (first cell bold, "Header: value" lines) and the whole table behind a link.
-    TdApi.FormattedText t = Markdown.parse("Intro\n\n| Name | Description | Qty |\n|:-----|:-----------:|----:|\n| **Яблоко** | Очень длинное описание товара которое не помещается | 3 |\n| `x` | short | 12345 |\n\nOutro");
-    assertWellFormed("wide table", t);
-    assertEquals("Intro\n\n"
-      + "Яблоко\nDescription: Очень длинное описание товара которое не помещается\nQty: 3\n\n"
-      + "x\nDescription: short\nQty: 12345\n"
-      + Markdown.OPEN_TABLE + "\n\nOutro", t.text);
-    List<String> d = describe(t);
-    assertTrue(d.toString(), d.contains("Bold 7+6") && d.contains("Italic 14+13") && d.contains("Italic 79+5"));
-    TdApi.TextEntity url = null;
-    for (TdApi.TextEntity e : t.entities) if (e.type instanceof TdApi.TextEntityTypeTextUrl) url = e;
-    assertTrue("an Open table link", url != null && t.text.substring(url.offset, url.offset + url.length).equals(Markdown.OPEN_TABLE));
-    String u = ((TdApi.TextEntityTypeTextUrl) url.type).url;
-    assertTrue(u, u.startsWith("suslik://view/table?d="));
-    assertEquals("| Name | Description | Qty |\n| --- | :---: | ---: |\n| Яблоко | Очень длинное описание товара которое не помещается | 3 |\n| x | short | 12345 |",
-      Markdown.viewPayload(u.substring(u.indexOf("d=") + 2)));
-    for (TdApi.TextEntity e : t.entities) assertFalse("no monospace for a stacked table", e.type instanceof TdApi.TextEntityTypePre);
+      "Name  Value\na | b  x\nemoji 😀  ok", "Bold 0+4", "Bold 6+5", "Bold 19+1");
   }
 
   @Test
@@ -340,12 +312,12 @@ public class MarkdownCorpusTest {
     String url = "https://example.com/a/very/long/path/that/never/ends";
     TdApi.FormattedText t = Markdown.parse("| k | link |\n|---|---|\n| 1 | " + url + " |");
     assertWellFormed("long word table", t);
-    assertTrue(t.text, t.text.startsWith("1\nlink: " + url + "\n"));
+    assertTrue(t.text, t.text.equals("k  link\n1  " + url));
   }
 
   @Test
   public void tableInQuoteAndNotATable () {
-    check("> | a | b |\n> |---|---|\n> | 1 | 2 |", "a  b\n─  ─\n1  2", "BlockQuote 0+14", "Pre 0+14");
+    check("> | a | b |\n> |---|---|\n> | 1 | 2 |", "a  b\n1  2", "BlockQuote 0+9", "Bold 0+1", "Bold 3+1");
     check("a | b\nnot a delimiter row", "a | b\nnot a delimiter row");
     check("| a | b |\n|---|\n| 1 | 2 |", "| a | b |\n|---|\n| 1 | 2 |");
   }
@@ -403,11 +375,11 @@ public class MarkdownCorpusTest {
         + NB + NB + NB + "◦ открыть https://localhost:3000\n"
         + "Примечание: это пример.\n"
         + Markdown.RULE + "\n\n"
-        + "Шаг  Время\n───  ─────\n1    5 мин",
+        + "Шаг  Время\n1  5 мин",
       "Bold 0+4", "Bold 33+10", "PreCode(bash) 57+11", "Code 82+9", "Italic 112+4",
-      "Url 130+22", "BlockQuote 153+23", "Bold 153+11", "Pre 189+32");
+      "Url 130+22", "BlockQuote 153+23", "Bold 153+11", "Bold 189+3", "Bold 194+5");
     String[] slices = {"План", "Установить", "npm install", "npm start", "3000", "https://localhost:3000",
-      "Примечание: это пример.", "Примечание:", "Шаг  Время\n───  ─────\n1    5 мин"};
+      "Примечание: это пример.", "Примечание:", "Шаг", "Время"};
     for (int i = 0; i < slices.length; i++) assertEquals(slices[i], slice(t, i));
   }
 

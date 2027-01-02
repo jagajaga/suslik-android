@@ -261,7 +261,7 @@ public class TGMessageText extends TGMessage {
     if (this.text == null || !Td.equalsTo(this.text, text) || !me.jagajaga.suslik.core.RichText.sameMarks(this.text, text) || forceUpdate) {
       animated = animated && Config.ENABLE_TEXT_ANIMATIONS && needAnimateChanges();
       for (me.jagajaga.suslik.core.RichText.Mark mark : me.jagajaga.suslik.core.RichText.marksOf(text)) {
-        animated &= mark.drawing == null; // Suslik: two copies of a drawing fading into each other would flicker with every new word
+        animated &= !mark.isBlock(); // Suslik: two copies of a drawing or a box fading into each other would flicker with every new word
       }
 
       this.text = text;
@@ -280,7 +280,7 @@ public class TGMessageText extends TGMessage {
       } else if (text.entities != null || !parseEntities) {
         wrapper = new TextWrapper(text.text, getTextStyleProvider(), colorSet)
           .setEntities(TextEntity.valueOf(tdlib, text, openParameters()), textMediaListener)
-          .setSuslikMarks(text)
+          .setSuslikMarks(text, suslikDetails)
           .setHighlightText(getHighlightedText(Highlight.Pool.KEY_TEXT, text.text))
           .setClickCallback(clickCallback());
       } else {
@@ -314,6 +314,12 @@ public class TGMessageText extends TGMessage {
       return true;
     }
     return false;
+  }
+
+  @Override
+  protected void suslikLayoutTextAgain () {
+    for (ListAnimator.Entry<TextWrapper> entry : visibleText) entry.item.suslikLayoutAgain();
+    visibleText.measure(false);
   }
 
   @Override
@@ -376,72 +382,21 @@ public class TGMessageText extends TGMessage {
 
   private int maxWidth;
 
-  /**
-   * Suslik: how many monospace characters fit a bot reply's text width at the chat font size (pinch-zoom changes it).
-   * Tables and code blocks render to that width (core Markdown): a table that fits is aligned columns, one that does not
-   * is stacked rows with "Open table", a wider code line is cut with "Full width"; never wrapped mid-table. Owner,
-   * 2026-11-11: "fix monospace things, they always поехавшие".
-   */
   private int suslikDrawX, suslikDrawY;
 
-  /**
-   * Suslik (demo checks only, smoke page "tables"): the middle of the first link part whose text contains {@code word}, in
-   * this message's view coordinates, or null; the link is drawn on the canvas, so a real tap needs its place.
-   */
   /** Suslik (demo checks only): where the text starts on the message view, as last drawn. */
   public int[] suslikTextOrigin () {
     return new int[] {suslikDrawX, suslikDrawY};
   }
 
+  /** Suslik (demo checks only, smoke page "tables"): where {@code word} or a box's button is (Text.suslikPointForDemo), for a real tap on it. */
   public @Nullable int[] suslikLinkPoint (String word) {
     for (ListAnimator.Entry<TextWrapper> entry : visibleText) {
       Text text = entry.item.getCurrent();
-      if (text == null) continue;
-      for (int i = 0; i < text.suslikPartCount(); i++) {
-        org.thunderdog.challegram.util.text.TextPart part = text.getTextPart(i);
-        if (part.getEntity() == null || !part.getLinePart().contains(word)) continue;
-        return new int[] {suslikDrawX + part.getX() + (int) (part.getWidth() / 2), suslikDrawY + part.getY() + part.getHeight() / 2};
-      }
+      final int[] at = text != null ? text.suslikPointForDemo(word) : null;
+      if (at != null) return at;
     }
     return null;
-  }
-
-  private static float suslikMeasuredCharWidth;
-
-  private void suslikReportMonoColumns (int width) {
-    if (isOutgoing() || width <= 0) return;
-    me.jagajaga.suslik.ui.DrawingBlock.chatIs(width, getTextStyleProvider().getTextSizeInPixels());
-    android.text.TextPaint mono = getTextStyleProvider().getMonospacePaint();
-    float cw = mono.measureText("0");
-    if (cw <= 0) return;
-    if (cw != suslikMeasuredCharWidth) {
-      // Lines are measured as Text draws them: glyphs (box drawing comes from a fallback font) with this paint, emoji
-      // as images |descent - ascent| + 2dp wide. The engine measures on its own thread, so on a copy of the paint.
-      suslikMeasuredCharWidth = cw;
-      final android.text.TextPaint paint = new android.text.TextPaint(mono);
-      final android.graphics.Paint.FontMetricsInt fm = paint.getFontMetricsInt();
-      final float emoji = Math.abs(fm.descent - fm.ascent) + Screen.dp(2f);
-      final float charWidth = cw;
-      me.jagajaga.suslik.core.SusEngine.setMonoMeasure(line -> {
-        final float[] px = {0f};
-        final int[] from = {0};
-        synchronized (paint) {
-          org.thunderdog.challegram.emoji.Emoji.instance().replaceEmoji(line, 0, line.length(), null, (input, code, info, position, length) -> {
-            px[0] += paint.measureText(line, from[0], position) + emoji;
-            from[0] = position + length;
-            return true;
-          });
-          px[0] += paint.measureText(line, from[0], line.length());
-        }
-        return (int) Math.ceil(px[0] / charWidth - 0.01f);
-      });
-    }
-    int columns = (int) Math.floor(width / cw) - 1;
-    if (columns == me.jagajaga.suslik.core.Markdown.monoColumns()) return;
-    me.jagajaga.suslik.core.SusEngine.setMonoColumns(columns);
-    android.util.Log.i("Suslik", "mono columns " + me.jagajaga.suslik.core.Markdown.monoColumns() + " (width " + width + ", char " + cw + ")");
-    org.thunderdog.challegram.tool.UI.getContext().getSharedPreferences("suslik_mono", android.content.Context.MODE_PRIVATE)
-      .edit().putInt("columns", me.jagajaga.suslik.core.Markdown.monoColumns()).apply();
   }
 
   @Override
@@ -449,7 +404,9 @@ public class TGMessageText extends TGMessage {
     maxWidth = Math.max(maxWidth, computeBubbleTimePartWidth(false));
 
     this.maxWidth = maxWidth;
-    suslikReportMonoColumns(maxWidth);
+    if (!isOutgoing() && maxWidth > 0) {
+      me.jagajaga.suslik.ui.DrawingBlock.chatIs(maxWidth, getTextStyleProvider().getTextSizeInPixels());
+    }
 
     for (ListAnimator.Entry<TextWrapper> entry : visibleText) {
       entry.item.setTextFlagEnabled(Text.FLAG_SUSLIK_READING, isSuslikPlain()); // Suslik: the wrapper may predate the layout

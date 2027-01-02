@@ -813,12 +813,13 @@ object SusDemoLinks {
         }
       }
       "demo-tables-where-open", "demo-tables-where-full", "demo-tables-where-gradle", "demo-tables-where-skill",
-      "demo-tables-where-report" -> {
+      "demo-tables-where-report", "demo-tables-where-copy", "demo-tables-where-details", "demo-tables-where-select" -> {
         val c = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController ?: return false
         // gradle: the cut build-log line; skill: the skill named in Code review's "💾 Learned" notice (smoke page skill-notice);
         // report: the message-456 link in "Mutual connections" (smoke page workspace)
         val word = if (page.endsWith("-open")) "Open" else if (page.endsWith("-full")) "Full" else if (page.endsWith("-skill")) "community"
-          else if (page.endsWith("-report")) "mutual" else "gradle"
+          else if (page.endsWith("-report")) "mutual" else if (page.endsWith("-copy")) "Copy"
+          else if (page.endsWith("-details")) "Details" else if (page.endsWith("-select")) "ждём" else "gradle"
         val lm = c.manager.layoutManager
         var found = false
         for (i in 0 until lm.childCount) {

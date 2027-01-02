@@ -54,11 +54,10 @@ public class MarkdownTest {
   @Test
   public void codeBlocksAndTables () {
     TdApi.FormattedText t = Markdown.parse("Run:\n```bash\nls -la *.md\n```\n| a | b |\n|---|---|\n| 1 | 2 |");
-    assertEquals("Run:\n\nls -la *.md\n\na  b\n─  ─\n1  2", t.text);
+    assertEquals("Run:\n\nls -la *.md\n\na  b\n1  2", t.text);
     TdApi.TextEntity code = only(t, TdApi.TextEntityTypePreCode.class);
     assertEquals("ls -la *.md", slice(t, code));
     assertEquals("bash", ((TdApi.TextEntityTypePreCode) code.type).language);
-    assertEquals("a  b\n─  ─\n1  2", slice(t, only(t, TdApi.TextEntityTypePre.class)));
   }
 
   @Test

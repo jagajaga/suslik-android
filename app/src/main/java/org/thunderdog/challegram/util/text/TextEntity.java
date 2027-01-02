@@ -199,6 +199,19 @@ public abstract class TextEntity {
   }
   public abstract boolean isMonospace ();
 
+  /**
+   * Suslik: what of this entity stands at [from, to) of its text, for a text of these characters alone. In a block of
+   * {@code code} the code itself is nothing to press: the block has its buttons.
+   */
+  TextEntity suslikSlice (int from, int to, boolean code, int depth) {
+    final TextEntity copy = createCopy();
+    copy.setStartEnd(Math.max(start, from) - from, Math.min(end, to) - from);
+    return copy;
+  }
+
+  /** Suslik: how many boxes (SuslikBox) the text of this entity is in: what its chip lies on. */
+  int suslikDepth;
+
   /** Suslik: set by the text this entity is in, when it is not reading text. */
   boolean suslikNoChip;
 

@@ -37,6 +37,10 @@ public class TextStyleProvider implements Settings.FontSizeChangeListener {
     this.storage = textPaintStorage;
   }
 
+  boolean isSpAllowed () {
+    return allowSp;
+  }
+
   public TextStyleProvider setAllowSp (boolean allowSp) {
     this.allowSp = allowSp;
     return this;

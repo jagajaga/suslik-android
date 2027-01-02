@@ -30,18 +30,16 @@ import java.util.regex.Pattern;
  *       "☐ " / "☑ "; nested content is indented with non-breaking spaces;</li>
  *   <li>nested block quotes: Telegram cannot nest quotes, so the outer quote gets the entity and
  *       inner levels are marked with "│ ";</li>
- *   <li>tables: an aligned monospace block when the table fits {@link #monoColumns()} (the bubble's
- *       width in monospace characters, set by the app from its real layout); otherwise one block per
- *       row (the first cell as a bold title, then "Header: value" lines) and an "Open table" link to
- *       the whole table ({@link #viewLink}); cells are never wrapped inside a table, never truncated;
- *       the parsed data is available from {@link #tables(String)};</li>
- *   <li>code blocks: never soft-wrapped (that breaks their alignment); a line wider than
- *       {@link #monoColumns()} is cut with "…" and a "Full width" link opens the whole block;</li>
+ *   <li>tables: a line per row, its cells two spaces apart, the header bold (the app draws a real table over it); the
+ *       parsed data is available from {@link #tables(String)};</li>
+ *   <li>code blocks: as written;</li>
+ *   <li>{@code <details>}: the summary in bold, then what it hides;</li>
  *   <li>images: a link titled with the alt text;</li>
  *   <li>drawings (a fenced block of a {@link Drawing#isLanguage} language): the title in brackets.</li>
  * </ul>
- * The chat shows headings, rules, drawings and sources as what they are: {@link RichText} says where they stand.
- * Raw HTML is left as text, except {@code <br>} which becomes a line break.
+ * The chat shows headings, rules, drawings, tables, code, details, check boxes and sources as what they are:
+ * {@link RichText} says where they stand. Raw HTML is left as text, except {@code <br>}, which becomes a line break, and
+ * {@code <details>} with its {@code <summary>} at the start of a line.
  */
 public final class Markdown {
   private Markdown () { }
@@ -51,38 +49,7 @@ public final class Markdown {
   /** Visual separator for {@code ---}, {@code ***} and {@code ___}. */
   public static final String RULE = "——————————";
 
-  /**
-   * Monospace columns a rendered table aims to fit into (a phone-width bubble). Wider tables get
-   * their widest columns word-wrapped, down to {@link #TABLE_MIN_COLUMN} per column.
-   */
-  public static final int TABLE_WIDTH = 36;
-  public static final int TABLE_MIN_COLUMN = 6;
-
-  /**
-   * The bubble's text width in monospace characters, measured by the app (TGMessageText) at the
-   * current chat font size; {@link #TABLE_WIDTH} until it reports one (2026-11-11: a 3-column table
-   * wrapped into 5-line cells at a fixed 36 columns, "always поехавшие").
-   */
-  private static volatile int monoColumns = TABLE_WIDTH;
-
-  public static int monoColumns () {
-    return monoColumns;
-  }
-
-  /** Sets the width; true when it changed (held messages with tables or code then need rendering again). */
-  public static boolean setMonoColumns (int columns) {
-    int c = Math.max(16, Math.min(240, columns));
-    if (c == monoColumns) return false;
-    monoColumns = c;
-    return true;
-  }
-
-  /** Text with something {@link #monoColumns()} decides how to show: a table or a code block. */
-  public static boolean hasMonoBlocks (String source) {
-    return source != null && (source.contains("```") || source.contains("~~~") || source.contains("|") || source.contains("\n    "));
-  }
-
-  /** The "Open table" / "Full width" link: suslik://view/table|code?d=base64url(UTF-8 text). */
+  /** The link to a whole table or code block on a page of its own: suslik://view/table|code?d=base64url(UTF-8 text). */
   public static String viewLink (String kind, String text) {
     return "suslik://view/" + kind + "?d=" + java.util.Base64.getUrlEncoder().withoutPadding()
       .encodeToString(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -96,9 +63,6 @@ public final class Markdown {
       return null;
     }
   }
-
-  public static final String OPEN_TABLE = "⤢ Open table";
-  public static final String FULL_WIDTH = "⤢ Full width";
 
   private static final String NBSP = "\u00A0";
   private static final String QUOTE_MARK = "│ ";
@@ -126,16 +90,12 @@ public final class Markdown {
    * a drawing, a fence that may start one, a link without its address.
    */
   public static TdApi.FormattedText parse (String source, boolean open) {
-    return finish(render(source, true, open), null);
+    return finish(render(source, true, open));
   }
 
   /** Text inside a {@link Drawing}: a fenced block in it is code, never a drawing in a drawing. */
   static TdApi.FormattedText parseText (String source) {
-    return finish(render(source, false, false), null);
-  }
-
-  private static Frag render (String source) {
-    return render(source, true, false);
+    return finish(render(source, false, false));
   }
 
   private static Frag render (String source, boolean drawings, boolean open) {
@@ -149,25 +109,52 @@ public final class Markdown {
         String line = last.lines.get(last.lines.size() - 1);
         Matcher m = UNFINISHED.matcher(line);
         if (m.find()) last.lines.set(last.lines.size() - 1, line.substring(0, m.start()));
+        holdTable(last.lines);
       }
       renderer.last = last;
     }
     return renderer.children(doc, false, 0);
   }
 
-  /** The end of a line that is not what it will be: the start of a fence, or a link with no address yet. */
-  private static final Pattern UNFINISHED = Pattern.compile("^`{1,2}$|!?\\[[^\\[\\]\n]{0,120}(?:\\](?:\\([^()\\s]*)?)?$");
+  /** The end of a line that is not what it will be: the start of a fence or of a tag, or a link with no address yet. */
+  private static final Pattern UNFINISHED = Pattern.compile("^`{1,2}$|!?\\[[^\\[\\]\n]{0,120}(?:\\](?:\\([^()\\s]*)?)?$|" + tagStart("details", "summary"));
+
+  /** The start of one of these tags at the end of a text, however little of it is there. */
+  private static String tagStart (String... names) {
+    StringBuilder b = new StringBuilder("</?(?:");
+    for (int n = 0; n < names.length; n++) {
+      if (n > 0) b.append('|');
+      for (int i = 0; i < names[n].length(); i++) b.append(names[n].charAt(i)).append(i + 1 < names[n].length() ? "(?:" : "(?:\\s[^<>]*)?");
+      for (int i = 1; i < names[n].length(); i++) b.append(")?");
+    }
+    return b.append(")?$").toString();
+  }
+
+  private static final Pattern TABLE_LINE = Pattern.compile("^\\|[\\s:|-]*$");
+
+  /** A header without the line under it is not known for a table yet: it would show its pipes for a moment. */
+  private static void holdTable (List<String> lines) {
+    int n = lines.size();
+    if (n > 1 && lines.get(n - 2).startsWith("|") && TABLE_LINE.matcher(lines.get(n - 1)).matches()) lines.subList(n - 2, n).clear();
+    else if (lines.get(n - 1).startsWith("|")) lines.remove(n - 1);
+    if (lines.isEmpty()) lines.add("");
+  }
 
   private static final Pattern FENCE_LINE = Pattern.compile("^ {0,3}(`{3,}|~{3,})[ \\t]*(.*)$");
 
   /**
-   * {@code source} with each drawing as its title in brackets, or left out if it has none; everything else as it is
-   * written. For where the Markdown itself is read: copy as Markdown, a Telegram copy, a quote.
+   * {@code source} without what only this app can show: each drawing is its title in brackets, or left out if it has none,
+   * and a {@code <details>} is its summary in bold with what it hides after it. Everything else is as it is written. For
+   * where the Markdown itself is read: copy as Markdown, a Telegram copy, a quote.
    */
-  public static String withoutDrawings (String source) {
-    if (source == null || !source.contains("```") && !source.contains("~~~")) return source;
+  public static String readable (String source) {
+    if (source == null) return null;
+    boolean details = false;
+    if (DETAILS_HINT.matcher(source).find()) for (RichText.Mark m : RichText.marksOf(parse(source))) details |= m.kind == RichText.Kind.DETAILS;
+    boolean fences = source.contains("```") || source.contains("~~~");
+    if (!fences && !details) return source;
     StringBuilder out = new StringBuilder(source.length());
-    StringBuilder body = null;
+    StringBuilder body = null, plain = new StringBuilder();
     String fence = null;
     boolean drawing = false;
     for (String line : source.split("\n", -1)) {
@@ -176,6 +163,8 @@ public final class Markdown {
       if (fence == null && mark && !(m.group(1).charAt(0) == '`' && m.group(2).indexOf('`') >= 0)) {
         fence = m.group(1);
         drawing = Drawing.isLanguage(m.group(2));
+        out.append(details ? withoutTags(plain) : plain);
+        plain.setLength(0);
         if (drawing) {
           body = new StringBuilder();
           continue;
@@ -185,78 +174,55 @@ public final class Markdown {
         if (drawing) {
           out.append(place(Drawing.of(body.toString(), true))).append('\n');
           drawing = false;
-          continue;
+        } else {
+          out.append(line).append('\n');
         }
+        continue;
       }
-      (drawing ? body : out).append(line).append('\n');
+      (drawing ? body : fence != null ? out : plain).append(line).append('\n');
     }
     if (drawing) out.append(place(Drawing.of(body.toString(), true))).append('\n');
+    out.append(details ? withoutTags(plain) : plain);
     return out.substring(0, out.length() - 1).replaceAll("\n{3,}", "\n\n").trim();
+  }
+
+  private static final Pattern DETAILS_HINT = Pattern.compile("<details", Pattern.CASE_INSENSITIVE);
+  /** A code span, which stays; a whole summary; any other tag of the two. */
+  private static final Pattern DETAILS_SOURCE = Pattern.compile("(`+)[^`\n]+\\1|<summary(?:\\s[^<>]*)?>([^`]*?)</summary>|</?(?:details|summary)(?:\\s[^<>]*)?>", Pattern.CASE_INSENSITIVE);
+
+  private static String withoutTags (CharSequence text) {
+    Matcher m = DETAILS_SOURCE.matcher(text);
+    StringBuilder out = new StringBuilder(text.length());
+    int at = 0;
+    while (m.find()) {
+      if (m.group(1) != null) continue;
+      out.append(text, at, m.start());
+      String summary = m.group(2) == null ? "" : summaryText(m.group(2)).replaceAll("\\*\\*|__", "").trim();
+      out.append(summary.isEmpty() ? "\n\n" : "\n\n**" + summary + "**\n\n");
+      at = m.end();
+    }
+    return out.append(text, at, text.length()).toString();
+  }
+
+  private static final Pattern BOLD_TAG = Pattern.compile("</?(?:b|strong)>", Pattern.CASE_INSENSITIVE);
+  private static final Pattern ITALIC_TAG = Pattern.compile("</?(?:i|em)>", Pattern.CASE_INSENSITIVE);
+  private static final Pattern CODE_TAG = Pattern.compile("<code>([^`<]+)</code>", Pattern.CASE_INSENSITIVE);
+  private static final Pattern OTHER_TAG = Pattern.compile("</?(?:h[1-6]|p|span|div|u|small|big)(?:\\s[^<>]*)?>", Pattern.CASE_INSENSITIVE);
+
+  /** A summary as Markdown on one line: bots write the letters in it as HTML. */
+  private static String summaryText (String s) {
+    if (s.indexOf('<') >= 0) {
+      Matcher m = CODE_TAG.matcher(s);
+      StringBuffer b = new StringBuffer();
+      while (m.find()) m.appendReplacement(b, Matcher.quoteReplacement("`" + m.group(1).replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&") + "`"));
+      s = m.appendTail(b).toString();
+      s = OTHER_TAG.matcher(ITALIC_TAG.matcher(BOLD_TAG.matcher(s).replaceAll("**")).replaceAll("*")).replaceAll("");
+    }
+    return s.replaceAll("\\s+", " ").trim().replaceFirst("^#{1,6} ", "");
   }
 
   private static String place (Drawing d) {
     return d.title.isEmpty() ? "" : "[" + d.title + "]";
-  }
-
-  /**
-   * What copying [a, b) of the shown text of {@code source} gives: the text as written where the screen shows less
-   * (2026-11-12): a code line cut with "…" copies whole, a table shown as stacked rows copies as its markdown table, the
-   * "⤢ Full width" / "⤢ Open table" links copy as nothing. Falls back to the shown text when {@code shown} does not
-   * start with what {@code source} renders to now (the width changed since).
-   */
-  public static String copyText (String source, String shown, int a, int b) {
-    a = Math.max(0, Math.min(a, shown.length()));
-    b = Math.max(a, Math.min(b, shown.length()));
-    if (source == null) return shown.substring(a, b);
-    List<CopyMark> marks = new ArrayList<>();
-    TdApi.FormattedText t = finish(render(source), marks);
-    // The shown text may go on past the source's (a card's title and text after a bot reply, CardText): copied as shown.
-    if (!shown.startsWith(t.text)) return shown.substring(a, b);
-    StringBuilder out = new StringBuilder();
-    int pos = a;
-    for (CopyMark m : marks) {
-      if (m.end <= pos || m.start >= b) continue;
-      if (m.start > pos) out.append(shown, pos, m.start);
-      CopyAs c = m.as;
-      if (c.whole) {
-        out.append(c.source);
-      } else {
-        int from = Math.max(pos, m.start) - m.start;
-        int to = b >= m.end - 1 ? c.source.length() : Math.min(c.source.length(), b - m.start); // through the "…": all of it
-        if (to > from) out.append(c.source, from, to);
-      }
-      pos = Math.min(b, m.end);
-    }
-    if (pos < b) out.append(shown, pos, b);
-    return out.toString();
-  }
-
-  /** A stretch of the shown text that copies as other text (see {@link #copyText}); never leaves this class. */
-  static final class CopyAs extends TdApi.TextEntityType {
-    final String source;
-    /** Any part of it copies all of {@link #source}; otherwise the shown text is a cut start of it. */
-    final boolean whole;
-
-    CopyAs (String source, boolean whole) {
-      this.source = source;
-      this.whole = whole;
-    }
-
-    @Override
-    public int getConstructor () {
-      return 0;
-    }
-  }
-
-  private static final class CopyMark {
-    final int start, end;
-    final CopyAs as;
-
-    CopyMark (int start, int end, CopyAs as) {
-      this.start = start;
-      this.end = end;
-      this.as = as;
-    }
   }
 
   /** Every pipe table in {@code source}, in document order (including tables in quotes and lists). */
@@ -395,7 +361,7 @@ public final class Markdown {
   }
 
   private static boolean isBlock (TdApi.TextEntityType t) {
-    return isPre(t) || isQuote(t) || t instanceof RichText.As && ((RichText.As) t).kind == RichText.Kind.DRAWING;
+    return isPre(t) || isQuote(t) || t instanceof RichText.As && ((RichText.As) t).isBox();
   }
 
   static boolean isPre (TdApi.TextEntityType t) {
@@ -410,7 +376,7 @@ public final class Markdown {
     return t instanceof TdApi.TextEntityTypeBlockQuote || t instanceof TdApi.TextEntityTypeExpandableBlockQuote;
   }
 
-  private static TdApi.FormattedText finish (Frag f, List<CopyMark> marks) {
+  private static TdApi.FormattedText finish (Frag f) {
     // Collapse 3+ consecutive line breaks (outside code) into one blank line.
     for (int i = f.sb.length() - 1; i >= 0; i--) {
       if (f.sb.charAt(i) != '\n') continue;
@@ -432,21 +398,13 @@ public final class Markdown {
     f.delete(0, lead);
     List<RichText.Mark> rich = RichText.take(f);
     String text = f.sb.toString();
-    List<TdApi.TextEntity> out = new ArrayList<>(f.ents.size());
-    for (TdApi.TextEntity e : f.ents) {
-      if (e.type instanceof CopyAs) {
-        if (marks != null) marks.add(new CopyMark(e.offset, e.offset + e.length, (CopyAs) e.type));
-      } else {
-        out.add(e);
-      }
-    }
-    if (marks != null) marks.sort((x, y) -> Integer.compare(x.start, y.start));
+    List<TdApi.TextEntity> out = new ArrayList<>(f.ents);
     addDetectedLinks(text, out);
     out.sort((a, b) -> a.offset != b.offset ? Integer.compare(a.offset, b.offset)
       : a.length != b.length ? Integer.compare(b.length, a.length) : Integer.compare(rank(a.type), rank(b.type)));
-    for (TdApi.TextEntity e : out) if (isSource(text, e, out)) rich.add(new RichText.Mark(RichText.Kind.PILL, e.offset, e.offset + e.length, 0, null));
+    for (TdApi.TextEntity e : out) if (isSource(text, e, out)) rich.add(new RichText.Mark(new RichText.As(RichText.Kind.PILL, 0), e.offset, e.offset + e.length));
     if (rich.isEmpty()) return new TdApi.FormattedText(text, out.toArray(new TdApi.TextEntity[0]));
-    rich.sort((a, b) -> Integer.compare(a.start, b.start));
+    rich.sort((a, b) -> Integer.compare(a.start, b.start)); // details stay before what begins with them
     for (RichText.Mark m : rich) if (m.drawing != null) Drawing.readAhead(m.drawing);
     return new RichText(text, out.toArray(new TdApi.TextEntity[0]), rich);
   }
@@ -533,7 +491,7 @@ public final class Markdown {
   // ---------------------------------------------------------------------------------------------
   // Block structure
 
-  enum K { DOC, QUOTE, LIST, ITEM, PARA, HEADING, FENCED, INDENTED, HR, TABLE }
+  enum K { DOC, QUOTE, LIST, ITEM, PARA, HEADING, FENCED, INDENTED, HR, TABLE, DETAILS }
 
   static final class Block {
     final K kind;
@@ -561,6 +519,13 @@ public final class Markdown {
     List<String> header;
     List<Integer> aligns;
     final List<List<String>> rows = new ArrayList<>();
+    // details
+    /** The tag that opened it, with what stood between it and the text after it on its line. */
+    String tag;
+    /** What the summary says, null without one; and whether its end is still to come. */
+    StringBuilder summary;
+    boolean inSummary;
+    boolean ended;
 
     Block (K kind) {
       this.kind = kind;
@@ -595,7 +560,7 @@ public final class Markdown {
     Block parse (String source) {
       String[] lines = source.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1);
       for (String line : lines) {
-        addLine(expandTabs(line));
+        for (String rest = expandTabs(line); rest != null; ) rest = addLine(rest);
         lineNo++;
       }
       close(doc);
@@ -622,7 +587,64 @@ public final class Markdown {
       return i - pos;
     }
 
-    private void addLine (String line) {
+    private static final Pattern SUMMARY_END = Pattern.compile("</summary(?:\\s[^<>]*)?>", Pattern.CASE_INSENSITIVE);
+    /** A tag of {@code <details>}: "/" when it closes, its name. */
+    private static final Pattern TAG = Pattern.compile("<(/?)(details|summary)(?:\\s[^<>]*)?>", Pattern.CASE_INSENSITIVE);
+
+    /** The innermost {@code <details>} that is not closed yet, or null. */
+    private Block openDetails () {
+      for (Block b = tip(); b != null; b = b.parent) if (b.kind == K.DETAILS) return b;
+      return null;
+    }
+
+    /**
+     * The first tag in {@code s} that says something here, or null: one within a code span does not, nor does
+     * {@code <details>} in the middle of a sentence (with the tag that closes it), nor any other without a
+     * {@code <details>} around it.
+     */
+    private Matcher tag (String s) {
+      if (s.indexOf('<') < 0) return null;
+      Matcher m = TAG.matcher(s);
+      int passed = 0;
+      while (m.find()) {
+        boolean closes = !m.group(1).isEmpty(), details = m.group(2).equalsIgnoreCase("details");
+        if (inCode(s, m.start()) || m.start() > 0 && s.charAt(m.start() - 1) == '\\') continue;
+        if (details && !closes && m.start() > 0) passed++;
+        else if (details && closes && passed > 0) passed--;
+        else if (details && !closes || openDetails() != null && passed == 0) return m;
+      }
+      return null;
+    }
+
+    private static boolean inCode (String s, int at) {
+      for (int i = 0; i < at; ) {
+        if (s.charAt(i) != '`') {
+          i++;
+          continue;
+        }
+        int n = 0;
+        while (i + n < s.length() && s.charAt(i + n) == '`') n++;
+        String run = s.substring(i, i + n);
+        int end = s.indexOf(run, i + n);
+        while (end >= 0 && end + n < s.length() && s.charAt(end + n) == '`') {
+          while (end < s.length() && s.charAt(end) == '`') end++;
+          end = s.indexOf(run, end);
+        }
+        if (end > at) return true;
+        i = end < 0 ? i + n : end + n;
+      }
+      return false;
+    }
+
+    /** The start of a line up to {@code to} for more of the same line: still in its quotes and items, and no new item. */
+    private static String again (String line, int to) {
+      StringBuilder b = new StringBuilder(line.length());
+      for (int i = 0; i < to; i++) b.append(line.charAt(i) == '>' ? '>' : ' ');
+      return b.toString();
+    }
+
+    /** Returns what of the line is left to be read as a line of its own (after a tag), or null. */
+    private String addLine (String line) {
       int pos = 0;
       Block container = doc;
       boolean allMatched = true;
@@ -642,6 +664,7 @@ public final class Markdown {
             }
             break;
           case LIST:
+          case DETAILS:
             matched = true;
             break;
           case ITEM:
@@ -696,12 +719,22 @@ public final class Markdown {
           container.lines.add(line.substring(pos + strip));
         }
         markBlank(container, false);
-        return;
+        return null;
       }
       if (container.kind == K.INDENTED) {
         container.lines.add(pos <= line.length() ? line.substring(Math.min(pos, line.length())) : "");
         markBlank(container, indentAt(line, pos) + pos >= line.length());
-        return;
+        return null;
+      }
+
+      if (container.kind == K.DETAILS && container.inSummary) {
+        String said = pos < line.length() ? line.substring(pos) : "";
+        Matcher end = SUMMARY_END.matcher(said);
+        boolean ends = end.find();
+        container.inSummary = !ends && !said.trim().isEmpty(); // an empty line ends one that was never closed
+        container.summary.append(' ').append(said, 0, ends ? end.start() : said.length());
+        markBlank(container, false);
+        return ends && !said.substring(end.end()).trim().isEmpty() ? again(line, pos) + said.substring(end.end()).trim() : null;
       }
 
       boolean opened = false;
@@ -709,13 +742,40 @@ public final class Markdown {
         int ind = indentAt(line, pos);
         int nb = pos + ind;
         if (nb >= line.length() || depth(container) >= MAX_DEPTH) break;
+        Matcher tag = ind < 4 || openDetails() != null && !insideList(container) ? tag(line.substring(nb)) : null;
+        if (tag != null && tag.start() > 0) {
+          String after = again(line, nb) + line.substring(nb + tag.start());
+          addLine((opened ? again(line, nb) : line.substring(0, nb)) + line.substring(nb, nb + tag.start()));
+          return after;
+        }
+        if (tag != null) {
+          boolean closes = !tag.group(1).isEmpty();
+          String after = line.substring(nb + tag.end());
+          if (!tag.group(2).equalsIgnoreCase("details")) { // a summary counts at the start only; any other tag of one is dropped
+            if (!closes && container.kind == K.DETAILS && container.summary == null && container.children.isEmpty()) {
+              container.summary = new StringBuilder();
+              container.inSummary = true;
+            }
+          } else if (closes) {
+            Block d = openDetails();
+            d.ended = true;
+            d.inSummary = false;
+            close(d);
+            container = d.parent;
+          } else {
+            container = add(container, K.DETAILS);
+            container.tag = tag.group() + (after.trim().isEmpty() ? "" : after.substring(0, indentAt(after, 0)));
+          }
+          markBlank(container, false);
+          return after.trim().isEmpty() ? null : again(line, nb) + after.trim();
+        }
         boolean paraContext = container.kind == K.PARA || lazyCandidate && !opened;
         if (ind >= 4) {
           if (paraContext || container.kind == K.TABLE || insideList(container)) break;
           Block code = add(container, K.INDENTED);
           code.lines.add(line.substring(pos + 4));
           markBlank(code, false);
-          return;
+          return null;
         }
         String rest = line.substring(nb);
         char c = rest.charAt(0);
@@ -735,7 +795,7 @@ public final class Markdown {
           h.lines.add(text);
           h.open = false;
           markBlank(h, false);
-          return;
+          return null;
         }
         if ((c == '`' || c == '~') && (m = FENCE.matcher(rest)).matches()) {
           String info = m.group(2).trim();
@@ -746,7 +806,7 @@ public final class Markdown {
             f.fenceIndent = ind;
             f.info = unescape(info);
             markBlank(f, false);
-            return;
+            return null;
           }
         }
         if (container.kind == K.PARA && (c == '=' || c == '-') && SETEXT.matcher(rest).matches()) {
@@ -761,7 +821,7 @@ public final class Markdown {
             h.parent = parent;
             parent.children.set(parent.children.indexOf(para), h);
             markBlank(h, false);
-            return;
+            return null;
           }
           para.parent.children.remove(para);
           container = para.parent;
@@ -783,14 +843,14 @@ public final class Markdown {
             t.header = header;
             t.aligns = aligns;
             markBlank(t, false);
-            return;
+            return null;
           }
         }
         if ((c == '*' || c == '-' || c == '_') && isRule(rest, c)) {
           Block hr = add(container, K.HR);
           hr.open = false;
           markBlank(hr, false);
-          return;
+          return null;
         }
         // List items.
         boolean ordered = false;
@@ -847,7 +907,7 @@ public final class Markdown {
       String rest = pos >= line.length() ? "" : line.substring(pos);
       if (!opened && lazyCandidate && !blank) {
         oldTip.lines.add(rest.trim().isEmpty() ? "" : stripLeading(rest));
-        return;
+        return null;
       }
       if (container.kind == K.PARA) {
         container.lines.add(stripLeading(rest));
@@ -864,6 +924,7 @@ public final class Markdown {
         para.lines.add(stripLeading(rest));
         markBlank(para, false);
       }
+      return null;
     }
 
     private void markBlank (Block b, boolean blank) {
@@ -1059,238 +1120,25 @@ public final class Markdown {
     return out;
   }
 
-  /**
-   * How the app measures a line in monospace cells: its drawn width in pixels (box drawing from a fallback font,
-   * emoji drawn as images) over the width of "0", rounded up. Without it {@link #width(String)} guesses from code
-   * points, and on the phone a 41-column ASCII diagram with "▶" in it still wrapped (2026-11-12).
-   */
-  public interface MonoMeasure {
-    int columns (String line);
-  }
-
-  private static volatile MonoMeasure monoMeasure;
-
-  public static void setMonoMeasure (MonoMeasure measure) {
-    monoMeasure = measure;
-  }
-
-  /** Display width in monospace cells: as the app measures it, else wide CJK/emoji count 2, combining marks and joiners 0. */
-  public static int width (String s) {
-    MonoMeasure m = monoMeasure;
-    if (m != null && !s.isEmpty()) return m.columns(s);
-    int w = 0;
-    for (int i = 0; i < s.length(); ) {
-      int cp = s.codePointAt(i);
-      i += Character.charCount(cp);
-      w += width(cp);
-    }
-    return w;
-  }
-
-  private static int width (int cp) {
-    int type = Character.getType(cp);
-    if (type == Character.NON_SPACING_MARK || type == Character.ENCLOSING_MARK || type == Character.FORMAT
-      || (cp >= 0xFE00 && cp <= 0xFE0F)) {
-      return 0;
-    }
-    if ((cp >= 0x1100 && cp <= 0x115F) || (cp >= 0x2E80 && cp <= 0xA4CF) || (cp >= 0xAC00 && cp <= 0xD7A3)
-      || (cp >= 0xF900 && cp <= 0xFAFF) || (cp >= 0xFE30 && cp <= 0xFE4F) || (cp >= 0xFF00 && cp <= 0xFF60)
-      || (cp >= 0xFFE0 && cp <= 0xFFE6) || (cp >= 0x1F300 && cp <= 0x1FAFF) || (cp >= 0x20000 && cp <= 0x3FFFD)) {
-      return 2;
-    }
-    return 1;
-  }
-
-  /** The start of {@code s} no wider than {@code w} display columns. */
-  static String clip (String s, int w) {
-    MonoMeasure m = monoMeasure;
-    if (m != null) {
-      // The longest start (whole code points) the app measures as no wider than w.
-      int lo = 0, hi = s.codePointCount(0, s.length());
-      while (lo < hi) {
-        int mid = (lo + hi + 1) >>> 1;
-        if (m.columns(s.substring(0, s.offsetByCodePoints(0, mid))) <= w) lo = mid; else hi = mid - 1;
-      }
-      return s.substring(0, s.offsetByCodePoints(0, lo));
-    }
-    int used = 0;
-    int i = 0;
-    while (i < s.length()) {
-      int cp = s.codePointAt(i);
-      int cw = width(cp);
-      if (used + cw > w) break;
-      used += cw;
-      i += Character.charCount(cp);
-    }
-    return s.substring(0, i);
-  }
-
-  /** Appends a line with a link to {@code url}. */
-  static void link (Frag f, String label, String url) {
-    f.sb.append('\n');
-    int start = f.length();
-    f.sb.append(label);
-    f.ents.add(new TdApi.TextEntity(start, label.length(), new TdApi.TextEntityTypeTextUrl(url)));
-  }
-
-  /** Word-wraps {@code s} into lines no wider than {@code w}, splitting over-long words. */
-  static List<String> wrap (String s, int w) {
-    List<String> lines = new ArrayList<>();
-    StringBuilder cur = new StringBuilder();
-    int curW = 0;
-    for (String word : s.split(" +")) {
-      if (word.isEmpty()) continue;
-      int ww = width(word);
-      if (curW > 0 && curW + 1 + ww <= w) {
-        cur.append(' ').append(word);
-        curW += 1 + ww;
-        continue;
-      }
-      if (curW > 0) {
-        lines.add(cur.toString());
-        cur.setLength(0);
-        curW = 0;
-      }
-      for (int i = 0; i < word.length(); ) {
-        int cp = word.codePointAt(i);
-        int cw = width(cp);
-        if (curW + cw > w && curW > 0) {
-          lines.add(cur.toString());
-          cur.setLength(0);
-          curW = 0;
-        }
-        cur.appendCodePoint(cp);
-        curW += cw;
-        i += Character.charCount(cp);
-      }
-    }
-    if (curW > 0 || lines.isEmpty()) lines.add(cur.toString());
-    return lines;
-  }
-
-  private static String pad (String s, int w, int align) {
-    int gap = Math.max(0, w - width(s));
-    StringBuilder b = new StringBuilder();
-    int left = align == ALIGN_RIGHT ? gap : align == ALIGN_CENTER ? gap / 2 : 0;
-    for (int i = 0; i < left; i++) b.append(' ');
-    b.append(s);
-    for (int i = 0; i < gap - left; i++) b.append(' ');
-    return b.toString();
-  }
-
-  /** A table's width with no cell wrapped: the widest cell of each column, two spaces between columns. */
-  static int naturalWidth (List<String> header, List<List<String>> rows) {
-    int cols = header.size();
-    int total = 2 * (cols - 1);
-    for (int c = 0; c < cols; c++) {
-      int w = Math.max(1, width(header.get(c)));
-      for (List<String> r : rows) w = Math.max(w, width(r.get(c)));
-      total += w;
-    }
-    return total;
-  }
-
-  /** The table as aligned columns (two spaces apart), a rule under the header; nothing wrapped. */
-  public static String renderAligned (List<String> header, List<List<String>> rows, List<Integer> aligns) {
-    int cols = header.size();
-    int[] widths = new int[cols];
-    for (int c = 0; c < cols; c++) {
-      widths[c] = Math.max(1, width(header.get(c)));
-      for (List<String> r : rows) widths[c] = Math.max(widths[c], width(r.get(c)));
-    }
-    StringBuilder out = new StringBuilder();
-    List<List<String>> all = new ArrayList<>();
-    all.add(header);
-    all.addAll(rows);
-    for (int r = 0; r < all.size(); r++) {
-      if (r == 1) {
-        out.append('\n');
-        for (int c = 0; c < cols; c++) {
-          if (c > 0) out.append("  ");
-          for (int k = 0; k < widths[c]; k++) out.append('─');
-        }
-      }
-      if (out.length() > 0) out.append('\n');
-      StringBuilder line = new StringBuilder();
-      for (int c = 0; c < cols; c++) {
-        if (c > 0) line.append("  ");
-        line.append(pad(all.get(r).get(c), widths[c], r == 0 ? ALIGN_LEFT : aligns.get(c)));
-      }
-      int e = line.length();
-      while (e > 0 && line.charAt(e - 1) == ' ') e--;
-      out.append(line, 0, e);
-    }
-    return out.toString();
-  }
-
-  /** The GFM source of a table (what "Open table" shows and Copy keeps). */
+  /** The GFM source of a table (what its own page shows and Copy keeps). */
   static String tableMarkdown (List<String> header, List<List<String>> rows, List<Integer> aligns) {
-    StringBuilder b = new StringBuilder("| ").append(String.join(" | ", header)).append(" |\n|");
+    StringBuilder b = new StringBuilder(tableRow(header)).append("\n|");
     for (int a : aligns) b.append(a == ALIGN_RIGHT ? " ---: |" : a == ALIGN_CENTER ? " :---: |" : " --- |");
-    for (List<String> r : rows) b.append("\n| ").append(String.join(" | ", r)).append(" |");
+    for (List<String> r : rows) b.append('\n').append(tableRow(r));
     return b.toString();
   }
 
-  static String renderTable (List<String> header, List<List<String>> rows, List<Integer> aligns) {
-    int cols = header.size();
-    int[] widths = new int[cols];
-    List<List<String>> all = new ArrayList<>();
-    all.add(header);
-    all.addAll(rows);
-    for (List<String> r : all) {
-      for (int c = 0; c < cols; c++) widths[c] = Math.max(widths[c], Math.max(1, width(r.get(c))));
-    }
-    int sep = 3 * (cols - 1);
-    while (true) {
-      int total = sep;
-      int widest = 0;
-      for (int c = 0; c < cols; c++) {
-        total += widths[c];
-        if (widths[c] > widths[widest]) widest = c;
-      }
-      if (total <= TABLE_WIDTH || widths[widest] <= TABLE_MIN_COLUMN) break;
-      widths[widest]--;
-    }
-    List<List<List<String>>> wrapped = new ArrayList<>();
-    boolean multiLine = false;
-    for (List<String> r : all) {
-      List<List<String>> cells = new ArrayList<>();
-      for (int c = 0; c < cols; c++) {
-        List<String> w = wrap(r.get(c), widths[c]);
-        multiLine |= w.size() > 1;
-        cells.add(w);
-      }
-      wrapped.add(cells);
-    }
-    StringBuilder rule = new StringBuilder();
-    for (int c = 0; c < cols; c++) {
-      if (c > 0) rule.append("─┼─");
-      for (int k = 0; k < widths[c]; k++) rule.append('─');
-    }
-    StringBuilder out = new StringBuilder();
-    for (int r = 0; r < wrapped.size(); r++) {
-      if (r == 1 || (r > 1 && multiLine)) out.append('\n').append(rule);
-      List<List<String>> cells = wrapped.get(r);
-      int height = 0;
-      for (List<String> cell : cells) height = Math.max(height, cell.size());
-      for (int l = 0; l < height; l++) {
-        if (out.length() > 0) out.append('\n');
-        StringBuilder line = new StringBuilder();
-        for (int c = 0; c < cols; c++) {
-          if (c > 0) line.append(" │ ");
-          List<String> cell = cells.get(c);
-          line.append(pad(l < cell.size() ? cell.get(l) : "", widths[c], aligns.get(c)));
-        }
-        int e = line.length();
-        while (e > 0 && line.charAt(e - 1) == ' ') e--;
-        out.append(line, 0, e);
-      }
-    }
-    return out.toString();
+  private static String tableRow (List<String> cells) {
+    StringBuilder b = new StringBuilder("|");
+    for (String c : cells) b.append(' ').append(c.replace("|", "\\|")).append(" |");
+    return b.toString();
   }
 
   // ---------------------------------------------------------------------------------------------
   // Rendering blocks
+
+  /** A {@code <details>} that does not say what it is, as browsers call it. */
+  static final String DETAILS = "Details";
 
   private static final Pattern TASK = Pattern.compile("^\\[([ xX])\\](?:[ ]+|$)");
 
@@ -1299,7 +1147,7 @@ public final class Markdown {
     final boolean drawings;
     /** The block a text that is still being written ends in; null for a whole one. */
     Block last;
-    int listDepth;
+    int listDepth, detailsDepth;
 
     Renderer (Map<String, String[]> refs, boolean drawings) {
       this.refs = refs;
@@ -1314,8 +1162,9 @@ public final class Markdown {
       if (open && !lines.isEmpty() && lines.get(lines.size() - 1).trim().matches("`{1,2}|~{1,2}")) lines = lines.subList(0, lines.size() - 1);
       Drawing d = Drawing.of(String.join("\n", lines), !open);
       if (d.isEmpty()) return f;
-      f.sb.append(d.title.isEmpty() ? RichText.PLACE : place(d));
-      f.add(0, new RichText.As(RichText.Kind.DRAWING, 0, d));
+      // Within details it needs a place of its own in the text, or it could not be told whether it is in them or after them.
+      f.sb.append(!d.title.isEmpty() ? place(d) : detailsDepth > 0 ? "[Drawing]" : RichText.PLACE);
+      f.add(0, RichText.As.drawing(d));
       return f;
     }
 
@@ -1326,8 +1175,6 @@ public final class Markdown {
         Frag f = block(c, tight, quoteDepth);
         if (f.length() == 0) continue;
         if (prev != null) {
-          // Telegram X draws code blocks and tables as plain monospace text (no box), so they get
-          // a blank line around them like paragraphs, or they run into their neighbours.
           boolean quoteBox = (prev.kind == K.QUOTE || c.kind == K.QUOTE) && quoteDepth == 0; // quotes do get a box
           boolean single = tight || quoteBox || (prev.kind == K.HEADING && prev.level >= 3)
             || (prev.kind == K.LIST && c.kind == K.LIST && !prev.loose && !Parser.endsWithBlank(prev));
@@ -1339,10 +1186,6 @@ public final class Markdown {
       return out;
     }
 
-    private static boolean boxed (Block b, int quoteDepth) {
-      return b.kind == K.FENCED || b.kind == K.INDENTED || b.kind == K.TABLE || (b.kind == K.QUOTE && quoteDepth == 0);
-    }
-
     Frag block (Block b, boolean tight, int quoteDepth) {
       switch (b.kind) {
         case PARA:
@@ -1350,7 +1193,7 @@ public final class Markdown {
         case HEADING: {
           Frag f = inline(b.lines.get(0).trim());
           f.add(0, new TdApi.TextEntityTypeBold());
-          if (b.level <= 3) f.add(0, new RichText.As(RichText.Kind.HEADING, b.level, null));
+          if (b.level <= 3) f.add(0, new RichText.As(RichText.Kind.HEADING, b.level));
           return f;
         }
         case FENCED:
@@ -1361,78 +1204,23 @@ public final class Markdown {
             if (b == last && !b.fenceClosed && b.lines.isEmpty() && ("view".startsWith(start) || "svg".startsWith(start))) return new Frag();
           }
           Frag f = new Frag();
-          String body = String.join("\n", b.lines);
           String lang = b.info.isEmpty() ? "" : b.info.split("\\s+")[0];
-          // Never soft-wrapped: a line wider than the bubble is cut with "…" and the whole block
-          // opens full width (diagrams, aligned output and tables in code stay aligned).
-          int cols = monoColumns();
-          boolean cut = false;
-          StringBuilder shown = new StringBuilder();
-          String[] lines = body.split("\n", -1);
-          List<TdApi.TextEntity> cutLines = new ArrayList<>();
-          for (int i = 0; i < lines.length; i++) {
-            String line = lines[i];
-            if (i > 0) shown.append('\n');
-            if (width(line) > cols) {
-              int start = shown.length();
-              shown.append(clip(line, cols - 1)).append('…');
-              cutLines.add(new TdApi.TextEntity(start, shown.length() - start, new CopyAs(line, false))); // copies whole
-              cut = true;
-            } else {
-              shown.append(line);
-            }
-          }
-          f.sb.append(shown.length() == 0 ? " " : shown);
+          f.sb.append(String.join("\n", b.lines));
+          if (f.length() == 0) f.sb.append(' ');
           f.add(0, lang.isEmpty() ? new TdApi.TextEntityTypePre() : new TdApi.TextEntityTypePreCode(lang));
-          f.ents.addAll(cutLines);
-          if (cut) {
-            int at = f.length();
-            link(f, FULL_WIDTH, viewLink("code", body));
-            f.ents.add(new TdApi.TextEntity(at, f.length() - at, new CopyAs("", true))); // the link line copies as nothing
-          }
+          f.add(0, RichText.As.code(lang));
           return f;
         }
         case HR: {
           Frag f = new Frag();
           f.sb.append(RULE);
-          f.add(0, new RichText.As(RichText.Kind.RULE, 0, null));
+          f.add(0, new RichText.As(RichText.Kind.RULE, 0));
           return f;
         }
-        case TABLE: {
-          List<String> header = new ArrayList<>();
-          for (String c : b.header) header.add(plain(c, refs));
-          List<List<String>> rows = new ArrayList<>();
-          for (List<String> r : b.rows) {
-            List<String> row = new ArrayList<>();
-            for (String c : r) row.add(plain(c, refs));
-            rows.add(row);
-          }
-          Frag f = new Frag();
-          if (naturalWidth(header, rows) <= monoColumns()) {
-            f.sb.append(renderAligned(header, rows, b.aligns));
-            f.add(0, new TdApi.TextEntityTypePre());
-            return f;
-          }
-          // Too wide for the bubble: one block per row, then the whole table on demand.
-          for (List<String> r : rows) {
-            if (f.length() > 0) f.sb.append("\n\n");
-            int start = f.length();
-            f.sb.append(r.get(0).isEmpty() ? "—" : r.get(0));
-            f.ents.add(new TdApi.TextEntity(start, f.length() - start, new TdApi.TextEntityTypeBold()));
-            for (int c = 1; c < header.size(); c++) {
-              if (r.get(c).isEmpty()) continue;
-              f.sb.append('\n');
-              int h = f.length();
-              f.sb.append(header.get(c).isEmpty() ? "·" : header.get(c)).append(": ");
-              f.ents.add(new TdApi.TextEntity(h, f.length() - h, new TdApi.TextEntityTypeItalic()));
-              f.sb.append(r.get(c));
-            }
-          }
-          String markdown = tableMarkdown(header, rows, b.aligns);
-          link(f, OPEN_TABLE, viewLink("table", markdown));
-          f.ents.add(new TdApi.TextEntity(0, f.length(), new CopyAs(markdown, true))); // copies as the table it is
-          return f;
-        }
+        case TABLE:
+          return table(b);
+        case DETAILS:
+          return details(b, quoteDepth);
         case QUOTE: {
           Frag f = children(b, false, quoteDepth + 1);
           if (quoteDepth == 0) {
@@ -1451,6 +1239,85 @@ public final class Markdown {
         default:
           return new Frag();
       }
+    }
+
+    private Frag table (Block b) {
+      Frag f = new Frag();
+      int columns = b.header.size();
+      int[] cells = new int[(b.rows.size() + 1) * columns * 2];
+      List<String> header = written(b.header);
+      List<List<String>> rows = new ArrayList<>();
+      for (List<String> r : b.rows) rows.add(written(r));
+      int n = 0;
+      for (int r = -1; r < b.rows.size(); r++) {
+        if (r >= 0) f.sb.append('\n');
+        for (int c = 0; c < columns; c++) {
+          if (c > 0) f.sb.append("  ");
+          Frag cell = cell((r < 0 ? b.header : b.rows.get(r)).get(c));
+          if (r < 0) cell.add(0, new TdApi.TextEntityTypeBold());
+          if (cell.length() == 0) cell.sb.append(NBSP); // not a space: the ends of a text lose theirs
+          cells[n++] = f.length();
+          f.append(cell);
+          cells[n++] = f.length();
+        }
+      }
+      f.add(0, RichText.As.table(new RichText.Table(columns, cells, b.aligns, tableMarkdown(header, rows, b.aligns))));
+      return f;
+    }
+
+    /** {@code <details>} in a cell has no lines of its own: its summary, then what it hides. */
+    private static final Pattern DETAILS_IN_CELL = Pattern.compile("<details[^<>]*>\\s*<summary[^<>]*>([^<]*)</summary>([^<]*)</details>", Pattern.CASE_INSENSITIVE);
+
+    private static String noDetails (String cell) {
+      return cell.indexOf('<') < 0 || cell.indexOf('`') >= 0 ? cell : DETAILS_IN_CELL.matcher(cell).replaceAll("$1: $2");
+    }
+
+    /** Cells for a table of their own: as they are written, unless they need what the rest of the text says of a link. */
+    private List<String> written (List<String> cells) {
+      List<String> out = new ArrayList<>();
+      for (String c : refs.isEmpty() ? cells : plainCells(cells, refs)) out.add(noDetails(c));
+      return out;
+    }
+
+    private Frag cell (String source) {
+      Frag f = inline(noDetails(source));
+      for (int i = f.length() - 1; i >= 0; i--) { // one line break at most between two lines, none at the ends
+        char c = f.sb.charAt(i);
+        if (c == '\n' && (i == 0 || i == f.length() - 1 || f.sb.charAt(i - 1) == '\n') || c == ' ' && (i == 0 || i == f.length() - 1)) f.delete(i, i + 1);
+      }
+      return f;
+    }
+
+    private Frag details (Block b, int quoteDepth) {
+      boolean writing = last != null && !b.ended;
+      detailsDepth++;
+      Frag body = children(b, false, quoteDepth);
+      detailsDepth--;
+      if (b.summary == null && !b.ended && !writing) { // not a block: somebody speaks of the tag
+        Frag f = new Frag();
+        f.sb.append(b.tag);
+        if (body.length() > 0 && b.tag.endsWith(">")) f.sb.append('\n');
+        f.append(body);
+        return f;
+      }
+      String said = b.summary == null ? "" : b.summary.toString();
+      if (writing && b.inSummary) said = UNFINISHED.matcher(said).replaceFirst("").replaceFirst("</?[a-zA-Z][^<>]*$|</?$", "");
+      Frag f = inline(summaryText(said));
+      for (int i = f.length() - 1; i >= 0; i--) if (f.sb.charAt(i) == '\n') f.sb.setCharAt(i, ' ');
+      if (f.sb.toString().trim().isEmpty()) {
+        if (writing && body.length() == 0) return new Frag();
+        f = new Frag();
+        f.sb.append(DETAILS);
+      }
+      f.add(0, new TdApi.TextEntityTypeBold());
+      int summary = f.length();
+      if (body.length() > 0) {
+        f.sb.append("\n\n");
+        f.append(body);
+      }
+      // One that was never closed may hold the rest of the answer: it is open then.
+      f.add(0, RichText.As.details(summary, !b.ended && !writing));
+      return f;
     }
 
     private Frag list (Block list, int quoteDepth) {
@@ -1480,6 +1347,7 @@ public final class Markdown {
         Frag f = children(item, !list.loose, quoteDepth);
         f.indentContinuation(indent);
         Frag line = new Frag();
+        if (box != null) line.ents.add(new TdApi.TextEntity(marker.length() - box.length(), 1, new RichText.As(RichText.Kind.CHECK, box.charAt(0) == '☑' ? 1 : 0)));
         if (f.length() == 0) {
           line.sb.append(marker.trim());
         } else if (f.blockStartsAt(0)) {

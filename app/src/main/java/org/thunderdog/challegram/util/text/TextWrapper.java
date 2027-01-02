@@ -137,11 +137,11 @@ public class TextWrapper implements ListAnimator.Measurable, Destroyable, Text.T
     return this;
   }
 
-  private java.util.List<me.jagajaga.suslik.core.RichText.Mark> suslikMarks = java.util.Collections.emptyList();
+  private SuslikRich suslikRich = SuslikRich.NONE;
 
-  /** Suslik: what else than letters [text], the one this was made of, has (core RichText). */
-  public TextWrapper setSuslikMarks (TdApi.FormattedText text) {
-    this.suslikMarks = me.jagajaga.suslik.core.RichText.marksOf(text);
+  /** Suslik: what else than letters [text], the one this was made of, has (core RichText), and which of its details are open. */
+  public TextWrapper setSuslikMarks (TdApi.FormattedText text, SuslikRich.Details details) {
+    this.suslikRich = new SuslikRich(me.jagajaga.suslik.core.RichText.marksOf(text), details, 0, 0);
     return this;
   }
 
@@ -205,6 +205,11 @@ public class TextWrapper implements ListAnimator.Measurable, Destroyable, Text.T
     return count;
   }
 
+  /** Suslik: lays the text out again as wide as it is: its details were opened or closed. */
+  public void suslikLayoutAgain () {
+    for (Text text : texts) if (text != null) text.changeMaxWidth(text.getMaxWidth(), true);
+  }
+
   public boolean belongsToWrapper (Text text) {
     return text != null && ArrayUtils.indexOf(texts, text) != -1;
   }
@@ -250,7 +255,7 @@ public class TextWrapper implements ListAnimator.Measurable, Destroyable, Text.T
           .viewProvider(viewProvider)
           .highlight(highlightText)
           .lineWidthProvider(lineWidthProvider)
-          .suslikMarks(suslikMarks)
+          .suslikRich(suslikRich)
           .textFlags(BitwiseUtils.setFlag(textFlags, Text.FLAG_BIG_EMOJI, false));
         text = b.build();
         if (needBigEmoji) {

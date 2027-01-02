@@ -277,7 +277,9 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     return entities;
   }
 
+  final SuslikRich suslikRich;
   private final List<me.jagajaga.suslik.core.RichText.Mark> suslikMarks;
+  private boolean suslikHasChecks;
   /** The height of the line being filled, when it is a heading's, a drawing's or a hairline's; 0 for a usual line. */
   private int suslikLineHeight;
   /** Where the pill that was just placed whole ends: its other words are not placed again. */
@@ -344,8 +346,9 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     return null;
   }
 
-  private Text (@NonNull String in, int maxWidth, @NonNull TextStyleProvider textStyleProvider, @NonNull TextColorSet textColorSet, int maxLineCount, @Nullable LineWidthProvider lineWidthProvider, @Nullable LineMarginProvider lineMarginProvider, int textFlags, @Nullable TextEntity[] entities, String suffix, @Nullable ClickListener clickListener, @Nullable TextMediaListener textMediaListener, @NonNull List<me.jagajaga.suslik.core.RichText.Mark> suslikMarks) {
-    this.suslikMarks = suslikMarks;
+  private Text (@NonNull String in, int maxWidth, @NonNull TextStyleProvider textStyleProvider, @NonNull TextColorSet textColorSet, int maxLineCount, @Nullable LineWidthProvider lineWidthProvider, @Nullable LineMarginProvider lineMarginProvider, int textFlags, @Nullable TextEntity[] entities, String suffix, @Nullable ClickListener clickListener, @Nullable TextMediaListener textMediaListener, @NonNull SuslikRich suslikRich) {
+    this.suslikRich = suslikRich;
+    this.suslikMarks = suslikRich.marks;
     this.textFlags = textFlags;
     this.maxWidth = maxWidth;
     this.maxLineCount = maxLineCount;
@@ -378,7 +381,7 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     private ClickListener clickListener;
     private TextMediaListener textMediaListener;
     private Highlight highlight; // TODO highlight text
-    private List<me.jagajaga.suslik.core.RichText.Mark> suslikMarks = java.util.Collections.emptyList();
+    private SuslikRich suslikRich = SuslikRich.NONE;
 
     public Builder (String in, int maxWidth, @NonNull TextStyleProvider provider, @NonNull TextColorSet theme) {
       if (in == null)
@@ -444,10 +447,15 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
       return this;
     }
 
-    /** Suslik: the headings, hairlines, drawings and source pills of a bot's answer (core RichText). */
-    public Builder suslikMarks (List<me.jagajaga.suslik.core.RichText.Mark> marks) {
-      this.suslikMarks = marks;
+    /** Suslik: what a bot's answer has beside letters (core RichText). */
+    Builder suslikRich (SuslikRich rich) {
+      this.suslikRich = rich;
       return this;
+    }
+
+    /** Suslik: [text], a table, on a page of its own. */
+    public Builder suslikWide (TdApi.FormattedText text) {
+      return suslikRich(new SuslikRich(me.jagajaga.suslik.core.RichText.marksOf(text), null, 0, 0, true));
     }
 
     public Builder allBold () {
@@ -563,7 +571,7 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
       if (this.highlight != null) {
         entities = new FormattedText(in, entities).highlight(this.highlight).entities;
       }
-      Text text = new Text(in, maxWidth, provider, theme, maxLineCount, lineWidthProvider, lineMarginProvider, textFlags, entities, suffix, clickListener, textMediaListener, suslikMarks);
+      Text text = new Text(in, maxWidth, provider, theme, maxLineCount, lineWidthProvider, lineMarginProvider, textFlags, entities, suffix, clickListener, textMediaListener, suslikRich);
       if (viewProvider != null)
         text.setViewProvider(viewProvider);
       return text;
@@ -796,7 +804,8 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     entityIndex = -1;
     entityStart = entityEnd = 0;
     suslikLineHeight = suslikPillEnd = 0;
-    suslikPressedBlock = null;
+    suslikPressedBlock = suslikPressedBox = null;
+    suslikDestroyBoxes();
     pressHighlight = null;
     pressedQuote = null;
     builtInEmojiCount = 0;
@@ -950,6 +959,10 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
 
     final ArrayList<TextPart> out = new ArrayList<>(10);
     final Emoji.Callback emojiCallback = (input, code, info, position, length) -> {
+      if (length == 1 && emojiEntity != null && emojiEntity.isMonospace()) {
+        builtInEmojiCount--; // an arrow of a diagram ("▶") in code is a letter: a picture would push the line out of its columns
+        return true;
+      }
       if (position > emojiStart) {
         processPartSplitty(in, emojiStart, position, out, emojiEntity, false);
       }
@@ -997,6 +1010,10 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
           indexOfNewLine = indexOfSpaceOrNewLine(in, index);
         } else {
           indexOfNewLine = indexOfParagraphSeparator(in, index); //in.indexOf('\n', index);
+        }
+
+        if (suslikBlock != null) { // it may be many lines of the text
+          indexOfNewLine = suslikBlock.end < totalLength ? suslikBlock.end : -1;
         }
 
         int length = indexOfNewLine == -1 ? totalLength - index : indexOfNewLine - index;
@@ -1321,6 +1338,16 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
 
     if (isSuslikChip(entity) && start == entity.getStart() && currentX > 0) {
       suslikKeepChipWhole(in, start, out, entity);
+    }
+
+    if (suslikHasChecks) {
+      for (me.jagajaga.suslik.core.RichText.Mark mark : suslikMarks) {
+        if (mark.kind != me.jagajaga.suslik.core.RichText.Kind.CHECK || mark.start < start || mark.start >= end) continue;
+        if (mark.start > start) processTextOrEmoji(in, start, mark.start, out, emojiCallback, entity);
+        suslikAddCheck(in, mark, out, entity);
+        if (mark.end < end) processTextOrEmoji(in, mark.end, end, out, emojiCallback, entity);
+        return;
+      }
     }
 
     emojiStart = start;
@@ -2007,7 +2034,8 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
   }
 
   // Suslik: what a bot's answer has beside letters (core RichText). All of it stands in the lines of this one text, over
-  // the characters it has there, so selection, links, search and copying need to know nothing about it.
+  // the characters it has there, so search and copying need to know nothing about it. A table, code or details is a
+  // {@link SuslikBox}: one part over all of its characters, with texts of its own in it.
 
   private static final float[] SUSLIK_HEADING_SCALE = {1.45f, 1.27f, 1.12f};
   /** Above a heading, on top of the paragraph's gap. */
@@ -2019,6 +2047,8 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
 
   /** Tells the entities what they are in, once they are what this text has (a search may have cut them). */
   private void suslikMarkEntities () {
+    suslikHasChecks = false;
+    for (me.jagajaga.suslik.core.RichText.Mark mark : suslikMarks) suslikHasChecks |= mark.kind == me.jagajaga.suslik.core.RichText.Kind.CHECK;
     if (entities == null) return;
     for (TextEntity entity : entities) {
       entity.suslikScale = 1f;
@@ -2041,7 +2071,7 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     suslikLineHeight = Math.round(getLineHeight(false) * SUSLIK_HEADING_SCALE[level - 1]) + getLineSpacing();
   }
 
-  /** A drawing or a hairline, over its characters, in a line as high as it is. Nothing else stands in that line. */
+  /** A drawing, a box or a hairline, over its characters, in a line as high as it is. Nothing else stands in that line. */
   private void suslikAddBlock (String in, me.jagajaga.suslik.core.RichText.Mark mark, ArrayList<TextPart> out) {
     lastPart = null;
     final TextEntity entity = mark.end > mark.start ? findEntity(mark.start, mark.end) : null;
@@ -2055,6 +2085,11 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
       part.suslikDrawing = me.jagajaga.suslik.ui.DrawingBlock.of(mark.drawing, width, textStyleProvider.getTextSizeInPixels());
       part.setWidth(part.suslikDrawing.width);
       height = part.suslikDrawing.height == 0 ? 1 : part.suslikDrawing.height + Screen.dp(SUSLIK_DRAWING_SPACE_DP) * 2;
+    } else if (mark.kind != me.jagajaga.suslik.core.RichText.Kind.RULE) {
+      part.suslikBox = new SuslikBox(this, in, mark, width);
+      part.setWidth(part.suslikBox.width);
+      height = part.suslikBox.height + Screen.dp(SUSLIK_DRAWING_SPACE_DP) * 2;
+      suslikSkipEntities(mark.end);
     } else {
       part.suslikRule = true;
       part.setWidth(width);
@@ -2065,6 +2100,137 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     out.add(part);
     suslikLineHeight = height;
     currentX += (int) part.getWidth();
+  }
+
+  /** What is before {@code end} is laid out: the next entity is the first that reaches beyond it. */
+  private void suslikSkipEntities (int end) {
+    if (entities == null) return;
+    int next = 0;
+    while (next < entities.length && entities[next].getEnd() <= end) next++;
+    entityIndex = next - 1;
+    entityStart = entityEnd = end;
+    entityReleased = true;
+  }
+
+  private static final float SUSLIK_CHECK_SCALE = 1.28f;
+
+  /** A check box of a list: both of a pair as large as each other, whatever the font has for them. */
+  private void suslikAddCheck (String in, me.jagajaga.suslik.core.RichText.Mark mark, ArrayList<TextPart> out, @Nullable TextEntity entity) {
+    lastPart = null;
+    final int size = Math.round(textStyleProvider.getTextSizeInPixels() * SUSLIK_CHECK_SCALE);
+    if (currentX > 0 && currentX + size > getLineMaxWidth(getLineCount(), currentY)) {
+      newLineOrEllipsis(out, in);
+    }
+    quoteShiftCords(quoteCheckAndMakeNewLines(in, mark.start, mark.end, out, entity));
+    TextPart part = new TextPart(this, in, mark.start, mark.end, getLineCount(), paragraphCount);
+    part.suslikCheck = true;
+    part.suslikDone = mark.isDone();
+    part.setXY(currentX, currentY);
+    part.setWidth(size);
+    part.setEntity(entity);
+    part.setBidiEntity(getBidiEntity(mark.start));
+    out.add(part);
+    currentX += size;
+  }
+
+  void suslikDrawCheck (Canvas c, TextPart part, int x, int y, @Nullable TextColorSet colors, float alpha) {
+    final float textSize = textStyleProvider.getTextSizeInPixels();
+    // The symbol's own margins are left out of the line's start; its middle is the middle of a capital letter.
+    final float cx = x + part.getWidth() / 2f - textSize * .1f, cy = y + suslikAscent(null, textSize) - textSize * .355f;
+    me.jagajaga.suslik.ui.AnswerBox.check(c, me.jagajaga.suslik.ui.AnswerBox.ground(suslikIsReading(), getTextColor(colors, null, false, false), alpha), part.suslikDone, cx, cy, part.getWidth());
+  }
+
+  /** Ends the lines that are wider than {@code room} with "…", which stands for all it hides. Whether there were any. */
+  boolean suslikCutLines (int room) {
+    final ArrayList<TextPart> kept = new ArrayList<>(parts.size());
+    boolean any = false;
+    for (int i = 0; i < parts.size(); ) {
+      int next = i;
+      float end = 0;
+      while (next < parts.size() && parts.get(next).getLineIndex() == parts.get(i).getLineIndex()) {
+        end = parts.get(next).getX() + parts.get(next).getWidth();
+        next++;
+      }
+      if (end <= room) {
+        kept.addAll(parts.subList(i, next));
+        i = next;
+        continue;
+      }
+      any = true;
+      final TextPaint paint = getTextPaint(parts.get(i).getEntity());
+      final float dots = U.measureText("…", paint);
+      float x = 0;
+      int from = parts.get(i).getStart();
+      for (int p = i; p < next; p++) {
+        final TextPart part = parts.get(p);
+        final float left = room - dots - part.getX();
+        x = part.getX();
+        from = part.getStart();
+        if (part.getWidth() <= left) {
+          kept.add(part);
+          x += part.getWidth();
+          from = part.getEnd();
+          continue;
+        }
+        if (left > 0 && !part.isStaticElement()) {
+          int count = paint.breakText(part.getLine(), part.getStart(), part.getEnd(), true, left, null);
+          if (count > 0 && Character.isHighSurrogate(part.getLine().charAt(part.getStart() + count - 1))) count--;
+          if (count > 0) {
+            part.setEnd(part.getStart() + count);
+            part.setWidth(paint.measureText(part.getLine(), part.getStart(), part.getEnd()));
+            kept.add(part);
+            x += part.getWidth();
+            from = part.getEnd();
+          }
+        }
+        break;
+      }
+      final TextPart last = parts.get(next - 1);
+      final TextPart rest = new TextPart(this, originalText, from, last.getStart() + last.getLinePart().length(), last.getLineIndex(), last.getParagraphIndex());
+      rest.suslikShown = "…";
+      rest.setXY((int) Math.ceil(x), last.getY());
+      rest.setWidth(dots);
+      rest.setEntity(last.getEntity());
+      kept.add(rest);
+      i = next;
+    }
+    parts = kept;
+    return any;
+  }
+
+  private void suslikDestroyBoxes () {
+    if (parts == null) return;
+    for (TextPart part : parts) if (part.suslikBox != null) part.suslikBox.performDestroy();
+  }
+
+  // What a box takes from the text it is in.
+
+  TextStyleProvider suslikStyle () {
+    return textStyleProvider;
+  }
+
+  TextColorSet suslikColors () {
+    return defaultTextColorSet;
+  }
+
+  int suslikFlags () {
+    return textFlags & ~(FLAG_DESTROYED | FLAG_IN_LONG_PRESS | FLAG_ABORT_PROCESS | FLAG_FAKE_BOLD | FLAG_FULL_RTL | FLAG_ELLIPSIZED | FLAG_NEED_BACKGROUND | FLAG_HAS_SPOILERS);
+  }
+
+  boolean suslikIsReading () {
+    return BitwiseUtils.hasFlag(textFlags, FLAG_SUSLIK_READING);
+  }
+
+  @Nullable TextMediaListener suslikMedia () {
+    return textMediaListener;
+  }
+
+  @Nullable ClickListener suslikClicks () {
+    return clickListener;
+  }
+
+  void suslikAgain () {
+    suslikRedraw();
   }
 
   static int suslikDrawingTop () {
@@ -2118,7 +2284,7 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
 
   private @Nullable TextPart suslikBlockAt (int touchX, int touchY) {
     for (TextPart part : parts) {
-      if (part.suslikDrawing == null) continue;
+      if (part.suslikDrawing == null && part.suslikBox == null) continue;
       int x = touchX - part.makeX(lastStartX, lastEndX, lastEndXBottomPadding), y = touchY - lastStartY - part.getY();
       if (x >= 0 && x < part.getWidth() && y >= 0 && y < part.getHeight()) return part;
     }
@@ -2129,11 +2295,31 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     return part.suslikDrawing.linkAt(touchX - part.makeX(lastStartX, lastEndX, lastEndXBottomPadding), touchY - lastStartY - part.getY() - suslikDrawingTop());
   }
 
+  private @Nullable TextPart suslikPressedBox;
+
+  /** A box's touches are its own; where it has nothing to press they are the message's, as on any words. */
+  private boolean suslikTouchBox (View view, MotionEvent e, @Nullable ClickCallback callback) {
+    if (e.getAction() == MotionEvent.ACTION_DOWN) {
+      suslikPressedBox = null;
+      final TextPart part = suslikBlockAt((int) e.getX(), (int) e.getY());
+      if (part == null || part.suslikBox == null) return false;
+      if (!part.suslikBox.onTouchEvent(view, e, part.makeX(lastStartX, lastEndX, lastEndXBottomPadding), lastStartY + part.getY() + suslikDrawingTop(), callback)) return false;
+      cancelTouch();
+      suslikPressedBox = part;
+      return true;
+    }
+    final TextPart part = suslikPressedBox;
+    if (part == null) return false;
+    if (e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_CANCEL) suslikPressedBox = null;
+    return part.suslikBox.onTouchEvent(view, e, 0, 0, callback);
+  }
+
   /** A drawing's touches: a link in it opens, anything else of it opens the whole drawing. */
   private boolean suslikTouchBlock (View view, MotionEvent e, @Nullable ClickCallback callback) {
     switch (e.getAction()) {
       case MotionEvent.ACTION_DOWN:
         suslikPressedBlock = suslikBlockAt((int) e.getX(), (int) e.getY());
+        if (suslikPressedBlock != null && suslikPressedBlock.suslikDrawing == null) suslikPressedBlock = null;
         if (suslikPressedBlock != null) {
           cancelTouch();
           touchX = (int) e.getX();
@@ -2545,6 +2731,24 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     return out;
   }
 
+  /**
+   * Suslik (demo checks): the middle of the first part with {@code word} in it, or of a box's button ("Open": a table's,
+   * "Full": a code block's, "Copy", "Details"), where it was last drawn in its view; null when there is none.
+   */
+  public @Nullable int[] suslikPointForDemo (String word) {
+    if (parts == null) return null;
+    for (TextPart part : parts) {
+      final int x = part.makeX(lastStartX, lastEndX, lastEndXBottomPadding), y = lastStartY + part.getY();
+      if (part.suslikBox != null) {
+        final int[] at = part.suslikBox.pointForDemo(word, x, y + suslikDrawingTop());
+        if (at != null) return at;
+      } else if ((part.getEntity() != null || suslikRich.depth > 0) && part.getLinePart().contains(word)) {
+        return new int[] {x + (int) (part.getWidth() / 2), y + Math.max(part.getHeight(), getLineHeight()) / 2};
+      }
+    }
+    return null;
+  }
+
   /** Suslik (demo checks): the text's left edge where it was last drawn, in its view's coordinates. */
   public int suslikDrawnStartX () {
     return lastStartX;
@@ -2901,15 +3105,28 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
    */
   public @Nullable me.jagajaga.suslik.core.SelectionLayout buildSelectionLayout (float dx) {
     if (parts == null || originalText == null || !suslikDrawn) return null;
-    final boolean center = (textFlags & FLAG_ALIGN_CENTER) != 0;
     final java.util.List<TextPart> runParts = new java.util.ArrayList<>();
     me.jagajaga.suslik.core.SelectionLayout layout = new me.jagajaga.suslik.core.SelectionLayout(originalText.length(), (runIndex, count) -> {
       TextPart p = runParts.get(runIndex);
-      TextPaint paint = modifyTextPaint(getTextPaint(p.getEntity()));
+      Text text = p.getSource();
+      TextPaint paint = text.modifyTextPaint(text.getTextPaint(p.getEntity()));
       return paint.measureText(p.getLine(), p.getStart(), p.getStart() + count);
     });
+    suslikAddRuns(layout, runParts, dx, 0, 0);
+    return layout;
+  }
+
+  /** {@code base}, {@code line}: where this text starts in the one the layout is of, and the first of its lines there. */
+  void suslikAddRuns (me.jagajaga.suslik.core.SelectionLayout layout, List<TextPart> runParts, float dx, int base, int line) {
+    if (parts == null || !suslikDrawn) return;
+    final boolean center = (textFlags & FLAG_ALIGN_CENTER) != 0;
     for (TextPart part : parts) {
       if (part.getLine() != originalText || part.getEnd() <= part.getStart()) continue;
+      if (part.suslikBox != null) {
+        final int x = part.makeX(lastStartX, lastEndX, lastEndXBottomPadding), y = lastStartY + part.getY() + suslikDrawingTop();
+        line = part.suslikBox.addRuns(layout, runParts, x, y, dx, base, line + part.getLineIndex()) - part.getLineIndex() - 1;
+        continue;
+      }
       final TextPaint paint = getTextPaint(part.getEntity());
       final Paint.FontMetricsInt fm = suslikMetrics(part.getEntity(), paint.getTextSize());
       int x;
@@ -2924,9 +3141,8 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
       float height = part.getHeight() == -1 ? fm.descent - fm.ascent : part.getHeight();
       boolean atomic = part.isStaticElement() || part.suslikShown != null || part.hasMedia() || part.isRecognizedEmoji();
       runParts.add(part);
-      layout.addRun(part.getStart(), part.getEnd(), part.getLineIndex(), x + dx, top, top + height, part.getWidth(), atomic, part.isRtl());
+      layout.addRun(base + part.getStart(), base + part.getEnd(), line + part.getLineIndex(), x + dx, top, top + height, part.getWidth(), atomic, part.isRtl());
     }
-    return layout;
   }
 
   public void beginDrawBatch (@Nullable ComplexReceiver receiver, int externalBatchId) {
@@ -3323,6 +3539,9 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     for (QuoteBackground quote : quotes) {
       quote.setViewProvider(viewProvider);
     }
+    if (parts != null && !suslikMarks.isEmpty()) {
+      for (TextPart part : parts) if (part.suslikBox != null) part.suslikBox.setViewProvider(viewProvider);
+    }
   }
 
   public ViewProvider getViewProvider () {
@@ -3331,6 +3550,10 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
 
   public void cancelTouch () {
     boolean canceled = false;
+    if (suslikPressedBox != null) {
+      suslikPressedBox.suslikBox.cancelTouch();
+      suslikPressedBox = null;
+    }
     if (pressedQuote != null) {
       pressedQuote.performCancelTouch();
       pressedQuote = null;
@@ -3418,7 +3641,7 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
       return false;
     }
 
-    if (!suslikMarks.isEmpty() && suslikTouchBlock(view, e, callback)) {
+    if (!suslikMarks.isEmpty() && (suslikTouchBox(view, e, callback) || suslikTouchBlock(view, e, callback))) {
       return true;
     }
 
@@ -3548,6 +3771,12 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
 
   public boolean performLongPress (final View view) {
     final ClickCallback callback = longPressTargetCallback;
+
+    if (suslikPressedBox != null) {
+      final SuslikBox box = suslikPressedBox.suslikBox;
+      suslikPressedBox = null;
+      return box.performLongPress(view);
+    }
 
     if (suslikPressedBlock != null) {
       final TextPart part = suslikPressedBlock;

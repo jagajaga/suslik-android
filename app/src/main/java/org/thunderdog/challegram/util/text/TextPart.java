@@ -202,13 +202,17 @@ public class TextPart {
   // Suslik: a part that is not its letters (core RichText).
   /** A drawing, over the characters of its title. */
   @Nullable me.jagajaga.suslik.ui.DrawingBlock suslikDrawing;
+  /** A table, code or details, over all the characters it has in the text. */
+  @Nullable SuslikBox suslikBox;
+  /** A check box, over the character it is in plain text; and whether it is ticked. */
+  boolean suslikCheck, suslikDone;
   /** A hairline, over the characters it is in plain text. */
   boolean suslikRule;
-  /** What a source pill shows: its text, or the start of it with "…". */
+  /** What is shown instead of the characters: a source pill's text or the start of it with "…", the "…" a wide line of code ends with. */
   @Nullable String suslikShown;
 
   private boolean isSuslikPiece () {
-    return suslikDrawing != null || suslikRule || suslikShown != null;
+    return suslikDrawing != null || suslikBox != null || suslikCheck || suslikRule || suslikShown != null;
   }
 
   private @Nullable TextMedia media;
@@ -361,6 +365,14 @@ public class TextPart {
     final int x = makeX(startX, endX, endXBottomPadding);
     if (suslikDrawing != null) {
       suslikDrawing.draw(c, x, y + Text.suslikDrawingTop(), source.getTextColor(colorProvider, null, false, false), alpha);
+      return;
+    }
+    if (suslikBox != null) {
+      suslikBox.draw(c, x, y + Text.suslikDrawingTop(), colorProvider, alpha, receiver);
+      return;
+    }
+    if (suslikCheck) {
+      source.suslikDrawCheck(c, this, x, y, colorProvider, alpha);
       return;
     }
     if (suslikRule) {

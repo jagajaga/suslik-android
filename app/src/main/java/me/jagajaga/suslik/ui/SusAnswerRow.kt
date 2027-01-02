@@ -24,6 +24,7 @@ import org.thunderdog.challegram.tool.Fonts
 import org.thunderdog.challegram.tool.Screen
 import org.thunderdog.challegram.tool.UI
 import java.util.concurrent.TimeUnit
+import tgx.td.textOrCaption
 
 /**
  * The row under a finished bot answer in Deep glass (compact.html `acts`): copy, read aloud, share, … on the
@@ -203,7 +204,7 @@ class SusAnswerRow(private val msg: TGMessage) {
     val all = answerMessages(msg)
     when (id) {
       ACTION_COPY -> UI.copyText(answerText(msg), R.string.CopiedText)
-      ACTION_READ -> SusReadAloud.tap(msg, answerText(msg))
+      ACTION_READ -> readAloud(msg)
       ACTION_SHARE -> SusMessageActions.handle(c, R.id.btn_suslikShareSheet, all)
       ACTION_MORE -> {
         val ids = me.vkryl.core.collection.IntList(6)
@@ -254,15 +255,14 @@ class SusAnswerRow(private val msg: TGMessage) {
     }
 
     /** Read aloud [m]'s answer, as its button does (the demo's capture link). */
-    @JvmStatic fun readAloud(m: TGMessage) = SusReadAloud.tap(m, answerText(m))
+    @JvmStatic fun readAloud(m: TGMessage) = SusReadAloud.tap(m, answerMessages(m).mapNotNull { (it.content as? TdApi.MessageText)?.text?.let(me.jagajaga.suslik.core.RichText::spoken) }.joinToString("\n\n"))
 
-    // A reply with a table or code copies as written (the markdown): on screen a table may be stacked rows and a wide
-    // code line cut with "…", which is not what should land in the clipboard.
+    // A reply with a table, code or details copies as written (the markdown): as plain text they would lose what they are.
     private fun answerText(m: TGMessage): String =
       answerMessages(m).mapNotNull { msg ->
         val shown = (msg.content as? TdApi.MessageText)?.text?.text ?: return@mapNotNull null
-        val source = me.jagajaga.suslik.core.SusEngine.sourceText(msg.chatId, msg.id)?.let { me.jagajaga.suslik.core.Markdown.withoutDrawings(it) } // a drawing is its title
-        if (source != null && (source.contains("```") || source.contains("~~~") || me.jagajaga.suslik.core.Markdown.tables(source).isNotEmpty())) source else shown
+        val source = me.jagajaga.suslik.core.SusEngine.sourceText(msg.chatId, msg.id)?.let { me.jagajaga.suslik.core.Markdown.readable(it) } // a drawing is its title
+        if (source != null && (source.contains("```") || source.contains("~~~") || me.jagajaga.suslik.core.Markdown.tables(source).isNotEmpty() || me.jagajaga.suslik.core.RichText.marksOf(msg.content.textOrCaption()).any { it.kind == me.jagajaga.suslik.core.RichText.Kind.DETAILS })) source else shown
       }.joinToString("\n\n")
 
     /** Whether the row is shown for [m]. The reply must have finished: no row jumping in under a growing text. */

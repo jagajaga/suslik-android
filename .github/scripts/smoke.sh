@@ -2128,14 +2128,13 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             continue ;;
           tables)
             # Tables and code at the bubble's real width (owner: "fix monospace things, they always поехавшие"):
-            # a table that fits is aligned columns, the trip table that does not is stacked rows with "Open table", a
-            # build log with long lines and an ASCII diagram are never wrapped, "Full width" opens them. Real taps on the
-            # links at the place the app reports (they are drawn on the bubble).
+            # a table that fits has columns, one that does not has its rows one under another and "Open table", a build log
+            # with long lines and an ASCII diagram are never wrapped, a button opens them whole. Real taps at the place the
+            # app reports (they are drawn on the message).
             T="capture-${1%%x*}-$theme-tables"
             read -r TW TH <<< "$(adb shell wm size | tr -d '\r' | tail -1 | sed 's/.*: //; s/x/ /')"
             front_link settings/demo-tables; sleep 7
             front_link settings/demo-tables-bottom; sleep 2 # it reopens where the last pass left it
-            adb logcat -d -s Suslik:I | grep "mono columns" | tail -1
             shot "$T-1-code"
             tlink() { # tlink open|full name: ONE real tap on the link where the app draws it, once the list is idle and
               # the link has not moved for a second; it must open the viewer on that first tap
@@ -2158,8 +2157,21 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             # Both links are on the first screen at 1080 and 720; no swipes (an adb swipe over a bubble was taken as a
             # tap on it and opened the message menu, which then ate the next tap).
             tlink full 2-code-viewer
-            shot "$T-3-stacked"
-            tlink open 4-table-viewer
+            # The narrow screen has no room for the four columns of this answer: rows one under another and "Open table".
+            # Below it, a tap opens details in place.
+            front_link settings/demo-drawing-rich; sleep 7
+            front_link settings/demo-tables-bottom; sleep 2
+            shot "$T-3-rich"
+            [ "$TW" -gt 720 ] || tlink open 4-table-viewer
+            n0=$(adb logcat -d -s Suslik:I | grep -c "tables link" || true)
+            front_link settings/demo-tables-where-details; sleep 2
+            g=$(adb logcat -d -s Suslik:I | grep "tables link" | tail -n +$((n0 + 1)) | grep -v skipped | tail -1)
+            case "$g" in
+              *" idle at "*) read -r x y <<< "${g##* at }"; adb shell input tap "$x" "$y"; sleep 2; shot "$T-4-details" ;;
+              *) fail "tables ($T): no details on screen ($g)" ;;
+            esac
+            front_link settings/demo-tables; sleep 5
+            front_link settings/demo-tables-bottom; sleep 2
             # Long press on the cut build-log line, then Copy (the message menu's, or the selection toolbar's): the
             # clipboard gets the whole line, not the "…" cut shown (the app logs what it copied, demo only).
             n0=$(adb logcat -d -s Suslik:I | grep -c "tables link gradle" || true)

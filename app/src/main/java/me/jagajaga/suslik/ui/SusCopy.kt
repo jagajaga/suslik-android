@@ -5,17 +5,13 @@
 package me.jagajaga.suslik.ui
 
 /**
- * What copying shown message text gives (core/Markdown.copyText): a code line cut with "…" copies whole, a table shown
- * as stacked rows copies as its markdown table, the "⤢ Full width" / "⤢ Open table" links copy as nothing. Used by the
- * message menu's Copy and by in-bubble text selection (2026-11-12).
+ * What copying a message's text gives (core/RichText.copy): a table that is all in it as Markdown, anything else as it
+ * reads. Used by the message menu's Copy and by in-bubble text selection.
  */
 object SusCopy {
   @JvmStatic
-  fun of(chatId: Long, messageId: Long, shown: String, start: Int, end: Int): String {
-    val source = if (shown.contains('…') || shown.contains(me.jagajaga.suslik.core.Markdown.OPEN_TABLE)) {
-      me.jagajaga.suslik.core.SusEngine.sourceText(chatId, messageId)
-    } else null
-    val out = me.jagajaga.suslik.core.Markdown.copyText(source, shown, start, end)
+  fun of(text: org.drinkless.tdlib.TdApi.FormattedText, start: Int, end: Int): String {
+    val out = me.jagajaga.suslik.core.RichText.copy(text, start, end)
     if (me.jagajaga.suslik.settings.SusDemo.isActive) {
       android.util.Log.i("Suslik", "copied ${out.length} chars: " + out.replace("\n", "\\n").take(400)) // demo only: smoke "tables"
     }

@@ -43,6 +43,7 @@ import java.lang.ref.WeakReference
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import tgx.td.textOrCaption
 
 /**
  * Selection of text inside a message bubble: highlight, two drag handles with a magnifier,
@@ -211,8 +212,9 @@ object SusTextSelection {
     val text = msg.suslikSelectableText?.text ?: return ""
     val a = max(0, min(min(selStart, selEnd), text.length))
     val b = max(0, min(max(selStart, selEnd), text.length))
-    // A cut code line copies whole, a stacked table as its markdown (SusCopy).
-    return SusCopy.of(msg.chatId, msg.message.id, text, a, b)
+    // A whole table copies as its Markdown (SusCopy).
+    val own = msg.message.content.textOrCaption()?.takeIf { it.text == text } ?: org.drinkless.tdlib.TdApi.FormattedText(text, emptyArray())
+    return SusCopy.of(own, a, b)
   }
 
   // Drawing (MessageView.onDraw, after the bubble)
