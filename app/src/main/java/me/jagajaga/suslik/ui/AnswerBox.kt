@@ -66,14 +66,14 @@ object AnswerBox {
     c.drawText(shown, x, cy - (paint.ascent() + paint.descent()) / 2f, paint)
   }
 
-  @JvmStatic fun icon(c: Canvas, symbol: Int, cx: Float, cy: Float, sizeDp: Float, color: Int) =
+  @JvmStatic fun boxSymbol(c: Canvas, symbol: Int, cx: Float, cy: Float, sizeDp: Float, color: Int) =
     Expressive.drawSymbol(c, symbol, cx, cy, Expressive.dp(sizeDp), color, false)
 
   /** The arrow of details: down when they are closed, up when they are open. */
   @JvmStatic fun chevron(c: Canvas, g: Ground, cx: Float, cy: Float, open: Float) {
     c.save()
     c.rotate(180f * open, cx, cy)
-    icon(c, Symbols.EXPAND_MORE, cx, cy, 22f, muted(g))
+    boxSymbol(c, Symbols.EXPAND_MORE, cx, cy, 22f, muted(g))
     c.restore()
   }
 

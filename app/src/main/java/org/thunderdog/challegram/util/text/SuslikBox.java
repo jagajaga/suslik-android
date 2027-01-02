@@ -336,14 +336,14 @@ final class SuslikBox {
         AnswerBox.chevron(c, g, x + width - dp(SIDE_DP) - dp(9f), cy, open ? shown : 1f - shown);
         break;
       case COPY:
-        AnswerBox.icon(c, copied ? Symbols.CHECK : Symbols.CONTENT_COPY, cx, cy, 18f, copied ? AnswerBox.accent(g) : AnswerBox.muted(g));
+        AnswerBox.boxSymbol(c, copied ? Symbols.CHECK : Symbols.CONTENT_COPY, cx, cy, 18f, copied ? AnswerBox.accent(g) : AnswerBox.muted(g));
         break;
       case OPEN:
         if (mark.kind == RichText.Kind.TABLE) {
-          AnswerBox.icon(c, Symbols.OPEN_IN_FULL, x + dp(SIDE_DP) + dp(8f), cy, 16f, AnswerBox.accent(g));
+          AnswerBox.boxSymbol(c, Symbols.OPEN_IN_FULL, x + dp(SIDE_DP) + dp(8f), cy, 16f, AnswerBox.accent(g));
           AnswerBox.label(c, "Open table", x + dp(SIDE_DP) + dp(24f), cy, width, owner.suslikStyle().getTextSizeInPixels() * .92f, AnswerBox.accent(g));
         } else {
-          AnswerBox.icon(c, Symbols.OPEN_IN_FULL, cx, cy, 17f, AnswerBox.muted(g));
+          AnswerBox.boxSymbol(c, Symbols.OPEN_IN_FULL, cx, cy, 17f, AnswerBox.muted(g));
         }
         break;
     }
