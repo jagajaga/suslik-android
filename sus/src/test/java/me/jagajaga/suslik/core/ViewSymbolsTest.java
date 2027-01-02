@@ -46,7 +46,7 @@ public class ViewSymbolsTest {
     assertTrue("only " + seen.size() + " names", seen.size() > 500);
   }
 
-  /** The characters a TrueType font has: its cmap's segments (format 4), which hold all of the private area. */
+  /** The characters a TrueType font has: its cmap's segments, short (format 4) and long (format 12). */
   private static Set<Integer> codes (Path font) throws Exception {
     ByteBuffer b = ByteBuffer.wrap(Files.readAllBytes(font));
     Set<Integer> out = new HashSet<>();
@@ -55,6 +55,11 @@ public class ViewSymbolsTest {
       int cmap = b.getInt(12 + t * 16 + 8);
       for (int k = 0; k < b.getShort(cmap + 2); k++) {
         int at = cmap + b.getInt(cmap + 4 + k * 8 + 4);
+        if (b.getShort(at) == 12) {
+          for (int g = 0; g < b.getInt(at + 12); g++) {
+            for (int c = b.getInt(at + 16 + g * 12); c <= b.getInt(at + 20 + g * 12); c++) out.add(c);
+          }
+        }
         if (b.getShort(at) != 4) continue;
         int twice = b.getShort(at + 6) & 0xffff;
         for (int s = 0; s < twice; s += 2) {
