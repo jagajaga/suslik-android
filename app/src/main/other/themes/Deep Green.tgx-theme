@@ -36,3 +36,4 @@ messageSelection: #93D5AA14
 notificationSecure, textSecure: #8EE894
 previewBackground: #00000070
 textSelectionHighlight, togglerActiveBackground, togglerPositiveBackground, tooltip_textLink: #095131
+tooltip_text: #2C322D

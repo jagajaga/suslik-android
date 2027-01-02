@@ -60,6 +60,18 @@ class ThemeTextContrastTest {
     }
   }
 
+  @Test fun tooltipsReadOnTheirOwnBox() {
+    for (theme in themes.keys) {
+      val box = colour(theme, "tooltip")
+      assertNotNull("$theme sets its own tooltip", box)
+      for (key in listOf("tooltip_text", "tooltip_textLink")) {
+        val fg = colour(theme, key)
+        assertNotNull("$theme sets its own $key", fg)
+        holds("$theme $key", fg!!, box!!)
+      }
+    }
+  }
+
   @Test fun rolesReadOnEachOther() {
     for ((theme, name) in themes) {
       val x = roles(name)

@@ -1259,6 +1259,7 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
     if (textTitle == null || item == null)
       return;
     boolean updated;
+    menuWidth = Math.max(menuWidth, Screen.dp(16f)); // Suslik: a long title ends before the screen does
     // Suslik (design/mockups/liquid): a top-level section (Chats, Meetings, People…) has a large left-aligned title.
     boolean large = textTitle instanceof TextView && item.hasSuslikLargeTitle();
     if (textTitle instanceof TextView) {

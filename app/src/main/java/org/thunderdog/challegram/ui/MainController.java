@@ -403,6 +403,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   private me.jagajaga.suslik.ui.glass.ExpressiveStrip suslikNeeds;
   private final kotlin.jvm.functions.Function0<kotlin.Unit> suslikOnCounts = () -> {
     suslikUpdateNeeds();
+    if (suslikHeader != null) suslikHeader.getPicture().update(); // signed out or in: another face, or none
     return kotlin.Unit.INSTANCE;
   };
 

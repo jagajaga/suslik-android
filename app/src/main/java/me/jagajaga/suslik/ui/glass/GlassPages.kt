@@ -5,11 +5,13 @@
 package me.jagajaga.suslik.ui.glass
 
 import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.RippleDrawable
 import android.view.View
 import androidx.recyclerview.widget.RecyclerView
 import org.thunderdog.challegram.FillingDrawable
@@ -61,6 +63,49 @@ object GlassPages {
     // The line between two rows: a gap between them instead ([drawCards]).
     if (view is org.thunderdog.challegram.widget.SeparatorView) { view.suslikClear = true; view.visibility = if (cardsOn()) View.INVISIBLE else View.VISIBLE }
     tag(view.background)
+    maskRow(view)
+  }
+
+  /** A pressed row's ripple keeps to the row's part of the card: its rounded corners, and the gap to the next row. */
+  private fun maskRow(view: View) {
+    val ripple = view.background as? RippleDrawable ?: return
+    val list = view.parent as? RecyclerView ?: return
+    val adapter = list.adapter ?: return
+    val p = list.getChildAdapterPosition(view)
+    if (p == RecyclerView.NO_POSITION) return
+    fun edge(q: Int) = q !in 0 until adapter.itemCount || adapter.getItemViewType(q).let { it == ListItem.TYPE_SHADOW_TOP || it == ListItem.TYPE_SHADOW_BOTTOM || it == ListItem.TYPE_PADDING }
+    val mask = ripple.findDrawableByLayerId(android.R.id.mask) as? RowMask ?: RowMask().also { if (!ripple.setDrawableByLayerId(android.R.id.mask, it)) return }
+    val big = Expressive.dp(Expressive.GROUP_RADIUS); val small = Expressive.dp(Expressive.ROW_RADIUS)
+    val cards = cardsOn()
+    if (mask.set(if (!cards) 0f else if (edge(p - 1)) big else small, if (!cards) 0f else if (edge(p + 1)) big else small)) ripple.invalidateSelf()
+  }
+
+  private class RowMask : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = -1 }
+    private val path = Path()
+    private val rect = RectF()
+    private val radii = FloatArray(8)
+    private var top = 0f
+    private var bottom = 0f
+
+    fun set(top: Float, bottom: Float): Boolean {
+      if (this.top == top && this.bottom == bottom) return false
+      this.top = top; this.bottom = bottom
+      return true
+    }
+
+    override fun draw(c: Canvas) {
+      rect.set(bounds)
+      val half = rect.height() / 2f
+      for (k in 0 until 4) { radii[k] = Math.min(top, half); radii[k + 4] = Math.min(bottom, half) }
+      path.reset()
+      path.addRoundRect(rect, radii, Path.Direction.CW)
+      c.drawPath(path, paint)
+    }
+
+    override fun setAlpha(alpha: Int) { }
+    override fun setColorFilter(filter: android.graphics.ColorFilter?) { }
+    @Deprecated("Deprecated in Java") override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT // an opaque mask would be taken for the whole row
   }
 
   private fun tag(d: Drawable?) {

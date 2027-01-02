@@ -135,6 +135,7 @@ public class MenuFunctionsTest {
     item("local: header buttons of the chat (gallery picker, search arrows, ⋮)", "menu_btn_gallery", "menu_btn_up", "menu_btn_down", "menu_btn_stopwatch");
     item("hidden: wallpaper preview only", "menu_btn_share");
     item("local: selects the messages in between", "menu_btn_selectInBetween");
+    item("local: the selection's actions that do not fit beside the count", "menu_btn_suslikSelectMore");
     item("local: in-bubble text selection", "menu_btn_suslikSelectText", "btn_suslikSelectText");
     item("fn:DeleteFile", "menu_btn_clearCache", "btn_deleteFile");
     item("local: copies the text", "btn_messageCopy", "menu_btn_copy");

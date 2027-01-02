@@ -1396,6 +1396,9 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
   private void openMainController (int accountId) {
     if (navigation.isEmpty()) {
       initDefault(accountId, true);
+    } else if (navigation.isAnimating()) {
+      // Suslik: one of the two moving screens may be a page this takes away; it waits until they stand.
+      handler.postDelayed(() -> { if (!isFinishing()) openMainController(accountId); }, 50);
     } else {
       hideSoftwareKeyboard();
       final int stackSize = navigation.getStackSize();

@@ -71,4 +71,36 @@ public class ChatGroupsTest {
     assertEquals("Work · 3", ChatGroups.withCount("Work", 3));
     assertEquals("Work · 999+", ChatGroups.withCount("Work", 1200));
   }
+
+  /**
+   * A group's title is a decoration over its first row, so whatever adds, moves, removes or changes a chat must have the
+   * list measure its decorations again: without it a new first row's title was painted over the row above.
+   */
+  @Test public void everyChangeOfTheListMeasuresTheGroupsAgain () throws java.io.IOException {
+    String adapter = source("component/dialogs/ChatsAdapter.java");
+    assertTrue(between(adapter, "private static int suslikOrder (int flags) {", "\n  }").contains("return ChatView.suslikRows() ? flags | ORDER_INVALIDATE_DECORATIONS : flags;"));
+    for (String name : new String[] {"removeChatById", "moveChat", "addChat", "updateChat"}) {
+      String body = between(adapter, "public int " + name + " (TdApi.Chat chat,", "\n  }");
+      for (String line : body.split("\n")) {
+        String l = line.trim();
+        if (l.startsWith("return ") && !l.equals("return 0;")) assertTrue(name + ": " + l, l.startsWith("return suslikOrder("));
+      }
+    }
+    String list = source("v/ChatsRecyclerView.java");
+    assertTrue("a new message without a move", between(list, "public void updateChatTopMessage (", "\n  }").contains("if (ChatView.suslikRows()) adapter.invalidateAttachedItemDecorations();"));
+  }
+
+  private static String between (String s, String from, String to) {
+    int a = s.indexOf(from);
+    assertTrue("no " + from, a >= 0);
+    return s.substring(a, s.indexOf(to, a));
+  }
+
+  private static String source (String path) throws java.io.IOException {
+    for (String root : new String[] {"app", "../app"}) {
+      java.nio.file.Path p = java.nio.file.Paths.get(root, "src/main/java/org/thunderdog/challegram", path);
+      if (java.nio.file.Files.exists(p)) return new String(java.nio.file.Files.readAllBytes(p), java.nio.charset.StandardCharsets.UTF_8);
+    }
+    throw new AssertionError("no " + path);
+  }
 }

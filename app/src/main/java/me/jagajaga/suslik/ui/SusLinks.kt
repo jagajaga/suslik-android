@@ -37,6 +37,8 @@ object SusLinks {
   private var held: Pair<Long, SusLink>? = null
   private var releasePosted = false
   private var signInAwaited = false
+  /** A link is on its way to [routeNow], posted: the next one waits for what it opens. */
+  private var routing = false
   private var waitLogged = 0L
 
   /** An in-app link (a mention, a search result): it is his newest request; opened at once. */
@@ -93,7 +95,7 @@ object SusLinks {
       return false
     }
     val now = SusEngine.signIn() // one read: server and login of one sign-in
-    val r = order.release(now?.server, now?.token, activity.suslikCanRoute())
+    val r = order.release(now?.server, now?.token, activity.suslikCanRoute() && !routing)
     if (r == OpenOrder.Release.WAIT) {
       if (waitLogged != number) {
         waitLogged = number
@@ -111,7 +113,12 @@ object SusLinks {
     when (r) {
       OpenOrder.Release.ROUTE -> {
         // Some links need TDLib started (a chat, the gateway's calls): opened once it is.
-        TdlibManager.instance().current().awaitInitialization { UI.post { if (!activity.isFinishing) routeNow(activity, link) } }
+        routing = true
+        TdlibManager.instance().current().awaitInitialization { UI.post {
+          routing = false
+          if (!activity.isFinishing) routeNow(activity, link)
+          navigationChanged(activity)
+        } }
       }
       OpenOrder.Release.CHATS -> activity.suslikOpenChats()
       OpenOrder.Release.NOTICE -> SusOpenNotice.offer(h.ticket, SusOpenNotice.Opening.AppLink(link))

@@ -202,9 +202,14 @@ class ExpressiveOwner(context: Context, private val sizeOf: () -> Float, label: 
 
   /** Asks again for the picture: it arrives after the first screen on a cold start. */
   fun update() {
-    val now = me.jagajaga.suslik.core.SusEngine.ownerPhotoPath ?: return
+    val now = me.jagajaga.suslik.core.SusEngine.ownerPhotoPath
     if (now == path) return
     path = now
+    if (now == null) { // signed out: never the last account's face
+      picture.clear()
+      invalidate()
+      return
+    }
     picture.requestFile(org.thunderdog.challegram.loader.ImageFileLocal(now).also {
       it.setSize(Expressive.dp(size * 1.5f).toInt())
       it.scaleType = org.thunderdog.challegram.loader.ImageFile.CENTER_CROP

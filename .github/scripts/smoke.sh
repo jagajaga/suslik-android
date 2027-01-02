@@ -4419,23 +4419,18 @@ PY
   if [ -n "$SENT_PHOTO" ]; then . "$HERE/sent-photo.sh"; if [ "$SENT_PHOTO" = one ]; then sent_photo 1080x2400 420 light paste; else sent_photo_all; fi; fi
   if [ -n "$FRAMES" ]; then
     # Frame times (dumpsys gfxinfo) while flinging the chat list, a long chat (a meeting's transcript) and People,
-    # with liquid glass off (Telegram X's opaque look) and on. The emulator's GPU is software: compare the two runs,
-    # not the numbers with a phone.
+    # in the theme shown. The emulator's GPU is software: compare runs with each other, not with a phone.
     read -r W H < <(adb shell wm size | tail -1 | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
     fling() { for _ in 1 2 3 4; do adb shell input swipe $((W / 2)) $((H * 80 / 100)) $((W / 2)) $((H * 25 / 100)) 120; sleep 0.7; adb shell input swipe $((W / 2)) $((H * 25 / 100)) $((W / 2)) $((H * 80 / 100)) 120; sleep 0.7; done; }
-    for glass in off on; do
-      front_link "settings/glass-$glass"; sleep 2
-      for page in chats "meeting/demo-meeting-1?tab=transcript" people; do
-        front_link "$page"; sleep 4
-        adb shell dumpsys gfxinfo $PKG reset >/dev/null
-        fling; sleep 1
-        stats=$(adb shell dumpsys gfxinfo $PKG | grep -E "Total frames rendered|Janky frames:|50th percentile|90th percentile|95th percentile|99th percentile" | head -6 | tr -s ' ' | tr '\n' ';')
-        echo "frames glass=$glass page=$page: $stats" | tee -a "$OUT/frames.txt"
-        shot "frames-glass-$glass-${page//[?\/=]/-}"
-        [ "$page" = chats ] || { adb shell input keyevent 4; sleep 1; }
-      done
+    for page in chats "meeting/demo-meeting-1?tab=transcript" people; do
+      front_link "$page"; sleep 4
+      adb shell dumpsys gfxinfo $PKG reset >/dev/null
+      fling; sleep 1
+      stats=$(adb shell dumpsys gfxinfo $PKG | grep -E "Total frames rendered|Janky frames:|50th percentile|90th percentile|95th percentile|99th percentile" | head -6 | tr -s ' ' | tr '\n' ';')
+      echo "frames page=$page: $stats" | tee -a "$OUT/frames.txt"
+      shot "frames-${page//[?\/=]/-}"
+      [ "$page" = chats ] || { adb shell input keyevent 4; sleep 1; }
     done
-    front_link settings/glass-on; sleep 1
     adb logcat -d -s SusGlass:I SusGlass:W | tail -20 | tee -a "$OUT/frames.txt"
   fi
   [ -n "$FAILED" ] && . "$HERE/failed-send.sh"

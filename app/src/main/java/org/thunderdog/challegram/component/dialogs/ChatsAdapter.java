@@ -655,6 +655,11 @@ public class ChatsAdapter extends RecyclerView.Adapter<ChatsViewHolder> {
     return a != null && b != null && (a.isArchive() != b.isArchive() || a.isPinnedOrSpecial() != b.isPinnedOrSpecial());
   }
 
+  /** Suslik: in the grouped list any change may move a group's first row, whose title is a decoration over it. */
+  private static int suslikOrder (int flags) {
+    return ChatView.suslikRows() ? flags | ORDER_INVALIDATE_DECORATIONS : flags;
+  }
+
   public int removeChatById (TdApi.Chat chat, int fromIndex, Tdlib.ChatChange changeInfo) {
     final int chatIndex = hasArchive ? fromIndex + 1 : fromIndex;
     if (chatIndex != -1) {
@@ -673,7 +678,7 @@ public class ChatsAdapter extends RecyclerView.Adapter<ChatsViewHolder> {
       notifyItemRemoved(getItemPositionByChatIndex(chatIndex));
       notifyItemChanged(getInfoItemPosition());
       context.checkListState();
-      return invalidateDecorations || needShadowDecoration(prevChat, nextChat) ? ORDER_INVALIDATE_DECORATIONS : 0;
+      return suslikOrder(invalidateDecorations || needShadowDecoration(prevChat, nextChat) ? ORDER_INVALIDATE_DECORATIONS : 0);
     }
     return 0;
   }
@@ -706,7 +711,7 @@ public class ChatsAdapter extends RecyclerView.Adapter<ChatsViewHolder> {
       int toPosition = getItemPositionByChatIndex(toIndex);
       notifyChatAppeared(fromPosition, toPosition);
     }
-    return flags;
+    return suslikOrder(flags);
   }
 
   public int addChat (TdApi.Chat chat, int atIndex, Tdlib.ChatChange changeInfo) {
@@ -718,7 +723,7 @@ public class ChatsAdapter extends RecyclerView.Adapter<ChatsViewHolder> {
     notifyChatAppeared(-1, getItemPositionByChatIndex(index));
     notifyItemChanged(getInfoItemPosition());
     context.checkListState();
-    return flags;
+    return suslikOrder(flags);
   }
 
   public int updateChat (TdApi.Chat chat, int index, Tdlib.ChatChange changeInfo) {
@@ -727,7 +732,7 @@ public class ChatsAdapter extends RecyclerView.Adapter<ChatsViewHolder> {
     if (parsedChat.getChatId() != chat.id)
       throw new IllegalStateException();
     parsedChat.updateChatPosition(chat.id, changeInfo.position, changeInfo.sourceChanged(), changeInfo.pinStateChanged());
-    return changeInfo.metadataChanged() ? ORDER_INVALIDATE_DECORATIONS : 0;
+    return suslikOrder(changeInfo.metadataChanged() ? ORDER_INVALIDATE_DECORATIONS : 0);
   }
 
   public int updateChatPhoto (long chatId, TdApi.ChatPhotoInfo photo) {

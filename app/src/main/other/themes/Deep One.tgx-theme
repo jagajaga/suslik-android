@@ -35,5 +35,7 @@ iconNegative, textNegative: #FF6B5E
 messageSelection: #3E87F514
 notificationSecure, textSecure: #8EE894
 previewBackground: #00000070
-textSelectionHighlight, togglerActiveBackground, togglerPositiveBackground, tooltip_textLink: #173E7A
+textSelectionHighlight, togglerActiveBackground, togglerPositiveBackground: #173E7A
 tooltip: #3A3B42
+tooltip_textLink: #A9C8FF
+tooltip_text: #FFFFFF

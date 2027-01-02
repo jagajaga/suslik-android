@@ -40,8 +40,25 @@ class GlassCards private constructor(
     outRect.right = m
     // Deep glass: the first card clear of the bar, with its rim and corners in view.
     if (!clear && firstGap && DeepGlass.on() && parent.getChildAdapterPosition(view) == 0) {
-      val type = parent.getChildViewHolder(view)?.itemViewType
-      if (type != ListItem.TYPE_SHADOW_TOP) outRect.top = Glass.dp(FIRST_GAP_DP).toInt()
+      outRect.top = Glass.dp(firstGapDp(parent)).toInt()
+    }
+  }
+
+  /** The room above the list's first item, so that the first card starts at the same height on every page whatever the list begins with. */
+  private fun firstGapDp(parent: RecyclerView): Float {
+    val adapter = parent.adapter ?: return FIRST_GAP_DP
+    return when (adapter.getItemViewType(0)) {
+      ListItem.TYPE_EMPTY_OFFSET_SMALL -> 0f // 4 dp itself, and the card's top shadow is 3
+      ListItem.TYPE_HEADER, ListItem.TYPE_DESCRIPTION, ListItem.TYPE_SHADOW_TOP -> FIRST_GAP_DP
+      else -> {
+        // A row whose card has no top shadow row: its section ends before another begins.
+        for (i in 1 until adapter.itemCount) {
+          val t = adapter.getItemViewType(i)
+          if (t == ListItem.TYPE_SHADOW_BOTTOM) return FIRST_GAP_DP + 3f
+          if (t == ListItem.TYPE_SHADOW_TOP || t == ListItem.TYPE_HEADER) break
+        }
+        FIRST_GAP_DP
+      }
     }
   }
 

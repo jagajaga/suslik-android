@@ -65,6 +65,10 @@ object SusDrawer {
     val nav = context.navigation()
     val stack = nav.stack
     if (stack.size() <= 1) return
+    if (nav.isAnimating) { // a page that is still moving must not be destroyed under it
+      UI.post({ if (!context.isFinishing) openChats(context) }, 50)
+      return
+    }
     while (stack.size() > 2) stack.destroy(1)
     nav.navigateBack()
   }

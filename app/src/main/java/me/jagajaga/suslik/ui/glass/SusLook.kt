@@ -37,12 +37,19 @@ object SusLook {
   @JvmStatic fun set(oneUi: Boolean) {
     val manager = ThemeManager.instance()
     val id = manager.suslikTargetThemeId()
-    if (DeepGlass.isOne(id) == oneUi) return
+    val to = target(id, oneUi, prefs().getBoolean(BLUE, false)) ?: return
     val tdlib = UI.getUiContext()?.currentTdlib() ?: return
     val dark = org.thunderdog.challegram.theme.Theme.isDarkTheme(id)
-    if (oneUi) prefs().edit().putBoolean(BLUE, DeepGlass.isBlue(id)).apply()
-    val to = if (oneUi) ThemeId.DEEP_ONE else if (prefs().getBoolean(BLUE, false)) ThemeId.DEEP_BLUE else ThemeId.DEEP_GREEN
+    if (oneUi && DeepGlass.isDeepTheme(id)) prefs().edit().putBoolean(BLUE, DeepGlass.isBlue(id)).apply()
     manager.changeGlobalTheme(tdlib, manager.getTheme(DeepGlass.pair(to, dark)), true, null)
+  }
+
+  /** The dark theme of the look asked for, or null when theme [id] has it already. Any other theme, his own or Telegram X's, has neither look. */
+  internal fun target(id: Int, oneUi: Boolean, wasBlue: Boolean): Int? = when {
+    DeepGlass.isDeepTheme(id) && DeepGlass.isOne(id) == oneUi -> null
+    oneUi -> ThemeId.DEEP_ONE
+    wasBlue -> ThemeId.DEEP_BLUE
+    else -> ThemeId.DEEP_GREEN
   }
 
   /**

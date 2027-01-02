@@ -1088,7 +1088,7 @@ public class SettingHolder extends RecyclerView.ViewHolder {
             needHint = false;
             break;
           default:
-            paddingTop = 0;
+            paddingTop = Screen.dp(5f); // Suslik: the small label clear of the card's edge
             needHint = true;
             break;
         }

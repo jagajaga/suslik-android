@@ -13,7 +13,7 @@ import android.view.MotionEvent
 import android.view.View
 import me.jagajaga.suslik.core.VoiceNaming
 import me.jagajaga.suslik.ui.glass.Glass
-import me.jagajaga.suslik.ui.glass.GlassDrawable
+import me.jagajaga.suslik.ui.glass.GlassStrip
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.core.Lang
 import org.thunderdog.challegram.navigation.ViewController
@@ -40,8 +40,6 @@ class SusNamingBar(private val owner: ViewController<*>, private val inList: Boo
 
   companion object {
     const val RUNNING_DP = 58f
-    private const val INSET_X_DP = 10f
-    private const val INSET_Y_DP = 5f
   }
 
   /** The entry shown; [personLine]: say it as the person page does ("Matching voice in 3 meetings…"). */
@@ -55,12 +53,7 @@ class SusNamingBar(private val owner: ViewController<*>, private val inList: Boo
 
   private var progress: ProgressComponent? = null
   private val actionRects = ArrayList<Pair<Action, RectF>>()
-  private val glassShape = GlassDrawable(GlassDrawable.SHAPE_CAPSULE, Glass.STYLE_DENSE, ColorId.filling).also {
-    it.inset.set(Screen.dp(INSET_X_DP), Screen.dp(INSET_Y_DP), Screen.dp(INSET_X_DP), Screen.dp(INSET_Y_DP))
-    it.shadow = true
-    it.shadowBlurDp = 3f
-    it.shadowDyDp = 1f
-  }
+  private val strip = GlassStrip()
 
   init {
     owner.addThemeInvalidateListener(this)
@@ -71,8 +64,8 @@ class SusNamingBar(private val owner: ViewController<*>, private val inList: Boo
   }
 
   private val glass: Boolean get() = !inList && Glass.on()
-  private val dx: Float get() = if (glass) Screen.dp(INSET_X_DP).toFloat() else 0f
-  private val dy: Float get() = if (glass) Screen.dp(INSET_Y_DP).toFloat() else 0f
+  private val dx: Float get() = if (glass) Screen.dp(GlassStrip.INSET_X).toFloat() else 0f
+  private val dy: Float get() = if (glass) Screen.dp(GlassStrip.INSET_Y_DP).toFloat() else 0f
 
   fun bind(e: VoiceNaming.Entry?, personLine: Boolean = false) {
     this.personLine = personLine
@@ -172,10 +165,7 @@ class SusNamingBar(private val owner: ViewController<*>, private val inList: Boo
     val h = height.toFloat()
     if (glass) {
       c.drawColor(Theme.backgroundColor())
-      glassShape.shape = if (e.running()) GlassDrawable.SHAPE_CAPSULE else GlassDrawable.SHAPE_ROUND
-      glassShape.radiusDp = 22f
-      glassShape.setBounds(0, 0, width, height)
-      glassShape.draw(c)
+      strip.draw(c, width, height, tall = !e.running())
     } else if (!inList) {
       c.drawColor(Theme.fillingColor())
       c.drawRect(0f, h - Math.max(1, Screen.dp(.5f)), w, h, Paints.fillingPaint(Theme.separatorColor()))
@@ -214,16 +204,15 @@ class SusNamingBar(private val owner: ViewController<*>, private val inList: Boo
       val sub = detailLines(e, avail).first()
       c.drawText(sub, x(left, subPaint.measureText(sub)), cy + Screen.dp(16f), subPaint)
       // how far, along the bottom (as the player's seek line); not in a list row, where it read as an underline
-      val line = if (inList) 0f else Screen.dp(2f).toFloat()
+      val line = Screen.dp(2f).toFloat()
       val f = e.fraction().coerceIn(0f, 1f)
-      // inside the capsule with glass, inside the page's card in a list (its corners are round), the bar's edge otherwise
-      val inset = when { glass -> Screen.dp(INSET_X_DP + 18f).toFloat(); inList -> Screen.dp(56f).toFloat(); else -> 0f }
-      val l = inset
-      val r = if (inList) w - Screen.dp(16f) else w - inset
-      val y = when { glass -> h - Screen.dp(INSET_Y_DP + 2.5f); inList -> h - Screen.dp(6f); else -> h }
-      c.drawRect(l, y - line, r, y, Paints.fillingPaint(Theme.getColor(ColorId.seekEmpty)))
-      if (rtl) c.drawRect(r - (r - l) * f, y - line, r, y, Paints.fillingPaint(Theme.getColor(ColorId.seekDone)))
-      else c.drawRect(l, y - line, l + (r - l) * f, y, Paints.fillingPaint(Theme.getColor(ColorId.seekDone)))
+      if (glass) {
+        strip.drawLine(c, width, height, f, rtl)
+      } else if (!inList) {
+        c.drawRect(0f, h - line, w, h, Paints.fillingPaint(Theme.getColor(ColorId.seekEmpty)))
+        if (rtl) c.drawRect(w - w * f, h - line, w, h, Paints.fillingPaint(Theme.getColor(ColorId.seekDone)))
+        else c.drawRect(0f, h - line, w * f, h, Paints.fillingPaint(Theme.getColor(ColorId.seekDone)))
+      }
     } else {
       var baseline = top + Screen.dp(15f)
       c.drawText(title, x(left, titlePaint.measureText(title)), baseline, titlePaint)

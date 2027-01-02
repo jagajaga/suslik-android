@@ -235,8 +235,9 @@ class ExpressiveFolders(context: Context, private val pick: (Int) -> Unit, priva
   fun set(now: List<FolderChip>) {
     if (now == chips) return
     val same = now.size == chips.size
+    // Only other folders bring the open one into view again: a new count must not take the line from under a finger.
+    if (now.map { it.title } != chips.map { it.title }) due = true
     chips = now
-    due = true
     if (!same) {
       row.removeAllViews()
       for (i in now.indices) row.addView(Chip(i))
@@ -249,26 +250,23 @@ class ExpressiveFolders(context: Context, private val pick: (Int) -> Unit, priva
   /** Page [position] is on screen, between two while a finger moves them. */
   fun select(position: Float) {
     if (at == position) return
-    if (Math.round(position) != Math.round(at)) due = true
+    due = true
     at = position
     each { it.isSelected = it.on > .5f; it.invalidate() }
-    reveal(true)
+    reveal()
   }
 
-  /** The open chip, whole, with a part of its neighbour. */
-  private fun reveal(smooth: Boolean) {
-    val i = Math.round(at)
+  /** The open chip in the middle, as far as the line's ends allow; between two pages between their chips, so it moves with them. */
+  private fun reveal() {
+    val i = at.toInt()
     val v = row.getChildAt(i) ?: return
-    if (!due || !v.isLaidOut || v.isLayoutRequested || Math.abs(at - i) > .02f) return
-    due = false
-    val peek = px(40f)
-    val x = scroll.scrollX
-    val to = when {
-      v.left - peek < x -> v.left - peek
-      v.right + peek > x + scroll.width -> v.right + peek - scroll.width
-      else -> return
-    }
-    if (smooth) scroll.smoothScrollTo(to, 0) else scroll.scrollTo(to, 0)
+    // Not isLaidOut: that is lost while the chats are out of the window, and nothing lays them out again on the way back.
+    if (!due || v.width == 0 || scroll.width == 0) return
+    due = v.isLayoutRequested // about to change its width: once more after that
+    fun middle(c: View) = (c.left + c.right) / 2f
+    val next = row.getChildAt(i + 1) ?: v
+    val x = middle(v) + (middle(next) - middle(v)) * (at - i)
+    scroll.scrollTo((x - scroll.width / 2f).toInt(), 0)
   }
 
   /** Chip [i] in this view, for a tooltip; false when it is not there. */
@@ -297,7 +295,7 @@ class ExpressiveFolders(context: Context, private val pick: (Int) -> Unit, priva
     val m = if (rtl) 0 else measuredWidth - more.measuredWidth
     more.layout(m, 0, m + more.measuredWidth, more.measuredHeight)
     if (changed) due = true
-    reveal(false)
+    reveal()
   }
 
   private companion object {
@@ -461,16 +459,27 @@ class ExpressiveChatsTop(context: Context, private val folders: View, private va
   @SuppressLint("ClickableViewAccessibility")
   override fun onTouchEvent(e: android.view.MotionEvent) = quiet
 
+  /** On a wide screen (a phone on its side, where height is dear) both strips share one line. */
+  private fun beside(width: Int) = width >= px(600f) && needs.visibility != GONE && offer.visibility != GONE
+
   override fun onMeasure(w: Int, h: Int) {
-    val width = MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(w), MeasureSpec.EXACTLY)
-    for (v in over()) v.measure(width, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
-    val high = MeasureSpec.getSize(h)
-    pages.measure(width, MeasureSpec.makeMeasureSpec(maxOf(0, high - between() - over().sumOf { it.measuredHeight }), MeasureSpec.EXACTLY))
-    setMeasuredDimension(MeasureSpec.getSize(w), high)
+    val width = MeasureSpec.getSize(w); val high = MeasureSpec.getSize(h)
+    val one = beside(width)
+    fun exactly(v: Int) = MeasureSpec.makeMeasureSpec(v, MeasureSpec.EXACTLY)
+    for (v in over()) v.measure(exactly(if (one && v !== folders) (width + px(Expressive.MARGIN)) / 2 else width), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+    val top = over().sumOf { it.measuredHeight } + if (one) -offer.measuredHeight else between()
+    pages.measure(exactly(width), exactly(maxOf(0, high - top)))
+    setMeasuredDimension(width, high)
   }
   override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
     var y = 0
-    for (v in over() + pages) { if (v === offer) y += between(); v.layout(0, y, v.measuredWidth, y + v.measuredHeight); y += v.measuredHeight }
+    val w = r - l; val one = beside(w)
+    for (v in over() + pages) {
+      if (one && v === offer) y -= needs.measuredHeight else if (v === offer) y += between()
+      val x = if (one && (v === offer) != Lang.rtl() && v !== folders && v !== pages) w - v.measuredWidth else 0
+      v.layout(x, y, x + v.measuredWidth, y + v.measuredHeight)
+      y += v.measuredHeight
+    }
   }
   override fun onDraw(c: Canvas) {
     val r = Expressive.roles()

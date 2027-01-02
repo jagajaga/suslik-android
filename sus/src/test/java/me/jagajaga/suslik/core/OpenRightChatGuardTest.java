@@ -97,7 +97,9 @@ public class OpenRightChatGuardTest {
   @Test public void noFixedWaits () {
     String links = code(SUS.resolve("ui/SusLinks.kt"));
     assertFalse("no fixed 300 ms after a cold start", Pattern.compile("UI\\.post\\(\\{[^}]*routeNow[^}]*\\}, *\\d+\\)").matcher(links).find());
-    assertTrue("TDLib started first (some links need it)", squash(links).contains("TdlibManager.instance().current().awaitInitialization { UI.post { if (!activity.isFinishing) routeNow(activity, link) } }"));
+    assertTrue("TDLib started first (some links need it)", squash(links).contains("TdlibManager.instance().current().awaitInitialization { UI.post { routing = false if (!activity.isFinishing) routeNow(activity, link) navigationChanged(activity) } }"));
+    assertTrue("a link that comes while another is on its way waits for what that one opens", squash(links).contains("activity.suslikCanRoute() && !routing)"));
+    assertTrue("Chats never destroys a page that is still moving", squash(body(code(TGX.resolve("MainActivity.java")), "private void openMainController (int accountId)")).contains("} else if (navigation.isAnimating()) {"));
   }
 
   @Test public void everyTouchAndEveryLetterCounts () {

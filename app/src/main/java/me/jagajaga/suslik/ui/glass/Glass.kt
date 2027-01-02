@@ -31,12 +31,12 @@ import org.thunderdog.challegram.tool.UI
 import java.util.Random
 
 /**
- * Suslik's "liquid glass" (design/mockups/liquid): the one place that decides whether glass is drawn and how it looks.
+ * Suslik's surfaces: the one place that decides whether glass is drawn and how it looks.
  * Every glass surface is a [GlassDrawable] (fill, specular sheen, rim light, dithered shadow; no grain overlay) and every blur
  * comes from [GlassBackdrop]; `scripts/check-native.sh` fails when Suslik or Telegram X code builds its own.
  *
- * Glass is off (Telegram X's opaque look, drawn by the same components) when the user turns off Settings → Interface →
- * Liquid glass, in battery saver, on a low-RAM phone, and when frames are slow ([watchFrames]).
+ * Glass is off (Telegram X's opaque look, drawn by the same components) in battery saver and on a low-RAM phone,
+ * in Telegram X's own themes; Material and One UI ([DeepGlass]) are flat and stay as they are.
  */
 // feature: look.glass
 object Glass {
@@ -57,7 +57,6 @@ object Glass {
   @JvmStatic val SHEET_RADIUS_DP: Float get() = if (Expressive.oneUi()) 28f else 24f
   const val SHEET_MARGIN_DP = 8f
 
-  private var prefEnabled: Boolean? = null
   private var powerSave = false
   private var lowRam = false
   private var keepOnSlowFrames = false
@@ -67,7 +66,7 @@ object Glass {
   @JvmStatic fun on(): Boolean {
     if (!initialized) init()
     // The flat look costs nothing to draw: battery saver and a low-RAM phone keep it.
-    return DeepGlass.on() || enabledSetting() && !powerSave && !lowRam
+    return DeepGlass.on() || !powerSave && !lowRam
   }
 
   /** Whether surfaces blur what is under them (never in the flat look: they are opaque). */
@@ -79,35 +78,6 @@ object Glass {
     return !powerSave && !lowRam && !liveBarPaused()
   }
 
-  /** Why glass is off right now (for the Interface row's subtitle and the log), or null when it is on. */
-  @JvmStatic fun offReason(): String? {
-    if (!initialized) init()
-    return when {
-      !enabledSetting() -> null
-      powerSave -> "Off in battery saver"
-      lowRam -> "Off on this phone (low memory)"
-      else -> liveBarNote()
-    }
-  }
-
-  /** Why the frosted bar is paused (Settings → Interface), or null when it runs. */
-  @JvmStatic fun liveBarNote(): String? {
-    if (!liveBarPaused()) return null
-    val at = prefs().getLong("live_failed_at", 0L)
-    val day = if (at > 0) me.jagajaga.suslik.core.When.`when`(at / 1000L) else "?"
-    return "Frosted bar paused: the app stopped responding on $day. It comes back by itself after the next normal start."
-  }
-
-  @JvmStatic fun enabledSetting(): Boolean =
-    prefEnabled ?: UI.getContext().applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("enabled", true).also { prefEnabled = it }
-
-  @JvmStatic fun setEnabled(enabled: Boolean) {
-    prefEnabled = enabled
-    UI.getContext().applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("enabled", enabled).apply()
-    if (enabled) clearLiveBarFailure()
-    refreshAll()
-  }
-
   /** The emulator captures and the publish gate: the frosted bar is never paused (the frame times are still logged). */
   @JvmStatic fun keepOnSlowFrames() {
     keepOnSlowFrames = true
@@ -115,8 +85,6 @@ object Glass {
     clearLiveBarFailure()
     refreshAll()
   }
-
-  @JvmStatic fun title(): String = "Liquid glass"
 
   private fun init() {
     initialized = true
@@ -199,7 +167,7 @@ object Glass {
    * last normal start. A hang ([watchMainThread]: the main thread blocked past GlassHangRule.HANG_MS, as in 0.29.1.46563) pauses it
    * for the rest of that run and the next start; a start that then runs normally for [NORMAL_START_MS] brings it back
    * from the start after. Nothing else turns it off: not a slow first frame (a cold start after an update), not frame
-   * times. The Interface switch (off and on) and the captures' glass-keep link clear a pause at once.
+   * times. The captures' glass-keep link clears a pause at once.
    */
   @JvmStatic fun liveBarOn(): Boolean = on() && !DeepGlass.on() && !liveBarPaused()
 
@@ -224,7 +192,7 @@ object Glass {
     if (keptOn() || liveBarFailed == true) return
     Log.w(TAG, "main thread blocked $blockedMs ms: frosted bar paused until a normal start")
     liveBarFailed = true
-    prefs().edit().putBoolean("live_failed", true).putLong("live_failed_at", System.currentTimeMillis()).commit()
+    prefs().edit().putBoolean("live_failed", true).commit()
     refreshAll()
   }
 
@@ -249,11 +217,11 @@ object Glass {
 
   private const val NORMAL_START_MS = 20_000L
 
-  /** Demo (captures): the state after a hang, to see the Interface page's note; glass-keep undoes it. */
+  /** Demo (captures): the state after a hang; glass-keep undoes it. */
   @JvmStatic fun demoPause() {
     keepOnSlowFrames = false
     liveBarFailed = true
-    prefs().edit().putBoolean("keep", false).putBoolean("live_failed", true).putLong("live_failed_at", System.currentTimeMillis()).commit()
+    prefs().edit().putBoolean("keep", false).putBoolean("live_failed", true).commit()
     refreshAll()
   }
 

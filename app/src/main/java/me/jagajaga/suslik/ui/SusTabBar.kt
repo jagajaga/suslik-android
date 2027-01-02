@@ -215,15 +215,16 @@ class SusTabBar private constructor(private val screen: ViewController<*>) : Fra
     /** From the screen's bottom to the bar: clear of the gesture line and not lower than the design has it, clear of the three buttons. */
     private fun bottom(inset: Int): Float = if (inset <= Expressive.dp(32f)) maxOf(Expressive.dp(20f), inset.toFloat()) else inset + Expressive.dp(8f)
 
-    /**
-     * Puts the bar into a tab's screen, over the system's own of [inset] px. Returns what the bar takes from the bottom of
-     * the tab beyond it, with a little air: the last row can be scrolled clear of it. */
     /** The one way to tell a tab its insets: its content ends above the floating bar, unless the keyboard covers it. */
     @JvmStatic fun setInsets(screen: ViewController<*>, bottom: Int, withoutIme: Int) {
       val bar = attach(screen, withoutIme)
       screen.setBottomInset(if (bottom > withoutIme) bottom else bottom + bar, withoutIme + bar)
     }
 
+    /**
+     * Puts the bar into a tab's screen, over the system's own of [inset] px. Returns what the bar takes from the bottom of
+     * the tab beyond it, with a little air: the last row can be scrolled clear of it.
+     */
     private fun attach(screen: ViewController<*>, inset: Int): Int {
       val root = screen.getValue() as? FrameLayout ?: return 0
       val bar = of(root) ?: SusTabBar(screen).also {
@@ -280,6 +281,12 @@ class SusTabBarItem(parent: SusTabBar, id: Int, val open: Boolean) : View(parent
     this.id = id
     isClickable = true
     isSelected = open
+  }
+
+  override fun getAccessibilityClassName(): CharSequence = android.widget.Button::class.java.name
+  override fun onInitializeAccessibilityNodeInfo(info: android.view.accessibility.AccessibilityNodeInfo) {
+    super.onInitializeAccessibilityNodeInfo(info)
+    if (!button) androidx.core.view.accessibility.AccessibilityNodeInfoCompat.wrap(info).roleDescription = "Tab"
   }
 
   fun update(title: String, symbol: Int, count: Int) {
