@@ -733,7 +733,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
         case "$page" in picker|speaker-match|*tab=naming|*tab=people) front_link settings/demo-naming-reset; sleep 1 ;; esac
         # page#end: the page scrolled to its end (a long sheet's last cards), captured as <name>-end.
         end=""; case "$page" in *'#end') page=${page%'#end'}; end=1 ;; esac
-        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" resid btn_suslikMore ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-cards|memory-sources|connectors|extensions|live|selection|chipwrap|attach-plus|draft-versions|backup-destination) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_TEST_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *demo-organiser-note|*demo-organiser-failed|*demo-organiser-folders*) front_link "$page"; sleep 4 ;; *demo-organiser-tidy*) front_link "$page"; sleep 2 ;; *) front_link "$page" ;; esac
+        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" resid btn_suslikMore ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-cards|memory-sources|connectors|extensions|live|selection|chipwrap|drawings|drawings-one|attach-plus|draft-versions|backup-destination) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_TEST_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *demo-organiser-note|*demo-organiser-failed|*demo-organiser-folders*) front_link "$page"; sleep 4 ;; *demo-organiser-tidy*) front_link "$page"; sleep 2 ;; *) front_link "$page" ;; esac
         sleep 3
         name=${page##*/}; name=${name//\?tab=/-}; name=${name%%.md}; name=${name//%20/-}
         if [ -n "$end" ]; then
@@ -4054,6 +4054,19 @@ PY
             # screenshots (selection.sh, selection_check.py).
             . "$HERE/selection.sh"
             front_link settings/demo-select-font-15; sleep 2
+            ;;
+          drawings)
+            # Answers with drawings (ui/DrawingBlock): every demo answer from its end to its start, one while it is being
+            # written, the viewer and the menu of a drawing, how long it takes and how it scrolls (drawings.sh).
+            . "$HERE/drawings.sh"
+            ;;
+          drawings-one)
+            # The same in the app's second look, One UI.
+            front_link "settings/theme-one-$theme"; sleep 3
+            theme="one-$theme"
+            . "$HERE/drawings.sh"
+            theme=${theme#one-}
+            front_link "settings/theme-$theme"; sleep 3
             ;;
           chipwrap)
             # Inline chips at the end of a line: every line starts at the text's edge, a chip that fits is one pill

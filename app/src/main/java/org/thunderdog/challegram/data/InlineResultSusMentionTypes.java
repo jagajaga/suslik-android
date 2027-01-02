@@ -114,13 +114,17 @@ public class InlineResultSusMentionTypes extends InlineResult<String> {
       String t = types.get(i);
       RectF rect = chips.get(i);
       boolean on = t == null ? selected == null : t.equals(selected);
-      if (on) {
+      if (me.jagajaga.suslik.ui.glass.DeepGlass.on()) {
+        me.jagajaga.suslik.ui.glass.Expressive.Roles roles = me.jagajaga.suslik.ui.glass.Expressive.roles();
+        c.drawRoundRect(rect, r, r, Paints.fillingPaint(on ? roles.primary : roles.secondaryContainer));
+      } else if (on) {
         c.drawRoundRect(rect, r, r, Paints.fillingPaint(accent));
       } else {
         c.drawRoundRect(rect, r, r, Paints.fillingPaint(Theme.getColor(ColorId.filling)));
         c.drawRoundRect(rect, r, r, Paints.strokeSmallPaint(Theme.separatorColor()));
       }
-      TextPaint p = paint(on ? Theme.getColor(ColorId.fillingPositiveContent) : Theme.textAccentColor());
+      TextPaint p = paint(me.jagajaga.suslik.ui.glass.DeepGlass.on() ? (on ? me.jagajaga.suslik.ui.glass.Expressive.roles().onPrimary : me.jagajaga.suslik.ui.glass.Expressive.roles().onSecondaryContainer) :
+        on ? Theme.getColor(ColorId.fillingPositiveContent) : Theme.textAccentColor());
       String label = title(t);
       c.drawText(label, rect.centerX() - p.measureText(label) / 2f, rect.centerY() + Screen.dp(4.5f), p);
     }

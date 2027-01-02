@@ -164,7 +164,8 @@ public class CustomResultView extends SparseDrawableView implements Destroyable,
     if (result == null) {
       super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     } else {
-      int width = ((View) getParent()).getMeasuredWidth();
+      View parent = (View) getParent();
+      int width = parent.getMeasuredWidth() - parent.getPaddingLeft() - parent.getPaddingRight(); // Suslik: the list may be a card
       result.layout(width, receiver);
       setMeasuredDimension(getDefaultSize(getSuggestedMinimumWidth(), widthMeasureSpec),
         MeasureSpec.makeMeasureSpec(result.getHeight(), MeasureSpec.EXACTLY));

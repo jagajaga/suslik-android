@@ -542,6 +542,19 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
     }
   }
 
+  /** Suslik: the bar belongs to a conversation in one of the app's own themes. */
+  boolean suslikOverChat () {
+    if (!me.jagajaga.suslik.ui.glass.DeepGlass.on()) return false;
+    ViewController<?> c = navigation != null ? navigation.getCurrentStackItem() : stack != null && !stack.isEmpty() ? stack.getCurrent() : null;
+    return c instanceof org.thunderdog.challegram.ui.MessagesController;
+  }
+
+  /** Suslik: the rows of buttons shown for [menuId] (two while one page slides over another). */
+  public void suslikEachMenu (int menuId, RunnableData<LinearLayout> callback) {
+    if (menu != null && menu.getId() == menuId) callback.runWithData(menu);
+    if (menuPreview != null && menuPreview.getId() == menuId) callback.runWithData(menuPreview);
+  }
+
   public void updateButton (int menuId, int id, RunnableData<HeaderButton> buttonCallback) {
     if (menu.getId() == menuId) {
       View button = menu.findViewById(id);

@@ -23,6 +23,7 @@ import androidx.recyclerview.widget.RecyclerView
 import me.jagajaga.suslik.core.Card
 import me.jagajaga.suslik.core.CardDraft
 import me.jagajaga.suslik.core.CardFold
+import me.jagajaga.suslik.core.CardSegments
 import me.jagajaga.suslik.core.CardText
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.ui.glass.DeepGlass
@@ -346,26 +347,36 @@ class SusCardBlock(private val msg: TGMessage) {
   private inner class SegmentRow(val card: Card, w: Int) : Row(13) {
     init {
       h = dp(10f) + dp(Expressive.BUTTON_HEIGHT) + dp(2f)
-      val cell = (w - dp(12f) * 2f) / card.options.size
-      for (i in card.options.indices) targets.add(RectF(dp(12f) + cell * i, 0f, dp(12f) + cell * (i + 1), h.toFloat()))
+      for (i in card.options.indices) targets.add(RectF())
+      place(w, CardDraft.of(card))
+    }
+
+    private var cells = FloatArray(0)
+
+    /** Where the buttons are for the choice of now: what is drawn and what is touched (the gaps go to the button before). */
+    private fun place(w: Int, d: CardDraft) {
+      val side = dp(12f).toFloat()
+      cells = CardSegments.edges(card.options.size, card.options.indexOfFirst { it.id == d.option() }, side, w - side, dp(ExpressiveChat.CONNECTED_GAP).toFloat())
+      targets.forEachIndexed { i, r -> r.set(cells[i * 2], 0f, if (i < targets.size - 1) cells[i * 2 + 2] else cells[i * 2 + 1], h.toFloat()) }
     }
 
     override fun tap(index: Int) {
       val d = draft ?: return
-      if (d.pick(card.options[index].id)) msg.invalidate()
+      if (d.pick(card.options[index].id)) {
+        place(width, d)
+        msg.invalidate()
+      }
     }
 
     override fun draw(c: Canvas, d: CardDraft) {
+      place(width, d)
       val roles = Expressive.roles()
       val n = card.options.size
-      val gap = dp(ExpressiveChat.CONNECTED_GAP)
       val picked = card.options.indexOfFirst { it.id == d.option() }
-      val unit = (width - dp(12f) * 2f - gap * (n - 1)) / (n + if (picked >= 0) PICKED_WIDER else 0f)
       val t = (y + dp(10f)).toFloat(); val b = t + dp(Expressive.BUTTON_HEIGHT)
-      var x = dp(12f).toFloat()
       card.options.forEachIndexed { i, o ->
         val chosen = i == picked
-        val r = x + unit * (if (chosen) 1f + PICKED_WIDER else 1f)
+        val x = cells[i * 2]; val r = cells[i * 2 + 1]
         ExpressiveChat.drawConnected(c, x, t, r, b, i == 0, i == n - 1, chosen, if (chosen) Expressive.bubbleOut() else roles.secondaryContainer)
         if (pressedIs(this, i)) ExpressiveChat.drawConnected(c, x, t, r, b, i == 0, i == n - 1, chosen, pressColor())
         val p = medium(14f); p.color = if (chosen) roles.onPrimary else roles.onSecondaryContainer
@@ -374,7 +385,6 @@ class SusCardBlock(private val msg: TGMessage) {
         val left = (x + r - tw - check) / 2f
         if (chosen) Expressive.drawSymbol(c, Symbols.CHECK, left + dp(9f), (t + b) / 2f, Expressive.dp(18f), p.color, false)
         line(c, o.label, left + check, t, dp(Expressive.BUTTON_HEIGHT), p, tw + 1f)
-        x = r + gap
       }
     }
   }
@@ -733,6 +743,7 @@ class SusCardBlock(private val msg: TGMessage) {
     fun whole(row: Row) = RectF(0f, 0f, width.toFloat(), row.h.toFloat())
     val out = ArrayList<String>()
     out.add("top ${at[1] + drawnTop} bottom ${at[1] + drawnTop + height} answered ${card.answered()}")
+    rows.firstOrNull { it is SegmentRow }?.let { r -> r.targets.forEachIndexed { i, t -> out.add("segment$i ${at[0] + drawnLeft + t.left.roundToInt()} ${at[0] + drawnLeft + t.right.roundToInt()} ${at[1] + drawnTop + r.y + r.h / 2}") } }
     rows.firstOrNull { it is FoldRow }?.let { out.add("fold ${pt(whole(it), it)} ${CardFold.toggleText(card)}") }
     rows.firstOrNull { it is ItemRow }?.let { out.add("item0 ${at[0] + drawnLeft + dp(27f)} ${at[1] + drawnTop + it.y + dp(20f)}") }
     (rows.firstOrNull { it is Footer } as? Footer)?.let { f -> f.buttons.firstOrNull { it.second == 1 }?.let { out.add("submit ${pt(it.first, f)}") } }
@@ -899,7 +910,7 @@ class SusCardBlock(private val msg: TGMessage) {
   companion object {
     private fun dp(v: Float) = Screen.dp(v)
 
-    private const val PICKED_WIDER = .2f
+    private const val PICKED_WIDER = CardSegments.PICKED_WIDER
     private const val MAX_SEGMENTS = 3
 
     /** Two or three options, no description or picture, each short enough for its part of the row. */

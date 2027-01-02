@@ -155,6 +155,8 @@ public final class FakeBackend implements SusBackend {
     DemoCards.seedSelection(this, now);
     // Inline chips at the end of a line (smoke page "chipwrap"), last so the other demo chats keep their ids.
     DemoCards.seedChipWrap(this, now);
+    // Answers with drawings (smoke page "drawings"), last so the other demo chats keep their ids.
+    DemoDrawings.seed(this, now);
     // Tidy up (DemoTidy), last so the other demo chats keep their ids.
     seedTidy(now);
     // Favourites: the flight and the hotel in "Trip to Varmond", the hotel starred last.
@@ -2149,7 +2151,8 @@ public final class FakeBackend implements SusBackend {
   @Override
   public void fetch (String path, java.io.File dest, Callback<java.io.File> callback) {
     if (unreachable(callback)) return;
-    Object got = DemoWorkspace.file(path);
+    Object icon = DemoDrawings.icon(path);
+    Object got = icon != null ? icon : DemoWorkspace.file(path);
     later(() -> {
       if (!(got instanceof byte[])) {
         callback.onResult(null, got instanceof SusException ? (SusException) got : new SusException(404, "Not found"));
@@ -2218,6 +2221,31 @@ public final class FakeBackend implements SusBackend {
 
   /** Files served by {@link #download} in this process (demo and tests). */
   public static final java.util.concurrent.atomic.AtomicInteger demoDownloads = new java.util.concurrent.atomic.AtomicInteger();
+
+  public static final String SCRIPTS_TITLE = "שלום مرحبا 你好 🦫";
+
+  /**
+   * Demo only (suslik://settings/demo-scripts): a chat in scripts the app's own font has no letters for, so that they come
+   * from the phone's fonts: Hebrew and Arabic (right to left), Chinese and emoji, in a title, a list row and both bubbles.
+   */
+  public static boolean demoScripts () {
+    FakeBackend b = current;
+    EventListener l = b != null ? b.listener : null;
+    if (l == null) return false;
+    SusModel.ChatInfo chat = null;
+    synchronized (b) {
+      for (SusModel.ChatInfo c : b.chats.values()) if (c.title.equals(SCRIPTS_TITLE)) return true;
+      long now = System.currentTimeMillis() / 1000L;
+      chat = b.addChat(SCRIPTS_TITLE, now,
+        "متى يبدأ الاجتماع غدًا؟ 你好，明天几点开会？",
+        "**الاجتماع** يبدأ في الساعة 10:00 صباحًا.\n\nהפגישה מתחילה ב־10:00 בבוקר, **בחדר הגדול**.\n\n会议明天上午十点开始，**请准时**。\n\n👩🏽‍💻 🇫🇷 🎉 ❤️ Mixed: שלום, 你好, مرحبا.");
+    }
+    List<SusModel.MessageInfo> list = b.messages.get(chat.id);
+    list.get(1).card = DemoCards.shortOptions();
+    l.onChatUpdated(chat);
+    for (SusModel.MessageInfo m : list) l.onMessage(m);
+    return true;
+  }
 
   /**
    * Demo only (suslik://settings/demo-photo…): the bot sends [file] as a photo in the chat with [title] (a received
@@ -2951,6 +2979,46 @@ public final class FakeBackend implements SusBackend {
       }, t, TimeUnit.MILLISECONDS);
     }
     return true;
+  }
+
+  /** Demo only (feature: chat.markdown): a chat with a drawing in it, and the text of its answer. */
+  public static String demoDrawingChat (String name) {
+    return DemoDrawings.chatOf(name);
+  }
+
+  public static String demoDrawingText (String name) {
+    return DemoDrawings.text(name);
+  }
+
+  /** Demo only: the answer {@code name} is written into its own chat, as far as {@code percent} of it, and stays there. */
+  public static void demoDrawingLive (String name, int percent) {
+    FakeBackend b = current;
+    if (b == null || b.listener == null) return;
+    SusModel.ChatInfo chat = null;
+    final long id;
+    synchronized (b) {
+      for (SusModel.ChatInfo c : b.chats.values()) if (c.title.equals(DemoDrawings.LIVE_CHAT)) chat = c;
+      if (chat == null) return;
+      id = b.messages.get(chat.id).size() + 1;
+    }
+    final SusModel.ChatInfo c = chat;
+    final String full = DemoDrawings.text(name);
+    final int steps = 80;
+    for (int i = 1; i <= steps * percent / 100; i++) {
+      final int n = i;
+      b.timer.schedule(() -> {
+        SusModel.MessageInfo m = new SusModel.MessageInfo(id, c.id, true, full.substring(0, full.length() * n / steps), System.currentTimeMillis() / 1000L);
+        m.streaming = n < steps;
+        synchronized (b) {
+          List<SusModel.MessageInfo> list = b.messages.get(c.id);
+          if (list.size() < id) list.add(m); else list.set((int) id - 1, m);
+          c.lastMessage = m;
+          c.lastReadId = id;
+        }
+        EventListener l = b.listener;
+        if (l != null) l.onMessage(m);
+      }, 120L * i, TimeUnit.MILLISECONDS);
+    }
   }
 
   /** Demo only: the live stream reconnects, and the server knows of no turn at work (its end was missed). */

@@ -187,8 +187,9 @@ object Expressive {
   private val symbolPaint = Paint(Paint.ANTI_ALIAS_FLAG).also { it.textAlign = Paint.Align.CENTER }
   private val emojiPaint = Paint(Paint.ANTI_ALIAS_FLAG).also { it.textAlign = Paint.Align.CENTER }
 
-  /** A symbol ([Symbols]) of [size] px centred on [cx], [cy]. */
+  /** A symbol ([Symbols]) of [size] px centred on [cx], [cy]. Anything that is not one (a drawable's id) draws nothing. */
   @JvmStatic @JvmOverloads fun drawSymbol(c: Canvas, symbol: Int, cx: Float, cy: Float, size: Float, color: Int, fill: Boolean = true) {
+    if (symbol !in 0xE000..0xF8FF) return // the private area every symbol of the font is in
     symbolPaint.typeface = if (fill) filled else outlined
     symbolPaint.textSize = size
     symbolPaint.color = color

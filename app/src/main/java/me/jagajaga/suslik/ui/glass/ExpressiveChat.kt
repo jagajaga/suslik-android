@@ -77,6 +77,11 @@ object ExpressiveChat {
   }
 
   /** What lies under an incoming message that is not plain text (a file, a picture, a group's messages). */
+  /** A card that floats over the chat (the mentions and commands over the composer): its fill and a soft shadow. */
+  @JvmStatic fun drawFloatingCard(c: Canvas, l: Int, t: Int, r: Int, b: Int, radius: Float) =
+    DeepGlass.drawPanel(c, l.toFloat(), t.toFloat(), r.toFloat(), b.toFloat(), radius, Expressive.roles().surfaceContainer, 0, 0,
+      if (Expressive.isDark()) 0x66000000 else 0x29000000, Expressive.dp(8f), Expressive.dp(2f))
+
   @JvmStatic fun bubbleIn(): Int = Expressive.roles().surfaceContainer
 
   /** One button of a connected row: round where the row starts and ends, [CONNECTED_RADIUS] where buttons meet; [chosen] is a full pill. */

@@ -730,6 +730,9 @@ object SusDemoLinks {
       // feature: notes
       "demo-workspace-chat" -> chatIdByTitle(activity, "Mutual connections").takeIf { it != 0L }?.let { activity.suslikOpenChat(it, 0) }
       // A drag over a bot bubble in a chat too short to scroll (smoke page "tables"): it must not open the message menu.
+      // Arabic, Hebrew, Chinese and emoji, which the app's own font does not have: a title, a list row, both bubbles.
+      "demo-scripts" -> if (!me.jagajaga.suslik.core.FakeBackend.demoScripts()) return false
+      "demo-scripts-chat" -> chatIdByTitle(activity, me.jagajaga.suslik.core.FakeBackend.SCRIPTS_TITLE).takeIf { it != 0L }?.let { activity.suslikOpenChat(it, 0) } ?: return false
       "demo-short-chat" -> chatIdByTitle(activity, "Code review").takeIf { it != 0L }?.let { activity.suslikOpenChat(it, 0) }
       "demo-where-bot" -> {
         val c = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController ?: return false
@@ -906,6 +909,10 @@ object SusDemoLinks {
           activity.suslikOpenChat(chat, 0)
           if (page.contains("-sheet")) org.thunderdog.challegram.tool.UI.post({ SusBackgroundCards.demoSheet() }, 3000)
         }, 800)
+      } else if (page.startsWith("demo-drawing-")) {
+        return SusDrawingDemo.run(activity, page.removePrefix("demo-drawing-")) { title ->
+          chatIdByTitle(activity, title).takeIf { it != 0L }?.let { activity.suslikOpenChat(it, 0) } != null
+        }
       } else if (page.startsWith("demo-thinking")) {
         val chat = chatIdByTitle(activity, "Code review").takeIf { it != 0L } ?: return false
         val frozen = Regex("-at-(\\d+)").find(page)?.groupValues?.get(1)?.toLongOrNull() ?: -1L

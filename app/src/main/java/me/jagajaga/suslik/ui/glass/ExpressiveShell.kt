@@ -359,7 +359,7 @@ class ExpressiveRow(context: Context) : ExpressiveButton(context) {
     invalidate()
   }
 
-  fun icon(symbol: Int, tone: Expressive.Tone, shape: Expressive.Shape) {
+  fun symbol(symbol: Int, tone: Expressive.Tone, shape: Expressive.Shape) {
     chat = 0L
     picture.clear()
     this.symbol = symbol

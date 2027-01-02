@@ -588,6 +588,8 @@ public class RecordAudioVideoController implements
 
   public interface RecordStateListeners {
     void onRecordStateChanged (boolean isRecording);
+    /** Suslik: the recording's bar is over the composer: while it records, and after, while the recording is listened to. */
+    default void onRecordBarChanged (boolean shown) { }
   }
 
   private final List<Reference<RecordStateListeners>> recordListeners = new ArrayList<>();
@@ -654,7 +656,14 @@ public class RecordAudioVideoController implements
   }
 
   private void setRecordModeImpl (int mode) {
+    boolean barChanged = (this.recordMode == RECORD_MODE_NONE) != (mode == RECORD_MODE_NONE);
     this.recordMode = mode;
+    if (barChanged) {
+      for (int i = recordListeners.size() - 1; i >= 0; i--) {
+        RecordStateListeners listener = recordListeners.get(i).get();
+        if (listener != null) listener.onRecordBarChanged(mode != RECORD_MODE_NONE);
+      }
+    }
     context.notifyBackPressAvailabilityChanged();
   }
 

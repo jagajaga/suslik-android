@@ -184,7 +184,7 @@ internal class AgentRows(private val box: LinearLayout, private val host: SusAge
         }
         val left = if (i == 0) 19f else 6f
         val right = if (i == group.lastIndex) 19f else 6f
-        row.addView(ExpressiveWorkButton(ctx, action.label, action.icon, fill, ink,
+        row.addView(ExpressiveWorkButton(ctx, action.label, action.symbol, fill, ink,
           radii = if (tabs && !plain && !action.active) floatArrayOf(left, right, right, left) else null) { action.fire() }.apply {
           isSelected = action.active
         }, LayoutParams(0, -1, 1f).apply { if (i > 0) marginStart = dp(if (tabs) 2 else 6) })
@@ -208,7 +208,7 @@ internal class AgentRows(private val box: LinearLayout, private val host: SusAge
     add(buildAgentFlow(ctx, bundle, expanded, go))
 }
 
-internal data class AgentButton(val label: String, val icon: Int = 0, val active: Boolean = false,
+internal data class AgentButton(val label: String, val symbol: Int = 0, val active: Boolean = false,
                                val danger: Boolean = false, val fire: () -> Unit)
 
 /** The wave under a running agent's heading; it travels only while it is on screen. */

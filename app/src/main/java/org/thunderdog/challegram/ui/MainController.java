@@ -398,6 +398,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   // Suslik: the chat list's header, the folders' chips and the "needs you" line (ui/glass ExpressiveChats.kt)
 
   private @Nullable me.jagajaga.suslik.ui.glass.ExpressiveChatsHeader suslikHeader;
+  private me.jagajaga.suslik.ui.glass.ExpressiveChatsTop suslikTop;
   private me.jagajaga.suslik.ui.glass.ExpressiveFolders suslikFolders;
   private me.jagajaga.suslik.ui.glass.ExpressiveStrip suslikNeeds;
   private final kotlin.jvm.functions.Function0<kotlin.Unit> suslikOnCounts = () -> {
@@ -445,7 +446,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     me.jagajaga.suslik.ui.SusDrawer.listen(suslikOnCounts);
     suslikUpdateFolders();
     suslikUpdateNeeds();
-    return new me.jagajaga.suslik.ui.glass.ExpressiveChatsTop(context, suslikFolders, suslikNeeds, suslikSuggestionsBanner, pages);
+    return suslikTop = new me.jagajaga.suslik.ui.glass.ExpressiveChatsTop(context, suslikFolders, suslikNeeds, suslikSuggestionsBanner, pages);
   }
 
   private void suslikUpdateNeeds () {
@@ -517,13 +518,13 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   @Override
   protected void onEnterSelectMode () {
     super.onEnterSelectMode();
-    if (suslikFolders != null) suslikFolders.setAlpha(.38f); // the selection stays in its list
+    if (suslikTop != null) suslikTop.setQuiet(true); // the selection stays in its list
   }
 
   @Override
   public void onLeaveSelectMode () {
     super.onLeaveSelectMode();
-    if (suslikFolders != null) suslikFolders.setAlpha(1f);
+    if (suslikTop != null) suslikTop.setQuiet(false);
   }
 
   // Menu

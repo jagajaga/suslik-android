@@ -1816,6 +1816,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
   @Override
   public void onRecordStateChanged (boolean isRecording) {
     setInputBlockFlag(FLAG_INPUT_RECORDING, isRecording);
+  }
+
+  @Override
+  public void onRecordBarChanged (boolean isRecording) {
     // The recording's bar takes over the buttons' row. Only their alpha: the mic is holding the touch that records.
     // The field's "Message" placeholder and its cursor go too while recording (they stayed above the recording's bar).
     if (inputView != null) {
@@ -2263,6 +2267,12 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   @Override
   public void onMoreItemPressed (int id) {
+    for (int folded : SUSLIK_FOLDED) { // Suslik: an action of the selection bar from its ⋮
+      if (id == folded) {
+        onMenuItemPressed(id, null);
+        return;
+      }
+    }
     if (tdlib.ui().processLeaveButton(this, null, getChatId(), id, null)) {
       return;
     }
@@ -3640,7 +3650,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   @Override
   public void fillMenuItems (int id, HeaderView header, LinearLayout menu) {
     if (id == R.id.menu_more) {
-      header.addMoreButton(menu, this);
+      suslikEdgeButton(header.addMoreButton(menu, this));
     } else if (id == R.id.menu_gallery) {
       header.addButton(menu, R.id.menu_btn_gallery, R.drawable.baseline_image_24, getHeaderIconColorId(), this, Screen.dp(52f));
     } else if (id == R.id.menu_share) {
@@ -3652,11 +3662,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
     } else if (id == R.id.menu_chat) {
       HeaderButton btn = header.addButton(menu, R.id.menu_btn_viewScheduled, R.drawable.baseline_date_range_24, getHeaderIconColorId(), this, Screen.dp(52f));
       btn.setVisibility(tdlib.chatHasScheduled(getChatId()) ? View.VISIBLE : View.GONE);
-      header.addMoreButton(menu, this);
+      suslikEdgeButton(header.addMoreButton(menu, this));
     } else if (id == R.id.menu_secretChat) {
       StopwatchHeaderButton headerButton = header.addStopwatchButton(menu, this);
       headerButton.forceValue(tdlib.ui().getTTLShort(getChatId()), isSecretChat() && tdlib.canChangeMessageAutoDeleteTime(chat.id));
-      header.addMoreButton(menu, this);
+      suslikEdgeButton(header.addMoreButton(menu, this));
     } else if (id == R.id.menu_messageActions) {
       int iconColorId = getSelectHeaderIconColorId();
       HeaderButton selectInBetweenBtn = header.addButton(menu, R.id.menu_btn_selectInBetween, R.drawable.baseline_toc_24, iconColorId, this, Screen.dp(49f));
@@ -3704,7 +3714,82 @@ public class MessagesController extends ViewController<MessagesController.Argume
       if (value) totalButtonsCount++;
 
       reportButton.setVisibility(canReportSelectedMessages(totalButtonsCount) ? View.VISIBLE : View.GONE);
+      // Suslik: what does not fit beside the count
+      header.addButton(menu, R.id.menu_btn_suslikSelectMore, R.drawable.baseline_more_vert_24, iconColorId, this, Screen.dp(52f)).setVisibility(View.GONE);
+      suslikFitSelectButtons(menu);
     }
+  }
+
+  /** Suslik: the bar's last button: its 38 dp circle 8 dp from the edge. */
+  private static void suslikEdgeButton (View button) {
+    button.getLayoutParams().width = Screen.dp(me.jagajaga.suslik.ui.glass.DeepGlass.on() ? 8f + 38f + 8f : 49f);
+    button.requestLayout();
+  }
+
+  /** Suslik: the actions on selected messages that go into the ⋮ first when the bar is narrow, and their names there. */
+  private static final int[] SUSLIK_FOLDED = {
+    R.id.menu_btn_selectInBetween, R.id.menu_btn_view, R.id.menu_btn_clearCache, R.id.menu_btn_unpinAll, R.id.menu_btn_report,
+    R.id.menu_btn_suslikSelectText, R.id.menu_btn_edit, R.id.menu_btn_retry, R.id.menu_btn_send, R.id.menu_btn_reply, R.id.menu_btn_copy
+  };
+  private static final String[] SUSLIK_FOLDED_NAMES = {
+    "Select messages in between", "Show in chat", "Clear cache", "Unpin", "Report", "Select text", "Edit", "Send again", "Send now", "Reply", "Copy"
+  };
+  private final IntList suslikFolded = new IntList(4);
+
+  /**
+   * Suslik: the number of selected messages always has its place: the buttons stand 8 dp apart and from the edge, and
+   * those that would cover the number move into a ⋮.
+   */
+  private void suslikFitSelectButtons (LinearLayout menu) {
+    View more = menu.findViewById(R.id.menu_btn_suslikSelectMore);
+    if (more == null) return;
+    more.setVisibility(View.GONE);
+    suslikFolded.clear();
+    boolean deep = me.jagajaga.suslik.ui.glass.DeepGlass.on();
+    int edge = deep ? Screen.dp(4f) : 0;
+    int shown = 0, width = edge;
+    for (int i = 0; i < menu.getChildCount(); i++) {
+      View v = menu.getChildAt(i);
+      if (deep) v.getLayoutParams().width = Screen.dp(38f + 8f);
+      if (v.getVisibility() == View.VISIBLE) {
+        shown++;
+        width += v.getLayoutParams().width;
+      }
+    }
+    int digits = String.valueOf(Math.max(1, selectedMessageIds != null ? selectedMessageIds.size() : 1)).length();
+    int room = Screen.currentWidth() - Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START + 4f + 11.5f * digits);
+    if (width > room && shown > 2) {
+      more.setVisibility(View.VISIBLE);
+      width += more.getLayoutParams().width;
+      for (int i = 0; i < SUSLIK_FOLDED.length && width > room; i++) {
+        View v = menu.findViewById(SUSLIK_FOLDED[i]);
+        if (v == null || v.getVisibility() != View.VISIBLE) continue;
+        v.setVisibility(View.GONE);
+        width -= v.getLayoutParams().width;
+        suslikFolded.append(i);
+      }
+    }
+    // The last one shown keeps the edge.
+    boolean last = true;
+    for (int k = 0; k < menu.getChildCount(); k++) {
+      View v = menu.getChildAt(Lang.rtl() ? k : menu.getChildCount() - 1 - k);
+      boolean atEdge = last && v.getVisibility() == View.VISIBLE;
+      if (atEdge) last = false;
+      LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) v.getLayoutParams();
+      params.rightMargin = atEdge && !Lang.rtl() ? edge : 0;
+      params.leftMargin = atEdge && Lang.rtl() ? edge : 0;
+      v.setLayoutParams(params);
+    }
+  }
+
+  private void suslikShowFolded () {
+    int[] ids = new int[suslikFolded.size()];
+    String[] names = new String[ids.length];
+    for (int i = 0; i < ids.length; i++) {
+      ids[i] = SUSLIK_FOLDED[suslikFolded.get(i)];
+      names[i] = SUSLIK_FOLDED_NAMES[suslikFolded.get(i)];
+    }
+    showMore(ids, names, 0);
   }
 
   private MessageWithProperties getSingleSelectedMessage () {
@@ -3812,6 +3897,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
       }
     } else if (id == R.id.menu_btn_viewScheduled) {
       viewScheduledMessages(false);
+    } else if (id == R.id.menu_btn_suslikSelectMore) {
+      suslikShowFolded();
     } else if (id == R.id.menu_btn_suslikSelectText) {
       // Suslik: text selection inside the bubble, in place of the message selection (one at a time, SusTextSelection)
       TGMessage single = selectedMessageIds != null && selectedMessageIds.size() == 1 ? selectedMessageIds.valueAt(0) : null;
@@ -5167,9 +5254,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
       if (value) totalButtonsCount++;
       headerView.updateButton(R.id.menu_messageActions, R.id.menu_btn_clearCache, (value = canClearCacheSelectedMessages()) ? View.VISIBLE : View.GONE, 0);
       if (value) totalButtonsCount++;
-      headerView.updateButton(R.id.menu_messageActions, R.id.btn_unpinAll, (value = canUnpinSelectedMessages()) ? View.VISIBLE : View.GONE, 0);
+      headerView.updateButton(R.id.menu_messageActions, R.id.menu_btn_unpinAll, (value = canUnpinSelectedMessages()) ? View.VISIBLE : View.GONE, 0);
       if (value) totalButtonsCount++;
       headerView.updateButton(R.id.menu_messageActions, R.id.menu_btn_report, canReportSelectedMessages(totalButtonsCount) ? View.VISIBLE : View.GONE, 0);
+      headerView.suslikEachMenu(R.id.menu_messageActions, this::suslikFitSelectButtons);
     }
   }
 
@@ -12954,6 +13042,12 @@ public class MessagesController extends ViewController<MessagesController.Argume
     suslikResizeFloating(reactionsButtonWrap, reactionsButton, reactionsCountView, R.drawable.baseline_favorite_20);
     if (mediaButton != null) suslikSetPlusIcon();
     if (headerCell != null) headerCell.suslikRestyle();
+    if (headerView != null && getMenuId() != 0) {
+      headerView.suslikEachMenu(getMenuId(), menu -> {
+        View more = menu.findViewById(R.id.menu_btn_more);
+        if (more != null) suslikEdgeButton(more);
+      });
+    }
     if (pinnedMessagesBar != null) pinnedMessagesBar.suslikRestyle();
     if (replyBarView != null) me.jagajaga.suslik.ui.glass.GlassComposer.restyle(replyBarView.getBackground());
     if (suslikCommentsTray != null) suslikCommentsTray.restyle();

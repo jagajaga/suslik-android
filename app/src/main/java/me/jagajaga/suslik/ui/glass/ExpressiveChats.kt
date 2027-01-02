@@ -153,7 +153,26 @@ class ExpressiveFolders(context: Context, private val pick: (Int) -> Unit, priva
       setOnLongClickListener { hold(index); true }
       describe()
     }
-    private fun text() = ChatGroups.withCount(chip.title, chip.count)
+    /** The name, cut when it is long so that one folder never fills the line, and its count, always whole. */
+    private fun text(): String {
+      val key = Triple(chip, Expressive.oneUi(), px(NAME))
+      if (key != fitFor) { fitFor = key; fit = fitted() }
+      return fit
+    }
+    private var fitFor: Any? = null
+    private var fit = ""
+    private fun fitted(): String {
+      val weight = if (Expressive.oneUi()) ExpressiveShell.Weight.BOLD else ExpressiveShell.Weight.MEDIUM
+      val whole = ChatGroups.withCount(chip.title, chip.count)
+      if (ExpressiveShell.width(whole, size(), weight) <= px(NAME)) return whole
+      var n = chip.title.length
+      while (n > 1) {
+        n = chip.title.offsetByCodePoints(n, -1)
+        val cut = ChatGroups.withCount(chip.title.substring(0, n).trimEnd() + "…", chip.count)
+        if (ExpressiveShell.width(cut, size(), weight) <= px(NAME)) return cut
+      }
+      return whole
+    }
     private fun size() = if (Expressive.oneUi()) 14f else 13.5f
     private fun pad() = if (Expressive.oneUi()) 13f else 12f
     private fun weight() = if (Expressive.oneUi() && on > .5f) ExpressiveShell.Weight.BOLD else ExpressiveShell.Weight.MEDIUM
@@ -286,6 +305,8 @@ class ExpressiveFolders(context: Context, private val pick: (Int) -> Unit, priva
     val BOTTOM: Float get() = if (Expressive.oneUi()) 8f else 6f
     val GAP: Float get() = if (Expressive.oneUi()) 2f else 5f
     const val MORE = 46f
+    /** The longest a chip's words get. */
+    const val NAME = 150f
     fun mix(a: Int, b: Int, f: Float) = androidx.core.graphics.ColorUtils.blendARGB(a, b, f)
   }
 }
@@ -427,17 +448,29 @@ class ExpressiveChatsTop(context: Context, private val folders: View, private va
     ExpressiveShell.restyle(this, colours = { invalidate(); over().forEach { ExpressiveShell.repaint(it) } })
   }
   private fun over() = arrayOf(folders, needs, offer).filter { it.visibility != GONE }
+  /** One UI's strips have air between them; Material's have it in their own height. */
+  private fun between() = if (Expressive.oneUi() && needs.visibility != GONE && offer.visibility != GONE) px(6f) else 0
+
+  /** Chats are being selected: nothing over them answers, and it looks so. */
+  fun setQuiet(quiet: Boolean) {
+    for (v in arrayOf(folders, needs, offer)) v.alpha = if (quiet) .38f else 1f
+    this.quiet = quiet
+  }
+  private var quiet = false
+  override fun onInterceptTouchEvent(e: android.view.MotionEvent) = quiet && e.actionMasked == android.view.MotionEvent.ACTION_DOWN && e.y < pages.top
+  @SuppressLint("ClickableViewAccessibility")
+  override fun onTouchEvent(e: android.view.MotionEvent) = quiet
 
   override fun onMeasure(w: Int, h: Int) {
     val width = MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(w), MeasureSpec.EXACTLY)
     for (v in over()) v.measure(width, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
     val high = MeasureSpec.getSize(h)
-    pages.measure(width, MeasureSpec.makeMeasureSpec(maxOf(0, high - over().sumOf { it.measuredHeight }), MeasureSpec.EXACTLY))
+    pages.measure(width, MeasureSpec.makeMeasureSpec(maxOf(0, high - between() - over().sumOf { it.measuredHeight }), MeasureSpec.EXACTLY))
     setMeasuredDimension(MeasureSpec.getSize(w), high)
   }
   override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
     var y = 0
-    for (v in over() + pages) { v.layout(0, y, v.measuredWidth, y + v.measuredHeight); y += v.measuredHeight }
+    for (v in over() + pages) { if (v === offer) y += between(); v.layout(0, y, v.measuredWidth, y + v.measuredHeight); y += v.measuredHeight }
   }
   override fun onDraw(c: Canvas) {
     val r = Expressive.roles()

@@ -88,7 +88,7 @@ public class OneComposerGuardTest {
 
   @Test
   public void recordingScreenIsClean () {
-    String state = UpstreamPromosGuardTest.body(MESSAGES, "public void onRecordStateChanged (");
+    String state = UpstreamPromosGuardTest.body(MESSAGES, "public void onRecordBarChanged (");
     assertTrue("recording hides the placeholder", state.contains("inputView.setPlaceholderHidden(isRecording"));
     String draw = UpstreamPromosGuardTest.body(INPUT, "protected void onDraw (");
     assertTrue("the placeholder's alpha follows that", draw.contains("(1f - placeholderHidden.getFloatValue())"));

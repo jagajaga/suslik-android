@@ -24,16 +24,31 @@ public final class SusActions {
     newChat(context, null);
   }
 
-  /** The microphone in the chat list's field: a new chat that records at once, hands-free; its own Send sends it. */
+  /**
+   * The microphone in the chat list's field: a new chat that records at once, hands-free; its own Send sends it. The
+   * permission comes first: with no microphone there is no chat, which would stay behind empty.
+   */
   public static void speak (ViewController<?> context) {
-    newChat(context, () -> record(context.context(), 20));
+    Runnable start = () -> newChat(context, () -> record(context.context(), 50));
+    // The request calls back only when it had to ask.
+    boolean asked = context.context().permissions().requestRecordAudioPermissions(granted -> {
+      if (context.isDestroyed()) return;
+      if (granted) {
+        start.run();
+      } else {
+        context.openMissingMicrophonePermissionAlert();
+      }
+    });
+    if (!asked) start.run();
   }
 
   /** Waits for the chat to be on screen: the recorder refuses while the screens still move. */
   private static void record (org.thunderdog.challegram.BaseActivity activity, int tries) {
     if (activity.isDestroyed()) return;
-    if (!activity.navigation().isAnimating() && activity.navigation().getCurrentStackItem() instanceof org.thunderdog.challegram.ui.MessagesController) {
-      activity.getRecordAudioVideoController().suslikStartHandsFree();
+    if (activity.getRecordAudioVideoController().isOpen()) return;
+    boolean ready = !activity.isActivityBusyWithSomething() && activity.navigation().getCurrentStackItem() instanceof org.thunderdog.challegram.ui.MessagesController;
+    if (ready && activity.getRecordAudioVideoController().suslikStartHandsFree()) {
+      android.util.Log.i("Suslik", "speak: recording in the new chat");
     } else if (tries > 0) {
       UI.post(() -> record(activity, tries - 1), 100L);
     }

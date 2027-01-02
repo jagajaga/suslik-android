@@ -263,7 +263,7 @@ class SusMoreController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
         val r = item.data as Row
         view.id = item.id
         view.set(r.title, r.line, r.end, r.first, r.last)
-        if (r.icon != null) view.icon(r.icon.first, r.icon.second, r.icon.third) else view.chat(tdlib, r.chatId)
+        if (r.icon != null) view.symbol(r.icon.first, r.icon.second, r.icon.third) else view.chat(tdlib, r.chatId)
         view.onEnd = r.onEnd
         view.setOnClickListener { r.open() }
       }

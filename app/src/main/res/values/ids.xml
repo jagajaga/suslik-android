@@ -811,6 +811,7 @@
   <item type="id" name="btn_inlineClose" />
   <item type="id" name="btn_inlineOpen" />
   <item type="id" name="btn_copyText" />
+  <item type="id" name="btn_copyPicture" />
   <item type="id" name="btn_copyTranslation" />
   <item type="id" name="btn_sourceCode" />
   <item type="id" name="btn_sourceCodeChanges" />
@@ -1455,6 +1456,7 @@
   <item type="id" name="controller_suslikText" />
   <item type="id" name="btn_suslikSelectText" />
   <item type="id" name="menu_btn_suslikSelectText" />
+  <item type="id" name="menu_btn_suslikSelectMore" />
   <item type="id" name="btn_suslikReply" />
   <item type="id" name="btn_suslikForward" />
   <item type="id" name="btn_suslikShareNewChat" />

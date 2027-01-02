@@ -765,7 +765,7 @@ class SusAgentsController(context: Context, tdlib: Tdlib, private val key: Strin
       val value = fields.optJSONObject(field.str("key")) ?: continue
       val url = value.str("url")
       if (value.str("type") == "link" && url.startsWith("https://") && opened.add(url)) {
-        local.add(AgentButton(field.str("label"), R.drawable.baseline_launch_24) { open(url) })
+        local.add(AgentButton(field.str("label"), Symbols.OPEN_IN_NEW) { open(url) })
       }
     }
     if (!historical && item.optBoolean("unread")) local.add(AgentButton("Mark read", Symbols.DONE_ALL) {

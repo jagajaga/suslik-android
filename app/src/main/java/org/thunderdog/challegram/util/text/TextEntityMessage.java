@@ -343,7 +343,7 @@ public class TextEntityMessage extends TextEntity {
   public String suslikSourceUrl () {
     if (clickableEntity != null && clickableEntity.type.getConstructor() == TdApi.TextEntityTypeTextUrl.CONSTRUCTOR && me.jagajaga.suslik.ui.glass.DeepGlass.on()) {
       String url = ((TdApi.TextEntityTypeTextUrl) clickableEntity.type).url;
-      return me.jagajaga.suslik.ui.SusSources.isSource(url) ? url : null;
+      return suslikPill != null || me.jagajaga.suslik.ui.SusSources.isSource(url) ? url : null;
     }
     return null;
   }

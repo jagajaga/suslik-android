@@ -163,9 +163,9 @@ def main():
         _, x1, y1, x2, y2 = rows[k]
         print((x1 + x2) // 2, (y1 + y2) // 2)
     elif what == 'firstrow':
-        # The first row that can be tapped under the header (headings and the chat list's strip are not rows of the list).
+        # The first row that can be tapped under the header (headings and the chat list's strips are not rows of the list).
         rows = [t for t in ns if t[0].get('clickable') == 'true' and t[3] - t[1] > w * 0.85 and h * 0.1 < t[2] and h // 40 < t[4] - t[2] < h // 7
-                and not t[0].get('resource-id', '').endswith('btn_suslikNeedsYou')]
+                and not t[0].get('resource-id', '').endswith(('btn_suslikNeedsYou', 'btn_suslikFolderSuggestionsBanner'))]
         if rows:
             _, x1, y1, x2, y2 = min(rows, key=lambda t: t[2])
             print((x1 + x2) // 2, (y1 + y2) // 2)
