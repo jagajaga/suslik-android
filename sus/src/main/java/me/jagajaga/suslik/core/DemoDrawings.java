@@ -29,6 +29,7 @@ final class DemoDrawings {
     {"moon", "One side of the Moon", "Почему мы видим только одну сторону Луны?"},
     {"phen", "How it works", "Как это действует?"},
     {"sort", "Quicksort", "How does quicksort work?"},
+    {"hike", "A day in the hills", "What do we need for Saturday?"}, // every kind of box: tiles, tints, solid fills, a link
   };
 
   private static final String SOURCES = "# Ferry or train\n\nThe ferry is **cheaper**, the train is faster. Both leave daily. [Coast Ferries](https://ferries.example.com/timetable)\n\n"

@@ -22,7 +22,7 @@ import static org.junit.Assert.assertTrue;
 
 /** The free drawings of an answer: what is read, what is refused, and that they stay readable at every width. */
 public class DrawingTest {
-  static final String[] FIXTURES = {"borscht", "chord", "kant", "moon", "phen", "sort"};
+  static final String[] FIXTURES = {"borscht", "chord", "kant", "moon", "phen", "sort", "hike"};
   static final float[] WIDTHS = {280, 320, 360, 420, 700};
 
   /** About as wide as the app's font; every letter the same, so a test can count. */
@@ -587,13 +587,43 @@ public class DrawingTest {
   }
 
   @Test
-  public void onlyWhatLiesOnTheChatItselfIsBare () {
+  public void everythingKnowsWhatItLiesOn () {
     List<DrawingLayout.Panel> p = panels(layout("<col><box h='9' fill='red/15'/><col pad='9' fill='card'><box h='9' fill='red/15'/></col><stack><box h='40' w='40' fill='blue'/><box h='9' w='9' fill='red/15'/></stack></col>", 300));
     StringBuilder b = new StringBuilder();
-    for (DrawingLayout.Panel x : p) b.append(x.bare ? '1' : '0');
+    for (DrawingLayout.Panel x : p) b.append(x.on == null ? '1' : '0');
     assertEquals("11010", b.toString());
-    assertTrue(picture(layout("<svg viewBox='0 0 9 9'><rect width='9' height='9'/></svg>", 300)).bare);
-    assertFalse(picture(layout("<box fill='card'><svg viewBox='0 0 9 9'><rect width='9' height='9'/></svg></box>", 300)).bare);
+    assertTrue(picture(layout("<svg viewBox='0 0 9 9'><rect width='9' height='9'/></svg>", 300)).on == null);
+    assertFalse(picture(layout("<box fill='card'><svg viewBox='0 0 9 9'><rect width='9' height='9'/></svg></box>", 300)).on == null);
+  }
+
+  @Test
+  public void cornersAreTheLooksUnlessTheBotChoseOtherwise () {
+    List<DrawingLayout.Panel> p = panels(layout("<col fill='card' pad='12'><col r='14' pad='6' fill='blue/15'><box h='60' fill='red'/></col></col>"
+      + "<box h='60' r='4' fill='red'/><box h='60' r='0' fill='red'/><box h='60' r='40' fill='red'/><box h='28' r='14' fill='red'/><box h='60' stroke='border'/>", 300));
+    StringBuilder b = new StringBuilder();
+    for (DrawingLayout.Panel x : p) b.append(x.card ? "card-" + Math.round(x.inset) : "r" + Math.round(x.radius)).append(' ');
+    assertEquals("card-0 card-12 card-18 r4 r0 r30 r14 card-0 ", b.toString());
+  }
+
+  @Test
+  public void aSmallSquareWithOneIconIsATile () {
+    String icon = "<icon name='moon' color='blue'/>";
+    for (String box : new String[] {"w='40' h='40' fill='blue/15'", "w='48' h='48' r='24' fill='blue'", "pad='8' r='12' fill='blue/15'"}) {
+      DrawingLayout.Panel t = panels(layout("<row><box align='center' justify='center' " + box + ">" + icon + "</box></row>", 300)).get(0);
+      assertTrue(box, t.tile);
+      assertFalse(box, t.card);
+      assertEquals("moon", t.icon);
+    }
+    for (String s : new String[] {"<box w='60' h='60' fill='blue'>" + icon + "</box>", "<box w='40' h='40' stroke='blue'>" + icon + "</box>", "<box w='40' h='40' fill='blue'><text>1</text></box>", "<box w='40' h='30' fill='blue'>" + icon + "</box>"})
+      assertFalse(s, panels(layout("<row>" + s + "</row>", 300)).get(0).tile);
+  }
+
+  @Test
+  public void anIconIsAsHeavyAsTheTextBesideIt () {
+    assertTrue(picture(layout("<row><icon name='moon'/><text>**Moon** and</text></row>", 300)).bold);
+    assertTrue(picture(layout("<row><icon name='moon'/><col><text weight='600'>Moon</text></col></row>", 300)).bold);
+    assertFalse(picture(layout("<row><icon name='moon'/><text>a **moon**</text></row>", 300)).bold);
+    assertEquals(new java.util.HashSet<>(java.util.Arrays.asList("moon", "sun")), Drawing.of("<icon name='Moon'/><icon name='sun'/><icon name='nothing-of-it'/>", true).icons);
   }
 
   @Test

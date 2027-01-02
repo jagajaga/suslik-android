@@ -87,8 +87,12 @@ if hits=$(grep -rnE 'ItemDecoration\(\)|extends RecyclerView\.ItemDecoration|dra
 fi
 # Drawings in answers: one painter (ui/DrawingBlock), in the one text of a message (util/text/TextPart); a second one would
 # have its own colours, limits and cache. Source pills: one chip for our own links and for web pages (ui/SusSources).
-if hits=$(grep -rnE '\b(DrawingLayout|DrawingPalette)\b' app/src/main/java 2>/dev/null | grep -v '/ui/DrawingBlock.kt:') && [ -n "$hits" ]; then
+if hits=$(grep -rnE '\bDrawingLayout\b' app/src/main/java 2>/dev/null | grep -v '/ui/DrawingBlock.kt:') && [ -n "$hits" ]; then
   err "a drawing of an answer painted outside the shared component: use DrawingBlock (ui/DrawingBlock.kt):"; echo "$hits"
+fi
+# What a drawing is made of is the look's, in one file: the painter holds no colour, corner or font of its own.
+if hits=$(grep -nE 'Theme\.|ColorId|DeepGlass|Color\.|0x[0-9A-Fa-f]{6}|Fonts\.|Typeface|_DP\b' app/src/main/java/me/jagajaga/suslik/ui/DrawingBlock.kt) && [ -n "$hits" ]; then
+  err "a colour, corner or font in DrawingBlock: it belongs to ui/ViewLook.kt:"; echo "$hits"
 fi
 grep -q 'suslikDrawing.draw(' app/src/main/java/org/thunderdog/challegram/util/text/TextPart.java || err "drawings are no longer part of the message's text (TextPart → DrawingBlock)"
 if hits=$(grep -rn 'SiteIcons\.of(' app/src/main/java 2>/dev/null | grep -v '/ui/SusSources.kt:') && [ -n "$hits" ]; then

@@ -9,7 +9,7 @@ DW=${1%%x*}; DH=${1#*x}
 dsnap() { adb exec-out screencap -p > "$OUT/$1.png"; echo "shot $1"; }
 dlines() { adb logcat -d -s Suslik:I | grep -c "$1" || true; }
 dwait() { local i; for i in $(seq 1 "$3"); do [ "$(dlines "$1")" -gt "$2" ] && return 0; sleep 1; done; fail "drawings ($DR): no \"$1\" in $3 s"; return 1; }
-for d in ${DRAWINGS:-sources borscht chord kant moon phen sort}; do
+for d in ${DRAWINGS:-sources hike borscht chord kant moon phen sort}; do
   front_link "settings/demo-drawing-$d"; sleep 6
   # A chat opens where it was left: to its end first.
   for _ in 1 2 3 4; do adb shell input swipe $((DW / 2)) $((DH * 72 / 100)) $((DW / 2)) $((DH * 20 / 100)) 120; sleep 0.5; done; sleep 2
@@ -45,6 +45,18 @@ if dwait "drawing where done" "$n0" 10; then
   adb shell input keyevent 4; sleep 2; dsnap "$DR-after-viewer"
 fi
 adb shell input keyevent 4; sleep 1
+# A link in a drawing (the last line of this one) opens as any link, not the viewer.
+if [ "$DW-$theme" = 1080-light ]; then
+  front_link settings/demo-drawing-hike; sleep 6
+  for _ in 1 2 3 4; do adb shell input swipe $((DW / 2)) $((DH * 72 / 100)) $((DW / 2)) $((DH * 20 / 100)) 120; sleep 0.5; done; sleep 2
+  n0=$(dlines "drawing where done"); front_link settings/demo-drawing-where
+  if dwait "drawing where done" "$n0" 10; then
+    read -r dx dy dw dh < <(adb logcat -d -s Suslik:I | grep "drawing at " | tail -1 | sed 's/.*drawing at //')
+    adb shell input tap $((dx + dw * 55 / 100)) $((dy + dh - 26)); sleep 3; dsnap "$DR-link"
+    adb shell input keyevent 4; sleep 1
+  fi
+  front_link settings/demo-drawing-hike; sleep 3; adb shell input keyevent 4; sleep 1
+fi
 if [ "$DW-$theme" = 1080-light ]; then
   n0=$(dlines "drawing bench done"); front_link settings/demo-drawing-bench; dwait "drawing bench done" "$n0" 120
   adb logcat -d -s Suslik:I | grep "drawing bench .*:" | sed 's/.*drawing bench /drawings bench /' | tee -a "$OUT/drawings.txt"

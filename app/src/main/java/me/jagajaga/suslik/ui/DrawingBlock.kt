@@ -6,7 +6,6 @@ package me.jagajaga.suslik.ui
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Matrix
@@ -15,18 +14,13 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.Typeface
 import android.text.TextPaint
 import android.util.LruCache
 import me.jagajaga.suslik.core.Drawing
 import me.jagajaga.suslik.core.DrawingLayout
-import me.jagajaga.suslik.core.DrawingPalette
 import me.jagajaga.suslik.core.Lucide
 import me.jagajaga.suslik.core.Svg
-import me.jagajaga.suslik.ui.glass.DeepGlass
-import org.thunderdog.challegram.theme.ColorId
-import org.thunderdog.challegram.theme.Theme
-import org.thunderdog.challegram.tool.Fonts
+import java.util.IdentityHashMap
 import org.thunderdog.challegram.tool.Screen
 import org.thunderdog.challegram.unsorted.Settings
 
@@ -34,7 +28,8 @@ import org.thunderdog.challegram.unsorted.Settings
  * A drawing of a bot's answer (core/Drawing, a fenced `view` block) at one width, painted straight onto the message's own
  * canvas: no web page, no view of its own. Everything that costs time (the layout, the paths, where each run of letters
  * starts) is done once, before the first frame and off the main thread whenever the message is read there ([ahead]), and
- * kept by drawing, width and text size. The colours are looked up as it is painted, so a change of theme costs nothing.
+ * kept by drawing, width and text size. What its colours, corners, icons and
+ * letters are is [ViewLook]'s to say; the colours are kept until the theme changes.
  *
  * The one component for it: the chat, the picture of it ([bitmap]) and whatever shows a drawing next use this.
  */
@@ -44,7 +39,10 @@ class DrawingBlock private constructor(@JvmField val drawing: Drawing, private v
   @JvmField val height = Math.ceil((layout.height * density).toDouble()).toInt()
 
   /** What [DrawingLayout.ops] needs to be painted, in the same order; null for a panel or a run of text. */
-  private val built: List<List<Piece>?> = layout.ops.map { op -> if (op is DrawingLayout.Picture) pieces(op) else null }
+  private val built: List<List<Piece>?> = layout.ops.map { op -> if (op is DrawingLayout.Picture && !own(op)) pieces(op) else null }
+
+  private fun own(p: DrawingLayout.Picture) = p.icon != null && ViewLook.hasIcons(drawing.icons)
+  private fun isRound(p: DrawingLayout.Panel) = p.radius >= Math.min(p.width, p.height) / 2f - .01f
 
   private class Piece(@JvmField val item: Svg.Item, @JvmField val matrix: Matrix?, @JvmField val clips: List<Path>) {
     @JvmField var path: Path? = null
@@ -52,6 +50,8 @@ class DrawingBlock private constructor(@JvmField val drawing: Drawing, private v
     @JvmField var dash: DashPathEffect? = null
     @JvmField var runs: FloatArray? = null
     @JvmField var textScale = 1f
+    /** The filled shape it lies in, and whether it touches none at all. */
+    @JvmField var on = -1
     @JvmField var bare = false
   }
 
@@ -82,140 +82,112 @@ class DrawingBlock private constructor(@JvmField val drawing: Drawing, private v
         piece.textScale = fit.scale
       }
     }
-  }.also { if (p.bare) findBare(it) }
+  }.also { if (p.icon == null) findGrounds(it) }
 
-  /** The shapes of a picture with no box around it that lie on no other: see [Colors.onGround]. */
-  private fun findBare(pieces: List<Piece>) {
+  /** What each part of a picture lies on: text has to be readable there, and a tint on nothing is a surface of its own. */
+  private fun findGrounds(pieces: List<Piece>) {
     if (pieces.size > 400) return // each is held against all before it
-    val taken = ArrayList<RectF>()
-    for (piece in pieces) {
-      val shape = piece.item as? Svg.Shape ?: continue
-      if (shape.fill == null) continue
+    val taken = ArrayList<RectF>(); val whose = ArrayList<Int>()
+    pieces.forEachIndexed { i, piece ->
+      val item = piece.item
       val b = RectF()
-      piece.path!!.computeBounds(b, true)
+      if (item is Svg.Shape) piece.path!!.computeBounds(b, true)
+      else if (item is Svg.Line) piece.runs!!.let { b.set(it.first(), item.y - item.runs[0].font.size * .5f, it.last(), item.y) }
       piece.matrix?.mapRect(b)
+      val x = b.centerX(); val y = b.centerY()
+      for (k in taken.indices) if (taken[k].contains(x, y) && taken[k].width() >= b.width() && taken[k].height() >= b.height()) piece.on = whose[k]
+      if (item !is Svg.Shape || item.fill == null) return@forEachIndexed
       piece.bare = taken.none { RectF.intersects(it, b) }
-      taken.add(b)
+      taken.add(b); whose.add(i)
     }
   }
 
-  private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
-  private val rect = RectF()
+  // ---------------------------------------------------------------- colours
 
-  /** [textColor]: what the letters around it have. */
-  fun draw(c: Canvas, x: Float, y: Float, textColor: Int, alpha: Float) {
-    if (alpha <= 0f || layout.ops.isEmpty()) return
-    val saved = if (alpha < 1f) c.saveLayerAlpha(x, y, x + width, y + height, (alpha * 255f).toInt()) else c.save()
-    if (layout.height >= Drawing.MAX_HEIGHT) c.clipRect(x, y, x + width, y + height)
-    c.translate(x, y)
-    c.scale(density, density)
-    val colors = Colors(textColor)
-    val letters = LETTERS.get()!!
-    for (i in layout.ops.indices) {
-      when (val op = layout.ops[i]) {
-        is DrawingLayout.Panel -> panel(c, op, colors)
-        is DrawingLayout.Text -> {
-          val t = letters.paint(op.font, op.font.size)
-          if (op.code) {
-            paint.style = Paint.Style.FILL
-            paint.color = fade(Theme.getColor(ColorId.iv_textCodeBackground), op.alpha)
-            val above = letters.ascent(op.font) * .92f
-            c.drawRoundRect(op.x - 2f, op.y - above, op.x + op.width + 2f, op.y + letters.descent(op.font), 4f, 4f, paint)
+  /** Every colour of the drawing in one look ([ViewLook.key]), in the order of [DrawingLayout.ops]. */
+  private class Painted(@JvmField val key: Int, count: Int) {
+    @JvmField val fill = IntArray(count)
+    @JvmField val stroke = IntArray(count)
+    @JvmField val on = arrayOfNulls<ViewLook.Ground>(count)
+    @JvmField val tiles = arrayOfNulls<Path>(count)
+    @JvmField val fills = arrayOfNulls<Array<Ink?>>(count)
+    @JvmField val strokes = arrayOfNulls<Array<Ink?>>(count)
+    @JvmField val runs = arrayOfNulls<Array<IntArray?>>(count)
+  }
+
+  private class Ink(@JvmField val color: Int, @JvmField val shader: Shader?, @JvmField val alpha: Float)
+
+  private fun word(c: Svg.Color, current: Svg.Color?, alpha: Float = 1f): ViewLook.Word = when {
+    c.token != "current" -> ViewLook.Word(c.token, c.rgb, c.alpha * alpha)
+    current == null || current.token == "current" -> ViewLook.Word("text", 0, c.alpha * alpha)
+    else -> word(current, null, c.alpha * alpha)
+  }
+
+  private fun painted(under: ViewLook.Ground, textColor: Int, key: Int): Painted {
+    val out = Painted(key, layout.ops.size)
+    val grounds = IdentityHashMap<DrawingLayout.Panel, ViewLook.Ground>()
+    layout.ops.forEachIndexed { i, op ->
+      val on = op.on?.let { grounds[it] } ?: under
+      when (op) {
+        is DrawingLayout.Panel -> {
+          op.fill?.let {
+            val w = word(it, null)
+            val painted = ViewLook.fill(w, if (op.tile) ViewLook.Ground(on.color, on.hue, on.bare, true) else on, textColor)
+            grounds[op] = ViewLook.lying(w, painted, on, op.tile)
+            out.fill[i] = ViewLook.fade(painted, op.alpha)
           }
-          t.color = colors.of(op.color, null, op.alpha)
-          c.drawText(op.text, op.x, op.y, t)
+          if (op.tile && !isRound(op)) out.tiles[i] = Path().also { ViewLook.tile(it, op.icon, op.width) }
+          op.stroke?.let { out.stroke[i] = ViewLook.fade(ViewLook.stroke(word(it, null), textColor), op.alpha) }
         }
-        is DrawingLayout.Picture -> picture(c, op, built[i]!!, colors, letters)
+        is DrawingLayout.Text -> out.fill[i] = ViewLook.fade(ViewLook.ink(word(op.color, null), on, textColor, true), op.alpha)
+        is DrawingLayout.Picture -> {
+          out.on[i] = on
+          if (op.icon != null) out.fill[i] = ViewLook.fade(ViewLook.ink(word(op.current, null), on, textColor, false), op.alpha)
+          else paintedPicture(out, i, op, on, textColor)
+        }
       }
     }
-    c.restoreToCount(saved)
+    return out
   }
 
-  private fun panel(c: Canvas, p: DrawingLayout.Panel, colors: Colors) {
-    // On whole pixels: a hairline between two of them would be a grey blur.
-    val l = snap(p.x); val t = snap(p.y); val r = snap(p.x + p.width); val b = snap(p.y + p.height)
-    val radius = Math.min(p.radius, Math.min(r - l, b - t) / 2f)
-    paint.shader = null
-    paint.pathEffect = null
-    p.fill?.let {
-      paint.style = Paint.Style.FILL
-      paint.color = if (p.bare) colors.onGround(it, null, 1f, p.alpha) else colors.of(it, null, p.alpha)
-      c.drawRoundRect(l, t, r, b, radius, radius, paint)
-    }
-    p.stroke?.let {
-      val w = Math.max(1f, Math.round(p.strokeWidth * density).toFloat()) / density
-      val h = w / 2f
-      paint.style = Paint.Style.STROKE
-      paint.strokeWidth = w
-      paint.color = colors.of(it, null, p.alpha)
-      c.drawRoundRect(l + h, t + h, r - h, b - h, Math.max(0f, radius - h), Math.max(0f, radius - h), paint)
-    }
-  }
-
-  private fun snap(v: Float) = Math.round(v * density) / density
-
-  private fun picture(c: Canvas, p: DrawingLayout.Picture, pieces: List<Piece>, colors: Colors, letters: Letters) {
-    val saved = c.save()
-    c.translate(p.x, p.y)
-    c.clipRect(0f, 0f, p.width, p.height)
-    c.scale(p.scale, p.scale)
-    c.translate(-p.svg.x, -p.svg.y)
-    for (piece in pieces) {
-      val own = c.save()
-      for (clip in piece.clips) c.clipPath(clip)
-      piece.matrix?.let { c.concat(it) }
+  private fun paintedPicture(out: Painted, i: Int, op: DrawingLayout.Picture, under: ViewLook.Ground, textColor: Int) {
+    val pieces = built[i]!!
+    val grounds = arrayOfNulls<ViewLook.Ground>(pieces.size)
+    val fills = arrayOfNulls<Ink>(pieces.size); val strokes = arrayOfNulls<Ink>(pieces.size); val runs = arrayOfNulls<IntArray>(pieces.size)
+    pieces.forEachIndexed { n, piece ->
+      val on = if (piece.on >= 0) grounds[piece.on] ?: under else under
       val item = piece.item
       if (item is Svg.Shape) {
         item.fill?.let {
-          paint.style = Paint.Style.FILL
-          paint.pathEffect = null
-          if (piece.bare && it.gradient == null) {
-            paint.shader = null
-            paint.color = colors.onGround(it.color, p.current, item.fillAlpha, p.alpha)
-          } else {
-            ink(it, piece, p.current, p.alpha * item.fillAlpha, colors)
-          }
-          c.drawPath(piece.path!!, paint)
+          fills[n] = ink(it, piece, op, item.fillAlpha, textColor, if (piece.bare) on else ViewLook.Ground(on.color, on.hue))
+          val w = word(it.gradient?.stops?.firstOrNull()?.color ?: it.color, op.current, item.fillAlpha)
+          grounds[n] = ViewLook.lying(w, ViewLook.fill(w, on, textColor), on, false)
         }
-        item.stroke?.let {
-          paint.style = Paint.Style.STROKE
-          paint.strokeWidth = item.strokeWidth
-          paint.strokeCap = when (item.cap) { Svg.ROUND -> Paint.Cap.ROUND; Svg.SQUARE -> Paint.Cap.SQUARE; else -> Paint.Cap.BUTT }
-          paint.strokeJoin = when (item.join) { Svg.ROUND -> Paint.Join.ROUND; Svg.BEVEL -> Paint.Join.BEVEL; else -> Paint.Join.MITER }
-          paint.pathEffect = piece.dash
-          ink(it, piece, p.current, p.alpha * item.strokeAlpha, colors)
-          c.drawPath(piece.path!!, paint)
-        }
-        paint.shader = null
-        paint.pathEffect = null
+        item.stroke?.let { strokes[n] = ink(it, piece, op, item.strokeAlpha, textColor, null) }
       } else if (item is Svg.Line) {
-        item.runs.forEachIndexed { n, r ->
-          val fill = r.fill ?: return@forEachIndexed
-          val t = letters.paint(r.font, r.font.size * piece.textScale)
-          t.color = colors.of(fill.gradient?.stops?.lastOrNull()?.color ?: fill.color, p.current, p.alpha * r.alpha)
-          c.drawText(r.text, piece.runs!![n], item.y + r.dy, t)
+        runs[n] = IntArray(item.runs.size) { r ->
+          val run = item.runs[r]
+          val fill = run.fill
+          if (fill == null) 0
+          else ViewLook.fade(ViewLook.ink(word(fill.gradient?.stops?.lastOrNull()?.color ?: fill.color, op.current), on, textColor, true), op.alpha * run.alpha)
         }
       }
-      c.restoreToCount(own)
     }
-    c.restoreToCount(saved)
+    out.fills[i] = fills; out.strokes[i] = strokes; out.runs[i] = runs
   }
 
-  private fun ink(ink: Svg.Ink, piece: Piece, current: Svg.Color?, alpha: Float, colors: Colors) {
-    val g = ink.gradient
-    if (g == null || g.stops.size < 2) {
-      paint.shader = null
-      paint.color = colors.of(g?.stops?.firstOrNull()?.color ?: ink.color, current, alpha)
-      return
+  /** [on]: what a fill lies on; null for a line. */
+  private fun ink(ink: Svg.Ink, piece: Piece, op: DrawingLayout.Picture, alpha: Float, textColor: Int, on: ViewLook.Ground?): Ink {
+    fun of(c: Svg.Color, strength: Float): Int {
+      val w = word(c, op.current, strength)
+      return if (on != null) ViewLook.fill(w, on, textColor) else ViewLook.stroke(w, textColor)
     }
-    val shade = IntArray(g.stops.size) { colors.of(g.stops[it].color, current, 1f) }
+    val g = ink.gradient ?: return Ink(ViewLook.fade(of(ink.color, alpha), op.alpha), null, 1f)
+    if (g.stops.size < 2) return Ink(ViewLook.fade(of(g.stops.firstOrNull()?.color ?: ink.color, alpha), op.alpha), null, 1f)
+    val shade = IntArray(g.stops.size) { ViewLook.stroke(word(g.stops[it].color, op.current), textColor) }
     val at = FloatArray(g.stops.size) { g.stops[it].offset }
     val flat = if (g.radial) g.radius <= 0f else g.x1 == g.x2 && g.y1 == g.y2
-    if (flat) {
-      paint.shader = null
-      paint.color = fade(shade.last(), alpha)
-      return
-    }
+    if (flat) return Ink(ViewLook.fade(shade.last(), alpha * op.alpha), null, 1f)
     val shader = if (g.radial) RadialGradient(g.x1, g.y1, g.radius, shade, at, Shader.TileMode.CLAMP)
       else LinearGradient(g.x1, g.y1, g.x2, g.y2, shade, at, Shader.TileMode.CLAMP)
     val b = piece.bounds
@@ -225,8 +197,131 @@ class DrawingBlock private constructor(@JvmField val drawing: Drawing, private v
         postTranslate(b.left, b.top)
       })
     }
-    paint.color = Color.argb((Math.min(1f, Math.max(0f, alpha)) * 255f).toInt(), 0, 0, 0)
-    paint.shader = shader
+    return Ink(0, shader, alpha * op.alpha)
+  }
+
+  private var painted: Painted? = null
+
+  // ---------------------------------------------------------------- painting
+
+  private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+
+  /** [textColor]: what the letters around it have. */
+  fun draw(c: Canvas, x: Float, y: Float, textColor: Int, alpha: Float) = draw(c, x, y, textColor, alpha, null)
+
+  /** [page]: what it lies on when that is not the chat. */
+  private fun draw(c: Canvas, x: Float, y: Float, textColor: Int, alpha: Float, page: ViewLook.Ground?) {
+    if (alpha <= 0f || layout.ops.isEmpty()) return
+    val key = ViewLook.key(textColor)
+    val colors = painted?.takeIf { it.key == key } ?: painted(page ?: ViewLook.chat(), textColor, key).also { painted = it }
+    val saved = if (alpha < 1f) c.saveLayerAlpha(x, y, x + width, y + height, (alpha * 255f).toInt()) else c.save()
+    if (layout.height >= Drawing.MAX_HEIGHT) c.clipRect(x, y, x + width, y + height)
+    c.translate(x, y)
+    c.scale(density, density)
+    val letters = LETTERS.get()!!
+    for (i in layout.ops.indices) {
+      when (val op = layout.ops[i]) {
+        is DrawingLayout.Panel -> panel(c, op, colors.fill[i], colors.stroke[i], colors.tiles[i])
+        is DrawingLayout.Text -> {
+          val t = letters.paint(op.font, op.font.size)
+          if (op.code) {
+            fillWith(ViewLook.fade(ViewLook.code(), op.alpha))
+            val above = letters.ascent(op.font) * .92f
+            c.drawRoundRect(op.x - 2f, op.y - above, op.x + op.width + 2f, op.y + letters.descent(op.font), 4f, 4f, paint)
+          }
+          t.color = colors.fill[i]
+          c.drawText(op.text, op.x, op.y, t)
+        }
+        is DrawingLayout.Picture ->
+          if (built[i] == null) ViewLook.drawIcon(c, op.icon, op.x + op.width / 2f, op.y + op.height / 2f, op.width, colors.fill[i], colors.on[i]!!)
+          else picture(c, op, i, colors, letters)
+      }
+    }
+    c.restoreToCount(saved)
+  }
+
+  private fun fillWith(color: Int) {
+    paint.style = Paint.Style.FILL
+    paint.shader = null
+    paint.pathEffect = null
+    paint.color = color
+  }
+
+  private fun panel(c: Canvas, p: DrawingLayout.Panel, fill: Int, stroke: Int, tile: Path?) {
+    // On whole pixels: a hairline between two of them would be a grey blur.
+    val l = snap(p.x); val t = snap(p.y); val r = snap(p.x + p.width); val b = snap(p.y + p.height)
+    if (tile != null) {
+      fillWith(fill)
+      val saved = c.save()
+      c.translate(l, t)
+      c.drawPath(tile, paint)
+      c.restoreToCount(saved)
+      return
+    }
+    val radius = Math.min(if (p.card) ViewLook.corner(p.inset) else p.radius, Math.min(r - l, b - t) / 2f)
+    if (p.fill != null) {
+      fillWith(fill)
+      c.drawRoundRect(l, t, r, b, radius, radius, paint)
+    }
+    if (p.stroke != null) {
+      val w = Math.max(1f, Math.round(p.strokeWidth * density).toFloat()) / density
+      val h = w / 2f
+      fillWith(stroke)
+      paint.style = Paint.Style.STROKE
+      paint.strokeWidth = w
+      c.drawRoundRect(l + h, t + h, r - h, b - h, Math.max(0f, radius - h), Math.max(0f, radius - h), paint)
+    }
+  }
+
+  private fun snap(v: Float) = Math.round(v * density) / density
+
+  private fun picture(c: Canvas, p: DrawingLayout.Picture, i: Int, colors: Painted, letters: Letters) {
+    val saved = c.save()
+    c.translate(p.x, p.y)
+    c.clipRect(0f, 0f, p.width, p.height)
+    c.scale(p.scale, p.scale)
+    c.translate(-p.svg.x, -p.svg.y)
+    val icon = p.icon != null
+    val iconStroke = if (icon) ViewLook.iconStroke(p.width, p.bold) / p.scale else 0f
+    built[i]!!.forEachIndexed { n, piece ->
+      val own = c.save()
+      for (clip in piece.clips) c.clipPath(clip)
+      piece.matrix?.let { c.concat(it) }
+      val item = piece.item
+      if (item is Svg.Shape) {
+        if (item.fill != null) {
+          if (icon) fillWith(colors.fill[i]) else ink(colors.fills[i]!![n]!!)
+          c.drawPath(piece.path!!, paint)
+        }
+        if (item.stroke != null) {
+          if (icon) fillWith(colors.fill[i]) else ink(colors.strokes[i]!![n]!!)
+          paint.style = Paint.Style.STROKE
+          paint.strokeWidth = if (icon) iconStroke else item.strokeWidth
+          paint.strokeCap = when (item.cap) { Svg.ROUND -> Paint.Cap.ROUND; Svg.SQUARE -> Paint.Cap.SQUARE; else -> Paint.Cap.BUTT }
+          paint.strokeJoin = when (item.join) { Svg.ROUND -> Paint.Join.ROUND; Svg.BEVEL -> Paint.Join.BEVEL; else -> Paint.Join.MITER }
+          paint.pathEffect = piece.dash
+          c.drawPath(piece.path!!, paint)
+        }
+      } else if (item is Svg.Line) {
+        item.runs.forEachIndexed { k, r ->
+          if (r.fill == null) return@forEachIndexed
+          val t = letters.paint(r.font, r.font.size * piece.textScale)
+          t.color = colors.runs[i]!![n]!![k]
+          c.drawText(r.text, piece.runs!![k], item.y + r.dy, t)
+        }
+      }
+      c.restoreToCount(own)
+    }
+    paint.shader = null
+    paint.pathEffect = null
+    c.restoreToCount(saved)
+  }
+
+  private fun ink(ink: Ink) {
+    fillWith(ink.color)
+    if (ink.shader == null) return
+    ViewLook.opacity(paint, ink.alpha)
+    paint.shader = ink.shader
   }
 
   /** The link at a point within the block, in pixels, or null. */
@@ -239,49 +334,11 @@ class DrawingBlock private constructor(@JvmField val drawing: Drawing, private v
     val scale = Math.min(2160f / w, Math.sqrt(12e6 / (w.toDouble() * h)).toFloat()).coerceIn(.25f, 4f)
     val out = Bitmap.createBitmap(Math.max(1, (w * scale).toInt()), Math.max(1, (h * scale).toInt()), Bitmap.Config.ARGB_8888)
     val c = Canvas(out)
-    c.drawColor(ground(Theme.isDark()))
+    val page = ViewLook.page()
+    c.drawColor(page.color)
     c.scale(scale, scale)
-    DrawingBlock(drawing, layout, density).draw(c, margin.toFloat(), margin.toFloat(), textColor, 1f) // this one may be on screen meanwhile
+    DrawingBlock(drawing, layout, density).draw(c, margin.toFloat(), margin.toFloat(), textColor, 1f, page) // this one may be on screen meanwhile
     return out
-  }
-
-  /** What a colour of the drawing is in the theme of the moment. */
-  private class Colors(private val text: Int) {
-    private val dark = Theme.isDark()
-    private val family = DeepGlass.family()
-
-    fun of(color: Svg.Color, current: Svg.Color?, alpha: Float): Int {
-      val token = color.token ?: return fade(color.rgb or (0xFF shl 24), color.alpha * alpha)
-      if (token == "current") return if (current == null || current.token == "current") fade(text, color.alpha * alpha) else of(current, null, color.alpha * alpha)
-      return fade(named(token), color.alpha * alpha)
-    }
-
-    /**
-     * A light tint of a colour ("red/15") lying on the wallpaper itself. Over a coloured wallpaper it would be another
-     * colour, red over green a brown; so the theme's plain ground goes under it, and a little of the wallpaper still shows.
-     * In the dark that alone would be a hole in the glass: there more of the wallpaper shows and the tint is stronger.
-     */
-    fun onGround(color: Svg.Color, current: Svg.Color?, strength: Float, alpha: Float): Int {
-      val tint = of(color, current, strength)
-      val asked = Color.alpha(tint) / 255f
-      if (asked <= 0f || asked > .5f || color.token in PLAIN) return fade(tint, alpha)
-      val own = if (dark) Math.min(asked * 1.6f, asked + .12f) else asked
-      val under = (if (dark) .6f else .88f) * (1f - own)
-      val all = own + under
-      val ground = ground(dark)
-      fun mix(a: Int, b: Int) = Math.round((a * own + b * under) / all)
-      return fade(Color.argb(Math.round(all * 255f), mix(Color.red(tint), Color.red(ground)), mix(Color.green(tint), Color.green(ground)), mix(Color.blue(tint), Color.blue(ground))), alpha)
-    }
-
-    private fun named(token: String): Int = when (token) {
-      "muted" -> Theme.getColor(ColorId.textLight)
-      "border" -> if (family != null) fade(text, if (dark) .22f else .16f) else Theme.getColor(ColorId.separator)
-      "surface" -> if (family != null) family.pill else Theme.getColor(ColorId.iv_textCodeBackground)
-      "card" -> if (family != null) family.card else Theme.getColor(ColorId.iv_preBlockBackground)
-      "bg" -> if (family != null) family.opaqueBar else Theme.getColor(ColorId.chatBackground)
-      "accent" -> if (family != null) family.accent else Theme.getColor(ColorId.iconActive)
-      else -> DrawingPalette.hue(token, dark).let { if (it == -1) text else it or (0xFF shl 24) }
-    }
   }
 
   /** The app's letters in units. Each thread has its own: a paint is not to be shared between the two that lay out. */
@@ -292,21 +349,12 @@ class DrawingBlock private constructor(@JvmField val drawing: Drawing, private v
     fun paint(font: DrawingLayout.Font, size: Float): TextPaint {
       val kind = (if (font.mono) 3 else if (font.weight >= 600) 2 else if (font.weight >= 500) 1 else 0) * 2 + if (font.italic) 1 else 0
       val p = paints[kind] ?: TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).also {
-        it.typeface = face(kind)
-        if (font.italic && kind != 1) it.textSkewX = Fonts.TEXT_SKEW_ITALIC
+        ViewLook.face(it, font.weight, font.italic, font.mono)
         paints[kind] = it
       }
       p.textSize = size
       return p
     }
-
-    private fun face(kind: Int): Typeface = when (kind) {
-      1 -> Fonts.getRobotoItalic()
-      2, 3 -> Fonts.getRobotoMedium()
-      4, 5 -> Fonts.getRobotoBold()
-      6, 7 -> Fonts.getRobotoMono()
-      else -> Fonts.getRobotoRegular()
-    } ?: Typeface.DEFAULT
 
     private var advances = FloatArray(64)
 
@@ -365,15 +413,6 @@ class DrawingBlock private constructor(@JvmField val drawing: Drawing, private v
       Drawing.setAhead { d -> of(d, lastWidth, lastTextSize) }
       Thread({ Lucide.warm() }, "SusIcons").start()
     }
-
-    private val PLAIN = setOf("text", "current", "muted", "border", "surface", "card", "bg")
-
-    private fun ground(dark: Boolean): Int = if (dark) 0xFF0E1116.toInt() else Color.WHITE
-
-    @JvmStatic fun hairline(textColor: Int): Int = fade(textColor, if (Theme.isDark()) .20f else .15f)
-
-    private fun fade(color: Int, alpha: Float): Int =
-      if (alpha >= 1f) color else (Math.round(Color.alpha(color) * Math.max(0f, alpha)) shl 24) or (color and 0xFFFFFF)
 
     private fun matrixOf(m: FloatArray): Matrix? =
       if (m[0] == 1f && m[1] == 0f && m[2] == 0f && m[3] == 1f && m[4] == 0f && m[5] == 0f) null

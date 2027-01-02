@@ -60,6 +60,8 @@ public final class Drawing {
     /** Top, right, bottom, left. */
     float[] pad = new float[4];
     float grow, gap, radius, strokeWidth = 1, opacity = 1;
+    /** The bot chose the corner itself. */
+    boolean rounded;
     Svg.Color fill, stroke;
     Place align = Place.AUTO, justify = Place.AUTO;
     int cols = 1;
@@ -74,6 +76,8 @@ public final class Drawing {
     int lines;
     // An icon or a picture.
     Svg svg;
+    /** An icon's name. */
+    String icon;
 
     Node (Kind kind) {
       this.kind = kind;
@@ -89,8 +93,11 @@ public final class Drawing {
   /** A {@code COL} of everything; null when there is nothing to draw. */
   final Node root;
   private final String spoken;
+  /** The names of its icons: a set of other icons stands in for them only when it has every one. */
+  public final Set<String> icons;
 
-  private Drawing (String title, Node root, String spoken) {
+  private Drawing (String title, Node root, String spoken, Set<String> icons) {
+    this.icons = icons;
     this.title = title;
     this.root = root;
     this.spoken = spoken;
@@ -187,7 +194,7 @@ public final class Drawing {
       if (spoken.length() > 0) spoken.append(spoken.charAt(spoken.length() - 1) == '.' ? " " : ". ");
       spoken.append(t);
     }
-    return new Drawing(title, root.children.isEmpty() ? null : root, spoken.toString());
+    return new Drawing(title, root.children.isEmpty() ? null : root, spoken.toString(), r.icons);
   }
 
   /** The first title of the drawing or of a picture in it. */
@@ -220,6 +227,7 @@ public final class Drawing {
     /** The answer ends inside the drawing. */
     final boolean open;
     final List<String> texts = new ArrayList<>();
+    final Set<String> icons = new HashSet<>();
     int letters;
 
     Reader (boolean open) {
@@ -298,6 +306,8 @@ public final class Drawing {
           n.size = clamp(Svg.parse(t.get("size"), 22), 8, 200);
           n.color = color(t.get("color"));
           n.svg = icon;
+          n.icon = t.get("name").trim().toLowerCase(java.util.Locale.ROOT);
+          icons.add(n.icon);
           return n;
         }
         case "svg": {
@@ -336,6 +346,7 @@ public final class Drawing {
       n.grow = clamp(Svg.parse(t.get("grow"), 0), 0, 100);
       n.gap = clamp(Svg.parse(t.get("gap"), 0), 0, 200);
       n.radius = clamp(Svg.parse(t.get("r"), 0), 0, 1000);
+      n.rounded = !Float.isNaN(Svg.parse(t.get("r"), Float.NaN));
       n.opacity = Svg.unit(t.get("opacity"), 1);
       n.strokeWidth = clamp(Svg.parse(t.get("stroke-width"), 1), 0, 40);
       n.fill = t.get("fill") == null ? null : Svg.color(t.get("fill"));

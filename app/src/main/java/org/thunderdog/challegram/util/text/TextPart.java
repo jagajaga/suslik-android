@@ -365,7 +365,7 @@ public class TextPart {
     }
     if (suslikRule) {
       final int line = Screen.separatorSize(), top = y + (height - line) / 2;
-      c.drawRect(x, top, x + width, top + line, Paints.fillingPaint(ColorUtils.alphaColor(alpha, me.jagajaga.suslik.ui.DrawingBlock.hairline(source.getTextColor(colorProvider, null, false, false)))));
+      c.drawRect(x, top, x + width, top + line, Paints.fillingPaint(ColorUtils.alphaColor(alpha, me.jagajaga.suslik.ui.ViewLook.hairline(source.getTextColor(colorProvider, null, false, false)))));
       return;
     }
     final TextPaint textPaint = getPaint(partIndex, alpha, colorProvider);

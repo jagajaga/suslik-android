@@ -4,6 +4,8 @@
  */
 package me.jagajaga.suslik.core;
 
+import org.drinkless.tdlib.TdApi;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -60,14 +62,21 @@ public final class DrawingLayout {
 
   public abstract static class Op {
     public float x, y, alpha = 1;
+    /** The nearest filled box under it; null on the chat's own background. */
+    public Panel on;
   }
 
   /** A box's ground and edge; the edge is inside. */
   public static final class Panel extends Op {
     public float width, height, radius, strokeWidth;
     public Svg.Color fill, stroke;
-    /** Nothing filled is under it, only the chat's own background. */
-    public boolean bare;
+    /** Its corner is the look's own, less {@link #inset} when it lies in another such box; otherwise {@link #radius}. */
+    public boolean card;
+    public float inset;
+    /** A small square with one icon on it: it has the shape the look gives its icons, a circle stays one. */
+    public boolean tile;
+    /** The icon on a tile. */
+    public String icon;
   }
 
   /** One run of text; {@link #y} is the line it stands on. */
@@ -89,8 +98,10 @@ public final class DrawingLayout {
     public List<Svg.Fit> fit;
     /** What {@link Svg.Color#CURRENT} is. */
     public Svg.Color current;
-    /** As of a {@link Panel}. */
-    public boolean bare;
+    /** The icon's name; null for a free picture. */
+    public String icon;
+    /** An icon: whether the text beside it is bold. */
+    public boolean bold;
   }
 
   public final float width, height;
@@ -112,7 +123,7 @@ public final class DrawingLayout {
       Placed p = place(drawing.root, this.width);
       settle(p, p.height);
       h = Math.min(p.height, Drawing.MAX_HEIGHT);
-      paint(p, 0, 0, 1, true);
+      paint(p, 0, 0, 1, null, null, 0);
     }
     this.height = h;
     this.ops = Collections.unmodifiableList(out);
@@ -507,7 +518,8 @@ public final class DrawingLayout {
   // ---------------------------------------------------------------------------------------------
   // Painting
 
-  private void paint (Placed p, float x, float y, float alpha, boolean bare) {
+  /** {@code on}: the nearest filled box; {@code card}: the nearest one with the look's corner, {@code inset}: the paddings since its edge. */
+  private void paint (Placed p, float x, float y, float alpha, Panel on, Panel card, float inset) {
     Drawing.Node n = p.node;
     float a = alpha * n.opacity;
     x += p.x;
@@ -523,10 +535,23 @@ public final class DrawingLayout {
       r.radius = Math.min(n.radius, Math.min(p.width, p.height) / 2);
       r.fill = n.fill;
       r.stroke = n.stroke;
-      r.bare = bare;
+      r.on = on;
+      float half = Math.min(p.width, p.height) / 2;
+      boolean round = n.rounded && n.radius >= half - .01f;
+      r.tile = n.fill != null && n.children.size() == 1 && n.children.get(0).kind == Drawing.Kind.ICON && !n.children.get(0).painted()
+        && p.width <= TILE && Math.abs(p.width - p.height) < 1;
+      if (r.tile) r.icon = n.children.get(0).icon;
+      r.card = !round && !r.tile && (!n.rounded || n.radius >= 10 && n.radius <= 28);
+      r.inset = card == null ? 0 : card.inset + inset;
       r.strokeWidth = Math.min(n.strokeWidth, Math.min(p.width, p.height) / 2);
       out.add(r);
+      if (n.fill != null) on = r;
+      if (r.card) {
+        card = r;
+        inset = 0;
+      }
     }
+    inset += Math.min(Math.min(n.pad[0], n.pad[2]), Math.min(n.pad[1], n.pad[3]));
     if (n.kind == Drawing.Kind.TEXT) {
       float free = Math.max(0, p.height - n.pad[0] - n.pad[2] - text(n).height(p.lines));
       float top = y + n.pad[0] + side(n.justify, free);
@@ -547,6 +572,7 @@ public final class DrawingLayout {
           t.width = r.width;
           t.code = r.code;
           t.link = r.link;
+          t.on = on;
           t.color = r.link != null ? ACCENT : n.color;
           out.add(t);
         }
@@ -564,14 +590,34 @@ public final class DrawingLayout {
       q.y = y + n.pad[0] + (h - q.height) / 2;
       q.fit = n.svg.fit(measure);
       q.current = n.color;
-      q.bare = bare && n.fill == null;
+      q.on = on;
+      q.icon = n.icon;
       out.add(q);
     }
-    bare &= n.fill == null;
     for (Placed c : p.children) {
-      paint(c, x, y, a, bare);
-      if (n.kind == Drawing.Kind.STACK) bare = false; // the next one lies on it
+      int at = out.size();
+      paint(c, x, y, a, on, card, inset);
+      if (at == out.size()) continue;
+      Op first = out.get(at);
+      if (c.node.kind == Drawing.Kind.ICON) ((Picture) out.get(out.size() - 1)).bold = bold(n);
+      if (n.kind == Drawing.Kind.STACK && first instanceof Panel && ((Panel) first).fill != null) on = (Panel) first; // the next one lies on it
     }
+  }
+
+  /** The largest square that is an icon's tile. */
+  private static final float TILE = 48;
+
+  /** Whether the first text beside an icon starts bold. */
+  private static boolean bold (Drawing.Node parent) {
+    for (Drawing.Node c : parent.children) {
+      if (c.kind == Drawing.Kind.TEXT) {
+        if (c.weight >= 600) return true;
+        for (TdApi.TextEntity e : c.text.entities) if (e.offset == 0 && e.type instanceof TdApi.TextEntityTypeBold) return true;
+        return false;
+      }
+      if (c.kind == Drawing.Kind.COL && !c.children.isEmpty()) return bold(c);
+    }
+    return false;
   }
 
   private static final Svg.Color ACCENT = Svg.color("accent");
