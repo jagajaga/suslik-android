@@ -194,6 +194,7 @@ GET /api/v1/settings                                           # app/settings/Su
 PATCH /api/v1/settings                                         # app/settings/SusTelegramMirror.kt:37, :53
 GET /api/v1/settings/time-zone                                 # core/TimeZoneSetting.java:28, app/settings/SusTimeZone.kt:36
 PUT /api/v1/settings/time-zone                                 # core/TimeZoneSetting.java:28, app/settings/SusTimeZone.kt:48
+GET /api/v1/site-icon                                          # app/ui/SiteIcons.kt:76
 GET /api/v1/skills/:name                                       # app/skills/SusSkills.kt:35
 GET /api/v1/tidy                                               # core/Tidy.java:27, app/ui/SusTidy.kt:141, app/ui/SusTidy.kt:177
 POST /api/v1/tidy/combine-all                                  # core/Tidy.java:521, app/ui/SusTidy.kt:360

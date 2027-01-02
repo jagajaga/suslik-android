@@ -348,6 +348,13 @@ features:
     mac: done
     ios: done
     ios_notes: "columns when they fit, else rows stacked; the shared table viewer in a sheet: sort by a column, copy, share"
+  - id: chat.drawings
+    title: "Drawings in an answer: cards, columns, icons, pictures of ideas and source pills, drawn by the app in its own style while the answer arrives; a tap opens one large"
+    android: done
+    mac: done
+    ios: done
+    gateway: "GET /api/v1/site-icon"
+    notes: "the bot draws whatever fits the answer (```view and ```svg, docs/API.md: Drawings in an answer); the app decides colours, corners, icons and font"
   - id: chat.long_messages
     title: "A long message (up to 100k characters) is one message, wrapped at the right height"
     android: done
@@ -906,7 +913,7 @@ features:
     ios: partial
     gateway: "GET /api/v1/graphs, GET /api/v1/graphs/network, GET /api/v1/graphs/person/:id, GET /api/v1/graphs/path, GET /api/v1/graphs/meetings, GET /api/v1/graphs/pulse"
     notes: "gateway GET /api/v1/graphs/network|person|path|meetings|pulse (docs/API.md Graphs)"
-    android_notes: "More ▸ Graphs: Circles, Person, Intro, Pulse, Meetings, Data health as chips; native canvas, pinch-zoom/pan, details sheets"
+    android_notes: "side menu Graphs: Circles, Person, Intro, Pulse, Meetings, Data health as chips; native canvas, pinch-zoom/pan, details sheets"
     mac_notes: "Graphs in the sidebar (⌘⇧R): How You Know, Pulse, Circles, Person, Meetings; native canvas, zoom/pan, details panel"
     ios_notes: "Circles on the shared canvas (tap a person to open them), and Pulse; no Person, How You Know or Meetings views yet"
     ios_deferred: "jagajaga/suslik-mac#33 iPhone: People, Memory and Graphs"
@@ -1191,7 +1198,7 @@ features:
     ios: done
     gateway: "GET /api/v1/memory-import, GET /api/v1/memory-import/cap, PUT /api/v1/memory-import/cap, GET /api/v1/graphs/health"
     notes: "GET /api/v1/memory-import, GET /api/v1/connect (history, needs), GET /api/v1/graphs/health; badge: a paused import, a missing key or a stale source"
-    android_notes: "More ▸ Memory"
+    android_notes: "Telegram X's left drawer: Memory"
     mac_notes: "sidebar, Suslik section: Memory"
   - id: memory.cards
     title: "Memory: what Suslik knows, card by card: a subject, its cards (now, ended, not his), and a card with the messages that show it"
@@ -1283,7 +1290,6 @@ features:
     mac: done
     ios: done
     notes: "design systems differ by platform on purpose"
-    android_notes: "Settings, Interface, Design switches Material and One UI at once; Material can take the wallpaper's colours (Android 12 and later)"
     ios_notes: "iOS 26's own Liquid Glass bars and tab bar"
   - id: live.session
     title: "Live assistant: a live transcript on the device during a meeting, with answers"

@@ -28,7 +28,7 @@ import java.util.concurrent.Executors
  * What a drawing in an answer does when it is touched: a link in it opens, a tap anywhere else shows the drawing alone in
  * the app's own picture viewer (pinch to zoom), a long press offers it as a picture.
  */
-// feature: chat.markdown
+// feature: chat.drawings
 object DrawingActions {
   private val main = Handler(Looper.getMainLooper())
   private val worker = Executors.newSingleThreadExecutor()
