@@ -103,13 +103,13 @@ public class Fonts {
   public static final boolean FORCE_BUILTIN_MONO = LOAD_MONO && Device.IS_SAMSUNG;
 
   public static Typeface getRobotoRegular () {
-    return robotoRegular != null ? robotoRegular : (robotoRegular = loadFont("fonts/Roboto-Regular.ttf", () ->
+    return robotoRegular != null ? robotoRegular : (robotoRegular = loadFont("fonts/GoogleSans-Regular.ttf", () ->
       LOAD_SANS ? loadSystemFont("sans-serif", Typeface.NORMAL, Typeface.DEFAULT) : Typeface.DEFAULT
     ));
   }
 
   public static Typeface getRobotoBold () {
-    return robotoBold != null ? robotoBold : (robotoBold = loadFont("fonts/Roboto-Bold.ttf", () -> {
+    return robotoBold != null ? robotoBold : (robotoBold = loadFont("fonts/GoogleSans-Bold.ttf", () -> {
       if (LOAD_SANS) {
         return loadSystemFont("sans-serif", Typeface.BOLD, Typeface.DEFAULT_BOLD);
       } else {
@@ -119,7 +119,7 @@ public class Fonts {
   }
 
   public static Typeface getRobotoMedium () {
-    return robotoMedium != null ? robotoMedium : (robotoMedium = loadFont("fonts/Roboto-Medium.ttf", () -> {
+    return robotoMedium != null ? robotoMedium : (robotoMedium = loadFont("fonts/GoogleSans-Medium.ttf", () -> {
       if (LOAD_SANS) {
         Typeface typeface = loadSystemFont("sans-serif-light", Typeface.BOLD, null);
         return typeface != null ? typeface : loadSystemFont("sans-serif-medium", Typeface.NORMAL, Typeface.DEFAULT_BOLD);
@@ -130,7 +130,7 @@ public class Fonts {
   }
 
   public static Typeface getRobotoItalic () {
-    return robotoItalic != null ? robotoItalic : (robotoItalic = loadFont("fonts/Roboto-Italic.ttf", () ->
+    return robotoItalic != null ? robotoItalic : (robotoItalic = loadFont("fonts/GoogleSans-Italic.ttf", () ->
       LOAD_SANS ? loadSystemFont("sans-serif", Typeface.ITALIC, Typeface.defaultFromStyle(Typeface.ITALIC)) : Typeface.defaultFromStyle(Typeface.ITALIC)
     ));
   }

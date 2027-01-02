@@ -352,6 +352,12 @@ final class DemoCards {
 
   // ------------------------------------------------------------------ JSON helpers
 
+  /** Three short options in three scripts: the connected buttons (the demo-scripts chat). */
+  static Card shortOptions () {
+    return card(o("id", "c_short", "kind", Card.CHOICE, "title", "Which day? 哪一天？", "submit", "Send", "options",
+      arr(opt("a", "غدًا"), opt("b", "מחר"), opt("c", "明天 🎉"))));
+  }
+
   private static Card card (JSONObject o) {
     return Card.parse(o);
   }

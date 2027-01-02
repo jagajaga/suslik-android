@@ -19,6 +19,8 @@ import androidx.recyclerview.widget.RecyclerView
 import me.jagajaga.suslik.core.TdFactory
 import me.jagajaga.suslik.core.ThinkingSteps
 import me.jagajaga.suslik.ui.glass.DeepGlass
+import me.jagajaga.suslik.ui.glass.Expressive
+import me.jagajaga.suslik.ui.glass.ExpressiveChat
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.chat.MessageView
 import org.thunderdog.challegram.data.TGMessage
@@ -241,7 +243,7 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
   // ------------------------------------------------------------------ geometry
 
   private fun dp(v: Float) = Screen.dp(v).toFloat()
-  private val headerH get() = dp(40f)
+  private val headerH get() = dp(if (DeepGlass.on()) 30f else 40f)
   private val rowH get() = dp(32f)
   private val gapV get() = dp(4f)
   private val pillH get() = dp(22f)
@@ -325,6 +327,7 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
       if (!m.isOutgoing && bubbles) { left = m.actualLeftContentEdge.toFloat(); break }
       if (!bubbles) { left = m.contentX.toFloat(); break }
     }
+    if (DeepGlass.on()) left = dp(ExpressiveChat.SIDE)
     var animating = false
     for (i in 0 until parent.childCount) {
       val v = parent.getChildAt(i)
@@ -356,9 +359,9 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
       // Deep glass: a plain grey line above the reply, on the text's own left edge: no pill.
       val line = ThinkingSteps.thoughtFor(r)
       smallPaint.typeface = Fonts.getRobotoRegular()
-      smallPaint.textSize = dp(13.5f)
+      smallPaint.textSize = dp(13f)
       smallPaint.color = withAlpha(Theme.getColor(ColorId.bubbleIn_time), alpha)
-      val x = dp(18f)
+      val x = dp(ExpressiveChat.TEXT_SIDE)
       val w = smallPaint.measureText(line)
       val cy = top + pillH / 2
       canvas.drawText(line, x, cy - (smallPaint.descent() + smallPaint.ascent()) / 2, smallPaint)
@@ -385,22 +388,27 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
     if (alpha >= 1f) pillRects.add(RectF(tmp).apply { inset(-dp(6f), -dp(4f)) } to r)
   }
 
-  private fun drawLive(canvas: Canvas, r: ThinkingSteps.Run, left: Float, top: Float, clipBottom: Float, parentWidth: Int, bubbles: Boolean) {
+  private fun drawLive(canvas: Canvas, r: ThinkingSteps.Run, bubbleLeft: Float, top: Float, clipBottom: Float, parentWidth: Int, bubbles: Boolean) {
     val now = System.currentTimeMillis()
+    var left = bubbleLeft
     // Leaving: the content fades out in the first part, then the space closes (never over the reply under it).
     val alpha = if (leaving) ((presence - 0.4f) / 0.6f).coerceIn(0f, 1f) else (presence / 0.8f).coerceIn(0f, 1f)
     if (alpha <= 0f) return
-    val pad = dp(12f)
+    // The Deep themes: no bubble; the working flower at the cards' edge, the words beside it, the steps under them.
+    val deep = DeepGlass.on()
+    if (deep) left = dp(ExpressiveChat.SIDE)
+    val pad = if (deep) dp(4f) else dp(12f)
+    val textGap = if (deep) dp(if (Expressive.oneUi()) 7f else 12f) else dp(10f)
     val icon = dp(18f)
-    val maxW = min(parentWidth - left - dp(48f), dp(440f))
+    val maxW = min(parentWidth - left - (if (deep) dp(ExpressiveChat.SIDE) else dp(48f)), dp(440f))
     val text = ThinkingSteps.currentText(r)
     val elapsed = ThinkingSteps.elapsed(r, now)
-    textPaint.typeface = Fonts.getRobotoRegular()
-    textPaint.textSize = dp(15f)
+    textPaint.typeface = if (deep) Fonts.getRobotoMedium() else Fonts.getRobotoRegular()
+    textPaint.textSize = dp(if (deep) 14.5f else 15f)
     smallPaint.typeface = Fonts.getRobotoRegular()
     smallPaint.textSize = dp(13f)
     val elapsedW = smallPaint.measureText(elapsed)
-    val fixed = pad + icon + dp(10f) + dp(8f) + elapsedW + dp(8f) + icon + pad
+    val fixed = pad + icon + textGap + dp(8f) + elapsedW + dp(8f) + icon + pad
     val textW = min(textPaint.measureText(text), maxW - fixed)
     val collapsedW = fixed + textW
     val width = collapsedW + (maxW - collapsedW) * expand
@@ -413,12 +421,14 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
     val radius = min(dp(Theme.getBubbleDefaultRadius()), headerH / 2)
     canvas.save()
     canvas.clipRect(liveRect.left - dp(2f), liveRect.top - dp(2f), liveRect.right + dp(2f), min(liveRect.bottom + dp(2f), clipBottom))
-    if (bubbles) painter.bubble(canvas, liveRect, radius, alpha)
+    if (bubbles && !deep) painter.bubble(canvas, liveRect, radius, alpha)
     // Header: icon, shimmering step, elapsed, chevron.
     val cy = top + headerH / 2
     val cur = r.current()
-    drawIcon(canvas, SusThinking.icon(cur?.kind ?: "thinking"), left + pad, cy - icon / 2, withAlpha(accent, alpha))
-    val tx = left + pad + icon + dp(10f)
+    val mark = dp(if (Expressive.oneUi()) 10.5f else 13f)
+    if (deep) ExpressiveChat.drawWorking(canvas, left + mark, cy, mark, now, Expressive.roles().primary, alpha)
+    else drawIcon(canvas, SusThinking.icon(cur?.kind ?: "thinking"), left + pad, cy - icon / 2, withAlpha(accent, alpha))
+    val tx = left + pad + icon + textGap
     val label = TextUtils.ellipsize(text, textPaint, textW, TextUtils.TruncateAt.END).toString()
     val baseline = cy - (textPaint.descent() + textPaint.ascent()) / 2
     shimmer.draw(canvas, label, tx, baseline, textPaint, light, fg, alpha, now)
@@ -435,8 +445,11 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
     if (expand > 0f) {
       val rowsAlpha = alpha * ((expand - 0.25f) / 0.75f).coerceIn(0f, 1f)
       var y = top + headerH
-      fill.color = withAlpha(Theme.getColor(ColorId.bubbleIn_separator), rowsAlpha)
-      canvas.drawRect(left + pad, y, left + width - pad, y + max(1f, dp(0.5f)), fill)
+      textPaint.typeface = Fonts.getRobotoRegular()
+      if (!deep) {
+        fill.color = withAlpha(Theme.getColor(ColorId.bubbleIn_separator), rowsAlpha)
+        canvas.drawRect(left + pad, y, left + width - pad, y + max(1f, dp(0.5f)), fill)
+      }
       y += dp(3f)
       textPaint.textSize = dp(14f)
       val labelW = width - pad * 2 - icon * 2 - dp(20f)
@@ -514,6 +527,10 @@ internal class SusLivePainter(private val list: RecyclerView) {
 
   /** An incoming bubble's background and outline (the theme's), [radius] at most the bubble's own. */
   fun bubble(canvas: Canvas, rect: RectF, radius: Float, alpha: Float) {
+    if (DeepGlass.on()) {
+      ExpressiveChat.drawRound(canvas, rect.left, rect.top, rect.right, rect.bottom, radius, withAlpha(ExpressiveChat.bubbleIn(), alpha))
+      return
+    }
     fill.color = withAlpha(Theme.getColor(ColorId.bubbleIn_background), alpha)
     canvas.drawRoundRect(rect, radius, radius, fill)
     if (Theme.getBubbleOutlineFactor() > 0f) {

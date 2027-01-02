@@ -1456,6 +1456,7 @@
   <item type="id" name="controller_suslikText" />
   <item type="id" name="btn_suslikSelectText" />
   <item type="id" name="menu_btn_suslikSelectText" />
+  <item type="id" name="menu_btn_suslikSelectMore" />
   <item type="id" name="btn_suslikReply" />
   <item type="id" name="btn_suslikForward" />
   <item type="id" name="btn_suslikShareNewChat" />
@@ -1475,6 +1476,17 @@
   <item type="id" name="controller_suslikFavourites" />
   <item type="id" name="controller_suslikFiles" />
   <item type="id" name="btn_suslikFiles" />
+  <item type="id" name="btn_suslikMore" />
+  <item type="id" name="btn_suslikTabFab" />
+  <item type="id" name="btn_suslikNeedsYou" />
+  <item type="id" name="btn_suslikSpeak" />
+  <item type="id" name="btn_suslikMoreLook" />
+  <item type="id" name="btn_suslikMoreTiles" />
+  <item type="id" name="btn_suslikMoreHeading" />
+  <item type="id" name="btn_suslikAccount" />
+  <item type="id" name="btn_suslikMoreRow" />
+  <item type="id" name="controller_suslikMore" />
+  <item type="id" name="view_suslikTabBar" />
   <item type="id" name="btn_suslikFilesChips" />
   <item type="id" name="btn_suslikFileRow" />
   <item type="id" name="btn_suslikFileShowInChat" />

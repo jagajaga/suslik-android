@@ -115,10 +115,10 @@ public abstract class ViewPagerController<T> extends TelegramViewController<T> i
       if (Views.setGravity(textView, Gravity.TOP | (Lang.rtl() ? Gravity.RIGHT : Gravity.LEFT))) {
         FrameLayout.LayoutParams params = ((FrameLayout.LayoutParams) textView.getLayoutParams());
         if (Lang.rtl()) {
-          params.rightMargin = Screen.dp(68f);
+          params.rightMargin = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START);
           params.leftMargin = 0;
         } else {
-          params.leftMargin = Screen.dp(68f);
+          params.leftMargin = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START);
           params.rightMargin = 0;
         }
         Views.updateLayoutParams(textView);

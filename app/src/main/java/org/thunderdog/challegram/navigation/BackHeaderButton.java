@@ -132,13 +132,7 @@ public class BackHeaderButton extends HeaderButton implements View.OnClickListen
     }
     BaseActivity context = UI.getContext(getContext());
     if (context != null) {
-      if (this.factor == 0f) { // Menu button
-        if (context.getDrawer() != null && !context.getDrawer().isVisible()) {
-          context.getDrawer().open();
-        }
-      } else {
-        context.performBackPress(true);
-      }
+      context.performBackPress(true); // Suslik: no side menu, so no menu button
     }
   }
 
@@ -160,6 +154,19 @@ public class BackHeaderButton extends HeaderButton implements View.OnClickListen
       menuHintBadgeColor.setValue(colorId, forcedTheme, animated && menuHintBadgeVisible.getFloatValue() > 0f);
     }
     menuHintBadgeVisible.setValue(needShow, animated);
+  }
+
+  /** Suslik: in a conversation the round button stands 8 dp from the edge, as the ⋮ does (its 38 dp in the middle of 56 leave 9). */
+  @Override
+  public void draw (Canvas c) {
+    if (parentHeader != null && parentHeader.suslikOverChat()) {
+      c.save();
+      c.translate(Screen.dp(1f) * (Lang.rtl() ? 1 : -1), 0);
+      super.draw(c);
+      c.restore();
+    } else {
+      super.draw(c);
+    }
   }
 
   @Override

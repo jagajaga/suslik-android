@@ -10,12 +10,10 @@ ui.py <dump.xml> exact <s>  node whose text is exactly s (case-insensitive): "Ar
 ui.py <dump.xml> topright   the header's right-most button (the chat's ⋮)
 ui.py <dump.xml> rows       chat rows that describe themselves (demo menu checks): "menus row|title|x1|y1|x2|y2|state…"
 ui.py <dump.xml> firstrow   first row below the toolbar
-ui.py <dump.xml> menubtn    the header's menu / back button (top-left)
+ui.py <dump.xml> menubtn    the header's back button (top-left)
 ui.py <dump.xml> filerow [n] the n-th file row under the Files chips (0 first)
 ui.py <dump.xml> title      prints the header title
-ui.py <dump.xml> drawer     exits 0 when the side menu is open
 ui.py <dump.xml> chip <label>  a filter chip (Files) / filerow: the first row under the chips
-ui.py <dump.xml> drawerrow <n>  n-th row of the side menu (0 Chats, 1 Meetings, 2 People, 3 Graphs, 4 Memory, 5 Notes, 6 Inbox, 7 Favourites, 8 Files, 9 Settings)
 ui.py <dump.xml> resid <name>   top-most node with resource id …:id/<name>
 ui.py <dump.xml> topbtn <n>     the header's n-th button from the right (0: the ⋮, as topright)
 ui.py <dump.xml> bigrow <n>     n-th full-width clickable row below the header (0 first, -1 last): rows drawn on a canvas
@@ -165,8 +163,14 @@ def main():
         _, x1, y1, x2, y2 = rows[k]
         print((x1 + x2) // 2, (y1 + y2) // 2)
     elif what == 'firstrow':
-        # Below the action bar (~56dp) and the status bar; rows are ~72dp.
-        print(w // 2, int(h * 0.16))
+        # The first row that can be tapped under the header (headings and the chat list's strips are not rows of the list).
+        rows = [t for t in ns if t[0].get('clickable') == 'true' and t[3] - t[1] > w * 0.85 and h * 0.1 < t[2] and h // 40 < t[4] - t[2] < h // 7
+                and not t[0].get('resource-id', '').endswith(('btn_suslikNeedsYou', 'btn_suslikFolderSuggestionsBanner'))]
+        if rows:
+            _, x1, y1, x2, y2 = min(rows, key=lambda t: t[2])
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+        else:
+            print(w // 2, int(h * 0.16))
     elif what == 'menubtn':
         cands = [t for t in ns if t[0].get('clickable') == 'true' and t[1] <= w // 20 and t[4] < h * 0.15 and t[3] - t[1] < w // 5]
         if not cands:
@@ -184,20 +188,6 @@ def main():
         if not hits:
             sys.exit(1)
         _, x1, y1, x2, y2 = hits[0]
-        print((x1 + x2) // 2, (y1 + y2) // 2)
-    elif what in ('drawer', 'drawerrow'):
-        # The side menu's list: left-aligned, narrower than the screen, most of its height.
-        lists = [t for t in ns if t[0].get('class', '').endswith('RecyclerView') and t[1] == 0 and w * 0.5 < t[3] < w * 0.92 and t[4] - t[2] > h // 2]
-        if not lists:
-            sys.exit(1)
-        if what == 'drawer':
-            return
-        _, lx1, ly1, lx2, ly2 = lists[0]
-        rows = sorted([t for t in ns if t[0].get('clickable') == 'true' and t[1] >= lx1 and t[3] <= lx2 and t[2] >= ly1 and t[4] <= ly2 and t[4] - t[2] < h // 8], key=lambda t: t[2])
-        idx = int(sys.argv[3])
-        if idx >= len(rows):
-            sys.exit(1)
-        _, x1, y1, x2, y2 = rows[idx]
         print((x1 + x2) // 2, (y1 + y2) // 2)
     else:
         sys.exit(2)

@@ -86,7 +86,7 @@ class SusFolderSuggestionsController(context: Context, tdlib: Tdlib, first: SusF
 
   override fun createRow(): View = BetterChatView(context(), tdlib).apply {
     id = R.id.btn_suslikFolderSuggestionRow
-    layoutParams = RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(72f))
+    layoutParams = RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT))
     Views.setClickable(this)
     RippleSupport.setSimpleWhiteBackground(this, this@SusFolderSuggestionsController)
     setOnClickListener(this@SusFolderSuggestionsController)
@@ -124,7 +124,7 @@ class SusFolderSuggestionsController(context: Context, tdlib: Tdlib, first: SusF
     // The server's reason under where the chat goes, so he can judge it at a glance. It wraps (up to
     // FolderReview.REASON_LINES lines) and the row grows to fit it: never cut.
     val why = FolderReview.reason(entry)
-    val h = if (why.isNotEmpty()) ViewGroup.LayoutParams.WRAP_CONTENT else Screen.dp(72f)
+    val h = if (why.isNotEmpty()) ViewGroup.LayoutParams.WRAP_CONTENT else Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT)
     if (row.layoutParams.height != h) row.layoutParams = row.layoutParams.apply { height = h }
     row.setSubtitleGrows(why.isNotEmpty())
     row.setSubtitleLines(FolderReview.rowLines(why))

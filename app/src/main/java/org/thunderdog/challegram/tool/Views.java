@@ -790,6 +790,8 @@ public class Views {
         }
       }
     }
+    // Suslik: rows still fading are the list's "hidden" ones; taken away behind its back they crash its next draw.
+    if (recyclerView.getItemAnimator() != null) recyclerView.getItemAnimator().endAnimations();
     recyclerView.removeAllViewsInLayout();
   }
 

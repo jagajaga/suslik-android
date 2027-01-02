@@ -53,7 +53,7 @@ public class ChatsViewHolder extends RecyclerView.ViewHolder {
   public static @Px int measureHeightForType (@ViewType int viewType) {
     switch (viewType) {
       case ChatsAdapter.VIEW_TYPE_CHAT:
-        return ChatView.getViewHeight(Settings.instance().getChatListMode());
+        return ChatView.getViewHeight(ChatView.listMode());
       case ChatsAdapter.VIEW_TYPE_INFO:
         return SettingHolder.measureHeightForType(ListItem.TYPE_LIST_INFO_VIEW);
       case ChatsAdapter.VIEW_TYPE_SUGGESTED_CHATS:

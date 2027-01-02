@@ -303,7 +303,7 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
     }
     view.setSuslikIconTile(tile)
     view.setSuslikProgress(-1f)
-    view.setText(TextWrapper(title, Paints.robotoStyleProvider(16f), TextColorSets.Regular.NORMAL))
+    view.setText(me.jagajaga.suslik.ui.glass.ExpressiveRows.title(title))
     view.setAllowMultiLineName(true)
     view.setName(lines)
     // Rows are drawn on a canvas: their words for TalkBack (and the emulator checks' UI dump).

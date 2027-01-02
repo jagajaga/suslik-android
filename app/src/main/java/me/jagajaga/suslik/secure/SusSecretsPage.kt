@@ -49,7 +49,7 @@ internal const val CHECK_TITLE = "Format"
 internal fun bindCheckRow(view: SettingView, line: String, colorId: Int) {
   view.setSuslikIconTile(0)
   view.setSuslikProgress(-1f)
-  view.setText(TextWrapper(CHECK_TITLE, Paints.robotoStyleProvider(16f), TextColorSets.Regular.NORMAL))
+  view.setText(me.jagajaga.suslik.ui.glass.ExpressiveRows.title(CHECK_TITLE))
   view.setAllowMultiLineName(true)
   view.setDataColorId(colorId)
   view.setName(null) // laid out again for its new words
@@ -210,9 +210,9 @@ abstract class SusSecretsPage(context: Context, tdlib: Tdlib) : SusList(context,
 
   private fun wrap(m: Multi): TextWrapper {
     val colors = if (m.red) TextColorSets.Regular.NEGATIVE else TextColorSets.Regular.NORMAL
-    if (m.code <= 0) return TextWrapper(m.text, Paints.robotoStyleProvider(16f), colors)
+    if (m.code <= 0) return TextWrapper(m.text, Paints.robotoStyleProvider(me.jagajaga.suslik.ui.glass.Expressive.TITLE_SP), colors).addTextFlags(org.thunderdog.challegram.util.text.Text.FLAG_ALL_BOLD)
     val formatted = TdApi.FormattedText(m.text, arrayOf(TdApi.TextEntity(0, m.code, TdApi.TextEntityTypeCode())))
-    return TextWrapper(tdlib, formatted, Paints.robotoStyleProvider(16f), colors, null, null)
+    return TextWrapper(tdlib, formatted, Paints.robotoStyleProvider(me.jagajaga.suslik.ui.glass.Expressive.TITLE_SP), colors, null, null)
   }
 
   /** The followed change, or the last apply of any change, as a row (null when there is none). */

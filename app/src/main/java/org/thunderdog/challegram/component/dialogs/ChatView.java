@@ -21,6 +21,7 @@ import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.text.TextPaint;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.Nullable;
@@ -76,6 +77,44 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
   private static Paint timePaint;
   private static TextPaint titlePaint, titlePaintFake; // counterTextPaint
 
+  /**
+   * Suslik: the chat list in the app's own look (ui/glass Expressive): one line of preview in rows as high as every other
+   * grouped row, whatever Telegram X's list style setting says. The groups under the rows are ui/glass ChatGroupRows.
+   */
+
+  public static boolean suslikRows () {
+    return me.jagajaga.suslik.ui.glass.GlassPages.cardsOn();
+  }
+
+  /** Suslik: the list style in use. */
+  public static int listMode () {
+    return suslikRows() ? Settings.CHAT_MODE_2LINE : Settings.instance().getChatListMode();
+  }
+
+  /** Suslik: changes whenever the rows' sizes do. */
+  public static int suslikLook () {
+    return !suslikRows() ? 0 : me.jagajaga.suslik.ui.glass.Expressive.oneUi() ? 2 : 1;
+  }
+
+  /** Suslik: the time in {@link #suslikRows}. Its own paint: other rows measure with the shared one. */
+  private static Paint suslikTimePaint;
+
+  public static Paint getRowTimePaint () {
+    if (!suslikRows()) return getTimePaint();
+    if (suslikTimePaint == null) {
+      suslikTimePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+      suslikTimePaint.setTypeface(Fonts.getRobotoRegular());
+    }
+    suslikTimePaint.setTextSize(Screen.dp(11.5f));
+    suslikTimePaint.setColor(Theme.textDecentColor());
+    return suslikTimePaint;
+  }
+
+  /** Suslik: where a line of {@code size} starts for its baseline to be at {@code baseline} dp. */
+  private static int suslikLineTop (float baseline, float size) {
+    return Math.round(Screen.dp(baseline) + org.thunderdog.challegram.tool.Paints.robotoStyleProvider(size).getTextPaint().getFontMetricsInt().ascent);
+  }
+
   public static void reset () {
     if (titlePaint != null)
       titlePaint.setTextSize(Screen.dp(17f));
@@ -129,6 +168,7 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
   }
 
   public static int getAvatarLeft (int chatListMode) {
+    if (suslikRows()) return Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_PAD);
     return Screen.dp(/*inMultiLineMode ? 6f : */7f);
   }
 
@@ -137,14 +177,16 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
   }
 
   public static int getDefaultAvatarCacheSize () {
-    return getAvatarSize(Settings.instance().getChatListMode());
+    return Screen.dp(getAvatarSizeDp(Settings.instance().getChatListMode()));
   }
 
   public static int getCounterRadius () {
+    if (suslikRows()) return Screen.dp(9f);
     return Screen.dp(11f);
   }
 
   public static int getLeftPadding (int chatListMode) {
+    if (suslikRows()) return Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TEXT_START);
     return chatListMode != Settings.CHAT_MODE_2LINE ? getAvatarLeft(chatListMode) + getAvatarSize(chatListMode) + Screen.dp(11f) : getViewHeight(chatListMode);
   }
 
@@ -219,6 +261,7 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
   }
 
   public static int getViewHeight (int chatListMode) {
+    if (suslikRows()) return Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT);
     switch (chatListMode) {
       case Settings.CHAT_MODE_3LINE_BIG:
         return Screen.dp(82f);
@@ -243,10 +286,12 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
   }
 
   public static int getAvatarSize (int chatListMode) {
+    if (suslikRows()) return Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ICON);
     return Screen.dp(getAvatarSizeDp(chatListMode));
   }
 
   private static int getAvatarTop (int chatListMode) {
+    if (suslikRows()) return (getViewHeight(chatListMode) - getAvatarSize(chatListMode)) / 2;
     switch (chatListMode) {
       case Settings.CHAT_MODE_3LINE_BIG:
         return Screen.dp(11f);
@@ -258,10 +303,12 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
   }
 
   private static int getTimePadding () {
+    if (suslikRows()) return Screen.dp(12f);
     return Screen.dp(15f);
   }
 
   private static int getCounterOffset (int chatsListMode) {
+    if (suslikRows()) return Screen.dp(24f);
     switch (chatsListMode) {
       case Settings.CHAT_MODE_3LINE:
         return Screen.dp(42f);
@@ -278,6 +325,7 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
   }
 
   public static int getTextTop (int chatListMode) {
+    if (suslikRows()) return suslikLineTop(37.5f, me.jagajaga.suslik.ui.glass.Expressive.LINE_SP);
     switch (chatListMode) {
       case Settings.CHAT_MODE_3LINE:
         return Screen.dp(32f);
@@ -294,6 +342,7 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
   }
 
   public static int getTitleTop (int chatListMode) {
+    if (suslikRows()) return Screen.dp(19f);
     switch (chatListMode) {
       case Settings.CHAT_MODE_3LINE:
       case Settings.CHAT_MODE_3LINE_BIG:
@@ -305,6 +354,7 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
   }
 
   private static int getClockTop (int chatListMode) {
+    if (suslikRows()) return Screen.dp(8f);
     switch (chatListMode) {
       case Settings.CHAT_MODE_3LINE:
       case Settings.CHAT_MODE_3LINE_BIG:
@@ -316,6 +366,7 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
   }
 
   private static int getMuteTop (int chatListMode) {
+    if (suslikRows()) return Screen.dp(4.5f);
     switch (chatListMode) {
       case Settings.CHAT_MODE_3LINE:
       case Settings.CHAT_MODE_3LINE_BIG:
@@ -327,6 +378,7 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
   }
 
   public static int getTitleTop2 (int chatListMode) {
+    if (suslikRows()) return suslikLineTop(20.5f, me.jagajaga.suslik.ui.glass.Expressive.TITLE_SP);
     switch (chatListMode) {
       case Settings.CHAT_MODE_3LINE:
       case Settings.CHAT_MODE_3LINE_BIG:
@@ -475,11 +527,24 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
     invalidate();
   }
 
-  private boolean needBackground;
+  private boolean needBackground, suslikPlain;
+
+  /** Suslik: in the app's own rows the list draws the press too, in the row's shape (ChatGroupRows). */
+  @Override
+  protected void drawableStateChanged () {
+    super.drawableStateChanged();
+    if (suslikPlain && getParent() instanceof View) ((View) getParent()).invalidate();
+  }
 
   public void setNeedBackground (boolean needBackground) {
-    if (this.needBackground != needBackground) {
+    boolean plain = suslikRows();
+    if (this.needBackground != needBackground || suslikPlain != plain) {
       this.needBackground = needBackground;
+      suslikPlain = plain;
+      if (plain) {
+        setBackground(null);
+        return;
+      }
       if (needBackground) {
         RippleSupport.setSimpleWhiteBackground(this);
       } else {
@@ -502,7 +567,7 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
   }
 
   private int getChatListMode () {
-    return chat != null ? chat.getListMode() : Settings.instance().getChatListMode();
+    return chat != null ? chat.getListMode() : listMode();
   }
 
   @Override
@@ -575,10 +640,11 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
     int viewWidth = getMeasuredWidth();
 
     if (isDragging) {
-      c.drawColor(ColorUtils.alphaColor(.8f, Theme.fillingColor()));
+      if (suslikRows()) me.jagajaga.suslik.ui.glass.Expressive.drawGroupRow(c, 0, 0, viewWidth, getMeasuredHeight(), true, true, me.jagajaga.suslik.ui.glass.Expressive.roles().surfaceContainerHighest);
+      else c.drawColor(ColorUtils.alphaColor(.8f, Theme.fillingColor()));
     }
 
-    c.drawText(chat.getTime(), (rtl ? viewWidth - chat.getTimeLeft() - chat.getTimeWidth() : chat.getTimeLeft()), getTitleTop(chatListMode), timePaint);
+    c.drawText(chat.getTime(), (rtl ? viewWidth - chat.getTimeLeft() - chat.getTimeWidth() : chat.getTimeLeft()), getTitleTop(chatListMode), getRowTimePaint());
 
     Text title = chat.getTitle();
     if (title != null) {

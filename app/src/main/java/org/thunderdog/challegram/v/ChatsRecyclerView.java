@@ -269,6 +269,7 @@ public class ChatsRecyclerView extends CustomRecyclerView implements ClickHelper
     int updated = adapter.updateChatTopMessage(chatId, topMessage);
     if (updated != -1) {
       invalidateViewAt(updated);
+      if (ChatView.suslikRows()) adapter.invalidateAttachedItemDecorations(); // Suslik: a new message takes a chat from Earlier to Today
     }
   }
 

@@ -40,8 +40,25 @@ class GlassCards private constructor(
     outRect.right = m
     // Deep glass: the first card clear of the bar, with its rim and corners in view.
     if (!clear && firstGap && DeepGlass.on() && parent.getChildAdapterPosition(view) == 0) {
-      val type = parent.getChildViewHolder(view)?.itemViewType
-      if (type != ListItem.TYPE_SHADOW_TOP) outRect.top = Glass.dp(FIRST_GAP_DP).toInt()
+      outRect.top = Glass.dp(firstGapDp(parent)).toInt()
+    }
+  }
+
+  /** The room above the list's first item, so that the first card starts at the same height on every page whatever the list begins with. */
+  private fun firstGapDp(parent: RecyclerView): Float {
+    val adapter = parent.adapter ?: return FIRST_GAP_DP
+    return when (adapter.getItemViewType(0)) {
+      ListItem.TYPE_EMPTY_OFFSET_SMALL -> 0f // 4 dp itself, and the card's top shadow is 3
+      ListItem.TYPE_HEADER, ListItem.TYPE_DESCRIPTION, ListItem.TYPE_SHADOW_TOP -> FIRST_GAP_DP
+      else -> {
+        // A row whose card has no top shadow row: its section ends before another begins.
+        for (i in 1 until adapter.itemCount) {
+          val t = adapter.getItemViewType(i)
+          if (t == ListItem.TYPE_SHADOW_BOTTOM) return FIRST_GAP_DP + 3f
+          if (t == ListItem.TYPE_SHADOW_TOP || t == ListItem.TYPE_HEADER) break
+        }
+        FIRST_GAP_DP
+      }
     }
   }
 
@@ -96,9 +113,9 @@ class GlassCards private constructor(
 
   companion object {
     private val CLEAR = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
-    const val MARGIN_DP = 12f
-    private const val FIRST_GAP_DP = 8f
-    const val RADIUS_DP = 18f
+    @JvmStatic val MARGIN_DP: Float get() = Expressive.MARGIN
+    private const val FIRST_GAP_DP = 4f
+    @JvmStatic val RADIUS_DP: Float get() = Expressive.GROUP_RADIUS
 
     /** The cards' side margin in [list] (px), 0 when it has none or glass is off. */
     @JvmStatic fun insetOf(list: RecyclerView): Int {
@@ -147,12 +164,13 @@ class GlassCards private constructor(
       list.addItemDecoration(GlassCards(firstGap = false), 0)
     }
 
-    /** The chat list on its sheet (Deep glass; design/depth.mjs `.sheet`): nothing in the other looks. */
-    @JvmStatic fun attachChatSheet(list: RecyclerView) = GlassPages.attachChatSheet(list)
-
     /** Cards inside a glass sheet ([GlassSheet]): the sheet's glass between and around them. */
     @JvmStatic fun attachInSheet(list: RecyclerView) {
       for (i in 0 until list.itemDecorationCount) if (list.getItemDecorationAt(i) is GlassCards) return
+      if (DeepGlass.on()) { // flat: the same groups of rows as on a page
+        list.addItemDecoration(GlassCards(firstGap = false), 0)
+        return
+      }
       list.setLayerType(View.LAYER_TYPE_HARDWARE, null)
       list.addItemDecoration(GlassCards(clear = true), 0)
     }

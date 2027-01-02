@@ -23,6 +23,8 @@ object SusSettingsLinks {
           "theme-light" -> ThemeId.DEEP_GREEN_LIGHT
           "theme-blue-night" -> ThemeId.DEEP_BLUE
           "theme-blue-light" -> ThemeId.DEEP_BLUE_LIGHT
+          "theme-one-night" -> ThemeId.DEEP_ONE
+          "theme-one-light" -> ThemeId.DEEP_ONE_LIGHT
           "theme-classic-night" -> ThemeId.NIGHT_BLUE
           "theme-classic-black" -> ThemeId.NIGHT_BLACK
           else -> ThemeId.BLUE
@@ -31,16 +33,10 @@ object SusSettingsLinks {
       return
     }
     if (SusDemo.isActive && page != null && page.startsWith("glass-")) {
-      // Captures and frame-time runs: glass on/off, and kept on the emulator's software GPU whatever its frame time.
+      // Captures and frame-time runs: the frosted bar kept on the emulator's software GPU whatever its frame time.
       when (page) {
-        "glass-on" -> me.jagajaga.suslik.ui.glass.Glass.setEnabled(true)
-        "glass-off" -> me.jagajaga.suslik.ui.glass.Glass.setEnabled(false)
         "glass-keep" -> me.jagajaga.suslik.ui.glass.Glass.keepOnSlowFrames()
         "glass-pause" -> me.jagajaga.suslik.ui.glass.Glass.demoPause()
-        "glass-off-meetings" -> { // the Meetings page with glass off, to compare with a screenshot of the opaque look
-          me.jagajaga.suslik.ui.glass.Glass.setEnabled(false)
-          activity.navigation().navigateTo(SusMeetingSettingsController(activity, tdlib))
-        }
       }
       return
     }

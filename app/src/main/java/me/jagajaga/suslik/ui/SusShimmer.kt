@@ -10,6 +10,8 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Shader
 import android.text.TextPaint
+import me.jagajaga.suslik.ui.glass.Expressive
+import me.jagajaga.suslik.ui.glass.ExpressiveChat
 import org.thunderdog.challegram.tool.Screen
 import kotlin.math.PI
 import kotlin.math.cos
@@ -36,8 +38,9 @@ class SusShimmer {
     return s
   }
 
-  /** Draws [text] at ([x], baseline [y]) in [baseColor] with the highlight in [highColor] passing over it. */
+  /** Draws [text] at ([x], baseline [y]) in [baseColor] with the highlight in [highColor] passing over it (One UI: its own colours). */
   fun draw(c: Canvas, text: String, x: Float, y: Float, paint: TextPaint, baseColor: Int, highColor: Int, alpha: Float, now: Long) {
+    if (Expressive.oneUi()) { ExpressiveChat.drawAiText(c, text, x, y, paint, alpha); return }
     val textW = paint.measureText(text)
     val band = max(Screen.dp(72f).toFloat(), textW * 0.45f)
     val t = (now % PERIOD_MS).toFloat() / SWEEP_MS

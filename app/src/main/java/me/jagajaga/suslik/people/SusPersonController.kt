@@ -22,6 +22,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import me.jagajaga.suslik.core.SusFunctions
+import me.jagajaga.suslik.settings.addCard
+import me.jagajaga.suslik.settings.addHeader
 import me.jagajaga.suslik.core.SusLink
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.ui.SusLinks
@@ -172,9 +174,9 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
   }
 
   override fun rowHeight(item: ListItem): Int? = when (item.viewType) {
-    ROW_CHAT -> if (item.id == R.id.btn_suslikPeopleRow) Screen.dp(80f) else Screen.dp(72f)
-    ROW_VOICE -> Screen.dp(76f)
-    ROW_SAMPLE -> Screen.dp(84f)
+    ROW_CHAT -> Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT)
+    ROW_VOICE -> Screen.dp(VoiceSampleView.HEIGHT)
+    ROW_SAMPLE -> Screen.dp(VoiceSampleView.HEIGHT_TITLED)
     ROW_NAMING -> Screen.dp(SusNamingBar.RUNNING_DP)
     else -> null
   }
@@ -184,15 +186,15 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
       layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
     TYPE_VOICE -> VoiceSampleView(context()).apply {
-      layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(76f))
+      layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(VoiceSampleView.HEIGHT))
       ViewSupport.setThemedBackground(this, ColorId.filling, this@SusPersonController)
     }
     TYPE_SAMPLE -> VoiceSampleView(context()).apply {
-      layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(84f))
+      layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(VoiceSampleView.HEIGHT_TITLED))
       RippleSupport.setSimpleWhiteBackground(this, this@SusPersonController)
     }
     else -> BetterChatView(context(), tdlib).apply {
-      layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(72f))
+      layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT))
       Views.setClickable(this)
       RippleSupport.setSimpleWhiteBackground(this, this@SusPersonController)
       setOnClickListener(this@SusPersonController)
@@ -208,8 +210,8 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
     view.tag = item
     when (val d = item.data) {
       is MeetingEntry -> (view as BetterChatView).apply {
-        layoutParams.height = Screen.dp(80f)
-        setSubtitleLines(2)
+        layoutParams.height = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT)
+        setSubtitleLines(1)
         val emoji = d.emoji
         setAvatar(null, if (emoji != null) AvatarPlaceholder.Metadata(PeopleText.accent(tdlib, d.id, d.accent), Letters(emoji))
           else AvatarPlaceholder.Metadata(PeopleText.accent(tdlib, d.id, d.accent), R.drawable.baseline_graphic_eq_24))
@@ -219,7 +221,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
         setSubtitle(d.summary ?: listOfNotNull(d.durationS?.let { me.jagajaga.meetingsync.Clock.format(it) }, d.place).joinToString(" · "))
       }
       is TdApi.Message -> (view as BetterChatView).apply {
-        layoutParams.height = Screen.dp(72f)
+        layoutParams.height = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT)
         setSubtitleLines(1)
         tdlib.chat(d.chatId)?.let { chat -> setMessage(TGFoundMessage(tdlib, TdApi.ChatListMain(), chat, d, searchQuery())) }
       }
@@ -258,7 +260,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
       is Contact -> view.setData(d.value)
       is DossierRow -> {
         if (item.viewType == ListItem.TYPE_INFO_MULTILINE) {
-          val w = d.wrapper ?: org.thunderdog.challegram.util.text.TextWrapper(d.value, org.thunderdog.challegram.tool.Paints.robotoStyleProvider(16f),
+          val w = d.wrapper ?: org.thunderdog.challegram.util.text.TextWrapper(d.value, org.thunderdog.challegram.tool.Paints.robotoStyleProvider(me.jagajaga.suslik.ui.glass.Expressive.TITLE_SP),
             org.thunderdog.challegram.util.text.TextColorSets.Regular.NORMAL).also { d.wrapper = it }
           view.setText(w)
         } else {
@@ -372,13 +374,12 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
     val bar = namingRows()
     setRows(TAB_INFO, bar + infoRows(p))
     setRows(TAB_MEETINGS, bar + if (p.meetings.isEmpty()) empty("No recordings with them yet")
-      else p.meetings.flatMapIndexed { i, m -> listOfNotNull(if (i > 0) ListItem(ListItem.TYPE_SEPARATOR) else null,
-        ListItem(ROW_CHAT, R.id.btn_suslikPeopleRow).setData(m)) } + ListItem(ListItem.TYPE_SHADOW_BOTTOM))
+      else buildList { addCard(p.meetings.map { ListItem(ROW_CHAT, R.id.btn_suslikPeopleRow).setData(it) }) })
     val chats = mentions
     setRows(TAB_CHATS, when {
       chats == null -> emptyList()
       chats.isEmpty() -> empty("Not mentioned in any chat yet")
-      else -> chats.flatMapIndexed { i, m -> listOfNotNull(if (i > 0) ListItem(ListItem.TYPE_SEPARATOR) else null, ListItem(ROW_CHAT, R.id.btn_suslikPersonOther).setData(m)) } + ListItem(ListItem.TYPE_SHADOW_BOTTOM)
+      else -> buildList { addCard(chats.map { ListItem(ROW_CHAT, R.id.btn_suslikPersonOther).setData(it) }) }
     })
     val n = notes
     setRows(TAB_NOTES, when {
@@ -387,16 +388,11 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
       else -> buildList {
         val own = n.filter { it.own }
         val linked = n.filter { !it.own }
-        own.forEach { add(noteRow(it)) }
+        addCard(own.map { noteRow(it) })
         if (linked.isNotEmpty()) {
-          if (own.isNotEmpty()) {
-            add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-            add(ListItem(ListItem.TYPE_SHADOW_TOP))
-          }
-          add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Linked from", false).setTextColorId(org.thunderdog.challegram.theme.ColorId.textNeutral))
-          linked.forEachIndexed { i, e -> if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR)); add(noteRow(e)) }
+          addHeader("Linked from")
+          addCard(linked.map { noteRow(it) })
         }
-        add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
       }
     })
   }
@@ -503,8 +499,8 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     // What the voice is built from: each sample plays in its row; tapping beside the play button opens its fixes.
     if (p.samples.isNotEmpty()) {
-      add(ListItem(ListItem.TYPE_SHADOW_TOP))
       add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Built from", false).setTextColorId(org.thunderdog.challegram.theme.ColorId.textNeutral))
+      add(ListItem(ListItem.TYPE_SHADOW_TOP))
       p.samples.forEachIndexed { i, s ->
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
         add(ListItem(ROW_SAMPLE, R.id.btn_suslikVoiceSample).setData(s))

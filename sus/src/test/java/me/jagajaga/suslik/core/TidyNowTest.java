@@ -295,8 +295,8 @@ public class TidyNowTest {
   @Test
   public void theChatListsMenuOffersTidyNow () throws IOException {
     String main = read("org/thunderdog/challegram/ui/MainController.java");
-    assertTrue("the chat list's header has a ⋮", body(main, "public void fillMenuItems (int id, HeaderView header, LinearLayout menu) {").contains("header.addMoreButton(menu, this)"));
-    assertTrue("⋮ opens the menu", branch(body(main, "public void onMenuItemPressed (int id, View view) {"), "R.id.menu_btn_more").contains("suslikShowMore()"));
+    String page = read("me/jagajaga/suslik/ui/SusMoreController.kt");
+    assertTrue("More has the row, only on a server that can tidy", page.contains("if (SusChatOrganiser.view().canTidy()) add(Draft(\"Tidy chats now\"") && page.contains("SusChatOrganiser.tidyNow(this@SusMoreController)"));
     String more = body(main, "public void suslikShowMore () {");
     assertTrue("the menu offers Tidy chats now", more.contains("ids.append(R.id.btn_suslikTidyNow)") && more.contains("\"Tidy chats now\""));
     assertTrue("only on a server that can tidy", more.indexOf("canTidy()") >= 0 && more.indexOf("canTidy()") < more.indexOf("btn_suslikTidyNow"));

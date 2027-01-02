@@ -134,6 +134,12 @@ public class SettingHolder extends RecyclerView.ViewHolder {
     super(itemView);
   }
 
+  // Suslik: the compact lists of ui/glass/Expressive: a row, a section's header, the gap above and below a card
+  private static final float SUSLIK_ROW = me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT;
+  private static final float SUSLIK_HEADER = 27f;
+  private static final float SUSLIK_SHADOW = 3f;
+  private static final float SUSLIK_HEADER_PAD = 8f;
+
   public static int measureHeightForType (ListItem item) {
     final int viewType = item.getViewType();
     switch (viewType) {
@@ -156,7 +162,7 @@ public class SettingHolder extends RecyclerView.ViewHolder {
       case ListItem.TYPE_INFO_SETTING:
       case ListItem.TYPE_VALUED_SETTING:
       case ListItem.TYPE_VALUED_SETTING_WITH_RADIO: { // 6, 5 OK
-        return Screen.dp(76f);
+        return Screen.dp(SUSLIK_ROW);
       }
       case ListItem.TYPE_EDITTEXT_POLL_OPTION_ADD: {
         return Screen.dp(57f);
@@ -167,13 +173,13 @@ public class SettingHolder extends RecyclerView.ViewHolder {
       case ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_RADIO_2:
       case ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER:
       case ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_CHECKBOX: {
-        return Screen.dp(64f);
+        return Screen.dp(SUSLIK_ROW);
       }
       case ListItem.TYPE_SHADOW_TOP: { // 2 OK
-        return Screen.dp(6f);
+        return Screen.dp(SUSLIK_SHADOW);
       }
       case ListItem.TYPE_SHADOW_BOTTOM: { // 3 OK
-        return Screen.dp(6f);
+        return Screen.dp(SUSLIK_SHADOW);
       }
       case ListItem.TYPE_MEMBERS_LIST: {
         return Screen.dp(95f);
@@ -194,7 +200,7 @@ public class SettingHolder extends RecyclerView.ViewHolder {
         return Screen.dp(56f) + Screen.dp(1f);
       }
       case ListItem.TYPE_BUTTON: {
-        return Screen.dp(57f);
+        return Screen.dp(SUSLIK_ROW);
       }
       case ListItem.TYPE_DRAWER_ITEM:
       case ListItem.TYPE_DRAWER_ITEM_WITH_RADIO:
@@ -214,20 +220,20 @@ public class SettingHolder extends RecyclerView.ViewHolder {
       case ListItem.TYPE_RADIO_OPTION_LEFT:
       case ListItem.TYPE_RADIO_OPTION_WITH_AVATAR:
       case ListItem.TYPE_SHADOWED_OFFSET: {
-        return Screen.dp(55f);
+        return Screen.dp(SUSLIK_ROW);
       }
       case ListItem.TYPE_INFO_MULTILINE:
       case ListItem.TYPE_CHECKBOX_OPTION_DOUBLE_LINE: {
-        return Screen.dp(76f);
+        return Screen.dp(SUSLIK_ROW);
       }
       case ListItem.TYPE_HEADER_PADDED: {
-        return Screen.dp(32f) + Screen.dp(4f);
+        return Screen.dp(SUSLIK_HEADER) + Screen.dp(4f);
       }
       case ListItem.TYPE_HEADER:
       case ListItem.TYPE_HEADER_WITH_ACTION:
       case ListItem.TYPE_HEADER_WITH_TEXT_BUTTON:
       case ListItem.TYPE_HEADER_WITH_CHECKBOX: {
-        return Screen.dp(32f);
+        return Screen.dp(SUSLIK_HEADER);
       }
       case ListItem.TYPE_SESSION:
       case ListItem.TYPE_SESSION_WITH_AVATAR: {
@@ -253,7 +259,7 @@ public class SettingHolder extends RecyclerView.ViewHolder {
       }
       case ListItem.TYPE_CHAT_BETTER:
       case ListItem.TYPE_USER: {
-        return Screen.dp(72f);
+        return Screen.dp(viewType == ListItem.TYPE_USER ? 72f : SUSLIK_ROW);
       }
       case ListItem.TYPE_RECYCLER_HORIZONTAL: {
         return Screen.dp(95f);
@@ -644,7 +650,7 @@ public class SettingHolder extends RecyclerView.ViewHolder {
         view.setUseFilling();
         view.setSeparatorHeight(height);
         if (viewType == ListItem.TYPE_SEPARATOR) {
-          view.setOffsets(Screen.dp(72f), 0);
+          view.setOffsets(Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TEXT_START), 0);
         }
         view.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(1f)));
         return new SettingHolder(view);
@@ -655,7 +661,7 @@ public class SettingHolder extends RecyclerView.ViewHolder {
           themeProvider.addThemeInvalidateListener(shadowView);
         }
         shadowView.setSimpleTopShadow(true);
-        shadowView.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(6f)));
+        shadowView.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(SUSLIK_SHADOW)));
         return new SettingHolder(shadowView);
       }
       case ListItem.TYPE_SLIDER:
@@ -727,7 +733,7 @@ public class SettingHolder extends RecyclerView.ViewHolder {
           themeProvider.addThemeInvalidateListener(shadowView);
         }
         shadowView.setSimpleBottomTransparentShadow(false);
-        shadowView.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(6f)));
+        shadowView.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(SUSLIK_SHADOW)));
         return new SettingHolder(shadowView);
       }
       case ListItem.TYPE_DRAWER_ITEM:
@@ -981,7 +987,7 @@ public class SettingHolder extends RecyclerView.ViewHolder {
               themeProvider.addThemeInvalidateListener(radioView);
             }
             if (viewType == ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_RADIO) {
-              settingView.forcePadding(Screen.dp(58f), 0);
+              settingView.forcePadding(Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TEXT_START), 0);
             }
             break;
           }
@@ -998,7 +1004,7 @@ public class SettingHolder extends RecyclerView.ViewHolder {
           }
           case ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER: {
             settingView.addToggler();
-            settingView.forcePadding(0, Screen.dp(49f));
+            settingView.forcePadding(0, Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveRows.SWITCH_WIDTH + 10f));
             break;
           }
           case ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_CHECKBOX: {
@@ -1082,12 +1088,12 @@ public class SettingHolder extends RecyclerView.ViewHolder {
             needHint = false;
             break;
           default:
-            paddingTop = 0;
+            paddingTop = Screen.dp(5f); // Suslik: the small label clear of the card's edge
             needHint = true;
             break;
         }
         if (viewType != ListItem.TYPE_EDITTEXT_POLL_OPTION_ADD && viewType != ListItem.TYPE_EDITTEXT_POLL_OPTION)
-          frameLayout.setPadding(Screen.dp(16f), paddingTop, Screen.dp(16f), Screen.dp(8f));
+          frameLayout.setPadding(Screen.dp(14f), paddingTop, Screen.dp(14f), Screen.dp(6f));
 
         MaterialEditTextGroup editText = new MaterialEditTextGroup(context, tdlib, needHint);
         editText.applyRtl(Lang.rtl());
@@ -1193,7 +1199,7 @@ public class SettingHolder extends RecyclerView.ViewHolder {
       }
       case ListItem.TYPE_INFO: {
         CustomTextView textView = new CustomTextView(context, tdlib);
-        textView.setPadding(Screen.dp(16f), Screen.dp(12f), Screen.dp(16f), Screen.dp(12f));
+        textView.setPadding(Screen.dp(14f), Screen.dp(9f), Screen.dp(14f), Screen.dp(10f));
         textView.setTextColorId(ColorId.textLight);
         ViewSupport.setThemedBackground(textView, ColorId.filling, themeProvider);
         textView.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1318,15 +1324,15 @@ public class SettingHolder extends RecyclerView.ViewHolder {
         TextView textView = new CustomEmojiTextView(context, tdlib);
         textView.setGravity(Lang.gravity(Gravity.CENTER_VERTICAL));
         int paddingTop = viewType == ListItem.TYPE_HEADER_MULTILINE ? Screen.dp(6f) : viewType == ListItem.TYPE_HEADER_PADDED ? Screen.dp(4f) : 0;
-        textView.setPadding(Screen.dp(16f), paddingTop, Screen.dp(16f), viewType == ListItem.TYPE_HEADER_MULTILINE ? Screen.dp(6f) : 0);
+        textView.setPadding(Screen.dp(SUSLIK_HEADER_PAD), paddingTop + Screen.dp(3f), Screen.dp(SUSLIK_HEADER_PAD), viewType == ListItem.TYPE_HEADER_MULTILINE ? Screen.dp(4f) : 0);
         textView.setSingleLine(viewType != ListItem.TYPE_HEADER_MULTILINE);
         textView.setEllipsize(TextUtils.TruncateAt.END);
-        textView.setTextColor(Theme.textAccent2Color());
+        textView.setTextColor(Theme.getColor(ColorId.textNeutral));
         if (themeProvider != null) {
-          themeProvider.addThemeTextColorListener(textView, ColorId.background_text);
+          themeProvider.addThemeTextColorListener(textView, ColorId.textNeutral);
         }
-        textView.setTypeface(Fonts.getRobotoMedium());
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f);
+        textView.setTypeface(Fonts.getRobotoBold());
+        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
 
         if (viewType == ListItem.TYPE_HEADER_WITH_ACTION) {
           FrameLayoutFix wrapView = new FrameLayoutFix(context);
@@ -1342,7 +1348,7 @@ public class SettingHolder extends RecyclerView.ViewHolder {
           }
           imageView.setOnClickListener(onClickListener);
           wrapView.addView(imageView);
-          wrapView.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(32f)));
+          wrapView.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(SUSLIK_HEADER)));
           return new SettingHolder(wrapView);
         }
 
@@ -1357,7 +1363,7 @@ public class SettingHolder extends RecyclerView.ViewHolder {
               setText(replacement);
             }
           };
-          textButton.setPadding(Screen.dp(16f), 0, Screen.dp(16f), 0);
+          textButton.setPadding(Screen.dp(SUSLIK_HEADER_PAD), Screen.dp(3f), Screen.dp(SUSLIK_HEADER_PAD), 0);
           textButton.setGravity(Gravity.CENTER_VERTICAL);
           textButton.setSingleLine(true);
           textButton.setTextColor(Theme.textAccent2Color());
@@ -1365,10 +1371,10 @@ public class SettingHolder extends RecyclerView.ViewHolder {
             themeProvider.addThemeTextColorListener(textButton, ColorId.background_text);
           }
           textButton.setTypeface(Fonts.getRobotoRegular());
-          textButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f);
+          textButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
           textButton.setOnClickListener(onClickListener);
           wrapView.addView(textButton, isRtl ? 0 : 1, LayoutHelper.createLinear(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
-          wrapView.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(32f)));
+          wrapView.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(SUSLIK_HEADER)));
           return new SettingHolder(wrapView);
         }
 
@@ -1383,12 +1389,12 @@ public class SettingHolder extends RecyclerView.ViewHolder {
             themeProvider.addThemeInvalidateListener(checkBox);
           }
           wrapView.addView(checkBox);
-          wrapView.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(32f)));
+          wrapView.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(SUSLIK_HEADER)));
           return new SettingHolder(wrapView);
         }
 
-        textView.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, viewType == ListItem.TYPE_HEADER_MULTILINE ? ViewGroup.LayoutParams.WRAP_CONTENT : Screen.dp(32f) + paddingTop));
-        adapter.modifyHeaderTextView(textView, Screen.dp(32f), paddingTop);
+        textView.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, viewType == ListItem.TYPE_HEADER_MULTILINE ? ViewGroup.LayoutParams.WRAP_CONTENT : Screen.dp(SUSLIK_HEADER) + paddingTop));
+        adapter.modifyHeaderTextView(textView, Screen.dp(SUSLIK_HEADER), paddingTop);
         return new SettingHolder(textView);
       }
       case ListItem.TYPE_DESCRIPTION:
@@ -1808,8 +1814,8 @@ public class SettingHolder extends RecyclerView.ViewHolder {
 
         textView.setSingleLine(true);
         textView.setEllipsize(TextUtils.TruncateAt.END);
-        textView.setTypeface(Fonts.getRobotoMedium());
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f);
+        textView.setTypeface(Fonts.getRobotoBold());
+        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f);
         textView.setGravity(Gravity.CENTER);
         textView.setTextColor(Theme.getColor(ColorId.textNeutral));
         textView.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -1821,7 +1827,7 @@ public class SettingHolder extends RecyclerView.ViewHolder {
         Views.setClickable(frameLayout);
         RippleSupport.setSimpleWhiteBackground(frameLayout, themeProvider);
         frameLayout.setOnClickListener(onClickListener);
-        frameLayout.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(57f)));
+        frameLayout.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(SUSLIK_ROW)));
         frameLayout.addView(textView);
 
         return new SettingHolder(frameLayout);
@@ -2127,7 +2133,7 @@ public class SettingHolder extends RecyclerView.ViewHolder {
         RippleSupport.setSimpleWhiteBackground(view);
         view.setOnClickListener(onClickListener);
         view.setOnLongClickListener(onLongClickListener);
-        view.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(72f)));
+        view.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(SUSLIK_ROW)));
         if (themeProvider != null) {
           themeProvider.addThemeInvalidateListener(view);
         }
@@ -2768,8 +2774,8 @@ public class SettingHolder extends RecyclerView.ViewHolder {
       if (themeProvider != null) {
         themeProvider.addThemeTextColorListener(textView, textColorId);
       }
-      textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f);
-      textView.setPadding(Screen.dp(16f), Screen.dp(6f), Screen.dp(16f), Screen.dp(12f));
+      textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, me.jagajaga.suslik.ui.glass.Expressive.LINE_SP);
+      textView.setPadding(Screen.dp(SUSLIK_HEADER_PAD), Screen.dp(4f), Screen.dp(SUSLIK_HEADER_PAD), Screen.dp(6f));
     }
     textView.setLinkTextColor(Theme.textLinkColor());
     textView.setHighlightColor(Theme.textLinkHighlightColor());

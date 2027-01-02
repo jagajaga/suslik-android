@@ -23,6 +23,7 @@ import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.SparseIntArray;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Toast;
 
 import androidx.annotation.IdRes;
@@ -147,6 +148,14 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
   protected void onCreateView (Context context, CustomRecyclerView recyclerView) {
     adapter = new SettingsAdapter(this) {
       @Override
+      protected SettingHolder initCustom (ViewGroup parent) {
+        return new SettingHolder(new me.jagajaga.suslik.ui.glass.LookRow(context, () -> {
+          onLookPicked();
+          return kotlin.Unit.INSTANCE;
+        }));
+      }
+
+      @Override
       protected void setValuedSetting (ListItem item, SettingView v, boolean isUpdate) {
         v.setDrawModifier(item.getDrawModifier());
         final int itemId = item.getId();
@@ -157,8 +166,8 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
             view.setChecked(item.isSelected(), isUpdate);
         } else if (itemId == R.id.btn_icon) {
           v.setData(R.string.IconsBuiltIn);
-        } else if (itemId == R.id.btn_suslikLiquidGlass) {
-          v.getToggler().setRadioEnabled(me.jagajaga.suslik.ui.glass.Glass.enabledSetting(), isUpdate);
+        } else if (itemId == R.id.btn_suslikWallpaperColors) {
+          v.getToggler().setRadioEnabled(me.jagajaga.suslik.ui.glass.SusLook.wallpaperColors(), isUpdate);
         } else if (itemId == R.id.btn_suslikTelegramMirror) {
           v.getToggler().setRadioEnabled(me.jagajaga.suslik.settings.SusTelegramMirror.isEnabled(context()), isUpdate);
         } else if (itemId == R.id.btn_suslikAutoArchive) {
@@ -368,8 +377,10 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
 
       // Suslik: chats are always bubbles, and the wallpaper is the theme's (Telegram X's "Bubbles in Chats", a choice of
       // one, and its Wallpaper page, which loads Telegram's backgrounds, are gone).
-      items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_chatListStyle, 0, R.string.ChatListStyle));
-      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+      if (!org.thunderdog.challegram.component.dialogs.ChatView.suslikRows()) { // the grouped rows have one size
+        items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_chatListStyle, 0, R.string.ChatListStyle));
+        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+      }
       items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_chatFontSize, 0, R.string.TextSize));
       items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
 
@@ -478,6 +489,13 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
       // (GIF autoplay, vibrations, RTL, in-app updates, content restrictions, Instant View,
       // embeds, size unit, video messages, calls, camera extras, decoders, HLS, audio
       // compression, Batman transitions) are gone.
+      // Suslik: Material or One UI, and Material in the wallpaper's colours (ui/glass/SusLook).
+      List<ListItem> look = new ArrayList<>();
+      look.add(new ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikLook));
+      if (me.jagajaga.suslik.ui.glass.SusLook.hasWallpaperColors() && !me.jagajaga.suslik.ui.glass.SusLook.isOneUi()) {
+        look.add(newWallpaperColorsItem());
+      }
+      addSuslikSection(items, 0, look);
       List<ListItem> general = new ArrayList<>();
       if (Config.IN_APP_BROWSER_AVAILABLE) {
         general.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_useInAppBrowser, 0, R.string.UseInAppBrowser, Settings.instance().useInAppBrowser()));
@@ -486,13 +504,7 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
         general.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_useHoldToPreview, 0, R.string.HoldToPreview, Settings.instance().needPreviewChatOnHold()));
       }
       general.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_reduceMotion, 0, R.string.ReduceMotion, Settings.instance().needReduceMotion()));
-      // Suslik: the liquid glass look (design/mockups/liquid); the opaque Telegram X look when off.
-      general.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_suslikLiquidGlass, 0, me.jagajaga.suslik.ui.glass.Glass.title(), me.jagajaga.suslik.ui.glass.Glass.enabledSetting()));
       addSuslikSection(items, 0, general);
-      String glassOff = me.jagajaga.suslik.ui.glass.Glass.offReason();
-      if (glassOff != null) {
-        items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, glassOff, false));
-      }
 
       List<ListItem> chats = new ArrayList<>(Arrays.asList(
         new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_chatSwipes, 0, R.string.SwipeToReply),
@@ -618,6 +630,27 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
   @Override
   protected boolean needPersistentScrollPosition () {
     return true;
+  }
+
+  private static ListItem newWallpaperColorsItem () {
+    return new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_suslikWallpaperColors, 0, "Use wallpaper colours", me.jagajaga.suslik.ui.glass.SusLook.wallpaperColors());
+  }
+
+  /** Suslik: the wallpaper's colours are Material's only, so their row comes and goes with it. */
+  private void onLookPicked () {
+    if (!me.jagajaga.suslik.ui.glass.SusLook.hasWallpaperColors()) return;
+    int look = adapter.indexOfViewById(R.id.btn_suslikLook), row = adapter.indexOfViewById(R.id.btn_suslikWallpaperColors);
+    boolean wanted = !me.jagajaga.suslik.ui.glass.SusLook.isOneUi();
+    if (look == -1 || wanted == (row != -1)) return;
+    if (wanted) {
+      adapter.getItems().add(look + 1, new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+      adapter.getItems().add(look + 2, newWallpaperColorsItem());
+      adapter.notifyItemRangeInserted(look + 1, 2);
+    } else {
+      adapter.getItems().remove(look + 2);
+      adapter.getItems().remove(look + 1);
+      adapter.notifyItemRangeRemoved(look + 1, 2);
+    }
   }
 
   private void setThemeSelected (@ThemeId int themeId, boolean selected) {
@@ -976,8 +1009,8 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
       ViewSupport.showTimePicker(timePickerDialog);
     } else if (viewId == R.id.btn_markdown) {
       Settings.instance().setNewSetting(Settings.SETTING_FLAG_EDIT_MARKDOWN, adapter.toggleView(v));
-    } else if (viewId == R.id.btn_suslikLiquidGlass) {
-      me.jagajaga.suslik.ui.glass.Glass.setEnabled(adapter.toggleView(v));
+    } else if (viewId == R.id.btn_suslikWallpaperColors) {
+      me.jagajaga.suslik.ui.glass.SusLook.setWallpaperColors(adapter.toggleView(v));
     } else if (viewId == R.id.btn_suslikAutoArchive) {
       navigateTo(new me.jagajaga.suslik.ui.SusAutoArchiveController(context, tdlib));
     } else if (viewId == R.id.btn_suslikTelegramMirror) {

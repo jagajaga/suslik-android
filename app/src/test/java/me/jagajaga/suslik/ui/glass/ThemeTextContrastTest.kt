@@ -10,12 +10,14 @@ import org.junit.Test
 import java.io.File
 
 /**
- * The coloured text of the four Deep themes (red, green, action) holds WCAG AA (4.5:1) on every surface it is drawn on:
- * the page's wallpaper anywhere, a list card over the wallpaper, an option sheet and the solid glass-off filling. Each
- * colour is set in the theme file itself, never inherited from Blue (whose colours are made for white).
+ * Text in the app's own themes reads on every flat surface it can stand on, in Material and in One UI: 4.5:1 and more. The
+ * surfaces are the roles of ui/glass/Expressive.kt, the text colours those of the theme files (each sets its own, never
+ * inherited from Blue, whose colours are made for white); and the two agree on the page's and the cards' colour.
  */
 class ThemeTextContrastTest {
-  private val dir = listOf(File("src/main/other/themes"), File("app/src/main/other/themes")).first { it.isDirectory }
+  private fun find(vararg at: String) = at.map { File(it) }.first { it.exists() }
+  private val dir = find("src/main/other/themes", "app/src/main/other/themes")
+  private val expressive = find("src/main/java/me/jagajaga/suslik/ui/glass/Expressive.kt", "app/src/main/java/me/jagajaga/suslik/ui/glass/Expressive.kt").readText()
 
   private fun colour(theme: String, key: String): Int? {
     var inColours = false
@@ -23,44 +25,68 @@ class ThemeTextContrastTest {
       if (line == "#") { inColours = true; continue }
       if (!inColours || !line.contains(':')) continue
       val (keys, value) = line.split(':', limit = 2)
-      if (keys.split(',').any { it.trim() == key }) return value.trim().removePrefix("#").toLong(16).toInt()
+      if (keys.split(',').any { it.trim() == key }) return argb(value.trim().removePrefix("#"))
     }
     return null
   }
 
-  private fun lin(c: Double): Double { val v = c / 255.0; return if (v <= .04045) v / 12.92 else Math.pow((v + .055) / 1.055, 2.4) }
-  private fun lum(r: Double, g: Double, b: Double) = .2126 * lin(r) + .7152 * lin(g) + .0722 * lin(b)
-  private fun ratio(a: Double, b: Double) = (Math.max(a, b) + .05) / (Math.min(a, b) + .05)
-  private fun over(bg: DoubleArray, argb: Int): DoubleArray {
-    val a = (argb ushr 24) / 255.0
-    return DoubleArray(3) { k -> val s = ((argb shr (16 - 8 * k)) and 255).toDouble(); bg[k] + (s - bg[k]) * a }
+  /** The themes write a colour's transparency last. */
+  private fun argb(hex: String): Int = if (hex.length == 8) (hex.substring(6) + hex.substring(0, 6)).toLong(16).toInt() else hex.toLong(16).toInt() or (0xFF shl 24)
+
+  /** The roles of one theme in the order of Expressive.Roles: 0..4 the page and the containers, 5 and 6 text, 7 primary, 8 on it, 9 and 10 the chosen container. */
+  private fun roles(name: String): List<Int> {
+    val body = Regex("private val $name = Roles\\(([^)]*(?:\\.toInt\\(\\)[^)]*)*)\\)\n").find(expressive)!!.groupValues[1]
+    return Regex("0x([0-9A-Fa-f]{8})").findAll(body).map { it.groupValues[1].toLong(16).toInt() }.toList().also { assertTrue("$name has 12 roles", it.size == 12) }
   }
 
-  private class Case(val theme: String, val spec: WallpaperPixels.Spec, val sheet: Int, val dense: Int, val filling: String)
+  private fun lin(c: Int): Double { val v = c / 255.0; return if (v <= .04045) v / 12.92 else Math.pow((v + .055) / 1.055, 2.4) }
+  private fun lum(c: Int) = .2126 * lin((c shr 16) and 255) + .7152 * lin((c shr 8) and 255) + .0722 * lin(c and 255)
+  private fun ratio(a: Int, b: Int): Double { val x = lum(a); val y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05) }
 
-  private val cases = listOf(
-    Case("Deep Green Light", WallpaperPixels.GREEN_LIGHT, 0x85FFFFFF.toInt(), 0xF2F3FBF7.toInt(), "filling"),
-    Case("Deep Blue Light", WallpaperPixels.BLUE_LIGHT, 0x85FFFFFF.toInt(), 0xF2F3F8FE.toInt(), "filling"),
-    Case("Deep Green", WallpaperPixels.GREEN_DARK, 0x7A03110D, 0xF21D6343.toInt(), "filling"),
-    Case("Deep Blue", WallpaperPixels.BLUE_DARK, 0x75061022, 0xF21F5879.toInt(), "filling"),
-  )
+  private val themes = mapOf("Deep Green" to "GREEN_DARK", "Deep Green Light" to "GREEN_LIGHT", "Deep Blue" to "BLUE_DARK", "Deep Blue Light" to "BLUE_LIGHT",
+    "Deep One" to "ONE_DARK", "Deep One Light" to "ONE_LIGHT")
+
+  private fun holds(what: String, text: Int, on: Int, least: Double = 4.5) {
+    val r = ratio(text, on)
+    assertTrue("$what 0x${Integer.toHexString(text)} on 0x${Integer.toHexString(on)} is only ${"%.2f".format(r)}:1", r >= least)
+  }
 
   @Test fun colouredTextHoldsAaOnEverySurface() {
-    val rgb = FloatArray(3)
-    for (c in cases) for (key in listOf("textNegative", "textSecure", "textNeutral", "textLink", "textLight")) {
-      val fg = colour(c.theme, key)
-      assertNotNull("${c.theme} sets its own $key", fg)
-      val l = lum(((fg!! shr 16) and 255).toDouble(), ((fg shr 8) and 255).toDouble(), (fg and 255).toDouble())
-      val fill = colour(c.theme, c.filling)!! or (0xFF shl 24)
-      var worst = 99.0
-      for (j in 0..60) for (i in 0..30) {
-        WallpaperPixels.color(c.spec, i / 30f, j / 60f, rgb)
-        val wall = doubleArrayOf(rgb[0].toDouble(), rgb[1].toDouble(), rgb[2].toDouble())
-        for (bg in listOf(wall, over(wall, c.sheet), over(wall, c.dense), over(wall, fill))) {
-          worst = Math.min(worst, ratio(l, lum(bg[0], bg[1], bg[2])))
-        }
+    for ((theme, name) in themes) for (key in listOf("textNegative", "textSecure", "textNeutral", "textLink", "textLight")) {
+      val fg = colour(theme, key)
+      assertNotNull("$theme sets its own $key", fg)
+      // Page, card and raised surface (sheets, menus); the highest one is only under plain text.
+      for (bg in roles(name).subList(0, 4)) holds("$theme $key", fg!!, bg)
+    }
+  }
+
+  @Test fun tooltipsReadOnTheirOwnBox() {
+    for (theme in themes.keys) {
+      val box = colour(theme, "tooltip")
+      assertNotNull("$theme sets its own tooltip", box)
+      for (key in listOf("tooltip_text", "tooltip_textLink")) {
+        val fg = colour(theme, key)
+        assertNotNull("$theme sets its own $key", fg)
+        holds("$theme $key", fg!!, box!!)
       }
-      assertTrue("${c.theme} $key 0x${Integer.toHexString(fg)} is only ${"%.2f".format(worst)}:1", worst >= 4.5)
+    }
+  }
+
+  @Test fun rolesReadOnEachOther() {
+    for ((theme, name) in themes) {
+      val x = roles(name)
+      for (bg in x.subList(0, 5)) { holds("$theme text", x[5], bg); holds("$theme second line", x[6], bg) }
+      // One UI's night has a deeper blue under white text (Expressive.bubbleOut).
+      holds("$theme button", x[8], if (name == "ONE_DARK") Regex("oneUi\\(\\) && isDark\\(\\)\\) 0x([0-9A-F]{8})").find(expressive)!!.groupValues[1].toLong(16).toInt() else x[7])
+      holds("$theme chosen", x[10], x[9])
+    }
+  }
+
+  @Test fun theThemeFilesUseTheSamePageAndCards() {
+    for ((theme, name) in themes) {
+      val x = roles(name)
+      assertTrue("$theme background", colour(theme, "background") == x[0])
+      assertTrue("$theme filling", colour(theme, "filling") == x[2])
     }
   }
 }

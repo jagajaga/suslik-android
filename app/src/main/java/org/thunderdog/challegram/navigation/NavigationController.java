@@ -578,19 +578,6 @@ public class NavigationController implements Future<View>, ThemeChangeListener, 
       if (c.performOnBackPressed(fromTop, commit)) {
         return BackPressMode.CUSTOM_ACTION_PERFORMED;
       }
-      if (c.isSuslikTopLevel()) {
-        // Suslik: Back on a top-level section (Meetings, People, …) opens the side menu; it never jumps to Chats.
-        DrawerController drawer = UI.getContext(getContext()).getDrawer();
-        if (drawer != null) {
-          if (drawer.isVisible()) {
-            return BackPressMode.SYSTEM_ACTION_REQUIRED; // the activity closes the side menu
-          }
-          if (commit) {
-            drawer.open();
-          }
-          return BackPressMode.CUSTOM_ACTION_PERFORMED;
-        }
-      }
       if (getStackSize() > 1) {
         if (commit) {
           navigateBack();
@@ -608,10 +595,6 @@ public class NavigationController implements Future<View>, ThemeChangeListener, 
 
   final void hideContextualPopups () {
     UI.getContext(context).hideContextualPopups(true);
-    DrawerController c = UI.getDrawer(context);
-    if (c != null) {
-      c.close(0f, null);
-    }
   }
 
   private void clearStackLock () {
@@ -1643,10 +1626,6 @@ public class NavigationController implements Future<View>, ThemeChangeListener, 
         shadowView.setSimpleLeftShadow(false);
       }
     }
-    DrawerController drawer = UI.getDrawer(context);
-    if (drawer != null) {
-      drawer.onRtlChange(isRtl);
-    }
   }*/
 
   @Override
@@ -1669,6 +1648,10 @@ public class NavigationController implements Future<View>, ThemeChangeListener, 
 
   public void applyBottomInset (ViewController<?> controller) {
     if (controller.supportsBottomInset()) {
+      if (controller.isSuslikTopLevel()) {
+        me.jagajaga.suslik.ui.SusTabBar.setInsets(controller, bottomInset, bottomInsetWithoutIme);
+        return;
+      }
       controller.setBottomInset(bottomInset, bottomInsetWithoutIme);
     } else {
       View view = controller.getValue();

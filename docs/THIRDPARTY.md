@@ -32,6 +32,8 @@ see `NOTICE`).
 * [subsampling-scale-image-view](https://github.com/davemorrissey/subsampling-scale-image-view): large images
 * [mp4parser](https://github.com/sannies/mp4parser): MP4 metadata
 
+* [Google Sans](https://fonts.google.com/specimen/Google+Sans): the app's typeface, `app/src/main/assets/fonts/GoogleSans-*.ttf` (static cuts of the variable font), under the [SIL Open Font License 1.1](https://openfontlicense.org)
+* [Material Symbols Rounded](https://github.com/google/material-design-icons): the symbols of rows, cards and avatars, `app/src/main/assets/fonts/Symbols-*.ttf` (a subset, filled and outlined), under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
 * [Google's Material Icons](https://fonts.google.com/icons): most of the icons
 * [Material Design Icons](https://pictogrammers.com/library/mdi/): various icons by [Austin Andrews](https://twitter.com/Templarian), [Yasmina Lembachar](https://twitter.com/belledeboheme), [Haley Halcyon](https://twitter.com/itsspelledhaley), [Michael Richins](https://twitter.com/MrGrigri)
 
@@ -43,6 +45,7 @@ see `NOTICE`).
 
 * [MapLibre Native](https://github.com/maplibre/maplibre-native): the meetings map
 * [Lucide](https://lucide.dev): the icons a bot can name in a drawn answer (`sus/src/main/resources/lucide.json`; [ISC and, for those from Feather, MIT](/sus/src/main/resources/lucide-LICENSE))
+* [Material Symbols Rounded](https://fonts.google.com/icons): the same icons in the app's own set (`app/src/main/assets/fonts/Symbols-Views-*.ttf`, which Lucide name is which: `ui/ViewSymbols.kt`; Apache 2.0)
 * [AndroidX Credentials](https://developer.android.com/jetpack/androidx/releases/credentials): passkeys through Credential Manager
 * `meetingsync/core`: meetings server client, folder watcher and resumable uploader, from the meeting-sync project (`meetingsync/README.md`)
 

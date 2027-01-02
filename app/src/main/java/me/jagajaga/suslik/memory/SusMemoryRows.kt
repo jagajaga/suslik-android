@@ -46,7 +46,7 @@ object SusMemoryRows {
     view.setSuslikIconTile(d.tile)
     view.setSuslikEnd(d.end)
     view.setSuslikNameLines(d.cut)
-    view.setText(TextWrapper(d.title, Paints.robotoStyleProvider(16f), TextColorSets.Regular.NORMAL))
+    view.setText(me.jagajaga.suslik.ui.glass.ExpressiveRows.title(d.title))
     view.setTextColorId(if (d.negative) ColorId.textNegative else ColorId.text)
     view.setAllowMultiLineName(true)
     // its last word never alone on the last line (the notes' rule: "…counts / once")

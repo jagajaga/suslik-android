@@ -1592,8 +1592,9 @@
   <string name="ThemeNight">Night Black</string>
   <string name="SuslikSources">Sources</string>
   <string name="SuslikLiveMeeting">Live meeting</string>
-  <string name="ThemeDeepGreen">Deep glass · green</string>
-  <string name="ThemeDeepBlue">Deep glass · blue</string>
+  <string name="ThemeDeepGreen">Material green</string>
+  <string name="ThemeDeepBlue">Material blue</string>
+  <string name="ThemeDeepOne">One UI</string>
   <string name="ThemeNightBlue">Night Blue</string>
   <string name="ThemeBlackWhite">Black-white</string>
   <string name="ThemeRed">Red</string>

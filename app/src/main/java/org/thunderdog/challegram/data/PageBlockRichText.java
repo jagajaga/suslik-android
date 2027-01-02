@@ -72,19 +72,19 @@ public class PageBlockRichText extends PageBlock {
   private static final float TEXT_HORIZONTAL_OFFSET_PRE_BLOCK = 14f;
   private static final float TEXT_HORIZONTAL_OFFSET_PULL_QUOTE = 22f;
 
-  private static final float TEXT_SIZE_PARAGRAPH = 16f;
-  private static final float TEXT_SIZE_BLOCK_QUOTE = 16f;
+  private static final float TEXT_SIZE_PARAGRAPH = 15f;
+  private static final float TEXT_SIZE_BLOCK_QUOTE = 15f;
 
-  private static final float TEXT_SIZE_TITLE = 24f;
-  private static final float TEXT_SIZE_SUBTITLE = 21f;
-  private static final float TEXT_SIZE_HEADER = 21f;
-  private static final float TEXT_SIZE_SUBHEADER = 19f;
+  private static final float TEXT_SIZE_TITLE = 22f;
+  private static final float TEXT_SIZE_SUBTITLE = 19f;
+  private static final float TEXT_SIZE_HEADER = 19f;
+  private static final float TEXT_SIZE_SUBHEADER = 17f;
 
   private static final float TEXT_SIZE_AUTHOR = 14f;
   private static final float TEXT_SIZE_FOOTER = 14f;
   private static final float TEXT_SIZE_PULL_QUOTE = 19f;
   private static final float TEXT_SIZE_PREFORMATTED = 14f;
-  private static final float TEXT_SIZE_LIST_TEXT = 16f;
+  private static final float TEXT_SIZE_LIST_TEXT = 15f;
   private static final float TEXT_SIZE_CAPTION = 14f;
   private static final float TEXT_SIZE_CREDIT = 12f;
 
@@ -98,6 +98,7 @@ public class PageBlockRichText extends PageBlock {
     return backgroundColorId;
   }
 
+  private static final float LIST_PADDING = 3.5f; // Suslik: the points of a list stand close
   private float paddingTop = 6f, paddingBottom = 6f;
 
   // <h4>: margin: 18px 21px 7px;
@@ -537,11 +538,11 @@ public class PageBlockRichText extends PageBlock {
   }
 
   private int getTextPaddingTop () {
-    return Screen.dp(paddingTop);
+    return Screen.dp(listItemInfo != null ? Math.min(paddingTop, LIST_PADDING) : paddingTop);
   }
 
   private int getTextPaddingBottom () {
-    return Screen.dp(paddingBottom);
+    return Screen.dp(listItemInfo != null ? Math.min(paddingBottom, LIST_PADDING) : paddingBottom);
   }
 
   @Override

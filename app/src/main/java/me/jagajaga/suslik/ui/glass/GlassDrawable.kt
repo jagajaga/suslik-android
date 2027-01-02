@@ -60,8 +60,8 @@ class GlassDrawable @JvmOverloads constructor(
         GlassDrawable(SHAPE_CIRCLE, Glass.STYLE_BAR, 0, sizeDp).also { it.maskOnly = true })
     }
 
-    /** A round glass button behind a header icon (back, menu, search, ⋮): 44 dp, as in the mockups' `.circ`. */
-    @JvmStatic fun headerButton(): GlassDrawable = GlassDrawable(SHAPE_CIRCLE, Glass.STYLE_BAR, 0, 44f).also {
+    /** A round button behind a header icon (back, menu, search, ⋮). */
+    @JvmStatic fun headerButton(): GlassDrawable = GlassDrawable(SHAPE_CIRCLE, Glass.STYLE_BAR, 0, Expressive.BUTTON_HEIGHT).also {
       // A tight shadow: it has to fade out inside the 56 dp bar (the bar clips what reaches below it).
       it.shadow = true
       it.shadowBlurDp = 5f
@@ -103,6 +103,12 @@ class GlassDrawable @JvmOverloads constructor(
    * buttons and title: at [FLOAT_ALPHA] their glyphs still read through its items (visual QA 2026-11-16, ⋮ menus).
    */
   @JvmField var solid = false
+
+  /** A menu over the page: in the flat look it casts the window's own shadow, and in One UI has a hairline edge. */
+  @JvmField var raised = false
+
+  /** A sheet that holds groups of rows: in the flat look the page's colour rather than a raised surface's. */
+  @JvmField var page = false
 
   /** Extra inset of the shape inside the bounds, px. */
   @JvmField val inset = Rect()
@@ -176,10 +182,10 @@ class GlassDrawable @JvmOverloads constructor(
 
     if (shadow && !shadowByHost) GlassShadow.draw(c, rect, r, Glass.dp(shadowBlurDp), Glass.dp(shadowDyDp), mul(p.shadow, a * shadowAlpha), shadowPaint)
 
-    backdrop?.draw(c, rect, r, a)
+    val bd = if (Glass.blurs()) backdrop else null
+    bd?.draw(c, rect, r, a)
 
     fillPaint.shader = null
-    val bd = backdrop
     // Over content without a blur: near-opaque. Not as white cover glass on a coloured bar (it is over the bar, not the
     // messages; 0.29.1.48788 turned it solid white under a white title).
     val float = overContent && coverFactor < .5f
@@ -214,6 +220,19 @@ class GlassDrawable @JvmOverloads constructor(
     // No grain overlay: the sheen and rim gradients are dithered by their paints (±½ level, ordered), the backdrop by
     // its blur; a flat fill has nothing to band.
 
+    val edge = if (raised && Expressive.oneUi()) Expressive.roles().outlineVariant else p.rim
+    if (edge == 0 && p.rim2 == 0) return // Material has no edges
+
+    if (DeepGlass.on()) { // One UI's round buttons and menus: a hairline
+      val w = Math.max(1f, Glass.dp(.67f))
+      rimPaint.shader = null
+      rimKey = 0L
+      rimPaint.strokeWidth = w
+      rimPaint.color = mul(edge, a)
+      c.drawRoundRect(rect.left + w / 2f, rect.top + w / 2f, rect.right - w / 2f, rect.bottom - w / 2f, r - w / 2f, r - w / 2f, rimPaint)
+      return
+    }
+
     // Rim: light along the top edge, a faint darker line along the bottom.
     val sw = Math.max(1f, Glass.dp(1f))
     val key = rect.hashCode().toLong() * 31 + p.rim * 17L + p.rim2
@@ -238,6 +257,11 @@ class GlassDrawable @JvmOverloads constructor(
   }
 
   private fun palette(): Glass.Palette {
+    if (page && DeepGlass.on()) {
+      val x = Expressive.roles()
+      val fill = if (Expressive.isDark() && Expressive.oneUi()) x.surfaceContainerLow else x.surface // One UI's night page is black: no edge
+      return Glass.Palette(fill, 0, 0, 0, 0, fill)
+    }
     var s = style
     var tint = 0
     if (s == Glass.STYLE_TINT || autoStyle && tintColorId != 0) {
@@ -268,6 +292,6 @@ class GlassDrawable @JvmOverloads constructor(
     val r = radius()
     outline.setRoundRect(rect.left.toInt(), rect.top.toInt(), rect.right.toInt(), rect.bottom.toInt(), r)
     // Glass draws its own dithered shadow; the opaque look keeps Telegram X's elevation shadow.
-    outline.alpha = if (Glass.on() && !maskOnly) 0f else 1f
+    outline.alpha = if (Glass.on() && !maskOnly && !(raised && DeepGlass.on())) 0f else 1f
   }
 }

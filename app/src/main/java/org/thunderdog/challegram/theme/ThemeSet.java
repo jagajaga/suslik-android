@@ -20,6 +20,8 @@ import androidx.annotation.NonNull;
 import org.thunderdog.challegram.theme.builtin.ThemeBlackWhite;
 import org.thunderdog.challegram.theme.builtin.ThemeDeepBlue;
 import org.thunderdog.challegram.theme.builtin.ThemeDeepBlueLight;
+import org.thunderdog.challegram.theme.builtin.ThemeDeepOne;
+import org.thunderdog.challegram.theme.builtin.ThemeDeepOneLight;
 import org.thunderdog.challegram.theme.builtin.ThemeDeepGreen;
 import org.thunderdog.challegram.theme.builtin.ThemeDeepGreenLight;
 import org.thunderdog.challegram.theme.builtin.ThemeClassic;
@@ -90,6 +92,31 @@ public class ThemeSet {
     return theme;
   }
 
+  /** Suslik: a Material theme whose colours may come from the wallpaper (ui/glass/SusLook). */
+  private static ThemeDelegate suslikWallpaper (ThemeDelegate theme) {
+    return new ThemeDelegate() {
+      @Override
+      public int getId () {
+        return theme.getId();
+      }
+
+      @Override
+      public int getColor (int colorId) {
+        return me.jagajaga.suslik.ui.glass.SusLook.color(theme.getId(), theme.getColor(colorId));
+      }
+
+      @Override
+      public String getDefaultWallpaper () {
+        return theme.getDefaultWallpaper();
+      }
+
+      @Override
+      public float getProperty (int propertyId) {
+        return theme.getProperty(propertyId);
+      }
+    };
+  }
+
   private static @NonNull ThemeDelegate loadTheme (Settings prefs, @ThemeId int themeId) {
     switch (themeId) {
       case ThemeId.BLUE:
@@ -110,13 +137,17 @@ public class ThemeSet {
         return new ThemeWhiteBlack();
 
       case ThemeId.DEEP_GREEN:
-        return new ThemeDeepGreen();
+        return suslikWallpaper(new ThemeDeepGreen());
       case ThemeId.DEEP_GREEN_LIGHT:
-        return new ThemeDeepGreenLight();
+        return suslikWallpaper(new ThemeDeepGreenLight());
       case ThemeId.DEEP_BLUE:
-        return new ThemeDeepBlue();
+        return suslikWallpaper(new ThemeDeepBlue());
       case ThemeId.DEEP_BLUE_LIGHT:
-        return new ThemeDeepBlueLight();
+        return suslikWallpaper(new ThemeDeepBlueLight());
+      case ThemeId.DEEP_ONE:
+        return new ThemeDeepOne();
+      case ThemeId.DEEP_ONE_LIGHT:
+        return new ThemeDeepOneLight();
 
       case ThemeId.NIGHT_BLUE:
         return new ThemeNightBlue();

@@ -22,11 +22,6 @@ import me.jagajaga.suslik.settings.SusStorageController;
 
 public class ManageSpaceActivity extends BaseActivity {
   @Override
-  protected boolean needDrawer () {
-    return false;
-  }
-
-  @Override
   public void onCreate (Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     // Android's "Manage space" button: Suslik's own storage page. The account is set first, as MainActivity does:

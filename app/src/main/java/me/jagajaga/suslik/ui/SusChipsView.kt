@@ -12,6 +12,8 @@ import android.text.TextUtils
 import android.view.MotionEvent
 import android.view.View
 import androidx.recyclerview.widget.RecyclerView
+import me.jagajaga.suslik.ui.glass.Expressive
+import me.jagajaga.suslik.ui.glass.ExpressiveRows
 import org.thunderdog.challegram.theme.ColorId
 import org.thunderdog.challegram.theme.Theme
 import org.thunderdog.challegram.tool.Drawables
@@ -68,14 +70,31 @@ class SusChipsView(context: Context) : View(context) {
   private var icons: List<Drawable?> = emptyList()
   private var textPad = 0f
   private var pressed = -1
+  /** The app's own look (ui/glass/Expressive): flat chips, the chosen one in the accent with smaller corners; One UI's is a grey pill. */
+  private fun look() = ExpressiveRows.on()
+
+  private fun fill(on: Boolean): Int = when {
+    !look() -> Theme.getColor(if (on) ColorId.iconActive else ColorId.fillingActive)
+    on -> if (Expressive.oneUi()) Expressive.highlight() else Expressive.roles().primary
+    Expressive.oneUi() -> Expressive.roles().surfaceContainer
+    else -> Expressive.roles().surfaceContainerHigh
+  }
+
+  /** What is written on a chosen chip. */
+  private fun onFill(): Int = when {
+    !look() -> onAccent(Theme.getColor(ColorId.iconActive))
+    Expressive.oneUi() -> Expressive.roles().onSurface
+    else -> Expressive.roles().onPrimary
+  }
+
   private val bounds = ArrayList<android.graphics.RectF>()
 
   init {
     layoutParams = RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, Screen.dp(CHIP_HEIGHT + 14f))
   }
 
-  /** 15 sp, less (down to 12) only when a text-only filter row would not fit even at its narrowest padding. */
-  private var textSp = 15f
+  /** 13.5 sp, less (down to 12) only when a text-only filter row would not fit even at its narrowest padding. */
+  private var textSp = 13.5f
 
   private fun textPaint() = Paints.getRegularTextPaint(textSp, Theme.getColor(ColorId.text))
 
@@ -90,17 +109,17 @@ class SusChipsView(context: Context) : View(context) {
 
   private fun layoutChips(width: Int = measuredWidth) {
     bounds.clear()
-    val left = Screen.dp(16f).toFloat()
+    val left = Screen.dp(SIDE).toFloat()
     var x = left
     var top = Screen.dp(4f).toFloat()
     rows = 1
-    val maxRight = width - Screen.dp(16f).toFloat()
+    val maxRight = width - Screen.dp(SIDE).toFloat()
     // Text-only chips (a filter row) narrow their padding before anything is cut: "Audio" fits at 720 px.
-    val gap = Screen.dp(8f)
+    val gap = Screen.dp(6f)
     val textOnly = chips.isNotEmpty() && chips.all { !it.hasIcon }
     var pad = Screen.dp(14f).toFloat()
     if (textOnly) {
-      textSp = 15f
+      textSp = 13.5f
       val min = Screen.dp(8f).toFloat()
       while (textSp > 12f) {
         val t = chips.sumOf { textPaint().measureText(it.label).toDouble() }.toFloat()
@@ -113,10 +132,10 @@ class SusChipsView(context: Context) : View(context) {
     }
     textPad = pad
     if (columns > 0) {
-      // A grid: equal cells, a little tighter inside than a row's chips; one text size for all (15 sp, down to 12.5
+      // A grid: equal cells, a little tighter inside than a row's chips; one text size for all (13.5 sp, down to 12.5
       // when the longest label would be cut: "Suggest questions" in a 148 dp cell at 720 px, visual QA 2026-11-25).
       val cell = (maxRight - left - gap * (columns - 1)) / columns
-      textSp = 15f
+      textSp = 13.5f
       fun fits() = chips.all { c ->
         (if (c.hasIcon) Screen.dp(ICON_LEFT_GRID + 18f + 8f + RIGHT_GRID) else Screen.dp(24f)) + textPaint().measureText(c.label) <= cell
       }
@@ -157,19 +176,19 @@ class SusChipsView(context: Context) : View(context) {
     layoutChips()
     val iconLeft = if (columns > 0) ICON_LEFT_GRID else 12f
     val radius = Screen.dp(CHIP_HEIGHT / 2f).toFloat()
-    val fill = Theme.getColor(ColorId.fillingActive)
     chips.forEachIndexed { i, chip ->
       val r = bounds.getOrNull(i) ?: return@forEachIndexed
       if (r.width() <= 0) return@forEachIndexed
       val on = i == selected || i in marked
       val accent = Theme.getColor(ColorId.iconActive)
-      c.drawRoundRect(r, radius, radius, Paints.fillingPaint(if (on) accent else fill))
-      if (i == pressed) c.drawRoundRect(r, radius, radius, Paints.fillingPaint(if (on) accent else fill))
+      val corner = if (on && look() && !Expressive.oneUi()) Screen.dp(10f).toFloat() else radius
+      c.drawRoundRect(r, corner, corner, Paints.fillingPaint(fill(on)))
+      if (i == pressed) c.drawRoundRect(r, corner, corner, Paints.fillingPaint(if (look()) Expressive.highlight() else fill(on)))
       chip.dot?.let { color ->
         // A legend dot: the colour itself (on a chosen chip ringed in the text's colour so it stays visible).
         val cx = r.left + Screen.dp(iconLeft + 9f)
         c.drawCircle(cx, r.centerY(), Screen.dp(6f).toFloat(), Paints.fillingPaint(color))
-        if (on) c.drawCircle(cx, r.centerY(), Screen.dp(7.5f).toFloat(), Paints.getProgressPaint(onAccent(accent), Screen.dp(1.5f).toFloat()))
+        if (on) c.drawCircle(cx, r.centerY(), Screen.dp(7.5f).toFloat(), Paints.getProgressPaint(onFill(), Screen.dp(1.5f).toFloat()))
       }
       icons.getOrNull(i)?.let { d ->
         val size = Screen.dp(18f)
@@ -178,10 +197,10 @@ class SusChipsView(context: Context) : View(context) {
         c.scale(size.toFloat() / d.minimumWidth, size.toFloat() / d.minimumHeight)
         // On a chosen chip (a set filter's ×) the icon takes the text's colour: the accent icon vanished on the accent fill. One
         // shared paint (Paints): its colour is chosen per chip.
-        Drawables.draw(c, d, 0f, 0f, Paints.getPorterDuffPaint(if (on) onAccent(accent) else accent))
+        Drawables.draw(c, d, 0f, 0f, Paints.getPorterDuffPaint(if (on) onFill() else accent))
         c.restore()
       }
-      val paint = if (on) Paints.getRegularTextPaint(textSp, onAccent(accent)) else textPaint()
+      val paint = if (on) Paints.getRegularTextPaint(textSp, onFill()) else textPaint()
       val iconed = icons.getOrNull(i) != null || chip.dot != null
       val textLeft = r.left + if (iconed) Screen.dp(iconLeft + 18f + 8f).toFloat() else textPad
       val room = r.right - (if (iconed) Screen.dp(if (columns > 0) RIGHT_GRID else 14f).toFloat() else textPad) - textLeft + 1f
@@ -194,7 +213,7 @@ class SusChipsView(context: Context) : View(context) {
       val hintLeft = textLeft + paint.measureText(label) + hintGap
       c.drawText(label, textLeft, baseline, paint)
       // One shared paint (Paints): the hint's quieter colour is set after the label is drawn.
-      if (hint != null) c.drawText(hint, hintLeft, baseline, Paints.getRegularTextPaint(textSp, if (on) onAccent(accent) else Theme.getColor(ColorId.textLight)))
+      if (hint != null) c.drawText(hint, hintLeft, baseline, Paints.getRegularTextPaint(textSp, if (on) onFill() else Theme.getColor(ColorId.textLight)))
     }
   }
 
@@ -234,10 +253,11 @@ class SusChipsView(context: Context) : View(context) {
   }
 
   companion object {
-    const val CHIP_HEIGHT = 34f
+    const val CHIP_HEIGHT = 32f
     /** A grid cell's icon inset and right padding (dp). */
+    private const val SIDE = 10f
     private const val ICON_LEFT_GRID = 10f
     private const val RIGHT_GRID = 8f
-    private const val ROW_GAP = 8f
+    private const val ROW_GAP = 6f
   }
 }

@@ -5,6 +5,11 @@
 package me.jagajaga.suslik.ui
 
 import android.content.Context
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
+import me.jagajaga.suslik.core.InboxNeeds
+import me.jagajaga.suslik.core.SusEngine
 import me.jagajaga.suslik.settings.SusDemo
 import org.json.JSONObject
 import org.thunderdog.challegram.BaseActivity
@@ -12,44 +17,33 @@ import org.thunderdog.challegram.R
 import org.thunderdog.challegram.navigation.NavigationController
 import org.thunderdog.challegram.navigation.ViewController
 import org.thunderdog.challegram.tool.UI
-import org.thunderdog.challegram.ui.ListItem
 import org.thunderdog.challegram.ui.MainController
-import org.thunderdog.challegram.ui.SettingsAdapter
 
-/** A top-level screen opened from the side menu; the menu highlights the section on screen. */
+/** A screen that is a section of its own (a tab, or a page of More): which one it is. */
 interface SusSection {
-  /** R.id.btn_suslik… of its side menu row. */
+  /** R.id.btn_suslik… of the section. */
   val sectionId: Int
 }
 
 /**
- * The side menu (design 01), Telegram X's drawer: Chats, Meetings, People, Graphs, Memory (a badge when something there
- * needs him), Notes, Inbox (unread count), Favourites, Files, then Settings and Night Mode. The section on screen is highlighted. Sections sit right over the chat list as
- * top-level screens (menu button, Back opens this menu; see [SusNavigation]); Chats is the item that returns there.
+ * Where the app's sections are and how they open. Four are tabs of the floating bottom bar ([SusTabBar]): Chats, Inbox,
+ * Agents, More ([SusMoreController]). The others (Memory, Meetings, People, Notes, Graphs, Files, Favourites, Settings) are
+ * pages with a back arrow, reached from More, from a link or from another page. Back on a tab returns to Chats.
+ *
+ * It also holds the numbers the bar and More show: the Inbox's unread and waiting items ([InboxNeeds]) and the account's name.
  */
 object SusDrawer {
-  @JvmStatic
-  fun items(): List<ListItem> = listOf(
-    item(R.id.btn_suslikChats, R.drawable.baseline_chat_bubble_24, "Chats"),
-    item(R.id.btn_suslikMeetings, R.drawable.baseline_graphic_eq_24, SusStrings.get(SusStrings.MEETINGS)),
-    item(R.id.btn_suslikPeople, R.drawable.baseline_group_24, SusStrings.get(SusStrings.PEOPLE)),
-    // feature: graphs
-    item(R.id.btn_suslikAgents, R.drawable.baseline_fast_forward_24, "Agents"),
-    item(R.id.btn_suslikGraphs, R.drawable.baseline_bubble_chart_24, "Graphs"),
-    // feature: memory.page
-    item(R.id.btn_suslikMemory, R.drawable.baseline_psychology_24, me.jagajaga.suslik.core.MemoryPage.title()),
-    item(R.id.btn_suslikNotes, R.drawable.baseline_description_24, SusStrings.get(SusStrings.NOTES)),
-    item(R.id.btn_suslikInbox, R.drawable.baseline_inbox_24, SusStrings.get(SusStrings.INBOX)),
-    item(R.id.btn_suslikFavourites, R.drawable.baseline_star_border_24, SusStrings.get(SusStrings.FAVOURITES)),
-    item(R.id.btn_suslikFiles, R.drawable.baseline_folder_24, "Files"),
-  )
+  /** The bottom bar's tabs, left to right. */
+  @JvmField val TABS: IntArray = intArrayOf(R.id.btn_suslikChats, R.id.btn_suslikInbox, R.id.btn_suslikAgents, R.id.btn_suslikMore)
 
-  private fun item(id: Int, icon: Int, title: String) = ListItem(ListItem.TYPE_DRAWER_ITEM, id, icon, title, false)
+  @JvmStatic fun isTab(id: Int): Boolean = id in TABS
 
-  /** Handles a click on one of our rows; false for Telegram X's own. */
+  /** Opens a section by its id; false when [id] is not one. */
   @JvmStatic
   fun onClick(context: BaseActivity, id: Int): Boolean {
     when (id) {
+      R.id.btn_suslikMore -> openSection(context, SusMoreController(context, context.currentTdlib()))
+      R.id.btn_settings -> openSection(context, me.jagajaga.suslik.settings.SusSettingsController(context, context.currentTdlib()))
       R.id.btn_suslikChats -> openChats(context)
       R.id.btn_suslikMeetings -> openSection(context, me.jagajaga.suslik.meetings.SusMeetingsController(context, context.currentTdlib()))
       R.id.btn_suslikPeople -> openSection(context, me.jagajaga.suslik.people.SusPeopleController(context, context.currentTdlib()))
@@ -71,21 +65,27 @@ object SusDrawer {
     val nav = context.navigation()
     val stack = nav.stack
     if (stack.size() <= 1) return
+    if (nav.isAnimating) { // a page that is still moving must not be destroyed under it
+      UI.post({ if (!context.isFinishing) openChats(context) }, 50)
+      return
+    }
     while (stack.size() > 2) stack.destroy(1)
     nav.navigateBack()
   }
 
   /**
-   * Opens a section right over the chat list (whatever else was open goes), optionally with [under] between them:
-   * a note from a link sits over Notes, so Back goes there. The section ([under] when given) is top-level: it has the
-   * menu button and the side menu instead of going back.
+   * Opens a section, optionally with [under] between it and what is below: a note from a link sits over Notes, so Back goes
+   * there. A tab sits right over the chat list (whatever else was open goes) and fades in; a page goes over the tab on
+   * screen, or takes the place of the pages that were open over Chats.
    */
   @JvmStatic
   @JvmOverloads
   fun openSection(context: BaseActivity, c: ViewController<*>, under: ViewController<*>? = null) {
     val nav: NavigationController = context.navigation()
-    (under ?: c).setSuslikTopLevel(true)
-    if (nav.isEmpty || nav.stack.size() <= 1) {
+    val tab = isTabScreen(c)
+    c.setSuslikTopLevel(tab)
+    val top = nav.currentStackItem
+    if (nav.isEmpty || nav.stack.size() <= 1 || (!tab && top != null && top.isSuslikTopLevel)) {
       nav.navigateTo(c)
     } else {
       nav.setControllerAnimated(c, true, true)
@@ -93,7 +93,22 @@ object SusDrawer {
     if (under != null) c.postOnAnimationExecute { if (!c.isDestroyed && nav.stack.indexOf(c) > 0) nav.stack.insertBack(under) }
   }
 
-  /** The row of the section on screen: the screen itself, or the section it was opened from. */
+  /** Whether [c] is one of the tabs' own screens (an agent's page is the same class as the Agents tab, and is not). */
+  private fun isTabScreen(c: ViewController<*>): Boolean = when (c) {
+    is MainController, is SusMoreController -> true
+    is SusAgentsController -> c.isTabPage
+    else -> c.id == R.id.controller_suslikInbox
+  }
+
+  /** The tab that [screen] is. */
+  @JvmStatic fun activeTab(screen: ViewController<*>): Int = when (screen) {
+    is MainController -> R.id.btn_suslikChats
+    is SusMoreController -> R.id.btn_suslikMore
+    is SusAgentsController -> R.id.btn_suslikAgents
+    else -> R.id.btn_suslikInbox
+  }
+
+  /** The section on screen: the screen itself, or the section it was opened from. */
   @JvmStatic
   fun activeId(context: BaseActivity): Int {
     val stack = context.navigation().stack
@@ -122,59 +137,65 @@ object SusDrawer {
     else -> null
   }
 
-  private var inboxUnread = 0
+  // ---------------------------------------------------------------- what the bar and More show
 
-  /** Our rows' counters: Inbox's unread count; Memory's "!" (Telegram X's failed-message mark) when it needs him. */
+  /** The Inbox as last counted. */
+  @JvmStatic
+  var inbox: InboxNeeds.Counts = InboxNeeds.NONE
+    private set
+
+  /** A section's counter: how many Inbox items wait for the owner, Memory's "!" (Telegram X's failed-message mark) when it needs its owner. */
   @JvmStatic
   fun unreadCount(id: Int): Int = when (id) {
-    R.id.btn_suslikInbox -> inboxUnread
+    R.id.btn_suslikInbox -> inbox.needs
     R.id.btn_suslikMemory -> if (me.jagajaga.suslik.memory.SusMemoryBadge.isOn) org.thunderdog.challegram.telegram.Tdlib.CHAT_FAILED else 0
     else -> 0
   }
 
-  /** What a row says to TalkBack (and the emulator checks' UI dump): Memory says why it has its badge. */
+  /** What a section says to TalkBack (and the emulator checks' UI dump): Memory says why it has its mark. */
   @JvmStatic
-  fun describe(id: Int, title: CharSequence?): CharSequence? {
-    if (id != R.id.btn_suslikMemory || !me.jagajaga.suslik.memory.SusMemoryBadge.isOn) return title
-    return title.toString() + ". " + me.jagajaga.suslik.core.MemoryHome.badgeText(me.jagajaga.suslik.memory.SusMemoryBadge.needs())
+  fun describe(id: Int, title: CharSequence?): CharSequence? = when {
+    id == R.id.btn_suslikInbox && inbox.needs > 0 -> title.toString() + ", " + inbox.needs + " waiting"
+    id == R.id.btn_suslikMemory && me.jagajaga.suslik.memory.SusMemoryBadge.isOn ->
+      title.toString() + ". " + me.jagajaga.suslik.core.MemoryHome.badgeText(me.jagajaga.suslik.memory.SusMemoryBadge.needs())
+    else -> title
   }
 
-  private var shown: java.lang.ref.WeakReference<SettingsAdapter>? = null
+  private val listeners = ArrayList<() -> Unit>()
+
+  /** Runs on the main thread when a count, Memory's mark or the account's name changes. */
+  @JvmStatic fun listen(l: () -> Unit) { listeners.add(l) }
+  @JvmStatic fun unlisten(l: () -> Unit) { listeners.remove(l) }
+  private fun changed() = listeners.toList().forEach { it() }
 
   init {
-    // The badge came or went (the Memory page loaded, the side menu asked): its row redraws.
-    me.jagajaga.suslik.memory.SusMemoryBadge.listen {
-      shown?.get()?.let { a -> a.indexOfViewById(R.id.btn_suslikMemory).takeIf { it >= 0 }?.let { a.notifyItemChanged(it) } }
-    }
+    me.jagajaga.suslik.memory.SusMemoryBadge.listen { changed() }
+    // An item came or was read somewhere: the badge follows at once.
+    MainScope().launch { me.jagajaga.suslik.inbox.SusInbox.changed.drop(1).collect { refreshInbox() } }
   }
 
-  /** The menu is about to show: highlight the current section, refresh the inbox count and Memory's badge. */
+  /** The app shows, or a tab does: counts the Inbox again and looks at Memory (at most once a minute). */
   @JvmStatic
-  fun onShow(context: BaseActivity, adapter: SettingsAdapter?) {
-    adapter ?: return
-    shown = java.lang.ref.WeakReference(adapter)
-    refreshRows(adapter)
-    me.jagajaga.suslik.memory.SusMemoryBadge.refresh(context, context.currentTdlib())
-    SusApi.call("GET", "/api/v1/inbox", null) { json, _ ->
-      val n = json?.let { runCatching { JSONObject(it).getJSONArray("items") }.getOrNull() }?.let { a ->
-        (0 until a.length()).count { !a.getJSONObject(it).optBoolean("read") }
-      } ?: return@call
-      UI.post {
-        if (n != inboxUnread) {
-          inboxUnread = n
-          adapter.indexOfViewById(R.id.btn_suslikInbox).takeIf { it >= 0 }?.let { adapter.notifyItemChanged(it) }
-        }
-      }
+  fun refresh(context: BaseActivity) = SusEngine.onSignInPublished {
+    UI.post {
+      refreshInbox()
+      if (!context.isDestroyed) me.jagajaga.suslik.memory.SusMemoryBadge.refresh(context, context.currentTdlib())
     }
   }
 
-  private fun refreshRows(adapter: SettingsAdapter) {
-    for (id in intArrayOf(R.id.btn_suslikChats, R.id.btn_suslikMeetings, R.id.btn_suslikPeople, R.id.btn_suslikAgents, R.id.btn_suslikGraphs, R.id.btn_suslikMemory, R.id.btn_suslikNotes, R.id.btn_suslikInbox, R.id.btn_settings)) {
-      adapter.indexOfViewById(id).takeIf { it >= 0 }?.let { adapter.notifyItemChanged(it) }
-    }
+  private fun refreshInbox() = SusApi.call("GET", "/api/v1/inbox", null) { json, _ ->
+    val n = json?.let { InboxNeeds.count(it, SusEngine.waitingRequests()) } ?: return@call
+    UI.post { setInbox(n) }
   }
 
-  /** The account line under the name: the server username (fetched once, then remembered). */
+  /** The Inbox page counts what it shows: the bar follows it at once. */
+  fun setInbox(n: InboxNeeds.Counts) {
+    if (n == inbox) return
+    inbox = n
+    changed()
+  }
+
+  /** The account line on More: the server username (fetched once, then remembered). */
   @JvmStatic
   fun accountName(context: Context): String {
     if (SusDemo.isActive) return "adrian"
@@ -186,21 +207,21 @@ object SusDrawer {
         fetching = false
         val account = json?.let { runCatching { JSONObject(it).optString("account") }.getOrNull() }?.takeIf { it.isNotEmpty() } ?: return@call
         prefs.edit().putString("account", account).apply()
-        UI.post { accountListeners.forEach { it() } }
+        UI.post { changed() }
       }
     }
     return known.orEmpty()
   }
 
   private var fetching = false
-  private val accountListeners = ArrayList<() -> Unit>()
 
+  /** Signed out: forget the account line and the counts. */
   @JvmStatic
-  fun onAccountName(listener: Runnable) {
-    accountListeners.add { listener.run() }
+  fun clear(context: Context) {
+    context.getSharedPreferences("suslik_drawer", Context.MODE_PRIVATE).edit().clear().apply()
+    UI.post {
+      inbox = InboxNeeds.NONE
+      changed()
+    }
   }
-
-  /** Signed out: forget the account line. */
-  @JvmStatic
-  fun clear(context: Context) = context.getSharedPreferences("suslik_drawer", Context.MODE_PRIVATE).edit().clear().apply()
 }

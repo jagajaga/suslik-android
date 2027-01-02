@@ -1090,7 +1090,7 @@ public class MediaWrapper implements FileProgressComponent.SimpleListener, FileP
     if (clipped) {
       ViewSupport.restoreClipPath(c, saveCount);
 
-      if (source != null && roundings != 0) {
+      if (source != null && roundings != 0 && !(source.useBubbles() && me.jagajaga.suslik.ui.glass.DeepGlass.on())) { // Suslik: there the clip alone follows the bubble
         int radius = getRadius();
         TGMessage.drawCornerFixes(c, source, 1f, cellLeft, cellTop, cellRight, cellBottom,
           (roundings & ROUND_TOP_LEFT) != 0 ? radius : 0,

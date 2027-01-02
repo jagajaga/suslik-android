@@ -131,10 +131,11 @@ class SusTidyController(context: Context, tdlib: Tdlib, private val folderId: In
 
   override fun createRow(): View = BetterChatView(context(), tdlib).apply {
     id = R.id.btn_suslikTidyRow
-    layoutParams = RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(72f))
+    layoutParams = RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT))
     Views.setClickable(this)
     RippleSupport.setSimpleWhiteBackground(this, this@SusTidyController)
     setOnClickListener(this@SusTidyController)
+    setSubtitleGrows(true)
     attach()
   }
 
@@ -155,8 +156,6 @@ class SusTidyController(context: Context, tdlib: Tdlib, private val folderId: In
     val chatId = if (j.chatId > 0) j.chatId else d.group.chats.firstOrNull()?.id ?: 0L
     avatar(row, chatId)
     // Done: the server's words whole on two lines, as the recent rows (one line cut "Combined 3 chats into “Berg…" at 360 dp).
-    val h = Screen.dp(if (j.done()) 80f else 72f)
-    if (row.layoutParams.height != h) row.layoutParams = row.layoutParams.apply { height = h }
     row.setTitleColorSet(TextColorSets.Regular.NORMAL)
     row.setTitle(j.title.ifEmpty { d.group.title })
     row.setTime("")
@@ -181,9 +180,7 @@ class SusTidyController(context: Context, tdlib: Tdlib, private val folderId: In
     row.setTitle(r.title.ifEmpty { tdlib.chatTitle(r.id) })
     row.setTime(r.`when`)
     row.setSideText(null)
-    // A note takes two lines: the row grows as Favourites' two-line rows do (72 dp left the lines touching its edges).
-    val h = Screen.dp(if (r.note.isNotEmpty()) 80f else 72f)
-    if (row.layoutParams.height != h) row.layoutParams = row.layoutParams.apply { height = h }
+    // A note may take two lines: the row grows with it.
     if (r.note.isNotEmpty()) {
       // What the server says of this chat: blocked (why) or what will happen to it.
       row.setSubtitleIcon(if (r.blocked()) R.drawable.baseline_block_18 else R.drawable.baseline_info_18, if (r.blocked()) ColorId.iconNegative else ColorId.iconActive)
@@ -203,7 +200,6 @@ class SusTidyController(context: Context, tdlib: Tdlib, private val folderId: In
   private fun bindRecent(row: BetterChatView, c: Tidy.Combine) {
     avatar(row, c.chatId)
     // The server's words whole on two lines (one line cut them after "into “Car …" at 360 dp).
-    if (row.layoutParams.height != Screen.dp(80f)) row.layoutParams = row.layoutParams.apply { height = Screen.dp(80f) }
     row.setTitleColorSet(TextColorSets.Regular.NORMAL)
     row.setTitle(c.title)
     row.setTime("")

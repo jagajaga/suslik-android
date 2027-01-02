@@ -84,6 +84,15 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
   private static final int FLAG_SELF_CHAT = 1 << 3;
   private static final int FLAG_NO_SUBTITLE = 1 << 4;
 
+  // Suslik: a compact row (ui/glass/Expressive): 48 dp, a 36 dp picture, a 15 dp title over a 13 dp line
+  private static final float ROW = me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT;
+  private static final float AVATAR = me.jagajaga.suslik.ui.glass.Expressive.ICON;
+  private static final float AVATAR_LEFT = me.jagajaga.suslik.ui.glass.Expressive.ROW_PAD;
+  private static final float AVATAR_TOP = (ROW - AVATAR) / 2f;
+  private static final float TEXT_LEFT = me.jagajaga.suslik.ui.glass.Expressive.TEXT_START;
+  private static final float PAD_RIGHT = me.jagajaga.suslik.ui.glass.ExpressiveRows.END;
+  private static final float TITLE_TOP = 6f, SUBTITLE_TOP = 25f;
+
   private int flags;
 
   private final AvatarReceiver avatarReceiver;
@@ -120,7 +129,7 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
     this.avatarReceiver = new AvatarReceiver(this);
     this.subtitleMediaReceiver = new ComplexReceiver(this, Config.MAX_ANIMATED_EMOJI_REFRESH_RATE);
     this.emojiStatusHelper = new EmojiStatusHelper(tdlib, this, null);
-    avatarReceiver.setBounds(Screen.dp(11f), Screen.dp(10f), Screen.dp(11f) + Screen.dp(52f), Screen.dp(10f) + Screen.dp(52f));
+    avatarReceiver.setBounds(Screen.dp(AVATAR_LEFT), Screen.dp(AVATAR_TOP), Screen.dp(AVATAR_LEFT) + Screen.dp(AVATAR), Screen.dp(AVATAR_TOP) + Screen.dp(AVATAR));
   }
 
   public void attach () {
@@ -186,7 +195,7 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
   }
 
   // Suslik: a row whose subtitle wraps onto as many lines as it needs (up to setSubtitleLines) and grows to fit them,
-  // so nothing in it is cut (a folder suggestion's reason). Its height is the standard 72dp plus a line per extra line.
+  // so nothing in it is cut (a folder suggestion's reason). Its height is the standard row plus a line per extra line.
 
   private boolean subtitleGrows;
 
@@ -199,12 +208,12 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
 
   private int subtitleLineHeight () {
     int lines = displaySubtitle != null ? displaySubtitle.getLineCount() : 0;
-    return lines > 0 ? displaySubtitle.getHeight() / lines : Screen.dp(20f);
+    return lines > 0 ? displaySubtitle.getHeight() / lines : Screen.dp(17f);
   }
 
   private int grownHeight () {
     int lines = displaySubtitle != null ? displaySubtitle.getLineCount() : 1;
-    return lines <= 1 ? Screen.dp(72f) : Screen.dp(72f) + (lines - 1) * subtitleLineHeight() + Screen.dp(8f);
+    return Screen.dp(ROW) + Math.max(0, lines - 1) * subtitleLineHeight();
   }
 
   /** Lines the subtitle takes now (the demo's checks). */
@@ -218,17 +227,13 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
   }
 
   private void layoutReceiver (int width) {
-    int top = Screen.dp(10f) + rowDy();
-    if (Lang.rtl()) {
-      int x = Screen.dp(11f);
-      int avatarWidth = Screen.dp(52f);
-      avatarReceiver.setBounds(width - x - avatarWidth, top, width - x, top + Screen.dp(52f));
-    } else {
-      avatarReceiver.setBounds(Screen.dp(11f), top, Screen.dp(11f) + Screen.dp(52f), top + Screen.dp(52f));
-    }
+    int top = Screen.dp(AVATAR_TOP) + rowDy();
+    int size = Screen.dp(AVATAR);
+    int left = Lang.rtl() ? width - Screen.dp(AVATAR_LEFT) - size : Screen.dp(AVATAR_LEFT);
+    avatarReceiver.setBounds(left, top, left + size, top + size);
   }
 
-  // Suslik: rows taller than the standard 72dp keep their content centered, and may have a two-line subtitle and a dot.
+  // Suslik: rows taller than the standard one keep their content centered, and may have a two-line subtitle and a dot.
 
   private int subtitleLines = 1;
   private boolean hasDot;
@@ -322,7 +327,7 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
   /** Avatar offset from the standard layout. */
   private int rowDy () {
     int height = getMeasuredHeight();
-    return height > Screen.dp(72f) ? (height - Screen.dp(72f)) / 2 : 0;
+    return height > Screen.dp(ROW) ? (height - Screen.dp(ROW)) / 2 : 0;
   }
 
   /** Text offset: a second subtitle line takes space from above and below. */
@@ -332,7 +337,7 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
       return dy - (displaySubtitle.getLineCount() - 1) * subtitleLineHeight() / 2;
     }
     if (displaySubtitle != null && displaySubtitle.getLineCount() > 1) {
-      dy -= Screen.dp(10f);
+      dy -= (displaySubtitle.getLineCount() - 1) * subtitleLineHeight() / 2;
     }
     return dy;
   }
@@ -430,7 +435,7 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
 
   private void setTrimmedTitle () {
     int width = getMeasuredWidth();
-    float avail = width - Screen.dp(72f) - ChatView.getTimePaddingRight();
+    float avail = width - Screen.dp(TEXT_LEFT) - Screen.dp(PAD_RIGHT);
     if (timeWidth != 0) {
       avail -= timeWidth + ChatView.getTimePaddingLeft();
     }
@@ -448,7 +453,7 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
     this.displayTitle = new Text.Builder(
       title,
       (int) avail,
-      Paints.robotoStyleProvider(17f),
+      Paints.robotoStyleProvider(me.jagajaga.suslik.ui.glass.Expressive.TITLE_SP),
       titleColorSet,
       null
     ).singleLine()
@@ -466,6 +471,7 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
       this.subtitle = subtitle;
       this.subtitleHighlight = subtitleHighlight;
       setTrimmedSubtitle();
+      if (subtitleGrows) requestLayout();
     }
   }
 
@@ -483,7 +489,7 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
 
   private void setTrimmedSubtitle () {
     int width = getMeasuredWidth();
-    float avail = width - Screen.dp(72f) - ChatView.getTimePaddingRight();
+    float avail = width - Screen.dp(TEXT_LEFT) - Screen.dp(PAD_RIGHT);
     if (subtitleIcon != 0) {
       avail -= Screen.dp(18f);
     }
@@ -506,7 +512,7 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
     Text.Builder subtitleBuilder = new Text.Builder(
       subtitle,
       (int) avail,
-      Paints.robotoStyleProvider(16f),
+      Paints.robotoStyleProvider(me.jagajaga.suslik.ui.glass.Expressive.LINE_SP),
       TextColorSets.Regular.LIGHT,
       (text, specificMedia) -> {
         if (this.displaySubtitle == text) {
@@ -536,8 +542,8 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
   @Override
   public void getTargetBounds (View targetView, Rect outRect) {
     if (displayTitle != null) {
-      int titleLeft = Screen.dp(72f);
-      int titleTop = Screen.dp(28f) + Screen.dp(1f) - Screen.dp(16f);
+      int titleLeft = Screen.dp(TEXT_LEFT);
+      int titleTop = Screen.dp(TITLE_TOP);
       Paint.FontMetricsInt fm = ChatView.getTitlePaint((flags & FLAG_FAKE_TITLE) != 0).getFontMetricsInt();
       int titleBottom = titleTop + U.getLineHeight(fm);
       int titleWidth = displayTitle.getWidth();
@@ -565,12 +571,12 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
       DrawAlgorithms.drawSimplestCheckBox(c, avatarReceiver, checkFactor);
     }
     boolean noSubtitle = BitwiseUtils.hasFlag(flags, FLAG_NO_SUBTITLE);
-    int titleLeft = Screen.dp(72f);
+    int titleLeft = Screen.dp(TEXT_LEFT);
     int titleTop;
     if (noSubtitle) {
       titleTop = (getHeight() - displayTitle.getHeight()) / 2;
     } else {
-      titleTop = Screen.dp(12f) + Screen.dp(1f) + textDy();
+      titleTop = Screen.dp(TITLE_TOP) + textDy();
     }
     if (displayTitle != null) {
       boolean isSecret = (flags & FLAG_SECRET) != 0;
@@ -585,46 +591,45 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
     }
     emojiStatusHelper.draw(c, titleLeft + Screen.dp(6), titleTop);
     if (!noSubtitle) {
-      int subtitleOffset = -Screen.dp(1f);
       if (displaySubtitle != null) {
-        int subtitleLeft = Screen.dp(72f);
+        int subtitleLeft = Screen.dp(TEXT_LEFT);
         if (subtitleIcon != 0) {
           subtitleLeft += Screen.dp(20f);
         }
         subtitleLeft += suslikProgressRoom(); // Suslik
-        int subtitleTop = Screen.dp(39f) + subtitleOffset + textDy();
+        int subtitleTop = Screen.dp(SUBTITLE_TOP) + textDy();
         TextColorSet colorSet = BitwiseUtils.hasFlag(flags, FLAG_ONLINE) ? TextColorSets.Regular.NEUTRAL : null;
         displaySubtitle.draw(c, subtitleLeft, subtitleTop, colorSet, 1f, subtitleMediaReceiver);
       }
       if (subtitleIcon != 0) {
         // Suslik: on the subtitle's first line, wherever the row's height and the subtitle's lines put it (textDy)
-        Drawables.drawRtl(c, subtitleIconDrawable, Screen.dp(72f), Screen.dp(subtitleIcon == R.drawable.baseline_call_missed_18 ? 40f : 39f) + subtitleOffset + textDy(), PorterDuffPaint.get(subtitleIconColorId), width, rtl);
+        Drawables.drawRtl(c, subtitleIconDrawable, Screen.dp(TEXT_LEFT), Screen.dp(SUBTITLE_TOP) - Screen.dp(subtitleIcon == R.drawable.baseline_call_missed_18 ? 0f : 1f) + textDy(), PorterDuffPaint.get(subtitleIconColorId), width, rtl);
       }
     }
     if (time != null) {
-      c.drawText(time, rtl ? ChatView.getTimePaddingRight() : width - ChatView.getTimePaddingRight() - timeWidth, Screen.dp(28f) + textDy(), ChatView.getTimePaint());
+      c.drawText(time, rtl ? Screen.dp(PAD_RIGHT) : width - Screen.dp(PAD_RIGHT) - timeWidth, Screen.dp(TITLE_TOP + 13.5f) + textDy(), ChatView.getTimePaint());
     }
     if (sideText != null) {
-      float sideY = Screen.dp(39f) + textDy() + (displaySubtitle != null && displaySubtitle.getLineCount() > 1 ? Screen.dp(10f) : 0) + Screen.dp(13f);
-      c.drawText(sideText, rtl ? ChatView.getTimePaddingRight() : width - ChatView.getTimePaddingRight() - sideTextWidth, sideY, ChatView.getTimePaint());
+      float sideY = Screen.dp(SUBTITLE_TOP) + textDy() + (displaySubtitle != null && displaySubtitle.getLineCount() > 1 ? subtitleLineHeight() / 2f : 0) + Screen.dp(13f);
+      c.drawText(sideText, rtl ? Screen.dp(PAD_RIGHT) : width - Screen.dp(PAD_RIGHT) - sideTextWidth, sideY, ChatView.getTimePaint());
     }
     if (suslikBars != null && !noSubtitle) { // Suslik: on the subtitle's first line, at the right
-      float bottom = Screen.dp(39f) + textDy() + Screen.dp(15f);
-      me.jagajaga.suslik.graphs.SusSparkline.draw(c, suslikBars, rtl ? ChatView.getTimePaddingRight() + me.jagajaga.suslik.graphs.SusSparkline.width(suslikBars.length) : width - ChatView.getTimePaddingRight(), bottom);
+      float bottom = Screen.dp(SUBTITLE_TOP) + textDy() + Screen.dp(14f);
+      me.jagajaga.suslik.graphs.SusSparkline.draw(c, suslikBars, rtl ? Screen.dp(PAD_RIGHT) + me.jagajaga.suslik.graphs.SusSparkline.width(suslikBars.length) : width - Screen.dp(PAD_RIGHT), bottom);
     }
     if (hasDot) {
-      float dotX = rtl ? ChatView.getTimePaddingRight() + Screen.dp(5f) : width - ChatView.getTimePaddingRight() - Screen.dp(5f);
-      c.drawCircle(dotX, Screen.dp(47f) + textDy() + (displaySubtitle != null && displaySubtitle.getLineCount() > 1 ? Screen.dp(10f) : 0), Screen.dp(5f), Paints.fillingPaint(Theme.getColor(ColorId.badge)));
+      float dotX = rtl ? Screen.dp(PAD_RIGHT) + Screen.dp(5f) : width - Screen.dp(PAD_RIGHT) - Screen.dp(5f);
+      c.drawCircle(dotX, Screen.dp(SUBTITLE_TOP + 9f) + textDy() + (displaySubtitle != null && displaySubtitle.getLineCount() > 1 ? subtitleLineHeight() / 2f : 0), Screen.dp(4.5f), Paints.fillingPaint(Theme.getColor(ColorId.badge)));
     }
 
     if (suslikProgress != null && !noSubtitle) { // Suslik: in the subtitle's first line, before its text
       int size = Screen.dp(14f);
-      int left = rtl ? width - Screen.dp(72f) - size : Screen.dp(72f);
-      int top = Screen.dp(39f) - Screen.dp(1f) + textDy() + Screen.dp(3f);
+      int left = rtl ? width - Screen.dp(TEXT_LEFT) - size : Screen.dp(TEXT_LEFT);
+      int top = Screen.dp(SUBTITLE_TOP) + textDy() + Screen.dp(2f);
       suslikProgress.setBounds(left, top, left + size, top + size);
       suslikProgress.draw(c);
     }
-    counter.draw(c, rtl ? ChatView.getTimePaddingRight() + Screen.dp(11.5f) : width - ChatView.getTimePaddingRight() - Screen.dp(11.5f), getMeasuredHeight() / 2f, rtl ? Gravity.LEFT : Gravity.RIGHT, 1f);
+    counter.draw(c, rtl ? Screen.dp(PAD_RIGHT) + Screen.dp(11.5f) : width - Screen.dp(PAD_RIGHT) - Screen.dp(11.5f), getMeasuredHeight() / 2f, rtl ? Gravity.LEFT : Gravity.RIGHT, 1f);
 
     if (removeHelper != null) {
       removeHelper.restore(c);

@@ -363,9 +363,9 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
   @CallSuper
   protected void handleLanguageDirectionChange () {
     if (searchHeaderView != null)
-      HeaderView.updateEditTextDirection(searchHeaderView.editView(), Screen.dp(68f), Screen.dp(49f));
+      HeaderView.updateEditTextDirection(searchHeaderView.editView(), Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START), Screen.dp(49f));
     if (counterHeaderView != null)
-      HeaderView.updateLayoutMargins(counterHeaderView, Screen.dp(68f), 0);
+      HeaderView.updateLayoutMargins(counterHeaderView, Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START), 0);
     View headerCell = getCustomHeaderCell();
     if (headerCell instanceof RtlCheckListener) {
       ((RtlCheckListener) headerCell).checkRtl();
@@ -632,24 +632,28 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
     }
   }
 
+  @CallSuper
   protected void onEnterSelectMode () {
-
+    me.jagajaga.suslik.ui.SusTabBar.setCovered(this, true);
   }
 
+  @CallSuper
   public void onLeaveSelectMode () {
-
+    me.jagajaga.suslik.ui.SusTabBar.setCovered(this, false);
   }
 
   private View cachedLockFocusView;
 
   @CallSuper
   protected void onEnterSearchMode () {
+    me.jagajaga.suslik.ui.SusTabBar.setCovered(this, true);
     String text = getSearchStartQuery();
     clearSearchInput(text == null ? "" : text, true);
   }
 
+  @CallSuper
   protected void onLeaveSearchMode () {
-
+    me.jagajaga.suslik.ui.SusTabBar.setCovered(this, false);
   }
 
   @CallSuper
@@ -955,6 +959,7 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
   }
 
   protected int getSearchHeaderColorId () {
+    if (useGraySearchHeader() && me.jagajaga.suslik.ui.glass.DeepGlass.on()) return ColorId.background; // Suslik: every bar is the page's colour
     return useGraySearchHeader() ? ColorId.filling : getHeaderColorId();
   }
 
@@ -1047,7 +1052,7 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
   }
 
   protected boolean forceFadeMode () {
-    return false;
+    return suslikTopLevel; // Suslik: tabs fade into each other
   }
 
   protected boolean forceFastAnimation () {
@@ -1130,10 +1135,10 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
       params = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Size.getHeaderPortraitSize());
 
       if (Lang.rtl()) {
-        params.rightMargin = Screen.dp(68f);
+        params.rightMargin = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START);
         params.leftMargin = Screen.dp(49f);
       } else {
-        params.leftMargin = Screen.dp(68f);
+        params.leftMargin = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START);
         params.rightMargin = Screen.dp(49f);
       }
 
@@ -1562,9 +1567,9 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
     }
   }
 
-  /** Suslik: a top-level section (side menu, or the chat list) has the mockups' large left-aligned title while glass is on. */
+  /** Suslik: a tab of the bottom bar has the mockups' large left-aligned title while glass is on. */
   public boolean hasSuslikLargeTitle () {
-    return (isSuslikTopLevel() || getBackButton() == BackHeaderButton.TYPE_MENU) && me.jagajaga.suslik.ui.glass.Glass.on() && !inSearchMode();
+    return isSuslikTopLevel() && me.jagajaga.suslik.ui.glass.Glass.on() && !inSearchMode();
   }
 
   /** Suslik: the header is a frosted glass bar over this screen's content (which scrolls under it). */
@@ -1583,12 +1588,8 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
     return -1f;
   }
 
-  protected boolean useDrawer () {
-    return suslikTopLevel; // Suslik: top-level sections have the side menu
-  }
-
-  // Suslik: a top-level section opened from the side menu (me.jagajaga.suslik.ui.SusNavigation): the header shows
-  // the menu button, Back and a swipe open the side menu instead of going back to the chat list.
+  // Suslik: one of the bottom bar's tabs (me.jagajaga.suslik.ui.SusNavigation): no back button, the bar under it, and it
+  // comes and goes with a fade.
   private boolean suslikTopLevel;
 
   public final void setSuslikTopLevel (boolean topLevel) {
@@ -1603,7 +1604,7 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
   final me.jagajaga.suslik.ui.SusNavigation.Swipe suslikSwipe (int stackSize) {
     boolean conversation = me.jagajaga.suslik.ui.SusNavigation.isConversation(this, () ->
       this instanceof me.jagajaga.suslik.ui.SusProfilePager && ((me.jagajaga.suslik.ui.SusProfilePager) this).showsConversation());
-    return me.jagajaga.suslik.ui.SusNavigation.swipe(conversation, useDrawer(), usePopupMode(), stackSize);
+    return me.jagajaga.suslik.ui.SusNavigation.swipe(conversation, usePopupMode(), stackSize);
   }
 
   // Header utils
@@ -1766,7 +1767,8 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
     ll.setOrientation(LinearLayout.VERTICAL);
     ll.setGravity(Gravity.CENTER_HORIZONTAL);
     int pad = Screen.dp(16f);
-    ll.setPadding(pad, pad, pad, pad);
+    int padSide = Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveRows.on() ? 24f : 16f); // Suslik: under the title's first letter
+    ll.setPadding(padSide, pad, padSide, pad);
 
     LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL);
     ll.addView(inputView, params);
@@ -2702,7 +2704,7 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
       RippleSupport.setTransparentSelector(text);
       if (forcedTheme != null)
         Theme.forceTheme(text, forcedTheme);
-      text.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(54f)));
+      text.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT)));
       if (delegate != null) {
         text.setTag(delegate.getTagForItem(index));
       }

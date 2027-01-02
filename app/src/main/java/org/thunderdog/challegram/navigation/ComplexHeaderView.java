@@ -482,6 +482,22 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
   private me.jagajaga.suslik.ui.glass.GlassDrawable suslikGlassPill;
   private me.jagajaga.suslik.ui.glass.GlassBackdrop suslikPillBackdrop;
 
+  private static final float SUSLIK_FLAT_AVATAR_DP = 34f, SUSLIK_FLAT_GAP_DP = 8f;
+
+  /** Suslik: in the Deep themes the chat's shaped icon and its title stand on the bar itself, with no pill under them. */
+  private boolean suslikFlatBar () {
+    return suslikGlassPill != null && me.jagajaga.suslik.ui.glass.DeepGlass.on();
+  }
+
+  /** From the left margin to the title: the avatar and the gaps around it. */
+  private int suslikTextOffset () {
+    return suslikFlatBar() ? Screen.dp(SUSLIK_FLAT_AVATAR_DP + SUSLIK_FLAT_GAP_DP) : Screen.dp(4f) + Screen.dp(getBaseAvatarRadiusDp()) * 2 + Screen.dp(9f);
+  }
+
+  private float suslikTitleSize () {
+    return suslikFlatBar() ? 16.5f : 18f;
+  }
+
   /** Suslik: draw the collapsed header (avatar, title, status) on a glass pill. */
   public void setSuslikGlassPill (boolean pill) {
     if (pill && suslikGlassPill == null) {
@@ -554,7 +570,10 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
     float baseRadius = Screen.dp(getBaseAvatarRadiusDp());
     float baseCenterX = innerLeftMargin + Screen.dp(4f) + baseRadius;
     float baseCenterY = currentHeaderOffset + HeaderView.getSize(false) / 2;
-    if (suslikGlassPill != null && me.jagajaga.suslik.ui.glass.Glass.on()) {
+    if (suslikFlatBar()) {
+      baseRadius = Screen.dp(SUSLIK_FLAT_AVATAR_DP / 2f);
+      baseCenterX = innerLeftMargin + baseRadius;
+    } else if (suslikGlassPill != null && me.jagajaga.suslik.ui.glass.Glass.on()) {
       // Suslik: the avatar sits concentric in the glass pill's rounded end (pill 44 dp tall, centred on the bar, so its
       // end is a 22 dp radius at 22 dp from its left edge), the same gap on every side.
       float pillRadius = Screen.dp(SUSLIK_PILL_HEIGHT_DP / 2f);
@@ -609,7 +628,7 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
     return Screen.dp(1f);
   }
 
-  private void buildLayout () {
+  protected final void buildLayout () {
     updateTopShadow();
     updateBottomShadow();
     layoutReceiver();
@@ -637,7 +656,7 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
   }
 
   private int getBaseTextMaxWidth () {
-    return Math.max(0, getMeasuredWidth() - (innerLeftMargin + getInnerRightMargin()) - Screen.dp(4f) - Screen.dp(getBaseAvatarRadiusDp()) * 2 - Screen.dp(9f));
+    return Math.max(0, getMeasuredWidth() - (innerLeftMargin + getInnerRightMargin()) - suslikTextOffset());
   }
 
   private int getScaledTextMaxWidth () {
@@ -653,6 +672,11 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
     return (int) ((float) (getMeasuredWidth() - Screen.dp(11f) * 2 - suslikExpandedRightRoom) / avatarTextScale) - (BitwiseUtils.hasFlag(flags, FLAG_SHOW_VERIFY) ? Screen.dp(20f) : 0);
   }
 
+  // Suslik: the subtitle is not enlarged as the title is, so it has the whole width beside the floating button.
+  private int suslikExpandedSubtitleWidth () {
+    return Math.max(getExpandedMaxTextWidth(), getMeasuredWidth() - Screen.dp(11f) * 2 - suslikExpandedRightRoom);
+  }
+
   // Suslik: room kept free right of the expanded title (the floating button inside the header).
   private int suslikExpandedRightRoom;
 
@@ -665,7 +689,7 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
 
   /*private int calculateTextMaxWidth (boolean allowScale) {
     float avatarExpandFactor = getAvatarExpandFactor();
-    int baseMaxTextWidth = getMeasuredWidth() - (innerLeftMargin + innerRightMargin) - Screen.dp(4f) - Screen.dp(getBaseAvatarRadiusDp()) * 2 - Screen.dp(9f);
+    int baseMaxTextWidth = getMeasuredWidth() - (innerLeftMargin + innerRightMargin) - suslikTextOffset();
     if (scaleFactor != 0f) {
       baseMaxTextWidth += (Screen.dp(11f) + innerRightMargin) * scaleFactor;
     }
@@ -703,7 +727,7 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
       }
 
       avatarTextScale = DEFAULT_AVATAR_TEXT_SCALE;
-      trimmedTitle = new Text.Builder(title, getCurrentScaledTextMaxWidth() - additionalTextEndPadding, Paints.robotoStyleProvider(18), getTitleColorSet())
+      trimmedTitle = new Text.Builder(title, getCurrentScaledTextMaxWidth() - additionalTextEndPadding, Paints.robotoStyleProvider(suslikTitleSize()), getTitleColorSet())
         .lineWidthProvider((lineIndex, y, defaultMaxWidth, lineHeight) -> defaultMaxWidth - getTextOffsetLeft() - getTextOffsetRight())
         .lineMarginProvider((lineIndex, y, defaultMaxWidth, lineHeight) -> lineIndex == 0 ? getTextOffsetLeft() : 0)
         .singleLine()
@@ -714,7 +738,7 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
       if (trimmedTitle.isEllipsized()) {
         int maxLineCount = 2;
         do {
-          trimmedTitleExpanded = new Text.Builder(title, getExpandedMaxTextWidth() - additionalTextEndPadding, Paints.robotoStyleProvider(18), getTitleColorSet())
+          trimmedTitleExpanded = new Text.Builder(title, getExpandedMaxTextWidth() - additionalTextEndPadding, Paints.robotoStyleProvider(suslikTitleSize()), getTitleColorSet())
             .lineMarginProvider((lineIndex, y, defaultMaxWidth, lineHeight) -> lineIndex == 0 ? getTextOffsetLeft() : 0)
             .maxLineCount(maxLineCount)
             .clipTextArea()
@@ -738,12 +762,12 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
       trimmedSubtitle = trimmedSubtitleExpanded = null;
     } else {
       TextColorSet colorSet = this::getSubtitleColor;
-      trimmedSubtitle = new Text.Builder(subtitle, getCurrentScaledTextMaxWidth(), Paints.robotoStyleProvider(14), colorSet)
+      trimmedSubtitle = new Text.Builder(subtitle, getCurrentScaledTextMaxWidth(), Paints.robotoStyleProvider(suslikFlatBar() ? 12.5f : 14f), colorSet)
         .singleLine()
         .entities(subtitleEntities, null)
         .build();
       if (trimmedSubtitle.isEllipsized() || (expandedSubtitle != null && !expandedSubtitle.equals(subtitle))) {
-        trimmedSubtitleExpanded = new Text.Builder(expandedSubtitle != null ? expandedSubtitle : subtitle, getExpandedMaxTextWidth(), Paints.robotoStyleProvider(14), colorSet)
+        trimmedSubtitleExpanded = new Text.Builder(expandedSubtitle != null ? expandedSubtitle : subtitle, suslikExpandedSubtitleWidth(), Paints.robotoStyleProvider(suslikFlatBar() ? 12.5f : 14f), colorSet)
           .singleLine()
           .entities(expandedSubtitle != null ? null /*TODO*/ : subtitleEntities, null)
           .build();
@@ -878,14 +902,20 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
     return suslikGlassPill != null && me.jagajaga.suslik.ui.glass.Glass.on() && getAvatarExpandFactor() == 0f && suslikGlassPill.coverFactor < .5f;
   }
 
+  /** Suslik: the accent of the cover (a page with no photo), or null. */
+  private @Nullable org.thunderdog.challegram.telegram.TdlibAccentColor suslikCoverAccent () {
+    org.thunderdog.challegram.data.AvatarPlaceholder.Metadata placeholder = receiver.getRequestedPlaceholder();
+    return placeholder != null ? placeholder.accentColor : null;
+  }
+
   private int getTitleColor () {
     if (suslikTextOnPill()) return Theme.getColor(ColorId.text);
-    return ColorUtils.fromToArgb(this.titleColor, Color.WHITE, getAvatarExpandFactor());
+    return ColorUtils.fromToArgb(this.titleColor, me.jagajaga.suslik.ui.glass.ExpressiveCover.textColor(suslikCoverAccent()), getAvatarExpandFactor());
   }
 
   private int getSubtitleColor () {
     if (suslikTextOnPill()) return Theme.getColor(ColorId.textLight);
-    return ColorUtils.fromToArgb(this.subtitleColor, ColorUtils.alphaColor(Theme.getSubtitleAlpha(), Color.WHITE), getAvatarExpandFactor());
+    return ColorUtils.fromToArgb(this.subtitleColor, me.jagajaga.suslik.ui.glass.ExpressiveCover.lineColor(suslikCoverAccent()), getAvatarExpandFactor());
   }
 
   @Override
@@ -914,7 +944,7 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
       final float scaleFactor = calculateRealScaleFactor();
       final float textScaleFactor = MathUtils.fromTo(1f + scaleFactor * .1f, avatarTextScale, avatarExpandFactor);
 
-      if (suslikGlassPill != null && me.jagajaga.suslik.ui.glass.Glass.on() && avatarExpandFactor == 0f) {
+      if (suslikGlassPill != null && !suslikFlatBar() && me.jagajaga.suslik.ui.glass.Glass.on() && avatarExpandFactor == 0f) {
         // Suslik (design/mockups/liquid, chat): avatar, title and status on a floating glass pill.
         HeaderView header = Views.findAncestor(this, HeaderView.class, false);
         suslikGlassPill.coverFactor = header != null ? header.getSuslikGlassCoverFactor() : 0f; // white glass on a coloured bar
@@ -930,7 +960,9 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
       receiver.draw(c);
       if (avatarExpandFactor > 0f && receiver.getRequestedPlaceholder() != null && me.jagajaga.suslik.ui.glass.Glass.on()) {
         // Suslik (design/mockups/liquid: recording, person): the cover's soft light from the top right, dithered.
-        me.jagajaga.suslik.ui.glass.Glass.drawCoverHighlight(this, c, receiver.getLeft(), receiver.getTop(), receiver.getRight(), receiver.getBottom(), avatarExpandFactor,
+        if (me.jagajaga.suslik.ui.glass.DeepGlass.on()) me.jagajaga.suslik.ui.glass.ExpressiveCover.draw(c, receiver.getLeft(), receiver.getTop(), receiver.getRight(), receiver.getBottom(),
+          calculateHeaderHeight(), avatarExpandFactor, receiver.getRequestedPlaceholder().accentColor, receiver.getDisplayRadius());
+        else me.jagajaga.suslik.ui.glass.Glass.drawCoverHighlight(this, c, receiver.getLeft(), receiver.getTop(), receiver.getRight(), receiver.getBottom(), avatarExpandFactor,
           receiver.getRequestedPlaceholder().accentColor.getPrimaryBigColor(), receiver.getDisplayRadius());
       }
       if (avatarExpandFactor > 0f && receiver.getRequestedPlaceholder() == null) {
@@ -947,7 +979,7 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
         c.restore();
       }
 
-      float baseTextLeft = innerLeftMargin + Screen.dp(4f) + Screen.dp(getBaseAvatarRadiusDp()) * 2 + Screen.dp(9f);
+      float baseTextLeft = innerLeftMargin + suslikTextOffset();
       float baseTitleTop = currentHeaderOffset + Screen.dp(7f);
       float baseSubtitleTop = currentHeaderOffset + Screen.dp(30f);
       if (scaleFactor != 0f) {
@@ -1343,7 +1375,7 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
       int avail = getCurrentScaledTextMaxWidth();
       if (avail > 0) {
         int width = status.actionIconWidth();
-        trimmedChatAction = new Text.Builder(chatActionText, avail, Paints.robotoStyleProvider(14), this::getTypingColor).lineMarginProvider(width > 0 ? (lineIndex, y, defaultMaxWidth, lineHeight) -> lineIndex == 0 ? width : 0 : null).singleLine().build();
+        trimmedChatAction = new Text.Builder(chatActionText, avail, Paints.robotoStyleProvider(suslikFlatBar() ? 12.5f : 14f), this::getTypingColor).lineMarginProvider(width > 0 ? (lineIndex, y, defaultMaxWidth, lineHeight) -> lineIndex == 0 ? width : 0 : null).singleLine().build();
       } else {
         trimmedChatAction = null;
       }

@@ -202,7 +202,7 @@ public class PinnedMessagesBar extends ViewGroup implements Destroyable, Message
             entry = (Entry) messagesAdapter.getItems().get(dataPosition).getData();
           }
           final int fillColor, backgroundColor;
-          if (entry != null && entry.accentColor != null) {
+          if (entry != null && entry.accentColor != null && !me.jagajaga.suslik.ui.glass.DeepGlass.on()) {
             fillColor = ColorUtils.alphaColor(alpha, entry.accentColor.getVerticalLineColor());
             backgroundColor = ColorUtils.alphaColor(.3f * alpha, fillColor);
           } else {
@@ -286,6 +286,7 @@ public class PinnedMessagesBar extends ViewGroup implements Destroyable, Message
       suslikGlass.shadowDyDp = 1f;
       suslikGlass.inset.set(Screen.dp(12f), Screen.dp(4f), Screen.dp(12f), Screen.dp(4f));
       setBackground(suslikGlass);
+      suslikRestyle();
       recyclerView.setBackground(null);
       requestLayout();
     }
@@ -298,6 +299,16 @@ public class PinnedMessagesBar extends ViewGroup implements Destroyable, Message
   }
 
   private boolean suslikTransparent;
+
+  /** Suslik: in the Deep themes a flat card like the chat's others, elsewhere a floating pill. */
+  public void suslikRestyle () {
+    if (suslikGlass == null) return;
+    final boolean deep = me.jagajaga.suslik.ui.glass.DeepGlass.on();
+    suslikGlass.shape = deep ? me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_ROUND : me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_CAPSULE;
+    suslikGlass.radiusDp = me.jagajaga.suslik.ui.glass.Expressive.getGROUP_RADIUS();
+    suslikGlass.shadow = !deep;
+    suslikGlass.invalidateSelf();
+  }
 
   /** Suslik: no background of its own (the reply bar's preview sits on the bar's glass card). */
   public void setSuslikTransparent () {
@@ -446,7 +457,7 @@ public class PinnedMessagesBar extends ViewGroup implements Destroyable, Message
     l += getPaddingLeft();
     r -= getPaddingRight();
     showAllButton.layout(l, b - Screen.dp(36f), r, b);
-    int glassInset = suslikGlass != null && me.jagajaga.suslik.ui.glass.Glass.on() ? Screen.dp(14f) : 0; // Suslik: inside the pill
+    int glassInset = suslikGlass != null && me.jagajaga.suslik.ui.glass.Glass.on() ? Screen.dp(me.jagajaga.suslik.ui.glass.DeepGlass.on() ? 20f : 14f) : 0; // Suslik: inside the pill
     recyclerView.layout(l + glassInset, t, r - glassInset, getRecyclerHeight());
     collapseButton.layout(r - glassInset - collapseButton.getMeasuredWidth(), b - collapseButton.getMeasuredHeight(), r - glassInset, b);
   }

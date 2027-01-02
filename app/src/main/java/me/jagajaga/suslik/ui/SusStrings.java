@@ -231,7 +231,7 @@ public final class SusStrings {
     "Version %s · update available",
     "Version %s",
     "Watches the folder and uploads new recordings",
-    "AAC 48 kbps, ~5× smaller, only under ~50 KB/s",
+    "AAC 48 kbps, ~5× smaller, under ~50 KB/s",
     "Test upload speed",
     "%1$d this week · %2$d uploading",
     "now",

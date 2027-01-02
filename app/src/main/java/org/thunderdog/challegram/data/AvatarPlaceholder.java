@@ -74,6 +74,41 @@ public class AvatarPlaceholder {
       this.iconColorId = iconColorId;
     }
 
+    /** Suslik: what gives this picture its shape when there is no chat or person behind it. */
+    public long suslikKey () {
+      return letters != null ? letters.text.hashCode() : drawableRes != 0 ? drawableRes : accentColor.getId();
+    }
+
+    /** Suslik: the picture in the app's look (ui/glass/Expressive): a tonal shape with a symbol, an emoji, a drawable or letters. */
+    public void suslikDraw (Canvas c, me.jagajaga.suslik.ui.glass.Expressive.Shape shape, float centerX, float centerY, float alpha, float radiusPx) {
+      if (alpha <= 0f) return;
+      final me.jagajaga.suslik.ui.glass.Expressive.Tone tone = me.jagajaga.suslik.ui.glass.Expressive.toneOf(accentColor.getId());
+      me.jagajaga.suslik.ui.glass.Expressive.drawShape(c, shape, centerX, centerY, radiusPx, tone.container(), alpha);
+      final int on = me.jagajaga.suslik.ui.glass.Expressive.fade(tone.on(), alpha);
+      if (letters != null && isEmoji(letters.text)) {
+        me.jagajaga.suslik.ui.glass.Expressive.drawMark(c, letters.text, centerX, centerY, radiusPx, tone.on(), alpha);
+      } else if (letters != null) {
+        lettersPaint.setTypeface(org.thunderdog.challegram.tool.Fonts.getRobotoBold());
+        lettersPaint.setTextSize(radiusPx * .72f);
+        lettersPaint.setColor(on);
+        final float width = lettersPaint.measureText(letters.text);
+        if (width > radiusPx * 1.5f) lettersPaint.setTextSize(radiusPx * .72f * radiusPx * 1.5f / width);
+        final android.graphics.Paint.FontMetrics fm = lettersPaint.getFontMetrics();
+        c.drawText(letters.text, centerX, centerY - (fm.ascent + fm.descent) / 2f, lettersPaint);
+      } else if (drawableRes != 0) {
+        final Drawable d = Drawables.get(drawableRes);
+        final float scale = Math.min(1f, radiusPx * 1.15f / Math.max(d.getMinimumWidth(), d.getMinimumHeight()));
+        final int save = c.save();
+        c.scale(scale, scale, centerX, centerY);
+        Drawables.draw(c, d, centerX - d.getMinimumWidth() / 2f, centerY - d.getMinimumHeight() / 2f, Paints.createPorterDuffPaint(null, on));
+        c.restoreToCount(save);
+      }
+    }
+    private static final android.text.TextPaint lettersPaint = new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    static {
+      lettersPaint.setTextAlign(android.graphics.Paint.Align.CENTER);
+    }
+
     @Override
     public boolean equals (@Nullable Object obj) {
       if (obj == this) {
@@ -164,6 +199,10 @@ public class AvatarPlaceholder {
   public void draw (Canvas c, float centerX, float centerY, float alpha, float radiusPx, boolean drawCircle) {
     if (alpha <= 0f)
       return;
+    if (drawCircle && me.jagajaga.suslik.ui.glass.DeepGlass.on()) {
+      metadata.suslikDraw(c, me.jagajaga.suslik.ui.glass.Expressive.shapeOf(metadata.suslikKey()), centerX, centerY, alpha, radiusPx);
+      return;
+    }
     if (drawCircle) {
       c.drawCircle(centerX, centerY, radiusPx, Paints.fillingPaint(ColorUtils.alphaColor(alpha, metadata.accentColor.getPrimaryColor())));
     }

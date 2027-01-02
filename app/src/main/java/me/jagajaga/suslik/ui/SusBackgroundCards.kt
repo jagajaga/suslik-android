@@ -19,6 +19,11 @@ import androidx.recyclerview.widget.RecyclerView
 import me.jagajaga.suslik.core.BackgroundWork
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.core.ThinkingSteps
+import me.jagajaga.suslik.ui.glass.DeepGlass
+import me.jagajaga.suslik.ui.glass.Expressive
+import me.jagajaga.suslik.ui.glass.ExpressiveChat
+import me.jagajaga.suslik.ui.glass.ExpressiveText
+import me.jagajaga.suslik.ui.glass.ExpressiveWave
 import org.drinkless.tdlib.TdApi
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.chat.MessageView
@@ -190,8 +195,8 @@ internal class SusBackgroundCards(
   // ------------------------------------------------------------------ geometry
 
   private fun dp(v: Float) = Screen.dp(v).toFloat()
-  private val pad get() = dp(12f)
-  private val collapsedH get() = dp(86f)
+  private val pad get() = dp(10f)
+  private val collapsedH get() = dp(92f)
   private val rowH get() = dp(32f)
   private val stopH get() = dp(42f)
   private val cardGap get() = dp(6f)
@@ -289,17 +294,18 @@ internal class SusBackgroundCards(
     val alpha = (card.presence / 0.8f).coerceIn(0f, 1f)
     if (alpha <= 0f) return
     val icon = dp(18f)
-    val width = min(parentWidth - left - dp(48f), dp(440f))
+    val deep = DeepGlass.on()
+    val width = min(parentWidth - left - (if (deep) dp(ExpressiveChat.SIDE) else dp(48f)), dp(440f))
     val height = cardHeight(card) * (0.85f + 0.15f * card.presence)
     val rect = RectF(left, top, left + width, top + height)
 
-    val fg = Theme.getColor(ColorId.bubbleIn_text)
-    val light = Theme.getColor(ColorId.bubbleIn_time)
-    val accent = Theme.getColor(ColorId.bubbleIn_textLink)
-    val radius = min(dp(Theme.getBubbleDefaultRadius()), dp(18f))
+    val roles = Expressive.roles()
+    val fg = roles.onSurface
+    val light = roles.onSurfaceVariant
+    val accent = roles.primary
     canvas.save()
     canvas.clipRect(rect.left - dp(2f), rect.top - dp(2f), rect.right + dp(2f), rect.bottom + dp(2f))
-    if (bubbles) painter.bubble(canvas, rect, radius, alpha)
+    Expressive.drawGroupRow(canvas, rect.left, rect.top, rect.right, rect.bottom, true, true, withAlpha(roles.surfaceContainer, alpha))
     val x = left + pad
     val right = left + width - pad
     // Line 1: title, clock, chevron.
@@ -323,7 +329,8 @@ internal class SusBackgroundCards(
       y1 - (titlePaint.descent() + titlePaint.ascent()) / 2, titlePaint)
     // Line 2: the current step, shimmering, with its kind's icon.
     val y2 = top + pad + dp(20f) + dp(4f) + dp(11f)
-    drawIcon(canvas, SusThinking.icon(item.step?.kind ?: "agent"), x, y2 - icon / 2, withAlpha(accent, alpha), icon)
+    if (deep) ExpressiveChat.drawWorking(canvas, x + icon / 2, y2, icon / 2, now, Expressive.roles().primary, alpha)
+    else drawIcon(canvas, SusThinking.icon(item.step?.kind ?: "agent"), x, y2 - icon / 2, withAlpha(accent, alpha), icon)
     textPaint.typeface = Fonts.getRobotoRegular()
     textPaint.textSize = dp(14f)
     val tx = x + icon + dp(8f)
@@ -337,13 +344,16 @@ internal class SusBackgroundCards(
       .filter { !it.isNullOrEmpty() }.joinToString(" · ")
     canvas.drawText(TextUtils.ellipsize(meta, smallPaint, right - x, TextUtils.TruncateAt.END).toString(), x,
       y3 - (smallPaint.descent() + smallPaint.ascent()) / 2, smallPaint)
+    // How long it will take nobody knows: the wave runs the whole width and travels while the card is on screen.
+    ExpressiveWave.draw(canvas, x, right, y3 + dp(18f), 1f, ExpressiveWave.phase(1f),
+      withAlpha(accent, alpha), withAlpha(roles.outlineVariant, alpha))
     if (card.presence >= 1f) cardRects.add(RectF(left, top, left + width, top + collapsedH) to card)
 
     // Open: the steps so far, then Stop.
     if (card.expand > 0f) {
       val rowsAlpha = alpha * ((card.expand - 0.25f) / 0.75f).coerceIn(0f, 1f)
       var y = top + collapsedH
-      line.color = withAlpha(Theme.getColor(ColorId.bubbleIn_separator), rowsAlpha)
+      line.color = withAlpha(roles.outlineVariant, rowsAlpha)
       canvas.drawRect(x, y, right, y + max(1f, dp(0.5f)), line)
       y += dp(4f)
       val labelW = right - tx - icon - dp(8f)
@@ -356,7 +366,7 @@ internal class SusBackgroundCards(
         else { textPaint.color = withAlpha(fg, rowsAlpha); textPaint.shader = null; canvas.drawText(t, tx, rb, textPaint) }
         val sx = right - icon
         when {
-          s.failed() -> drawIcon(canvas, R.drawable.baseline_close_18, sx, ry - icon / 2, withAlpha(Theme.getColor(ColorId.iconNegative), rowsAlpha), icon)
+          s.failed() -> drawIcon(canvas, R.drawable.baseline_close_18, sx, ry - icon / 2, withAlpha(ExpressiveText.danger(), rowsAlpha), icon)
           s.running() -> drawSpinner(canvas, sx + icon / 2, ry, dp(6.5f), withAlpha(accent, rowsAlpha), now)
           else -> drawIcon(canvas, R.drawable.baseline_check_18, sx, ry - icon / 2, withAlpha(accent, rowsAlpha), icon)
         }
@@ -364,11 +374,11 @@ internal class SusBackgroundCards(
       }
       if (rows(item).isNotEmpty()) y += dp(4f)
       if (item.canCancel) {
-        line.color = withAlpha(Theme.getColor(ColorId.bubbleIn_separator), rowsAlpha)
+        line.color = withAlpha(roles.outlineVariant, rowsAlpha)
         canvas.drawRect(x, y, right, y + max(1f, dp(0.5f)), line)
         val sy = y + stopH / 2
-        val red = Theme.getColor(ColorId.textNegative)
-        drawIcon(canvas, R.drawable.baseline_stop_24, x, sy - icon / 2, withAlpha(Theme.getColor(ColorId.iconNegative), rowsAlpha), icon)
+        val red = ExpressiveText.danger()
+        drawIcon(canvas, R.drawable.baseline_stop_24, x, sy - icon / 2, withAlpha(ExpressiveText.danger(), rowsAlpha), icon)
         textPaint.color = withAlpha(red, rowsAlpha)
         textPaint.shader = null
         textPaint.typeface = Fonts.getRobotoMedium()

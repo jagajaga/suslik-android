@@ -157,7 +157,7 @@ public class DoubleHeaderView extends FrameLayoutFix implements RtlCheckListener
   }
 
   public void initWithMargin (int marginRight, boolean transparentHeaderColor) {
-    setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, HeaderView.getSize(false), Lang.gravity(), Lang.rtl() ? marginRight : Screen.dp(68f), 0, Lang.rtl() ? Screen.dp(68f) : marginRight, 0));
+    setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, HeaderView.getSize(false), Lang.gravity(), Lang.rtl() ? marginRight : Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START), 0, Lang.rtl() ? Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START) : marginRight, 0));
     if (transparentHeaderColor) {
       subtitleView.setTextColor(Theme.subtitleColor(titleView.getCurrentTextColor()));
     }
@@ -165,7 +165,7 @@ public class DoubleHeaderView extends FrameLayoutFix implements RtlCheckListener
 
   public void checkRtlMargin (int marginRight) {
     if (Views.setGravity(this, Lang.gravity())) {
-      Views.setMargins(((FrameLayout.LayoutParams) getLayoutParams()), Lang.rtl() ? marginRight : Screen.dp(68f), 0, Lang.rtl() ? Screen.dp(68f) : marginRight, 0);
+      Views.setMargins(((FrameLayout.LayoutParams) getLayoutParams()), Lang.rtl() ? marginRight : Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START), 0, Lang.rtl() ? Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START) : marginRight, 0);
       Views.updateLayoutParams(this);
     }
   }

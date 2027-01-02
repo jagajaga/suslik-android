@@ -97,7 +97,9 @@ public class OpenRightChatGuardTest {
   @Test public void noFixedWaits () {
     String links = code(SUS.resolve("ui/SusLinks.kt"));
     assertFalse("no fixed 300 ms after a cold start", Pattern.compile("UI\\.post\\(\\{[^}]*routeNow[^}]*\\}, *\\d+\\)").matcher(links).find());
-    assertTrue("TDLib started first (some links need it)", squash(links).contains("TdlibManager.instance().current().awaitInitialization { UI.post { if (!activity.isFinishing) routeNow(activity, link) } }"));
+    assertTrue("TDLib started first (some links need it)", squash(links).contains("TdlibManager.instance().current().awaitInitialization { UI.post { routing = false if (!activity.isFinishing) routeNow(activity, link) navigationChanged(activity) } }"));
+    assertTrue("a link that comes while another is on its way waits for what that one opens", squash(links).contains("activity.suslikCanRoute() && !routing)"));
+    assertTrue("Chats never destroys a page that is still moving", squash(body(code(TGX.resolve("MainActivity.java")), "private void openMainController (int accountId)")).contains("} else if (navigation.isAnimating()) {"));
   }
 
   @Test public void everyTouchAndEveryLetterCounts () {
@@ -141,7 +143,7 @@ public class OpenRightChatGuardTest {
   }
 
   /**
-   * One style (owner, item 5 review): the notice is the app's glass pill, the chat list's own (GlassPill), centred
+   * One style (owner, item 5 review): the notice is the app's glass pill, GlassPill, centred
    * above the message field, its title on up to two lines; never a SnackBar or a pill of its own.
    */
   @Test public void theNoticeIsTheAppsOnePill () {
@@ -158,8 +160,8 @@ public class OpenRightChatGuardTest {
     assertTrue("the title wraps to two lines before it is cut", notice.contains("words.maxLines = 2"));
     assertTrue("as wide as the message field at most", notice.contains("val cap = minOf(MeasureSpec.getSize(widthSpec), widest)"));
     assertTrue("Open in normal case", !notice.contains("uppercase") && notice.contains("SusStrings.get(if (o is Opening.Web) SusStrings.OPEN_LINK else SusStrings.OPEN)"));
-    assertTrue("the chat list's pill is the same one",
-      code(SUS.resolve("ui/SusFolderSuggestionsBanner.kt")).contains("pill.background = me.jagajaga.suslik.ui.glass.GlassPill.background()"));
+    String offer = code(SUS.resolve("ui/SusFolderSuggestionsBanner.kt"));
+    assertTrue("the chat list's offers are a strip over the chats, never a pill on them", offer.contains("ExpressiveStrip(ctx)") && !offer.contains("GlassPill"));
     assertTrue(code(SUS.resolve("ui/glass/GlassPill.kt")).contains("GlassDrawable(GlassDrawable.SHAPE_CAPSULE, Glass.STYLE_DENSE, ColorId.filling)"));
   }
 

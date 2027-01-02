@@ -132,6 +132,8 @@ public class RadioView extends View implements FactorAnimator.Target {
     final float radius = Screen.dp(9f);
     final float innerRadius = Screen.dp(5f);
 
+    // Suslik: in the app's own look every ring is the same grey, not each theme's colour.
+    final int colorId = useColor || !me.jagajaga.suslik.ui.glass.ExpressiveRows.on() ? this.colorId : 0;
     final int color = Theme.getColor(colorId != 0 ? colorId : ColorId.controlInactive);
     final int radioFillingColor = ColorUtils.fromToArgb(color, colorId != 0 && useColor ? color : Theme.radioFillingColor(), activeAnimator.getFloatValue());
 

@@ -21,6 +21,7 @@ import me.jagajaga.suslik.core.DraftConflicts
 import me.jagajaga.suslik.core.DraftVersions
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.core.TextComments
+import me.jagajaga.suslik.ui.glass.Expressive
 import me.jagajaga.suslik.ui.glass.Glass
 import me.jagajaga.suslik.ui.glass.GlassDrawable
 import me.vkryl.android.widget.FrameLayoutFix
@@ -57,9 +58,10 @@ object SusDraftVersions {
 
     val column = LinearLayout(ctx)
     column.orientation = LinearLayout.VERTICAL
-    column.setPadding(Screen.dp(20f), Screen.dp(16f), Screen.dp(20f), Screen.dp(12f))
+    column.setPadding(Screen.dp(Expressive.MARGIN), 0, Screen.dp(Expressive.MARGIN), Screen.dp(Expressive.MARGIN))
 
-    val title = text(ctx, owner, DraftVersions.SHEET_TITLE, 20f, ColorId.text, medium = false)
+    val title = text(ctx, owner, DraftVersions.SHEET_TITLE, 18f, ColorId.text, medium = true)
+    me.jagajaga.suslik.ui.glass.GlassSheet.title(title)
     column.addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
     val draft = owner.tdlib().chat(chatId)?.draftMessage
@@ -76,8 +78,8 @@ object SusDraftVersions {
       val id = choice[0] as Int
       val b = text(ctx, owner, choice[1] as String, 15f, if (id == DraftVersions.USE_PHONE && phoneEmpty) ColorId.textNegative else ColorId.textLink, medium = true)
       b.gravity = Gravity.CENTER
-      b.minHeight = Screen.dp(48f)
-      b.background = GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_DENSE, ColorId.background, 0f, 24f)
+      b.minHeight = Screen.dp(Expressive.ROW_HEIGHT)
+      b.background = GlassDrawable(GlassDrawable.SHAPE_ROUND, cardStyle(), ColorId.background, 0f, Expressive.GROUP_RADIUS)
       b.setOnClickListener {
         owner.tdlib().client().send(SusFunctions.ResolveDraftConflict(chatId, id, other.signature())) { result ->
           UI.post {
@@ -108,7 +110,7 @@ object SusDraftVersions {
     root.addView(scroll, FrameLayoutFix.newParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, margin, 0, margin, margin + bottom))
     if (Glass.on()) {
       // The option sheets' card (GlassSheet): near-opaque, so the chat under it does not read through.
-      scroll.background = GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_DENSE, ColorId.filling, 0f, Glass.SHEET_RADIUS_DP).also { it.overContent = true }
+      scroll.background = GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_DENSE, ColorId.filling, 0f, Glass.SHEET_RADIUS_DP).also { it.overContent = true; it.page = true }
       scroll.clipToOutline = true
     } else {
       ViewSupport.setThemedBackground(scroll, ColorId.filling, owner)
@@ -117,19 +119,22 @@ object SusDraftVersions {
     pop.showSimplePopupView(root, minOf(Screen.dp(640f), Screen.currentHeight() * 17 / 20))
   }
 
-  private fun cardParams() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = Screen.dp(12f) }
+  /** The copies and the choices are cards on the sheet: a group of rows' colour in the flat look. */
+  private fun cardStyle(): Int = if (me.jagajaga.suslik.ui.glass.DeepGlass.on()) Glass.STYLE_CARD else Glass.STYLE_DENSE
+
+  private fun cardParams() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = Screen.dp(8f) }
 
   /** One copy: its label, its whole text (or "Nothing here"), what goes with it, and Copy. */
   private fun copyCard(ctx: Context, owner: MessagesController, label: String, copy: DraftVersions.Copy, device: String, empty: Boolean): View {
     val card = LinearLayout(ctx)
     card.orientation = LinearLayout.VERTICAL
     card.setPadding(Screen.dp(14f), Screen.dp(10f), Screen.dp(8f), Screen.dp(6f))
-    card.background = GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_DENSE, ColorId.background, 0f, 16f)
+    card.background = GlassDrawable(GlassDrawable.SHAPE_ROUND, cardStyle(), ColorId.background, 0f, Expressive.GROUP_RADIUS)
 
     val head = LinearLayout(ctx)
     head.orientation = LinearLayout.HORIZONTAL
     head.gravity = Gravity.CENTER_VERTICAL
-    val name = text(ctx, owner, label, 13.5f, ColorId.textNeutral, medium = true)
+    val name = text(ctx, owner, label, 13.5f, me.jagajaga.suslik.ui.glass.ExpressiveRows.headerColorId(), medium = true)
     name.maxLines = 2
     name.ellipsize = TextUtils.TruncateAt.END
     head.addView(name, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))

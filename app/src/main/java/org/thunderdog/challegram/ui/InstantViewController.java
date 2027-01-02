@@ -349,6 +349,7 @@ public class InstantViewController extends ViewController<InstantViewController.
       @Override
       protected int getFillingColor (RecyclerView parent, int i, @NonNull View view) {
         PageBlock pageBlock = getPageBlock(view);
+        if ((pageBlock == null || pageBlock.getBackgroundColorId() == ColorId.filling) && me.jagajaga.suslik.ui.glass.DeepGlass.on()) return 0; // Suslik: the card is drawn already, or the text is on the page itself
         int colorId = pageBlock != null ? pageBlock.getBackgroundColorId() : fillOwnRow.test(view) ? ColorId.filling : ColorId.NONE; // Suslik: own rows of a local page sit on the page
         if (colorId == ColorId.NONE) {
           return 0;
@@ -363,6 +364,8 @@ public class InstantViewController extends ViewController<InstantViewController.
       public void getItemOffsets (@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
         outRect.left = 0;
         PageBlock pageBlock = getPageBlock(view);
+        // Suslik: a note's own rows (its chips, "Linked from") start where its text does; in a card the card's margin does it.
+        if (pageBlock == null && me.jagajaga.suslik.ui.glass.DeepGlass.on() && me.jagajaga.suslik.ui.glass.GlassCards.insetOf(parent) == 0) outRect.left = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.getMARGIN());
         if (pageBlock != null) {
           PageBlock.ListItemInfo[] info = pageBlock.getListItem();
           if (info != null) {
@@ -483,6 +486,7 @@ public class InstantViewController extends ViewController<InstantViewController.
       return;
     }
 
+    if (isLocalPage()) blocks = trimEnd(blocks); // Suslik
     ArrayList<ListItem> items = new ArrayList<>(blocks.size());
     ArrayList<PageBlockMedia> mediaBlocks = new ArrayList<>();
     for (PageBlock block : blocks) {
@@ -532,6 +536,14 @@ public class InstantViewController extends ViewController<InstantViewController.
   }
 
   // Suslik: pages built on the phone (vault notes) through the same blocks.
+
+  /** Without the empty room and the shadow that close a web page: in the app's own look the text is on a card or on the page itself. */
+  public static List<PageBlock> trimEnd (List<PageBlock> blocks) {
+    if (!me.jagajaga.suslik.ui.glass.DeepGlass.on()) return blocks;
+    int end = blocks.size();
+    while (end > 0 && blocks.get(end - 1) instanceof org.thunderdog.challegram.data.PageBlockSimple) end--;
+    return blocks.subList(0, end);
+  }
 
   /** A page built locally: nothing to fetch from TDLib. */
   protected boolean isLocalPage () {

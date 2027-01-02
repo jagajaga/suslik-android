@@ -11,6 +11,7 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.view.MotionEvent
 import android.view.View
+import me.jagajaga.suslik.ui.glass.GlassStrip
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.theme.ColorId
 import org.thunderdog.challegram.theme.Theme
@@ -28,10 +29,8 @@ import java.util.Locale
 @SuppressLint("ViewConstructor")
 class SusPlayerBar(context: Context, private val owner: SusRecordingController) : View(context) {
   companion object {
-    const val HEIGHT_DP = 58f
-    /** The glass capsule's inset from the bar's edges. */
-    const val INSET_X_DP = 10f
-    const val INSET_Y_DP = 5f
+    /** As high as the naming strip under it ([me.jagajaga.suslik.people.SusNamingBar] on the page). */
+    const val HEIGHT_DP = 58f + 2 * GlassStrip.INSET_Y_DP
   }
 
   private var title = ""
@@ -49,13 +48,7 @@ class SusPlayerBar(context: Context, private val owner: SusRecordingController) 
     owner.addThemeInvalidateListener(this)
   }
 
-  private val capsule = me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_CAPSULE,
-    me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling).also {
-    it.inset.set(Screen.dp(INSET_X_DP), Screen.dp(INSET_Y_DP), Screen.dp(INSET_X_DP), Screen.dp(INSET_Y_DP))
-    it.shadow = true
-    it.shadowBlurDp = 3f // fades out inside the inset
-    it.shadowDyDp = 1f
-  }
+  private val strip = GlassStrip()
 
   fun set(title: String, playing: Boolean, position: Double, length: Double, speed: Float) {
     this.title = title
@@ -75,8 +68,7 @@ class SusPlayerBar(context: Context, private val owner: SusRecordingController) 
     if (glass) {
       // liquid (design/mockups/liquid): a glass capsule on the page, under the glass tab strip
       c.drawColor(Theme.backgroundColor())
-      capsule.setBounds(0, 0, width, height)
-      capsule.draw(c)
+      strip.draw(c, width, height)
     } else {
       c.drawColor(Theme.fillingColor())
     }
@@ -84,7 +76,7 @@ class SusPlayerBar(context: Context, private val owner: SusRecordingController) 
     // play / pause
     val icon = Drawables.get(resources, if (playing) R.drawable.baseline_pause_24 else R.drawable.baseline_play_arrow_36_white)
     val size = Screen.dp(24f).toFloat()
-    val dx = if (glass) Screen.dp(INSET_X_DP).toFloat() else 0f // content inside the capsule's rounded ends
+    val dx = if (glass) Screen.dp(GlassStrip.INSET_X).toFloat() else 0f // content inside the capsule's rounded ends
     val cx = Screen.dp(28f) + dx
     val cy = (h - Screen.dp(2f)) / 2f
     c.save()
@@ -108,10 +100,7 @@ class SusPlayerBar(context: Context, private val owner: SusRecordingController) 
     val line = Screen.dp(2f).toFloat()
     val f = if (length > 0) (position / length).toFloat().coerceIn(0f, 1f) else 0f
     if (glass) {
-      val l = Screen.dp(INSET_X_DP + 18f).toFloat(); val r = w - Screen.dp(INSET_X_DP + 18f)
-      val y = h - Screen.dp(INSET_Y_DP + 2.5f)
-      c.drawRect(l, y - line, r, y, Paints.fillingPaint(Theme.getColor(ColorId.seekEmpty)))
-      c.drawRect(l, y - line, l + (r - l) * f, y, Paints.fillingPaint(Theme.getColor(ColorId.seekDone)))
+      strip.drawLine(c, width, height, f)
     } else {
       c.drawRect(0f, h - line, w, h, Paints.fillingPaint(Theme.getColor(ColorId.seekEmpty)))
       c.drawRect(0f, h - line, w * f, h, Paints.fillingPaint(Theme.getColor(ColorId.seekDone)))
@@ -147,7 +136,7 @@ class SusPlayerBar(context: Context, private val owner: SusRecordingController) 
   }
 
   private fun seekTo(x: Float) {
-    val pad = if (me.jagajaga.suslik.ui.glass.Glass.on()) Screen.dp(INSET_X_DP + 18f).toFloat() else 0f // the line inside the capsule
+    val pad = if (me.jagajaga.suslik.ui.glass.Glass.on()) Screen.dp(GlassStrip.LINE_INSET).toFloat() else 0f // the line inside the capsule
     position = ((x - pad) / (width - 2 * pad)).coerceIn(0f, 1f) * length
     invalidate()
   }

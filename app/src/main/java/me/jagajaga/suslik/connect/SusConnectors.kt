@@ -146,7 +146,7 @@ internal fun bindTitledRow(view: SettingView, title: String, lines: String, tile
   view.setSuslikProgress(-1f)
   view.setDrawModifier(tone?.let { badge(it) })
   view.setDataColorId(0)
-  view.setText(TextWrapper(title, Paints.robotoStyleProvider(16f), TextColorSets.Regular.NORMAL))
+  view.setText(me.jagajaga.suslik.ui.glass.ExpressiveRows.title(title))
   view.setAllowMultiLineName(true)
   view.setName(null) // laid out again: the end mark takes room from the lines
   view.setName(lines)

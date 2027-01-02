@@ -292,8 +292,22 @@ public class FloatingButton extends View implements Destroyable, RootFrameLayout
   // Suslik: springy press of the glass button.
   private final me.jagajaga.suslik.ui.glass.GlassPress glassPress = new me.jagajaga.suslik.ui.glass.GlassPress(.92f);
 
+  /** Suslik: a flat accent square with round corners in the app's own themes, white glass over the cover in the others. */
+  private void suslikLook () {
+    me.jagajaga.suslik.ui.glass.GlassDrawable glass = me.jagajaga.suslik.ui.glass.Glass.glassOf(getBackground());
+    if (glass == null) return;
+    boolean flat = me.jagajaga.suslik.ui.glass.DeepGlass.on();
+    glass.shape = flat ? me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_ROUND : me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_CIRCLE;
+    glass.radiusDp = me.jagajaga.suslik.ui.glass.Expressive.getFAB_RADIUS();
+    glass.style = flat ? me.jagajaga.suslik.ui.glass.Glass.STYLE_TINT : me.jagajaga.suslik.ui.glass.Glass.STYLE_COVER;
+    glass.shadow = !flat;
+    int inset = flat ? Screen.dp(6f) : 0; // 52 dp in this 64 dp view
+    glass.inset.set(inset, inset, inset, inset);
+  }
+
   @Override
   public void draw (Canvas c) {
+    suslikLook();
     int s = glassPress.save(c, this);
     me.jagajaga.suslik.ui.glass.Glass.drawBackgroundShadow(c, this); // Suslik: unclipped glass shadow
     super.draw(c);
@@ -307,6 +321,7 @@ public class FloatingButton extends View implements Destroyable, RootFrameLayout
   }
 
   private static Paint iconPaint () {
+    if (me.jagajaga.suslik.ui.glass.DeepGlass.on()) return Paints.getPorterDuffPaint(me.jagajaga.suslik.ui.glass.Expressive.roles().onPrimary);
     // Suslik: a white icon on the white glass over the cover; Telegram X's colours when glass is off.
     return me.jagajaga.suslik.ui.glass.Glass.on() ? Paints.getPorterDuffPaint(0xFFFFFFFF) : Paints.getHeaderFloatIconPorterDuffPaint();
   }

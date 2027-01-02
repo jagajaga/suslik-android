@@ -1408,9 +1408,6 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
       boolean toggleValue = adapter.toggleView(v);
       adapter.processToggle(v, item, toggleValue);
       tdlib.context().setForceEnableNotifications(selectedAccount.id, toggleValue);
-      if (selectedAccount.id == tdlib.id()) {
-        context.getDrawer().checkSettingsClickBait(); // FIXME re-work to listeners
-      }
       updateNotificationModeHint(true);
       tdlib.context().onUpdateNotifications(null, notificationAccount -> notificationAccount.id == selectedAccount.id);
       return;

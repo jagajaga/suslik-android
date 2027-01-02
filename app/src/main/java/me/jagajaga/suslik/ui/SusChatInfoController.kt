@@ -98,15 +98,15 @@ class SusChatInfoController(context: Context, tdlib: Tdlib) : SusProfilePager(co
     val meetings = SusEngine.chatMeetings(chatId)
     val sources = SusEngine.chatSources(chatId)
     if (person != null) {
-      add(ListItem(ListItem.TYPE_SHADOW_TOP))
       add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Person", false).setTextColorId(ColorId.textNeutral))
+      add(ListItem(ListItem.TYPE_SHADOW_TOP))
       add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikChatInfoPerson, R.drawable.baseline_person_24, tdlib.chatTitle(chatId), false)
         .setStringValue("Open the person's page").setData(person))
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     }
     if (meetings.isNotEmpty()) {
-      add(ListItem(ListItem.TYPE_SHADOW_TOP))
       add(ListItem(ListItem.TYPE_HEADER, 0, 0, if (meetings.size == 1) "Meeting" else "Meetings", false).setTextColorId(ColorId.textNeutral))
+      add(ListItem(ListItem.TYPE_SHADOW_TOP))
       meetings.forEachIndexed { i, id ->
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
         add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikChatInfoMeeting, R.drawable.baseline_graphic_eq_24, meetingTitles[id] ?: "Recording", false)
@@ -115,8 +115,8 @@ class SusChatInfoController(context: Context, tdlib: Tdlib) : SusProfilePager(co
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     }
     if (sources.isNotEmpty()) {
-      add(ListItem(ListItem.TYPE_SHADOW_TOP))
       add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Made from these chats", false).setTextColorId(ColorId.textNeutral))
+      add(ListItem(ListItem.TYPE_SHADOW_TOP))
       sources.forEachIndexed { i, id ->
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
         add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikChatInfoSource, R.drawable.baseline_forum_24, tdlib.chatTitle(id), false)

@@ -185,6 +185,7 @@ public class MessagePreviewView extends BaseView implements AttachDelegate, Dest
     }
 
     public TdlibAccentColor accentColor () {
+      if (me.jagajaga.suslik.ui.glass.DeepGlass.on()) return null; // Suslik: the look has one accent
       if (StringUtils.isEmpty(forcedTitle)) {
         // TODO handle fake messages
         return tdlib.messageAccentColor(message);

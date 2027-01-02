@@ -6,14 +6,13 @@ package me.jagajaga.suslik.ui
 
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffColorFilter
-import android.graphics.drawable.Drawable
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import androidx.core.content.ContextCompat
 import me.jagajaga.suslik.core.ReadAloud
+import me.jagajaga.suslik.ui.glass.Expressive
+import me.jagajaga.suslik.ui.glass.ExpressiveChat
+import me.jagajaga.suslik.ui.glass.Symbols
 import org.drinkless.tdlib.TdApi
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.chat.MessageView
@@ -27,15 +26,15 @@ import org.thunderdog.challegram.tool.UI
 import java.util.concurrent.TimeUnit
 
 /**
- * The row under a finished bot answer in Deep glass (design/depth.mjs `.acts`): copy, reply, read aloud, share, ⋮ on the
- * left, the time on the right, since plain text has no bubble to hold it. One per answer, on its last message; an answer
- * ending in a card or buttons has none. Read aloud: [SusReadAloud] (tap play/pause, hold to stop, a ring shows how far it
+ * The row under a finished bot answer in Deep glass (compact.html `acts`): copy, read aloud, share, … on the
+ * left (a reply is a swipe, or … → Reply), the time on the right, since plain text has no bubble to hold it. One per answer, on its last message; an answer
+ * ending in a card has none, under buttons it is the last row. Read aloud: [SusReadAloud] (tap play/pause, hold to stop, a ring shows how far it
  * got). Copy, read aloud and share take the whole answer, every message since the owner's
  * last one (a long answer can come split). Drawn on the message's own canvas, like cards and keyboards.
  */
 // feature: chat.answer_row
 class SusAnswerRow(private val msg: TGMessage) {
-  private class Action(val icon: Int, val id: Int)
+  private class Action(val symbol: Int, val id: Int)
 
   private var pressed = -1
   private var sourcesLeft = 0
@@ -45,14 +44,12 @@ class SusAnswerRow(private val msg: TGMessage) {
 
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val timePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
-  private val drawables = arrayOfNulls<Drawable>(ACTIONS.size)
 
   private fun cellLeft(i: Int) = Screen.dp(LEFT_DP) + Screen.dp(CELL_DP) * i
 
   fun draw(c: Canvas, top: Int, width: Int) {
-    val quiet = Theme.getColor(ColorId.bubbleIn_time)
+    val quiet = Expressive.roles().onSurfaceVariant
     val cell = Screen.dp(CELL_DP)
-    val size = Screen.dp(ICON_DP)
     val rowH = Screen.dp(HEIGHT_DP)
     for (i in ACTIONS.indices) {
       if (exporting) break // a picture of the message (SusShare.exportPicture) shows what was said, not the buttons
@@ -67,13 +64,9 @@ class SusAnswerRow(private val msg: TGMessage) {
         SusReadAloud.attach(msg)
         drawReadRing(c, left + cell / 2f, top + rowH / 2f, phase)
       }
-      val d = if (active) readIcon(phase) ?: continue
-        else drawables[i] ?: ContextCompat.getDrawable(UI.getContext(), ACTIONS[i].icon)?.mutate().also { drawables[i] = it } ?: continue
-      d.colorFilter = PorterDuffColorFilter(if (active) Theme.getColor(ColorId.iconActive) else quiet, PorterDuff.Mode.SRC_IN)
-      val x = left + (cell - size) / 2
-      val y = top + (rowH - size) / 2
-      d.setBounds(x, y, x + size, y + size)
-      d.draw(c)
+      val symbol = if (active) readSymbol(phase) else ACTIONS[i].symbol
+      Expressive.drawSymbol(c, symbol, left + cell / 2f, top + rowH / 2f, Expressive.dp(if (active) 15f else ICON_DP),
+        if (active) Theme.getColor(ColorId.iconActive) else quiet, active)
     }
     // Sources: overlapping discs and the word, after the icons (the mockup's `.srcs`).
     val sources = SusSources.of(answerMessages(msg))
@@ -105,22 +98,17 @@ class SusAnswerRow(private val msg: TGMessage) {
   }
 
   private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
-  private var readIcons = arrayOfNulls<Drawable>(2)
   private val ringBox = android.graphics.RectF()
 
   /** Playing: pause; paused or loading: play (a tap resumes; while loading it cancels). */
-  private fun readIcon(phase: ReadAloud.Phase): Drawable? {
-    val i = if (phase == ReadAloud.Phase.PLAYING) 0 else 1
-    return readIcons[i] ?: ContextCompat.getDrawable(UI.getContext(),
-      if (i == 0) R.drawable.baseline_pause_24 else R.drawable.baseline_play_arrow_36_white)?.mutate().also { readIcons[i] = it }
-  }
+  private fun readSymbol(phase: ReadAloud.Phase) = if (phase == ReadAloud.Phase.PLAYING) Symbols.PAUSE else Symbols.PLAY_ARROW
 
   /**
    * Around the read button while it reads: a faint track and the part played in the accent; loading = a short arc
    * that turns (the row redraws itself while it does).
    */
   private fun drawReadRing(c: Canvas, cx: Float, cy: Float, phase: ReadAloud.Phase) {
-    val r = Screen.dp(13f).toFloat()
+    val r = Screen.dp(12f).toFloat()
     ringBox.set(cx - r, cy - r, cx + r, cy + r)
     ringPaint.strokeWidth = Screen.dp(2f).toFloat()
     val accent = Theme.getColor(ColorId.iconActive)
@@ -215,7 +203,6 @@ class SusAnswerRow(private val msg: TGMessage) {
     val all = answerMessages(msg)
     when (id) {
       ACTION_COPY -> UI.copyText(answerText(msg), R.string.CopiedText)
-      ACTION_REPLY -> SusMessageActions.handle(c, R.id.btn_suslikReply, arrayOf(msg.message))
       ACTION_READ -> SusReadAloud.tap(msg, answerText(msg))
       ACTION_SHARE -> SusMessageActions.handle(c, R.id.btn_suslikShareSheet, all)
       ACTION_MORE -> {
@@ -232,25 +219,23 @@ class SusAnswerRow(private val msg: TGMessage) {
     /** True while a message is drawn into its exported picture: the row keeps its sources and time, without the buttons. */
     @JvmField var exporting = false
 
-    const val HEIGHT_DP = 32f
+    const val HEIGHT_DP = 28f
     private const val CELL_DP = 34f
-    private const val ICON_DP = 19f
-    private const val LEFT_DP = 10f
-    private const val RIGHT_DP = 18f
+    private const val ICON_DP = 17f
+    private const val LEFT_DP = 7f
+    private const val RIGHT_DP = ExpressiveChat.TEXT_SIDE
 
     private const val SOURCES = 100
     private const val ACTION_COPY = 0
-    private const val ACTION_REPLY = 1
-    private const val ACTION_READ = 2
-    private const val ACTION_SHARE = 3
-    private const val ACTION_MORE = 4
+    private const val ACTION_READ = 1
+    private const val ACTION_SHARE = 2
+    private const val ACTION_MORE = 3
 
     private val ACTIONS = arrayOf(
-      Action(R.drawable.baseline_content_copy_24, ACTION_COPY),
-      Action(R.drawable.baseline_reply_24, ACTION_REPLY),
-      Action(R.drawable.baseline_volume_up_24, ACTION_READ),
-      Action(R.drawable.baseline_share_24, ACTION_SHARE),
-      Action(R.drawable.baseline_more_vert_24, ACTION_MORE),
+      Action(Symbols.CONTENT_COPY, ACTION_COPY),
+      Action(Symbols.VOLUME_UP, ACTION_READ),
+      Action(Symbols.SHARE, ACTION_SHARE),
+      Action(Symbols.MORE_HORIZ, ACTION_MORE),
     )
 
     /** Every message of the answer [m] ends: back to the owner's last message. In reading order. */

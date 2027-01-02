@@ -91,7 +91,13 @@ public class InlineResultSusMention extends InlineResult<Mentions.Item> {
     return h > 0 ? String.format(java.util.Locale.ROOT, "%d:%02d:%02d", h, m, x) : String.format(java.util.Locale.ROOT, "%d:%02d", m, x);
   }
 
+  /** In the Deep themes: the row of every other list (ExpressiveRows). */
+  private static boolean rows () {
+    return me.jagajaga.suslik.ui.glass.ExpressiveRows.on();
+  }
+
   private int textLeft () {
+    if (rows()) return Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TEXT_START);
     return Screen.dp(14f) + Screen.dp(BADGE) * 2 + Screen.dp(12f);
   }
 
@@ -113,7 +119,7 @@ public class InlineResultSusMention extends InlineResult<Mentions.Item> {
 
   @Override
   protected int getContentHeight () {
-    return Screen.dp(56f);
+    return Screen.dp(rows() ? me.jagajaga.suslik.ui.glass.ExpressiveRows.HEIGHT : 56f);
   }
 
   @Override
@@ -125,8 +131,23 @@ public class InlineResultSusMention extends InlineResult<Mentions.Item> {
   protected void drawInternal (CustomResultView view, Canvas c, ComplexReceiver receiver, int viewWidth, int viewHeight, int startY) {
     int h = getContentHeight();
     float cx = Screen.dp(14f) + Screen.dp(BADGE), cy = startY + h / 2f;
-    c.drawCircle(cx, cy, Screen.dp(BADGE), Paints.fillingPaint(badgeColor(data.type)));
-    if (!data.emoji.isEmpty()) {
+    if (rows()) {
+      float radius = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ICON) / 2f;
+      cx = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_PAD) + radius;
+      int icon = icon(data.type);
+      if (data.emoji.isEmpty()) {
+        me.jagajaga.suslik.ui.glass.ExpressiveRows.drawIcon(c, Drawables.get(context.getResources(), icon), icon, cx, cy, radius, 0, 0, 1f);
+      } else {
+        me.jagajaga.suslik.ui.glass.Expressive.drawShape(c, me.jagajaga.suslik.ui.glass.Expressive.shapeOf(data.ref.hashCode()), cx, cy, radius, me.jagajaga.suslik.ui.glass.Expressive.roles().surfaceContainerHighest);
+        TextPaint p = Paints.getRegularTextPaint(17f, Theme.textAccentColor());
+        c.drawText(data.emoji, cx - p.measureText(data.emoji) / 2f, cy + Screen.dp(6f), p);
+      }
+    } else {
+      c.drawCircle(cx, cy, Screen.dp(BADGE), Paints.fillingPaint(badgeColor(data.type)));
+    }
+    if (rows()) {
+      // its icon is drawn
+    } else if (!data.emoji.isEmpty()) {
       TextPaint p = Paints.getRegularTextPaint(17f, 0xffffffff);
       float w = p.measureText(data.emoji);
       c.drawText(data.emoji, cx - w / 2f, cy + Screen.dp(6f), p);
@@ -138,7 +159,7 @@ public class InlineResultSusMention extends InlineResult<Mentions.Item> {
       c.restore();
     }
     int x = textLeft();
-    float titleY = startY + Screen.dp(24f);
+    float titleY = startY + Screen.dp(rows() ? me.jagajaga.suslik.ui.glass.ExpressiveRows.TITLE_Y : 24f);
     if (trimmedTitle != null) {
       int textColor = Theme.textAccentColor();
       if (matchStart >= 0) {
@@ -156,7 +177,7 @@ public class InlineResultSusMention extends InlineResult<Mentions.Item> {
       }
     }
     if (trimmedDetail != null) {
-      c.drawText(trimmedDetail, x, startY + Screen.dp(44f), Paints.getRegularTextPaint(DETAIL_DP, Theme.textDecentColor()));
+      c.drawText(trimmedDetail, x, startY + Screen.dp(rows() ? me.jagajaga.suslik.ui.glass.ExpressiveRows.LINE_Y : 44f), Paints.getRegularTextPaint(DETAIL_DP, Theme.textDecentColor()));
     }
   }
 }

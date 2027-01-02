@@ -21,13 +21,47 @@ public final class SusActions {
    */
   // feature: chats.new
   public static void newChat (ViewController<?> context) {
+    newChat(context, null);
+  }
+
+  /**
+   * The microphone in the chat list's field: a new chat that records at once, hands-free; its own Send sends it. The
+   * permission comes first: with no microphone there is no chat, which would stay behind empty.
+   */
+  public static void speak (ViewController<?> context) {
+    Runnable start = () -> newChat(context, () -> record(context.context(), 50));
+    // The request calls back only when it had to ask.
+    boolean asked = context.context().permissions().requestRecordAudioPermissions(granted -> {
+      if (context.isDestroyed()) return;
+      if (granted) {
+        start.run();
+      } else {
+        context.openMissingMicrophonePermissionAlert();
+      }
+    });
+    if (!asked) start.run();
+  }
+
+  /** Waits for the chat to be on screen: the recorder refuses while the screens still move. */
+  private static void record (org.thunderdog.challegram.BaseActivity activity, int tries) {
+    if (activity.isDestroyed()) return;
+    if (activity.getRecordAudioVideoController().isOpen()) return;
+    boolean ready = !activity.isActivityBusyWithSomething() && activity.navigation().getCurrentStackItem() instanceof org.thunderdog.challegram.ui.MessagesController;
+    if (ready && activity.getRecordAudioVideoController().suslikStartHandsFree()) {
+      android.util.Log.i("Suslik", "speak: recording in the new chat");
+    } else if (tries > 0) {
+      UI.post(() -> record(activity, tries - 1), 100L);
+    }
+  }
+
+  private static void newChat (ViewController<?> context, Runnable then) {
     int folderId = context instanceof org.thunderdog.challegram.ui.MainController ? ((org.thunderdog.challegram.ui.MainController) context).suslikCurrentFolderId() : 0;
     context.tdlib().client().send(new SusFunctions.CreateChat("", folderId), result -> {
       if (result.getConstructor() == TdApi.Chat.CONSTRUCTOR) {
         long chatId = ((TdApi.Chat) result).id;
         context.tdlib().ui().post(() -> {
           if (!context.isDestroyed()) {
-            context.tdlib().ui().openChat(context, chatId, null);
+            context.tdlib().ui().openChat(context, chatId, then != null ? new org.thunderdog.challegram.telegram.TdlibUi.ChatOpenParameters().onDone(then) : null);
           }
         });
       } else if (result.getConstructor() == TdApi.Error.CONSTRUCTOR) {

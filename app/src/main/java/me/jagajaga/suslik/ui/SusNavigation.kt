@@ -7,17 +7,17 @@ package me.jagajaga.suslik.ui
 /**
  * How Suslik moves between screens.
  *
- * - Top-level sections (Chats, Meetings, People, Graphs, Memory, Notes, Inbox, Settings…) are opened from the side menu through
- *   [SusDrawer.openSection], which marks them with `ViewController.setSuslikTopLevel`. They show the menu button,
- *   it opens the side menu, and Back on them opens the side menu too: they never go "back" to Chats.
- * - Every other page sits in the stack with a back arrow that goes back.
- * - A horizontal swipe goes back only in a conversation (a chat, or the recording's transcript chat). On a top-level
- *   section it opens the side menu; anywhere else it does nothing.
+ * - Four tabs (Chats, Inbox, Agents, More) have the floating bottom bar ([SusTabBar]) and no back arrow. They open through
+ *   [SusDrawer.openSection], which marks them with `ViewController.setSuslikTopLevel`, each right over Chats: Back on one
+ *   returns to Chats, Back on Chats leaves the app.
+ * - Every other page, also the sections More leads to, sits in the stack with a back arrow that goes back.
+ * - A horizontal swipe goes back only in a conversation (a chat, or the recording's transcript chat); anywhere else it does
+ *   nothing (on Chats it turns the folders' pages).
  *
  * Telegram X asks [swipe] from its gesture controller (navigation/NavigationGestureController).
  */
 object SusNavigation {
-  enum class Swipe { BACK, DRAWER, NONE }
+  enum class Swipe { BACK, NONE }
 
   /** The only screens a swipe may take back from: Telegram X's chat screen (also the transcript chat). */
   @JvmField
@@ -29,14 +29,11 @@ object SusNavigation {
 
   /**
    * What a horizontal swipe does on the screen on top.
-   * [usesDrawer]: the screen has the side menu (Chats, or a top-level section); [popup]: a screen that drops down
-   * (Telegram X's player), whose vertical swipe closes it.
+   * [popup]: a screen that drops down (Telegram X's player), whose vertical swipe closes it.
    */
   @JvmStatic
-  fun swipe(conversation: Boolean, usesDrawer: Boolean, popup: Boolean, stackSize: Int): Swipe = when {
-    stackSize <= 0 -> Swipe.NONE
-    usesDrawer -> Swipe.DRAWER
-    stackSize == 1 -> Swipe.NONE
+  fun swipe(conversation: Boolean, popup: Boolean, stackSize: Int): Swipe = when {
+    stackSize <= 1 -> Swipe.NONE
     conversation || popup -> Swipe.BACK
     else -> Swipe.NONE
   }

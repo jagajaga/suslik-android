@@ -752,11 +752,6 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     navigation.insertController(c, 0);
   }
 
-  @Override
-  protected boolean needDrawer () {
-    return true;
-  }
-
   // Viewing
 
   @Override
@@ -1401,6 +1396,9 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
   private void openMainController (int accountId) {
     if (navigation.isEmpty()) {
       initDefault(accountId, true);
+    } else if (navigation.isAnimating()) {
+      // Suslik: one of the two moving screens may be a page this takes away; it waits until they stand.
+      handler.postDelayed(() -> { if (!isFinishing()) openMainController(accountId); }, 50);
     } else {
       hideSoftwareKeyboard();
       final int stackSize = navigation.getStackSize();
@@ -1550,6 +1548,7 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     super.onResume();
     Log.i("MainActivity.onResume");
     me.jagajaga.suslik.ui.SusOpenNotice.resumed(this); // feature deeplinks: an answer that came while away
+    me.jagajaga.suslik.ui.SusDrawer.refresh(this); // the bottom bar's badges, whenever the app shows
     updateCounter(); // Suslik: back from Android's notification settings
     // Log.e("%s", Strings.getHexColor(U.compositeColor(Theme.headerColor(), Theme.getColor(ColorId.statusBar)), false));
     tdlib.contacts().makeSilentPermissionCheck(this);

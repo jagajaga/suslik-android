@@ -50,7 +50,6 @@ import org.thunderdog.challegram.config.Device;
 import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.data.TD;
 import org.thunderdog.challegram.data.TGAudio;
-import org.thunderdog.challegram.navigation.DrawerController;
 import org.thunderdog.challegram.navigation.HeaderView;
 import org.thunderdog.challegram.navigation.NavigationController;
 import org.thunderdog.challegram.navigation.RootDrawable;
@@ -537,11 +536,6 @@ public class UI {
   public static @Nullable HeaderView getHeaderView (Context context) {
     final NavigationController navigation = UI.getNavigation(context);
     return navigation != null ? navigation.getHeaderView() : null;
-  }
-
-  public static @Nullable DrawerController getDrawer (Context context) {
-    final BaseActivity activity = getContext(context);
-    return activity != null ? activity.getDrawer() : null;
   }
 
   public static boolean isNavigationAnimating () {

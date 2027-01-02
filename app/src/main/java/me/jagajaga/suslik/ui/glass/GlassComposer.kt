@@ -9,72 +9,55 @@ import android.graphics.ColorFilter
 import android.graphics.Outline
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import org.thunderdog.challegram.core.Lang
 import org.thunderdog.challegram.theme.ColorId
 
 /**
- * The chat composer (design/mockups/liquid, chat): a floating glass capsule with the message field, emoji, attach and
- * camera, and beside it the mic / send button as its own tinted glass circle. The background of Telegram X's InputView,
- * which spans the whole width under the composer's buttons: the capsule leaves the last [CIRCLE_ROOM_DP] to the circle,
- * drawn where the mic / send button sits (the bottom row, so it stays put as the field grows). With glass off: Telegram
- * X's opaque bar.
+ * The chat composer, one row in every chat: a pill with "+", the message field and the mic, and beside it the send button,
+ * a rounded square of the same height (One UI: a circle). The background of Telegram X's InputView, which spans the whole width under the
+ * composer's buttons. As the text grows the pill grows up; the buttons and the square stay at the bottom.
  */
-class GlassComposer @JvmOverloads constructor(private val twoLevel: Boolean = false) : Drawable() {
-  val capsule = GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_DENSE, ColorId.filling, 0f, if (twoLevel) TWO_LEVEL_RADIUS_DP else 22f).also {
-    it.fallbackFullBounds = true
-    it.overContent = true // messages scroll under it
-    it.shadow = true
-    it.shadowBlurDp = 4f // fades out inside the 5 dp around the capsule
-    it.shadowDyDp = 1f
-  }
-  val circle = GlassDrawable(GlassDrawable.SHAPE_CIRCLE, Glass.STYLE_TINT, 0, if (twoLevel) TWO_LEVEL_CIRCLE_DP else CIRCLE_DP).also {
-    it.shadow = true
-    it.shadowBlurDp = 4f
-    it.shadowDyDp = 1f
-    it.autoStyle = false
-  }
+class GlassComposer : Drawable() {
+  // The looks outside the Deep themes: the same two places, in glass (or opaque while glass is off).
+  private val pill = GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_DENSE, ColorId.filling, 0f, HEIGHT_DP / 2f).also { it.overContent = true }
+  private val square = GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_TINT, 0, 0f, SEND_RADIUS_DP).also { it.autoStyle = false }
+
+  private val pillRect = RectF()
+  private val sendRect = RectF()
+  private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+  private var alpha = 255
 
   override fun draw(c: Canvas) {
     val b = bounds
-    if (!Glass.on()) {
-      capsule.bounds = b
-      capsule.inset.set(0, 0, 0, 0)
-      capsule.draw(c)
-      if (twoLevel) {
-        // The opaque look keeps the send button's circle: a plain disc in the accent, where the glass one sits.
-        val rtl = org.thunderdog.challegram.core.Lang.rtl()
-        val away = Glass.dp(TWO_LEVEL_MARGIN_DP + TWO_LEVEL_CIRCLE_INSET_DP + TWO_LEVEL_CIRCLE_DP / 2f)
-        val cx = if (rtl) b.left + away else b.right - away
-        val cy = b.bottom - Glass.dp(ROW_DP) / 2f - twoLevelRowLift()
-        disc.color = Glass.accent()
-        disc.alpha = discAlpha
-        c.drawCircle(cx, cy, Glass.dp(TWO_LEVEL_CIRCLE_DP) / 2f, disc)
-      }
+    val side = Glass.dp(SIDE_DP); val h = Glass.dp(HEIGHT_DP); val gap = Glass.dp(GAP_DP)
+    val top = b.top + Glass.dp(TOP_DP); val bottom = b.bottom - Glass.dp(BOTTOM_DP)
+    if (Lang.rtl()) {
+      sendRect.set(b.left + side, bottom - h, b.left + side + h, bottom)
+      pillRect.set(sendRect.right + gap, top, b.right - side, bottom)
+    } else {
+      sendRect.set(b.right - side - h, bottom - h, b.right - side, bottom)
+      pillRect.set(b.left + side, top, sendRect.left - gap, bottom)
+    }
+    val a = alpha / 255f
+    if (DeepGlass.on()) {
+      val roles = Expressive.roles()
+      ExpressiveChat.drawRound(c, pillRect.left, pillRect.top, pillRect.right, pillRect.bottom, h / 2f, Expressive.fade(if (Expressive.oneUi()) roles.surfaceContainer else roles.surfaceContainerHighest, a))
+      ExpressiveChat.drawRound(c, sendRect.left, sendRect.top, sendRect.right, sendRect.bottom, if (Expressive.oneUi()) h / 2f else Glass.dp(SEND_RADIUS_DP), Expressive.fade(Expressive.bubbleOut(), a))
       return
     }
-    if (twoLevel) {
-      val m = Glass.dp(TWO_LEVEL_MARGIN_DP).toInt()
-      capsule.inset.set(m, Glass.dp(5f).toInt(), m, Glass.dp(5f).toInt())
-      capsule.bounds = b
-      capsule.draw(c)
-      val rtl = org.thunderdog.challegram.core.Lang.rtl()
-      val away = Glass.dp(TWO_LEVEL_MARGIN_DP + TWO_LEVEL_CIRCLE_INSET_DP + TWO_LEVEL_CIRCLE_DP / 2f)
-      val cx = if (rtl) b.left + away else b.right - away
-      val cy = b.bottom - Glass.dp(ROW_DP) / 2f - twoLevelRowLift()
-      val r = Glass.dp(TWO_LEVEL_CIRCLE_DP) / 2f + Glass.dp(8f)
-      circle.setBounds((cx - r).toInt(), (cy - r).toInt(), (cx + r).toInt(), (cy + r).toInt())
-      circle.draw(c)
-      return
+    draw(c, pill, pillRect)
+    if (Glass.on()) draw(c, square, sendRect) else {
+      paint.color = Glass.accent()
+      paint.alpha = alpha
+      c.drawRoundRect(sendRect, Glass.dp(SEND_RADIUS_DP), Glass.dp(SEND_RADIUS_DP), paint)
     }
-    val h = Glass.dp(5f).toInt()
-    capsule.inset.set(Glass.dp(6f).toInt(), h, Glass.dp(CIRCLE_ROOM_DP).toInt(), h)
-    capsule.bounds = b
-    capsule.draw(c)
-    val cx = b.right - Glass.dp(CIRCLE_RIGHT_DP)
-    val cy = b.bottom - Glass.dp(ROW_DP) / 2f
-    val r = Glass.dp(CIRCLE_DP) / 2f + Glass.dp(8f) // room for the shadow
-    circle.setBounds((cx - r).toInt(), (cy - r).toInt(), (cx + r).toInt(), (cy + r).toInt())
-    circle.draw(c)
+  }
+
+  private fun draw(c: Canvas, d: GlassDrawable, r: RectF) {
+    d.setBounds(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt())
+    d.draw(c)
   }
 
   override fun onBoundsChange(bounds: Rect) {
@@ -87,59 +70,66 @@ class GlassComposer @JvmOverloads constructor(private val twoLevel: Boolean = fa
     outline.alpha = 0f
   }
 
-  private val disc = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-  private var discAlpha = 255
-
-  override fun setAlpha(alpha: Int) { capsule.alpha = alpha; circle.alpha = alpha; discAlpha = alpha }
+  override fun setAlpha(alpha: Int) { this.alpha = alpha; pill.alpha = alpha; square.alpha = alpha }
   override fun setColorFilter(colorFilter: ColorFilter?) {}
   @Deprecated("Deprecated in Java")
   override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 
   companion object {
-    /** The composer's button row (Telegram X: 49 dp). */
-    const val ROW_DP = 49f
-    /** The circle: as tall as the single-line capsule (49 - 2 × 5 dp), its centre over the mic / send button. */
-    const val CIRCLE_DP = 39f
-    const val CIRCLE_RIGHT_DP = 26f
-    /** What the capsule leaves at the right for the circle and the gap before it. */
-    const val CIRCLE_ROOM_DP = 51.5f
+    const val SIDE_DP = 10f
+    const val HEIGHT_DP = 48f
+    const val GAP_DP = 6f
+    const val SEND_RADIUS_DP = 17f
+    /** Room above and below the pill inside the field's view. */
+    const val TOP_DP = 6f
+    const val BOTTOM_DP = 8f
+    private const val CELL_DP = 38f
+    private const val PAD_DP = 5f
 
-    /**
-     * The reply / edit bar (Telegram X's ReplyBarView, which slides up out of the composer): a glass card over the
-     * composer row (capsule and circle), its close button inside it. Glass off: the opaque bar.
-     */
-    @JvmStatic @JvmOverloads fun replyCard(twoLevel: Boolean = false): GlassDrawable = GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_DENSE, ColorId.filling, 0f, 18f).also {
+    /** Telegram X's button views are this tall; the row's buttons are centred on the pill's last line. */
+    private const val ROW_DP = 49f
+
+    /** The middle of the send square, from the end of the screen; of the mic, from the same; of "+", from the start. */
+    const val SEND_CENTER_DP = SIDE_DP + HEIGHT_DP / 2f
+    const val MIC_CENTER_DP = SIDE_DP + HEIGHT_DP + GAP_DP + PAD_DP + CELL_DP / 2f
+    const val PLUS_CENTER_DP = SIDE_DP + PAD_DP + CELL_DP / 2f
+    private const val TEXT_START_DP = SIDE_DP + PAD_DP + CELL_DP + 2f
+    private const val TEXT_END_DP = MIC_CENTER_DP + CELL_DP / 2f + 2f
+    const val TEXT_SP = 15f
+
+    /** How far the row's 49 dp views sit above the composer's bottom edge, px. */
+    @JvmStatic fun rowLift(): Float = Glass.dp(BOTTOM_DP + (HEIGHT_DP - ROW_DP) / 2f)
+
+    /** What the field leaves at its end for the mic and the send square, px. */
+    @JvmStatic fun textEnd(): Int = Glass.dp(TEXT_END_DP).toInt()
+
+    /** The message field: one line centred in the pill, more lines growing up from there. */
+    @JvmStatic fun apply(v: android.widget.TextView) {
+      v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, TEXT_SP)
+      v.includeFontPadding = false
+      val fm = v.paint.fontMetricsInt
+      val room = Math.max(Glass.dp(8f), (Glass.dp(HEIGHT_DP) - (fm.descent - fm.ascent)) / 2f)
+      val start = Glass.dp(TEXT_START_DP).toInt()
+      val left = if (Lang.rtl()) textEnd() else start
+      val right = if (Lang.rtl()) start else textEnd()
+      v.setPadding(left, (Glass.dp(TOP_DP) + room).toInt(), right, (Glass.dp(BOTTOM_DP) + room).toInt())
+      v.minimumHeight = Glass.dp(TOP_DP + HEIGHT_DP + BOTTOM_DP).toInt()
+    }
+
+    /** The reply / edit bar and the comments tray, which slide up out of the composer: a card as wide as the composer. */
+    @JvmStatic fun replyCard(): GlassDrawable = GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_DENSE, ColorId.filling, 0f, Expressive.GROUP_RADIUS).also {
       it.fallbackFullBounds = true
       it.overContent = true
-      val side = Glass.dp(if (twoLevel) TWO_LEVEL_MARGIN_DP else 6f).toInt()
+      val side = Glass.dp(SIDE_DP).toInt()
       it.inset.set(side, Glass.dp(3f).toInt(), side, 0)
     }
 
-    private const val TWO_LEVEL_RADIUS_DP = 26f
-    private const val TWO_LEVEL_MARGIN_DP = 8f
-    private const val TWO_LEVEL_CIRCLE_DP = 44f
-    private const val TWO_LEVEL_CIRCLE_INSET_DP = 6f
-    private const val TWO_LEVEL_TEXT_SIDE_DP = 26f
-    private const val TWO_LEVEL_TEXT_TOP_DP = 16f
-    /** The row of buttons above the bottom edge of the composer, so the circle has the same margin all round. */
-    private const val TWO_LEVEL_LIFT_DP = 9f
+    /** Gives the [card] made by [replyCard] the corners of the look that is on now. */
+    @JvmStatic fun restyle(card: Drawable?) { (card as? GlassDrawable)?.let { it.radiusDp = Expressive.GROUP_RADIUS; it.invalidateSelf() } }
 
-    /** How far the buttons' row sits above where a one-level composer has it, px. */
-    @JvmStatic fun twoLevelRowLift(): Float = Glass.dp(TWO_LEVEL_LIFT_DP)
-
-    /** Telegram X's mic and Send (centred [CIRCLE_RIGHT_DP] from the end) over the two-level circle, px. */
-    @JvmStatic fun twoLevelButtonShift(): Float = -(Glass.dp(TWO_LEVEL_MARGIN_DP + TWO_LEVEL_CIRCLE_INSET_DP + TWO_LEVEL_CIRCLE_DP / 2f) - Glass.dp(CIRCLE_RIGHT_DP))
-
-    /** The message field's room: the text on top, and under it the row of buttons, which keeps its place as the text grows. */
-    @JvmStatic fun applyTwoLevel(v: android.widget.TextView) {
-      val side = Glass.dp(TWO_LEVEL_TEXT_SIDE_DP).toInt()
-      v.setPadding(side, Glass.dp(TWO_LEVEL_TEXT_TOP_DP).toInt(), side, Glass.dp(ROW_DP + TWO_LEVEL_LIFT_DP).toInt())
-    }
-
-    /** Whether the send button sits on its circle (it then draws its icon white): glass or, glass off, the plain disc. */
+    /** Whether the send button sits on a filled square (its icon is then drawn in [onTintColor]). */
     @JvmStatic fun onTint(): Boolean = true
 
-    /** The icon's colour on the bright circle: dark on the bright green at night (the mockup's `--onsend`), else white. */
-    @JvmStatic fun onTintColor(): Int = if (DeepGlass.family()?.accent == 0xFF2BD08C.toInt()) 0xFF04241A.toInt() else -1
+    @JvmStatic fun onTintColor(): Int = if (DeepGlass.on()) Expressive.roles().onPrimary else -1
   }
 }

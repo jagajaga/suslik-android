@@ -110,7 +110,7 @@ public class MessagesHolder extends RecyclerView.ViewHolder {
           @Override
           protected void onDraw (Canvas c) {
             int textColor;
-            if (manager.useBubbles()) {
+            if (manager.useBubbles() && !me.jagajaga.suslik.ui.glass.DeepGlass.on()) { // Suslik: quiet words on the chat itself
               DrawAlgorithms.drawBackground(this, c, TGMessage.getBubbleTransparentColor(manager));
               textColor = TGMessage.getBubbleTransparentTextColor(manager);
             } else {

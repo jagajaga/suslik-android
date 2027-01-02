@@ -299,10 +299,12 @@ public class RecordAudioVideoController implements
           closeAudioEditMode(null);
         }
       });
-      this.deleteButton.setLayoutParams(FrameLayoutFix.newParams(Screen.dp(56f), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.LEFT));
+      FrameLayoutFix.LayoutParams deleteParams = FrameLayoutFix.newParams(Screen.dp(56f), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.LEFT);
+      deleteParams.leftMargin = Screen.dp(me.jagajaga.suslik.ui.glass.GlassComposer.PLUS_CENTER_DP - 56f / 2f);
+      this.deleteButton.setLayoutParams(deleteParams);
       this.inputOverlayView.addView(deleteButton);
 
-      this.sendButton = new SendButton(context, R.drawable.deproko_baseline_send_24) {
+      this.sendButton = new SendButton(context, R.drawable.baseline_arrow_upward_24) {
         @Override
         public boolean onTouchEvent (MotionEvent event) {
           return editFactor > 0f && Views.isValid(this) && super.onTouchEvent(event);
@@ -316,11 +318,15 @@ public class RecordAudioVideoController implements
           }
         }
       });
-      this.sendButton.setLayoutParams(FrameLayoutFix.newParams(Screen.dp(55f), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.RIGHT));
+      this.sendButton.setSuslikOnTint(true); // on the composer's send square
+      FrameLayoutFix.LayoutParams sendParams = FrameLayoutFix.newParams(Screen.dp(55f), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.RIGHT);
+      sendParams.rightMargin = Screen.dp(me.jagajaga.suslik.ui.glass.GlassComposer.SEND_CENTER_DP - 55f / 2f);
+      this.sendButton.setLayoutParams(sendParams);
       this.inputOverlayView.addView(sendButton);
 
       FrameLayoutFix.LayoutParams params = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-      params.leftMargin = params.rightMargin = Screen.dp(56f);
+      params.leftMargin = Screen.dp(58f);
+      params.rightMargin = Screen.dp(74f);
       this.audioPreviewView = new VoiceWaveformView(context);
       this.audioPreviewView.setLayoutParams(params);
       this.inputOverlayView.addView(audioPreviewView);
@@ -459,8 +465,8 @@ public class RecordAudioVideoController implements
   }
 
   /**
-   * Suslik: the recording's bar sits in the two-level composer's row, with no fill of its own (the capsule is under
-   * it), the mic on the bright circle. The circle that grows around the mic is drawn to the screen's edge: the
+   * Suslik: the recording's bar sits in the composer's row, with no fill of its own (the pill is under it),
+   * the mic on the send square. The circle that grows around the mic is drawn to the screen's edge: the
    * activity's layouts would otherwise clip it flat at the navigation bar, under the composer.
    */
   private void suslikApplyComposer (MessagesController c) {
@@ -468,7 +474,7 @@ public class RecordAudioVideoController implements
       ((ViewGroup) p).setClipChildren(false);
       if (p == context.getWindow().getDecorView()) break;
     }
-    int margin = -Math.round(me.jagajaga.suslik.ui.glass.GlassComposer.twoLevelButtonShift()) + Screen.dp(2f);
+    int margin = Screen.dp(me.jagajaga.suslik.ui.glass.GlassComposer.SEND_CENTER_DP - 50f / 2f);
     android.view.ViewGroup.MarginLayoutParams button = (android.view.ViewGroup.MarginLayoutParams) voiceVideoButtonView.getLayoutParams();
     if (button.rightMargin != margin) {
       button.rightMargin = margin;
@@ -582,6 +588,8 @@ public class RecordAudioVideoController implements
 
   public interface RecordStateListeners {
     void onRecordStateChanged (boolean isRecording);
+    /** Suslik: the recording's bar is over the composer: while it records, and after, while the recording is listened to. */
+    default void onRecordBarChanged (boolean shown) { }
   }
 
   private final List<Reference<RecordStateListeners>> recordListeners = new ArrayList<>();
@@ -648,7 +656,14 @@ public class RecordAudioVideoController implements
   }
 
   private void setRecordModeImpl (int mode) {
+    boolean barChanged = (this.recordMode == RECORD_MODE_NONE) != (mode == RECORD_MODE_NONE);
     this.recordMode = mode;
+    if (barChanged) {
+      for (int i = recordListeners.size() - 1; i >= 0; i--) {
+        RecordStateListeners listener = recordListeners.get(i).get();
+        if (listener != null) listener.onRecordBarChanged(mode != RECORD_MODE_NONE);
+      }
+    }
     context.notifyBackPressAvailabilityChanged();
   }
 
@@ -748,6 +763,14 @@ public class RecordAudioVideoController implements
 
     // checkActualRecording(CLOSE_MODE_CANCEL);
 
+    return true;
+  }
+
+  /** Suslik: records with no finger on the button, as after the slide up to the lock (the chat list's microphone). */
+  public boolean suslikStartHandsFree () {
+    if (!startRecording(null, false)) return false;
+    lockView.setCollapseFactor(1f);
+    setReleased(true, false);
     return true;
   }
 

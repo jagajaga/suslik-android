@@ -360,7 +360,18 @@ public class TGMessageText extends TGMessage {
 
   @Override
   protected int getBubbleContentPadding () {
-    return xBubblePadding + xBubblePaddingSmall;
+    return me.jagajaga.suslik.ui.glass.DeepGlass.on() ? Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveChat.BUBBLE_PAD_V) : xBubblePadding + xBubblePaddingSmall;
+  }
+
+  @Override
+  protected int getBubbleSidePadding () {
+    return me.jagajaga.suslik.ui.glass.DeepGlass.on() ? Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveChat.BUBBLE_PAD) : getBubbleContentPadding();
+  }
+
+  @Override
+  protected int suslikMaxBubbleWidth (int width) {
+    if (!isOutgoing() || !me.jagajaga.suslik.ui.glass.DeepGlass.on()) return super.suslikMaxBubbleWidth(width);
+    return Math.max(Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveChat.BUBBLE_MAX), (int) (width * me.jagajaga.suslik.ui.glass.ExpressiveChat.BUBBLE_MAX_PART));
   }
 
   private int maxWidth;

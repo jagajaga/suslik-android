@@ -15,6 +15,7 @@ import android.util.Log
 import android.widget.Toast
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import me.jagajaga.suslik.core.InboxGroups
 import me.jagajaga.suslik.core.OpenOrder
 import me.jagajaga.suslik.core.SusEngine
 import me.jagajaga.suslik.core.SusFunctions
@@ -36,8 +37,11 @@ import java.util.concurrent.TimeUnit
 /** One notification the bot sent on its own (gateway /api/v1/inbox). */
 data class InboxItem(
   val id: String, val title: String, val body: String, val kind: String, val high: Boolean,
-  val target: String?, val actions: List<Pair<String, String>>, val createdAt: Long, val read: Boolean,
+  val target: String?, val actions: List<Pair<String, String>>, val createdAt: Long, val read: Boolean, val hasCard: Boolean = false,
 ) {
+  /** It wants an answer, not only to be read. */
+  val asks: Boolean get() = actions.isNotEmpty() || hasCard
+
   companion object {
     fun parse(o: JSONObject): InboxItem {
       val acts = o.optJSONArray("actions")
@@ -45,7 +49,7 @@ data class InboxItem(
         o.getString("id"), o.optString("title"), o.optString("body"), o.optString("kind", "info"),
         o.optString("priority") == "high", o.optString("target").takeIf { it.isNotEmpty() && it != "null" },
         (0 until (acts?.length() ?: 0)).map { acts!!.getJSONObject(it).let { a -> a.getString("id") to a.getString("label") } },
-        o.optLong("createdAt"), o.optBoolean("read"),
+        o.optLong("createdAt"), o.optBoolean("read"), o.optBoolean("hasCard"),
       )
     }
   }
@@ -70,6 +74,27 @@ object SusInbox {
   fun call(method: String, path: String, body: String?, done: (String?, String?) -> Unit) = me.jagajaga.suslik.ui.SusApi.call(method, path, body, done)
 
   private fun path(id: String, action: String = "") = "/api/v1/inbox/" + Uri.encode(id) + action
+
+  private const val ANSWERED = "suslik_inbox_answered"
+
+  /** Items whose button was tapped on this phone (the server says only that an item was read, [InboxGroups.settled]). */
+  fun answered(context: Context): Set<String> =
+    context.getSharedPreferences(ANSWERED, Context.MODE_PRIVATE).getString("ids", "").orEmpty().split('\n').filter { it.isNotEmpty() }.toSet()
+
+  fun markAnswered(context: Context, id: String) {
+    val p = context.getSharedPreferences(ANSWERED, Context.MODE_PRIVATE)
+    p.edit().putString("ids", InboxGroups.remember(p.getString("ids", ""), id, 200)).apply()
+  }
+
+  /** Sends the button [actionId] of an item; [done] gets null, or why it failed. */
+  fun act(context: Context, id: String, actionId: String, done: (String?) -> Unit) =
+    call("POST", path(id, "/action"), JSONObject().put("actionId", actionId).toString()) { json, err ->
+      if (json != null) {
+        markAnswered(context, id)
+        cancel(context, id)
+      } else Log.w(TAG, "inbox action failed")
+      UI.post { done(if (json != null) null else err ?: me.jagajaga.suslik.core.PlainReason.FAILED) }
+    }
 
   fun notificationId(id: String) = id.hashCode()
 

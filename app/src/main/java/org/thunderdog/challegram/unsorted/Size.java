@@ -21,7 +21,7 @@ public class Size {
   //Raw sizes
 
   private static final float RAW_HEADER_PORTRAIT_SIZE = 56f;
-  private static final float RAW_HEADER_BIG_PORTRAIT_SIZE = 234f;
+  private static final float RAW_HEADER_BIG_PORTRAIT_SIZE = 152f; // Suslik: the bar and two lines of title; 234 before
   private static final float RAW_HEADER_BIG_PORTRAIT_SIZE_NOEXPAND = 144f;
   // private static final float RAW_HEADER_BIG_OFFSET_SIZE = ;
   private static final float RAW_HEADER_DRAWER_SIZE = 46f;

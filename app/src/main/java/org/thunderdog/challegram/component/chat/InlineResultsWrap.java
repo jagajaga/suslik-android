@@ -206,6 +206,17 @@ public class InlineResultsWrap extends FrameLayoutFix implements View.OnClickLis
       public void draw (Canvas c) {
         int top = detectRecyclerTopEdge();
         int width = getMeasuredWidth();
+        if (suslikCard) {
+          int l = getPaddingLeft(), r = width - getPaddingRight(), b = getMeasuredHeight() - getPaddingBottom();
+          top = Math.max(top, topOffset + Screen.dp(8f));
+          float radius = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.getCARD_RADIUS());
+          me.jagajaga.suslik.ui.glass.ExpressiveChat.drawFloatingCard(c, l, top, r, b, radius);
+          int save = c.save();
+          me.jagajaga.suslik.ui.glass.ExpressiveChat.clipRound(c, l, top, r, b, radius);
+          super.draw(c);
+          c.restoreToCount(save);
+          return;
+        }
         c.drawRect(0, top, width, getMeasuredHeight(), Paints.fillingPaint(adapter.useDarkMode() ? Theme.getColor(ColorId.filling, ThemeId.NIGHT_BLACK) : Theme.fillingColor()));
 
         super.draw(c);
@@ -517,7 +528,7 @@ public class InlineResultsWrap extends FrameLayoutFix implements View.OnClickLis
   private void updateRecyclerY () {
     float range = MathUtils.clamp(visibleFactor);
     recyclerView.setTranslationY((float) translateY * (1f - visibleFactor));
-    shadowView.setAlpha(range);
+    shadowView.setAlpha(suslikCard ? 0f : range);
     int desiredVisibility = range == 0f ? View.INVISIBLE : View.VISIBLE;
     if (recyclerView.getVisibility() != desiredVisibility) {
       recyclerView.setVisibility(desiredVisibility);
@@ -534,7 +545,7 @@ public class InlineResultsWrap extends FrameLayoutFix implements View.OnClickLis
   }
 
   private void calculateTranslateY () {
-    translateY = Math.min(recyclerView.getMeasuredHeight(), measureItemsHeight() + Screen.dp(7f));
+    translateY = Math.min(recyclerView.getMeasuredHeight(), measureItemsHeight() + Screen.dp(suslikCard ? SUSLIK_CARD_BOTTOM + 7f : 7f));
   }
 
   private void animateFactor (float factor, boolean byLayout) {
@@ -701,7 +712,37 @@ public class InlineResultsWrap extends FrameLayoutFix implements View.OnClickLis
     recyclerView.invalidateItemDecorations();
   }
 
+  // Suslik: in the Deep themes the lists of words (mentions, commands, hashtags) are a rounded card over the composer.
+  private static final float SUSLIK_CARD_BOTTOM = 8f;
+  private boolean suslikCard;
+
+  private void suslikUpdateCard (@Nullable ArrayList<InlineResult<?>> items) {
+    if (items == null || items.isEmpty()) return; // it goes as it was
+    boolean card = me.jagajaga.suslik.ui.glass.DeepGlass.on() && !adapter.useDarkMode();
+    for (InlineResult<?> item : items) {
+      switch (item.getType()) {
+        case InlineResult.TYPE_SUSLIK_MENTION:
+        case InlineResult.TYPE_SUSLIK_MENTION_TYPES:
+        case InlineResult.TYPE_MENTION:
+        case InlineResult.TYPE_COMMAND:
+        case InlineResult.TYPE_HASHTAG:
+          break;
+        default:
+          card = false;
+          break;
+      }
+    }
+    if (suslikCard != card) {
+      suslikCard = card;
+      int side = card ? Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveChat.SIDE) : 0;
+      recyclerView.setClipToPadding(!card);
+      recyclerView.setPadding(side, 0, side, card ? Screen.dp(SUSLIK_CARD_BOTTOM) : 0);
+      updateRecyclerY();
+    }
+  }
+
   private void setItems (ArrayList<InlineResult<?>> items) {
+    suslikUpdateCard(items);
     int lastType = items != null && !items.isEmpty() ? items.get(items.size() - 1).getType() : -1;
 
     if (InlineResult.isFlowType(lastType)) {
@@ -865,7 +906,7 @@ public class InlineResultsWrap extends FrameLayoutFix implements View.OnClickLis
   public int provideHeight () {
     // height of the offset
     final int totalHeight = rootView != null ? rootView.getMeasuredHeight() - bottomInset - lastBottomMargin : 0;
-    int itemsHeight = measureItemsHeight();
+    int itemsHeight = measureItemsHeight() + (suslikCard ? Screen.dp(SUSLIK_CARD_BOTTOM) : 0);
     return Math.max(topOffset, totalHeight - Math.min(totalHeight / 2, itemsHeight));
   }
 

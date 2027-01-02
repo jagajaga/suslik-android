@@ -88,7 +88,6 @@ import org.thunderdog.challegram.data.TGReaction;
 import org.thunderdog.challegram.mediaview.MediaViewController;
 import org.thunderdog.challegram.navigation.ActivityResultHandler;
 import org.thunderdog.challegram.navigation.BackPressMode;
-import org.thunderdog.challegram.navigation.DrawerController;
 import org.thunderdog.challegram.navigation.HeaderView;
 import org.thunderdog.challegram.navigation.InterceptLayout;
 import org.thunderdog.challegram.navigation.MenuMoreWrap;
@@ -177,7 +176,6 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
   protected InterceptLayout contentView;
   protected NavigationController navigation;
   protected NavigationGestureController gestureController;
-  protected @Nullable DrawerController drawer;
   protected OverlayView overlayView;
   protected Invalidator invalidator;
 
@@ -189,9 +187,6 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
   private int currentOrientation;
   private boolean mHasSoftwareKeys;
 
-  public @Nullable DrawerController getDrawer () {
-    return drawer;
-  }
 
   public RecordAudioVideoController getRecordAudioVideoController () {
     return recordAudioVideoController;
@@ -248,7 +243,6 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
   public boolean isAnimating (boolean intercept) {
     return
       (navigation != null && (intercept ? navigation.isAnimatingWithEffect() : navigation.isAnimating())) ||
-      (drawer != null && drawer.isAnimating()) ||
       isProgressShowing ||
       (cameraAnimator != null && cameraAnimator.isAnimating());
   }
@@ -350,9 +344,6 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
       recordAudioVideoController.setTdlib(tdlib);
       tdlib.setOnline(wasOnline);
       tdlib.messageViewer().addListener(messageViewListener);
-      if (drawer != null) {
-        drawer.onCurrentTdlibChanged(tdlib);
-      }
       onTdlibChanged();
       runEmulatorChecks();
     }
@@ -502,14 +493,9 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
 
     currentOrientation = UI.getOrientation();
 
-    if (needDrawer()) {
-      drawer = new DrawerController(this);
-      drawer.getValue();
-    }
-
     navigation = new NavigationController(this);
 
-    gestureController = new NavigationGestureController(this, navigation, drawer);
+    gestureController = new NavigationGestureController(this, navigation);
 
     rootView = new BaseRootLayout(this);
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
@@ -533,9 +519,6 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
     contentView.addView(focusView);
     contentView.addView(navigation.getValue());
     contentView.addView(recordAudioVideoController.prepareViews());
-    if (drawer != null) {
-      contentView.addView(drawer.getValue());
-    }
 
     rootView.addView(contentView);
 
@@ -633,7 +616,6 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
     return activityState;
   }
 
-  protected abstract boolean needDrawer();
   protected boolean needTdlib() {
     return true; // Override if needed
   }
@@ -1401,9 +1383,6 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
         case BackPressMode.NAVIGATE_BACK_IN_STACK:
           target = navigation;
           break;
-        case BackPressMode.CLOSE_NAVIGATION_DRAWER:
-          target = drawer;
-          break;
         case BackPressMode.CUSTOM_ACTION_PERFORMED:
         case BackPressMode.SYSTEM_ACTION_REQUIRED:
           target = null;
@@ -1491,22 +1470,14 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
     if (navigationBackPress != BackPressMode.SYSTEM_ACTION_REQUIRED) {
       return navigationBackPress;
     }
-    if (drawer != null && drawer.isVisible()) {
-      if (commit) {
-        drawer.close(0f, null);
-      }
-      return BackPressMode.CLOSE_NAVIGATION_DRAWER;
-    } else {
-      ViewController<?> c = navigation.getCurrentStackItem();
-      if (c != null && (c.inSelectMode() || c.inSearchMode() || c.inCustomMode())) {
-        navigationBackPress = navigation.performOnBackPressed(fromTop, commit);
-        return navigationBackPress != BackPressMode.SYSTEM_ACTION_REQUIRED ?
-          navigationBackPress :
-          BackPressMode.CUSTOM_ACTION_PERFORMED;
-      } else {
-        return BackPressMode.SYSTEM_ACTION_REQUIRED;
-      }
+    ViewController<?> c = navigation.getCurrentStackItem();
+    if (c != null && (c.inSelectMode() || c.inSearchMode() || c.inCustomMode())) {
+      navigationBackPress = navigation.performOnBackPressed(fromTop, commit);
+      return navigationBackPress != BackPressMode.SYSTEM_ACTION_REQUIRED ?
+        navigationBackPress :
+        BackPressMode.CUSTOM_ACTION_PERFORMED;
     }
+    return BackPressMode.SYSTEM_ACTION_REQUIRED;
   }
 
   private boolean isKeyboardVisible;
@@ -1805,12 +1776,7 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
     }
     overlayView.setVisibility(View.VISIBLE);
     Views.setLayerTypeOptionally(overlayView, View.LAYER_TYPE_HARDWARE);
-    int i = drawer != null ? contentView.indexOfChild(drawer.getValue()) : -1;
-    if (i == -1) {
-      contentView.addView(overlayView);
-    } else {
-      contentView.addView(overlayView, i);
-    }
+    contentView.addView(overlayView);
   }
 
   public void removeOverlayView () {

@@ -4,5 +4,6 @@
   <item type="id" name="btn_suslikAgentRow" />
   <item type="id" name="menu_suslikAgents" />
   <item type="id" name="menu_btn_suslikNewAgent" />
+  <item type="id" name="menu_btn_suslikAgentsPause" />
   <item type="id" name="menu_btn_suslikAgentArchive" />
 </resources>

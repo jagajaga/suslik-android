@@ -294,7 +294,7 @@ class SusSourceController(
     when (item.viewType) {
       ListItem.TYPE_INFO_MULTILINE -> {
         view.setSuslikProgress(-1f)
-        view.setText(TextWrapper(c.title, Paints.robotoStyleProvider(16f), TextColorSets.Regular.NORMAL))
+        view.setText(me.jagajaga.suslik.ui.glass.ExpressiveRows.title(c.title))
         view.setAllowMultiLineName(true)
         view.setName(c.lines ?: "")
         view.contentDescription = listOfNotNull(c.title, c.lines?.takeIf { it.isNotEmpty() }?.replace('\n', ' ')).joinToString(". ")

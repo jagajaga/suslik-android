@@ -11,22 +11,24 @@ import android.graphics.Outline
 import android.graphics.RectF
 import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewOutlineProvider
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import me.jagajaga.suslik.core.CardMedia
-import me.jagajaga.suslik.ui.glass.Glass
-import me.jagajaga.suslik.ui.glass.GlassDrawable
-import org.thunderdog.challegram.R
+import me.jagajaga.suslik.ui.glass.Expressive
+import me.jagajaga.suslik.ui.glass.ExpressiveWorkButton
+import me.jagajaga.suslik.ui.glass.ExpressiveFill
+import me.jagajaga.suslik.ui.glass.ExpressiveIcon
+import me.jagajaga.suslik.ui.glass.ExpressiveSymbol
+import me.jagajaga.suslik.ui.glass.ExpressiveText
+import me.jagajaga.suslik.ui.glass.ExpressiveWave
+import me.jagajaga.suslik.ui.glass.Symbols
 import org.thunderdog.challegram.theme.ColorId
 import org.thunderdog.challegram.theme.Theme
-import org.thunderdog.challegram.tool.Fonts
 import org.thunderdog.challegram.tool.Screen
 
 /** Keep secondary text legible on dark cards without changing already high-contrast themes. */
@@ -42,12 +44,13 @@ internal fun agentSecondaryColor(): Int {
   return ink
 }
 
-/** The surrounding inset and rounded surface come from the list's shared GlassCards. */
+/** What a group on an agent's page holds; the group's surface and inset are the page's (SusAgentsController.card). */
 internal class AgentRows(private val box: LinearLayout, private val host: SusAgentsController) {
   private val ctx = box.context
-  private val ink = Theme.textAccentColor()
-  private val muted = agentSecondaryColor()
-  private val accent = Theme.getColor(ColorId.textLink)
+  private val roles = Expressive.roles()
+  private val ink = roles.onSurface
+  private val muted = roles.onSurfaceVariant
+  private val accent = roles.primary
   private fun dp(value: Int) = Screen.dp(value.toFloat())
   private fun vertical() = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
   private fun line() = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -56,32 +59,24 @@ internal class AgentRows(private val box: LinearLayout, private val host: SusAge
     box.addView(view, LayoutParams(-1, -2).apply { topMargin = dp(top) })
   }
 
-  private fun word(value: String, size: Int, color: Int = ink, bold: Boolean = false) = TextView(ctx).apply {
+  private fun word(value: String, size: Float, color: Int = ink, bold: Boolean = false) = TextView(ctx).apply {
     text = value
-    setTextColor(color)
-    setTextSize(TypedValue.COMPLEX_UNIT_DIP, size.toFloat())
-    typeface = if (bold) Fonts.getRobotoMedium() else Fonts.getRobotoRegular()
-    setLineSpacing(dp(2).toFloat(), 1f)
+    ExpressiveText.style(this, size, color, medium = bold)
     textDirection = View.TEXT_DIRECTION_FIRST_STRONG
-  }
-
-  private fun icon(id: Int, size: Int, color: Int) = ctx.getDrawable(id)!!.mutate().apply {
-    setTint(color)
-    setBounds(0, 0, dp(size), dp(size))
   }
 
   private fun View.tap(fire: () -> Unit) {
     isFocusable = true
     setOnClickListener { fire() }
-    foreground = RippleDrawable(ColorStateList.valueOf((accent and 0xffffff) or 0x21000000), null,
-      GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_BAR, ColorId.filling, 0f, 14f).apply { maskOnly = true })
+    foreground = RippleDrawable(ColorStateList.valueOf(Expressive.fade(ink, .1f)), null,
+      ExpressiveFill.group { -1 })
   }
 
   fun click(fire: () -> Unit) = box.tap(fire)
-  fun title(text: String, size: Int = 20, top: Int = 0) = add(word(text, size, ink, true), top)
+  fun title(text: String, size: Float = 18f, top: Int = 0) = add(word(text, size, ink, true), top)
   fun text(text: String, top: Int = 4, strong: Boolean = false, lines: Int = Int.MAX_VALUE) {
     if (text.isBlank()) return
-    add(word(text, if (strong) 15 else 14, if (strong) ink else muted).apply {
+    add(word(text, if (strong) 14.5f else 14f, if (strong) ink else muted).apply {
       if (lines != Int.MAX_VALUE) {
         maxLines = lines
         ellipsize = TextUtils.TruncateAt.END
@@ -90,13 +85,13 @@ internal class AgentRows(private val box: LinearLayout, private val host: SusAge
   }
 
   fun caption(value: String, top: Int = 0, positive: Boolean = true) {
-    if (value.isNotBlank()) add(word(value, 13, if (positive) accent else muted, true), top)
+    if (value.isNotBlank()) add(word(value, 13f, if (positive) Expressive.header() else muted, true), top)
   }
 
   fun divider() = add(View(ctx).apply {
     minimumHeight = 1
-    setBackgroundColor((muted and 0xffffff) or 0x26000000)
-  }, 10)
+    setBackgroundColor(roles.outlineVariant)
+  }, 8)
 
   fun fact(label: String, value: String) {
     if (value.isBlank()) return
@@ -106,47 +101,28 @@ internal class AgentRows(private val box: LinearLayout, private val host: SusAge
     } else {
       val row = line()
       row.gravity = Gravity.TOP
-      row.addView(word(label, 14, muted), LayoutParams(0, -2, .4f).apply { marginEnd = dp(12) })
-      row.addView(word(value, 15, ink, true), LayoutParams(0, -2, .6f))
+      row.addView(word(label, 14f, muted), LayoutParams(0, -2, .4f).apply { marginEnd = dp(12) })
+      row.addView(word(value, 14.5f, ink, true), LayoutParams(0, -2, .6f))
       add(row, 7)
     }
   }
 
-  fun index(name: String, emoji: String, status: String, outcome: String, unread: Int) {
+  fun heading(id: String, name: String, emoji: String, status: String, cost: String) {
     val row = line()
-    val avatar = word(emoji, 23).apply {
-      gravity = Gravity.CENTER
-      background = GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_THUMB, ColorId.background, 0f, 15f)
-      if (emoji.isBlank()) setCompoundDrawables(icon(R.drawable.baseline_fast_forward_24, 24, accent), null, null, null)
-      if (emoji.isBlank()) setPadding(dp(11), 0, dp(11), 0)
-    }
-    row.addView(avatar, LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(12) })
+    val tone = ExpressiveText.toneOf(emoji)
+    row.addView(ExpressiveIcon(ctx, emoji.ifEmpty { "🤖" }, ExpressiveText.shapeOf(id), 44f, tone.container(), tone.on()))
     val labels = vertical()
-    labels.addView(word(name, 17, ink, true).apply { maxLines = 3; ellipsize = TextUtils.TruncateAt.END })
-    labels.addView(word(status, 13, muted).apply { setPadding(0, dp(2), 0, 0) })
-    if (outcome.isNotBlank()) labels.addView(word(outcome, 13, muted).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-    row.addView(labels, fill())
-    if (unread > 0) row.addView(word(unread.toString(), 13, Theme.getColor(ColorId.textNeutral), true).apply {
-      setPadding(dp(9), dp(4), dp(9), dp(4))
-      background = GlassDrawable(GlassDrawable.SHAPE_CAPSULE, Glass.STYLE_THUMB, ColorId.background)
-      contentDescription = "$unread unread"
-    }, LayoutParams(-2, -2).apply { marginStart = dp(6) })
-    row.addView(ImageView(ctx).apply {
-      setImageDrawable(icon(R.drawable.baseline_keyboard_arrow_left_24, 18, muted))
-      rotation = 180f
-    }, LayoutParams(dp(19), dp(19)).apply { marginStart = dp(5) })
+    labels.addView(word(name, 18f, ink, true))
+    val under = line()
+    under.addView(word(status, 13f, muted), fill())
+    if (cost.isNotBlank()) under.addView(word(cost, 13f, ink, true).apply { setPadding(dp(8), 0, 0, 0) })
+    labels.addView(under)
+    row.addView(labels, fill().apply { marginStart = dp(10) })
     add(row)
   }
 
-  fun heading(name: String, status: String, cost: String) {
-    title(name, 21)
-    val line = line()
-    line.addView(word(status, 13, accent, true), fill())
-    if (cost.isNotBlank()) line.addView(word(cost, 13, ink, true).apply {
-      setPadding(dp(10), 0, 0, 0)
-    })
-    add(line, 4)
-  }
+  /** How far the next check is: the list row's own wave. */
+  fun wave(progress: Float) = add(AgentWave(ctx, progress), 2)
 
   fun result(name: String, primary: String, subtitle: String, meta: List<String>,
              status: String, matched: Boolean?, unread: Boolean, detail: Boolean) {
@@ -158,18 +134,18 @@ internal class AgentRows(private val box: LinearLayout, private val host: SusAge
     val tags = listOf(label, status.takeUnless { unread && it.equals("new", ignoreCase = true) }.orEmpty()).filter { it.isNotBlank() }.distinctBy { it.lowercase() }.joinToString("  ·  ")
     if (tags.isNotEmpty() || unread) {
       val row = line()
-      row.addView(word(tags, 13, accent, true).apply {
+      row.addView(word(tags, 13f, accent, true).apply {
         if (matched == false) {
           gravity = Gravity.CENTER_VERTICAL
           compoundDrawablePadding = dp(4)
-          setCompoundDrawablesRelative(icon(R.drawable.sus_info_outline_24, 17, accent), null, null, null)
+          setCompoundDrawablesRelative(ExpressiveSymbol(Symbols.INFO, Screen.dp(17f).toFloat(), accent, false), null, null, null)
         }
       }, fill())
-      if (unread) row.addView(word("●  Unread", 12, accent, true).apply { setPadding(dp(6), 0, 0, 0) })
+      if (unread) row.addView(word("●  Unread", 12f, accent, true).apply { setPadding(dp(6), 0, 0, 0) })
       add(row)
     }
-    title(name, if (detail) 21 else 18, if (box.childCount == 0) 0 else 6)
-    if (primary.isNotBlank() && primary != name) add(word(primary, 20, accent, true), 4)
+    title(name, if (detail) 18f else 16f, if (box.childCount == 0) 0 else 6)
+    if (primary.isNotBlank() && primary != name) add(word(primary, if (detail) 20f else 16f, accent, true), 2)
     if (subtitle != name && subtitle != primary) text(subtitle, 4, lines = if (detail) Int.MAX_VALUE else 2)
     if (!detail) text(meta.filterNot { it == name || it == primary || it == subtitle }.distinct().joinToString("  ·  "), 6, lines = 2)
   }
@@ -191,42 +167,27 @@ internal class AgentRows(private val box: LinearLayout, private val host: SusAge
       for (i in 1 until count) side.addView(tile(i), LayoutParams(-1, 0, 1f).apply { if (i > 1) topMargin = dp(4) })
       images.addView(side, LayoutParams(0, -1, 1f).apply { marginStart = dp(4) })
     }
-    box.addView(images, LayoutParams(-1, dp(if (large) 194 else 132)).apply { bottomMargin = dp(10) })
+    box.addView(images, LayoutParams(-1, dp(if (large) 194 else 120)).apply { bottomMargin = dp(8) })
   }
 
+  /** Rows of [columns] buttons; [tabs]: one joined strip, the chosen part a full capsule (the chat's answer chips); One UI: words, the chosen one on a pill. */
   fun buttons(actions: List<AgentButton>, columns: Int = 2, tabs: Boolean = false, top: Int = 8) {
+    val plain = tabs && Expressive.oneUi()
     actions.chunked(columns).forEachIndexed { index, group ->
       val row = line()
       group.forEachIndexed { i, action ->
-        val color = when {
-          action.danger -> Theme.textRedColor()
-          action.active -> Theme.getColor(ColorId.filling)
-          tabs -> muted
-          else -> accent
+        val (fill, ink) = when {
+          plain -> if (action.active) Expressive.highlight() to roles.onSurface else 0 to roles.onSurfaceVariant
+          action.danger -> roles.surfaceContainerHighest to ExpressiveText.danger()
+          action.active -> Expressive.bubbleOut() to roles.onPrimary // the blue that carries white words in the dark
+          else -> roles.secondaryContainer to roles.onSecondaryContainer
         }
-        val label = word(action.label, if (tabs) 15 else 14, color, true).apply {
-          gravity = Gravity.CENTER
-          minHeight = dp(44)
-          setPadding(dp(7), dp(6), dp(7), dp(6))
-          if (action.icon != 0) {
-            compoundDrawablePadding = dp(5)
-            setCompoundDrawablesRelative(icon(action.icon, 18, color), null, null, null)
-          }
-        }
-        val button = line().apply {
-          gravity = Gravity.CENTER
-          minimumHeight = dp(44)
-          if (action.active || !tabs) background = GlassDrawable(GlassDrawable.SHAPE_ROUND,
-            if (action.active) Glass.STYLE_TINT else Glass.STYLE_THUMB,
-            if (action.active) ColorId.iconActive else ColorId.background, 0f, 14f).apply {
-              autoStyle = false
-              if (action.active) tintColorId = ColorId.iconActive
-            }
+        val left = if (i == 0) 19f else 6f
+        val right = if (i == group.lastIndex) 19f else 6f
+        row.addView(ExpressiveWorkButton(ctx, action.label, action.symbol, fill, ink,
+          radii = if (tabs && !plain && !action.active) floatArrayOf(left, right, right, left) else null) { action.fire() }.apply {
           isSelected = action.active
-          addView(label, LayoutParams(-2, -2))
-          tap(action.fire)
-        }
-        row.addView(button, LayoutParams(0, -1, 1f).apply { if (i > 0) marginStart = dp(6) })
+        }, LayoutParams(0, -1, 1f).apply { if (i > 0) marginStart = dp(if (tabs) 2 else 6) })
       }
       add(row, if (index == 0) top else 6)
     }
@@ -234,12 +195,12 @@ internal class AgentRows(private val box: LinearLayout, private val host: SusAge
 
   fun location(label: String, lat: Double, lon: Double) {
     caption("Map")
-    title(label, 17, 3)
+    title(label, 16f, 2)
     val map = AgentMapView(ctx, lat, lon)
     box.addView(map, LayoutParams(-1, dp(204)).apply { topMargin = dp(10) })
     buttons(listOf(
-      AgentButton("Zoom out", R.drawable.baseline_zoom_out_map_24) { map.changeZoom(-1) },
-      AgentButton("Zoom in", R.drawable.baseline_zoom_in_24) { map.changeZoom(1) }
+      AgentButton("Zoom out") { map.changeZoom(-1) },
+      AgentButton("Zoom in") { map.changeZoom(1) }
     ))
   }
 
@@ -247,8 +208,20 @@ internal class AgentRows(private val box: LinearLayout, private val host: SusAge
     add(buildAgentFlow(ctx, bundle, expanded, go))
 }
 
-internal data class AgentButton(val label: String, val icon: Int = 0, val active: Boolean = false,
+internal data class AgentButton(val label: String, val symbol: Int = 0, val active: Boolean = false,
                                val danger: Boolean = false, val fire: () -> Unit)
+
+/** The wave under a running agent's heading; it travels only while it is on screen. */
+@android.annotation.SuppressLint("ViewConstructor")
+private class AgentWave(ctx: Context, private val progress: Float) : View(ctx) {
+  override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), Screen.dp(14f))
+  override fun onDraw(canvas: Canvas) {
+    val roles = Expressive.roles()
+    ExpressiveWave.draw(canvas, 0f, width.toFloat(), height / 2f, progress, ExpressiveWave.phase(progress), roles.primary, roles.outlineVariant)
+    if (ExpressiveWave.moves(progress) && isShown && windowVisibility == VISIBLE && hasWindowFocus()) postInvalidateDelayed(33L)
+  }
+  override fun onWindowFocusChanged(focus: Boolean) { super.onWindowFocusChanged(focus); if (focus) invalidate() }
+}
 
 private class AgentTile(ctx: Context, private val gallery: SusGallery, private val index: Int,
                         private val visible: Int, private val redraw: () -> Unit) : View(ctx) {

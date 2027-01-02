@@ -141,6 +141,11 @@ public class EmojiString {
     return layout.getLineCount() > 0 ? (int) layout.getLineWidth(0) : 0;
   }
 
+  /** The height of what {@link #draw} puts down: a line, or two of them around the same middle. */
+  public int getLineHeight () {
+    return layout.getLineCount() > 0 ? layout.getLineBottom(0) : 0;
+  }
+
   public String getText () {
     return text;
   }
