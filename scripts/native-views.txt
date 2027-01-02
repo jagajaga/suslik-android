@@ -36,4 +36,4 @@ Header   More (ui/SusMoreController): the page's head, the owner's picture, a gr
 Tiles   More (ui/SusMoreController): the six sections as two columns of ExpressiveTile; Telegram X's lists have one column
 ExpressiveChatsHeader   ui/glass/ExpressiveChats: the chat list's search field with the owner's picture and a microphone (One UI: a title and a pill); Telegram X has a tab strip there
 Row   ui/glass/ExpressiveChats: the folders' chips side by side inside their scrolling strip
-ExpressiveChatsTop   ui/glass/ExpressiveChats: the chips and the "needs you" line over the pages of chats
+ExpressiveChatsTop   ui/glass/ExpressiveChats: the chips and the strip of offers over the pages of chats

@@ -20,7 +20,7 @@ import org.thunderdog.challegram.tool.Fonts
 
 /**
  * The pieces of the app's first screens in [Expressive]'s look: what the floating bar, the chat list's header, its
- * "needs you" strip and the More page are drawn with. Each is one View with its text in contentDescription (TalkBack and
+ * strip of offers and the More page are drawn with. Each is one View with its text in contentDescription (TalkBack and
  * the emulator checks read that).
  */
 object ExpressiveShell {

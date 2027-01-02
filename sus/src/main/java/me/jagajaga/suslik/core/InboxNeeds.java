@@ -8,7 +8,7 @@ import java.util.Collections;
 
 /**
  * What the Inbox still holds for its owner: how many items wait for something from them, the one number that the bottom
- * bar's badge, the strip over the chat list, More and the Inbox's own title show; and the unread count, news included.
+ * bar's badge, More and the Inbox's own title show; and the unread count, news included.
  *
  * An item needs its owner when it is unread and asks for a decision: it has buttons or a card to fill in, is urgent, or is of a kind that is
  * never only news (a reminder, a mail, a security notice, a birthday, money). A finished summary, the morning brief or a

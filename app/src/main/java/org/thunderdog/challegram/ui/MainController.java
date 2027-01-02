@@ -215,7 +215,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
 
     pagerWrap = new FrameLayoutFix(context);
     pagerWrap.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-    pagerWrap.addView(suslikCreateTop(pager)); // Suslik: the folders' chips and the "needs you" line over the pages
+    pagerWrap.addView(suslikCreateTop(pager)); // Suslik: the folders' chips and the strip of offers over the pages
 
     mainWrap = new FrameLayoutFix(context);
     mainWrap.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -395,14 +395,12 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
 
   private @Nullable ToggleHeaderView2 toggleHeaderView;
 
-  // Suslik: the chat list's header, the folders' chips and the "needs you" line (ui/glass ExpressiveChats.kt)
+  // Suslik: the chat list's header, the folders' chips and the strip of offers (ui/glass ExpressiveChats.kt)
 
   private @Nullable me.jagajaga.suslik.ui.glass.ExpressiveChatsHeader suslikHeader;
   private me.jagajaga.suslik.ui.glass.ExpressiveChatsTop suslikTop;
   private me.jagajaga.suslik.ui.glass.ExpressiveFolders suslikFolders;
-  private me.jagajaga.suslik.ui.glass.ExpressiveStrip suslikNeeds;
   private final kotlin.jvm.functions.Function0<kotlin.Unit> suslikOnCounts = () -> {
-    suslikUpdateNeeds();
     if (suslikHeader != null) suslikHeader.getPicture().update(); // signed out or in: another face, or none
     return kotlin.Unit.INSTANCE;
   };
@@ -440,21 +438,10 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       if (!inSelectMode()) suslikShowFoldersDropdown();
       return kotlin.Unit.INSTANCE;
     });
-    suslikNeeds = new me.jagajaga.suslik.ui.glass.ExpressiveStrip(context, null);
-    suslikNeeds.setId(R.id.btn_suslikNeedsYou);
-    suslikNeeds.setOnClickListener(v -> suslikOpenTab(R.id.btn_suslikInbox));
     suslikSuggestionsBanner = me.jagajaga.suslik.ui.SusFolderSuggestionsBanner.create(this);
     me.jagajaga.suslik.ui.SusDrawer.listen(suslikOnCounts);
     suslikUpdateFolders();
-    suslikUpdateNeeds();
-    return suslikTop = new me.jagajaga.suslik.ui.glass.ExpressiveChatsTop(context, suslikFolders, suslikNeeds, suslikSuggestionsBanner, pages);
-  }
-
-  private void suslikUpdateNeeds () {
-    if (suslikNeeds == null) return;
-    String text = me.jagajaga.suslik.core.InboxNeeds.text(me.jagajaga.suslik.ui.SusDrawer.getInbox().needs);
-    suslikNeeds.set(text == null ? null : new me.jagajaga.suslik.ui.glass.ExpressiveStrip.Content(java.util.Collections.singletonList(text), text + ", open the Inbox",
-      me.jagajaga.suslik.ui.glass.Symbols.NOTIFICATIONS_ACTIVE, me.jagajaga.suslik.ui.glass.Expressive.Tone.AMBER, "Open", false));
+    return suslikTop = new me.jagajaga.suslik.ui.glass.ExpressiveChatsTop(context, suslikFolders, suslikSuggestionsBanner, pages);
   }
 
   /** The chips say what the folders are called and how many unread chats each has. */
