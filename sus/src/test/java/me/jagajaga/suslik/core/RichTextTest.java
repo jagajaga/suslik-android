@@ -95,10 +95,32 @@ public class RichTextTest {
     return m;
   }
 
+  private static final String LIST = "```view\n<title>Week</title><col><text>THIS WEEK</text>"
+    + "<row><col><text>5</text><text>Tue</text></col><icon name='video'/><col><text>**Call** with Ann</text><text>30 minutes</text></col></row>"
+    + "<grid cols='2'><text>a</text><text>1</text><text>b</text><text>2</text></grid>"
+    + "<grid cols='2'><col><text>Left</text><text>one</text></col><col><text>Right</text><text>two</text></col></grid>"
+    + "<row><col><text>x1</text><text>x2</text><text>x3</text><text>x4</text></col><text>y</text></row>"
+    + "<grid cols='2'><row fill='card'><icon name='bus'/><text>Bus</text><text>7:40</text></row><row fill='card'><text>Sunny</text><text>16</text></row></grid>"
+    + "<row><col fill='card'><text>Up</text><text>640</text></col><col fill='card'><text>Long</text><text>5 h</text></col></row>"
+    + "<svg viewBox='0 0 99 9'><text x='1' y='5'>Mark</text></svg></col>\n```";
+  private static final String WORDS = "THIS WEEK\n5 · Tue · Call with Ann · 30 minutes\na · 1\nb · 2\nLeft · one\nRight · two\nx1\nx2\nx3\nx4\ny\nBus · 7:40\nSunny · 16\nUp · 640\nLong · 5 h\nMark";
+
+  @Test
+  public void aDrawingIsCopiedAsItsWords () {
+    TdApi.FormattedText t = Markdown.parse("before\n\n" + LIST + "\n\nafter");
+    assertEquals("before\n\n" + WORDS + "\n\nafter", RichText.copy(t, 0, t.text.length()));
+    assertEquals("after", RichText.copy(t, t.text.indexOf("after"), t.text.length()));
+    t = Markdown.parse("before\n\n" + LIST.replace("<title>Week</title>", "") + "\n\nafter");
+    assertEquals("without a title too", "before\n\n" + WORDS + "\n\nafter", RichText.copy(t, 0, t.text.length()));
+    t = Markdown.parse("```svg\n<svg viewBox='0 0 9 9'><title>A moon</title><rect width='1' height='1'/></svg>\n```");
+    assertEquals("one without words is its title", "[A moon]", RichText.copy(t, 0, t.text.length()));
+    assertEquals("before\n\n" + WORDS.replace("\n", "  \n") + "\n\nafter", Markdown.readable("before\n\n" + LIST + "\n\nafter"));
+  }
+
   @Test
   public void markdownWithoutDrawings () {
-    assertEquals("**a**\n\n[A moon]\n\n- b", Markdown.readable("**a**\n\n" + DRAWING + "\n\n- b"));
-    assertEquals("a\n\nb", Markdown.readable("a\n\n" + UNTITLED + "\n\nb"));
+    assertEquals("**a**\n\nx\n\n- b", Markdown.readable("**a**\n\n" + DRAWING + "\n\n- b"));
+    assertEquals("a\n\nx\n\nb", Markdown.readable("a\n\n" + UNTITLED + "\n\nb"));
     assertEquals("```md\n~~~view\n```", Markdown.readable("```md\n~~~view\n```"));
     assertEquals("x", Markdown.readable("x"));
     assertEquals("Drawing", SusEngine.notificationPreview(info(UNTITLED)));

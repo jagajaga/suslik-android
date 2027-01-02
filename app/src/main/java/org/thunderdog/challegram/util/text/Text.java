@@ -811,6 +811,7 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     builtInEmojiCount = 0;
     customEmojiCount = 0;
     quotes.clear();
+    backgrounds = null; // Suslik: their paths are where the words were: details that open move the words below them
     clearMedia();
     maxPartHeight = currentWidth = currentX = currentY = paragraphCount = 0;
     lastPart = null;

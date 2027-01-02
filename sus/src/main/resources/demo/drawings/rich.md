@@ -67,4 +67,4 @@ route --avoid bridge
 
 </details>
 
-Бронировать домик?
+Домик свободен в субботу. [Расписание](https://example.org/timetable) Бронировать?

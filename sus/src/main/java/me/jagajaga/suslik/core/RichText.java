@@ -162,12 +162,21 @@ public final class RichText extends TdApi.FormattedText {
     return b.append(text.text, at, text.text.length()).toString().trim();
   }
 
-  /** What copying [a, b) of {@code text} gives: a table that is all in it as Markdown, the rest as it reads. */
+  /** What copying [a, b) of {@code text} gives: a table that is all in it as Markdown, a drawing as its words, the rest as it reads. */
   public static String copy (TdApi.FormattedText text, int a, int b) {
     StringBuilder out = new StringBuilder();
     for (Mark m : marksOf(text)) {
-      if (m.kind != Kind.TABLE || m.start < a || m.end > b) continue;
-      out.append(text.text, a, m.start).append(m.table.markdown);
+      if (m.start < a || m.end > b) continue;
+      if (m.kind == Kind.DRAWING) {
+        String words = m.drawing.words();
+        if (words.isEmpty()) continue;
+        out.append(text.text, a, m.start).append(words);
+        if (m.start == m.end && m.end < text.text.length()) out.append("\n\n"); // one without a title has no place in the text
+      } else if (m.kind == Kind.TABLE) {
+        out.append(text.text, a, m.start).append(m.table.markdown);
+      } else {
+        continue;
+      }
       a = m.end;
     }
     return out.append(text.text, a, b).toString();
