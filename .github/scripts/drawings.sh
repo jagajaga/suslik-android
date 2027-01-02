@@ -11,6 +11,8 @@ dlines() { adb logcat -d -s Suslik:I | grep -c "$1" || true; }
 dwait() { local i; for i in $(seq 1 "$3"); do [ "$(dlines "$1")" -gt "$2" ] && return 0; sleep 1; done; fail "drawings ($DR): no \"$1\" in $3 s"; return 1; }
 for d in ${DRAWINGS:-sources borscht chord kant moon phen sort}; do
   front_link "settings/demo-drawing-$d"; sleep 6
+  # A chat opens where it was left: to its end first.
+  for _ in 1 2 3 4; do adb shell input swipe $((DW / 2)) $((DH * 72 / 100)) $((DW / 2)) $((DH * 20 / 100)) 120; sleep 0.5; done; sleep 2
   prev=""
   for n in 1 2 3 4 5 6 7 8 9; do
     adb exec-out screencap -p > "$OUT/$DR-$d-$n.png"

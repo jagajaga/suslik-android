@@ -84,10 +84,11 @@ class DrawingBlock private constructor(@JvmField val drawing: Drawing, private v
     }
   }.also { if (p.bare) findBare(it) }
 
-  /** The first shapes of a picture with no box around it, as far as none lies on another: see [Colors.onGround]. */
+  /** The shapes of a picture with no box around it that lie on no other: see [Colors.onGround]. */
   private fun findBare(pieces: List<Piece>) {
+    if (pieces.size > 400) return // each is held against all before it
     val taken = ArrayList<RectF>()
-    for (piece in pieces.take(24)) {
+    for (piece in pieces) {
       val shape = piece.item as? Svg.Shape ?: continue
       if (shape.fill == null) continue
       val b = RectF()
@@ -258,12 +259,14 @@ class DrawingBlock private constructor(@JvmField val drawing: Drawing, private v
     /**
      * A light tint of a colour ("red/15") lying on the wallpaper itself. Over a coloured wallpaper it would be another
      * colour, red over green a brown; so the theme's plain ground goes under it, and a little of the wallpaper still shows.
+     * In the dark that alone would be a hole in the glass: there more of the wallpaper shows and the tint is stronger.
      */
     fun onGround(color: Svg.Color, current: Svg.Color?, strength: Float, alpha: Float): Int {
       val tint = of(color, current, strength)
-      val own = Color.alpha(tint) / 255f
-      if (own <= 0f || own > .5f || color.token in PLAIN) return fade(tint, alpha)
-      val under = GROUND * (1f - own)
+      val asked = Color.alpha(tint) / 255f
+      if (asked <= 0f || asked > .5f || color.token in PLAIN) return fade(tint, alpha)
+      val own = if (dark) Math.min(asked * 1.6f, asked + .12f) else asked
+      val under = (if (dark) .6f else .88f) * (1f - own)
       val all = own + under
       val ground = ground(dark)
       fun mix(a: Int, b: Int) = Math.round((a * own + b * under) / all)
@@ -363,7 +366,6 @@ class DrawingBlock private constructor(@JvmField val drawing: Drawing, private v
       Thread({ Lucide.warm() }, "SusIcons").start()
     }
 
-    private const val GROUND = .88f
     private val PLAIN = setOf("text", "current", "muted", "border", "surface", "card", "bg")
 
     private fun ground(dark: Boolean): Int = if (dark) 0xFF0E1116.toInt() else Color.WHITE
