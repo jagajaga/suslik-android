@@ -2150,6 +2150,7 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
         final TextPart part = suslikPressedBlock;
         suslikPressedBlock = null;
         if (part == null) return false;
+        if (Math.max(Math.abs(touchX - e.getX()), Math.abs(touchY - e.getY())) > Screen.getTouchSlop()) return true; // a quick swipe on a busy phone comes without a move
         ViewUtils.onClick(view);
         me.jagajaga.suslik.ui.DrawingActions.tap(view, part.suslikDrawing, suslikBlockLinkAt(part, touchX, touchY), getTextColor(), callback);
         return true;
