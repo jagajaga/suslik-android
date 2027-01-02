@@ -32,8 +32,14 @@ object ViewLook {
     val tint: Boolean get() = alpha > 0f && alpha <= .5f && token != null && token !in PLAIN
   }
 
-  /** What something lies on: its [color] (opaque, as far as it can be known) and the [hue] it is a soft surface of. */
-  class Ground(@JvmField val color: Int, @JvmField val hue: String? = null, @JvmField val bare: Boolean = false, @JvmField val tile: Boolean = false)
+  /**
+   * What something lies on: its [color] (opaque, as far as it can be known), the [hue] it is a soft surface of, and whether it
+   * is a hue in full ([solid]) or a colour the bot [wrote] in numbers.
+   */
+  class Ground(
+    @JvmField val color: Int, @JvmField val hue: String? = null, @JvmField val bare: Boolean = false, @JvmField val tile: Boolean = false,
+    @JvmField val solid: Boolean = false, @JvmField val wrote: Boolean = false,
+  )
 
   private val PLAIN = setOf("text", "muted", "border", "surface", "card", "bg")
 
@@ -55,12 +61,18 @@ object ViewLook {
   }
 
   /** The background of a drawing that is a picture of its own (the viewer, a copy, a file). */
-  fun page(): Ground = Ground(plainGround(), bare = true)
+  fun page(): Ground {
+    val family = DeepGlass.family() ?: return Ground(plainGround(), bare = true)
+    // Cards are white glass in the light: on plain white they would not be seen.
+    return Ground(if (Theme.isDark()) plainGround() else ColorUtils.blendARGB(Color.WHITE, opaque(family.accent), .09f), bare = true)
+  }
 
   private fun plainGround(): Int = if (Theme.isDark()) 0xFF0E1116.toInt() else Color.WHITE
 
   /** What is painted for a box or a shape filled with [w]; what then lies on it is told by [lying]. */
   fun fill(w: Word, on: Ground, textColor: Int): Int {
+    // In the light white is written on a hue, which is a shade deeper for it where it must be.
+    if (!Theme.isDark() && w.alpha >= 1f && w.token in HUES) return forWhite(named(w, textColor))
     val color = fade(named(w, textColor), w.alpha)
     if (!w.tint || !on.bare) return color
     // Over a coloured wallpaper a tint would be another colour, red over green a brown: the theme's plain ground goes under
@@ -73,26 +85,41 @@ object ViewLook {
     return ColorUtils.setAlphaComponent(ColorUtils.blendARGB(opaque(color), plainGround(), under / all), Math.round(all * 255f))
   }
 
+  private fun forWhite(color: Int): Int {
+    var k = 0f
+    while (k < .5f && contrast(Color.WHITE, ColorUtils.blendARGB(color, Color.BLACK, k)) < 4.6) k += .02f
+    return ColorUtils.blendARGB(color, Color.BLACK, k)
+  }
+
   fun lying(w: Word, painted: Int, on: Ground, tile: Boolean): Ground =
-    Ground(ColorUtils.compositeColors(painted, on.color), if (w.tint) w.token else null, tile = tile)
+    Ground(ColorUtils.compositeColors(painted, on.color), if (w.tint) w.token else null, tile = tile, solid = w.alpha > .5f && w.token in HUES, wrote = w.alpha > .5f && w.token == null)
 
   /** Lines and edges: as they are. */
   fun stroke(w: Word, textColor: Int): Int = fade(named(w, textColor), w.alpha)
 
   /** Letters ([letters]) and icons: the colour itself where it can be read on [on], else the nearest one that can. */
   fun ink(w: Word, on: Ground, textColor: Int, letters: Boolean): Int {
-    val color = named(w, textColor)
-    if (w.token == null || w.alpha < .6f) return fade(color, w.alpha)
+    if (w.alpha < .6f || (w.token == null && (!letters || on.wrote))) return fade(named(w, textColor), w.alpha)
+    val color = onSolid(w, on) ?: named(w, textColor)
     return fade(readable(opaque(color), on.color, if (letters) 4.5 else 3.0), w.alpha)
   }
 
+  /**
+   * Plain letters on a hue in full. The bot cannot know how light the hue is here, so "text", "bg" and a white in numbers all
+   * become what reads best on it; on a colour of its own in numbers the bot's letters stay as written.
+   */
+  private fun onSolid(w: Word, on: Ground): Int? {
+    if (!on.solid || !(w.token == null || w.token in PLAIN) || w.token == "muted") return null
+    return if (contrast(Color.WHITE, on.color) >= contrast(Color.BLACK, on.color)) Color.WHITE else ColorUtils.blendARGB(Color.BLACK, on.color, .08f)
+  }
+
   private fun readable(color: Int, on: Int, least: Double): Int {
-    if (ColorUtils.calculateContrast(color, on) >= least) return color
-    val end = if (ColorUtils.calculateContrast(Color.WHITE, on) > ColorUtils.calculateContrast(Color.BLACK, on)) Color.WHITE else Color.BLACK
+    if (contrast(color, on) >= least) return color
+    val end = if (contrast(Color.WHITE, on) > contrast(Color.BLACK, on)) Color.WHITE else Color.BLACK
     var lo = 0f; var hi = 1f
     for (i in 0 until 7) {
       val mid = (lo + hi) / 2f
-      if (ColorUtils.calculateContrast(ColorUtils.blendARGB(color, end, mid), on) >= least) hi = mid else lo = mid
+      if (contrast(ColorUtils.blendARGB(color, end, mid), on) >= least) hi = mid else lo = mid
     }
     return ColorUtils.blendARGB(color, end, hi)
   }
@@ -116,6 +143,9 @@ object ViewLook {
 
   /** The line that "---" draws between two paragraphs. */
   @JvmStatic fun hairline(textColor: Int): Int = fade(textColor, if (Theme.isDark()) .20f else .15f)
+
+  /** [on] is made opaque: a blend of two opaque colours may come out at 254, and with such a ground the sum throws. */
+  private fun contrast(color: Int, on: Int): Double = ColorUtils.calculateContrast(color, opaque(on))
 
   private fun opaque(color: Int) = color or (0xFF shl 24)
 

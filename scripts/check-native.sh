@@ -94,6 +94,8 @@ fi
 if hits=$(grep -nE 'Theme\.|ColorId|DeepGlass|Color\.|0x[0-9A-Fa-f]{6}|Fonts\.|Typeface|_DP\b' app/src/main/java/me/jagajaga/suslik/ui/DrawingBlock.kt) && [ -n "$hits" ]; then
   err "a colour, corner or font in DrawingBlock: it belongs to ui/ViewLook.kt:"; echo "$hits"
 fi
+# ColorUtils throws on a ground that is not quite opaque, and blends of opaque colours are such: only contrast() may ask it.
+[ "$(grep -c 'ColorUtils.calculateContrast(' app/src/main/java/me/jagajaga/suslik/ui/ViewLook.kt)" = 1 ] || err "ViewLook asks ColorUtils.calculateContrast itself: use its contrast(), which takes any ground"
 grep -q 'suslikDrawing.draw(' app/src/main/java/org/thunderdog/challegram/util/text/TextPart.java || err "drawings are no longer part of the message's text (TextPart → DrawingBlock)"
 if hits=$(grep -rn 'SiteIcons\.of(' app/src/main/java 2>/dev/null | grep -v '/ui/SusSources.kt:') && [ -n "$hits" ]; then
   err "a site's icon outside the shared source chip: use SusSources.drawDisc:"; echo "$hits"

@@ -33,9 +33,9 @@
   <col pad="10 12" fill="surface"><text size="14" color="muted">The spring at the hut is dry until May, so fill up at the station.</text></col>
 </col>
 <row gap="8">
-  <box grow="1" pad="10 12" fill="blue" align="center"><text weight="600" color="text">Easy start</text></box>
-  <box grow="1" pad="10 12" fill="yellow" align="center"><text weight="600" color="bg">Steep middle</text></box>
-  <box grow="1" pad="10 12" fill="green" align="center"><text weight="600" color="#ffffff">Long way down</text></box>
+  <box grow="1" pad="10 12" fill="blue" justify="center" align="center"><text weight="600" align="center" color="text">Easy start</text></box>
+  <box grow="1" pad="10 12" fill="yellow" justify="center" align="center"><text weight="600" align="center" color="bg">Steep middle</text></box>
+  <box grow="1" pad="10 12" fill="green" justify="center" align="center"><text weight="600" align="center" color="#ffffff">Long way down</text></box>
 </row>
 <text size="13" color="muted">Times are from the [summer timetable](https://buses.example.com/14).</text>
 ```
