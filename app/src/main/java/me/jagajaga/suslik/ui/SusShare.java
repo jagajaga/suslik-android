@@ -426,7 +426,7 @@ public final class SusShare {
   }
 
   /** A picture this app made (a drawing of an answer) into the Gallery. */
-  // feature: chat.drawings
+  // feature: chat.markdown
   static void savePicture (ViewController<?> c, File picture) {
     try {
       save(c.context(), picture, picture.getName(), "image/png");

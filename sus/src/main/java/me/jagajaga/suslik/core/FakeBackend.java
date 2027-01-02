@@ -2942,7 +2942,7 @@ public final class FakeBackend implements SusBackend {
     return true;
   }
 
-  /** Demo only (feature: chat.drawings): a chat with a drawing in it, and the text of its answer. */
+  /** Demo only (feature: chat.markdown): a chat with a drawing in it, and the text of its answer. */
   public static String demoDrawingChat (String name) {
     return DemoDrawings.chatOf(name);
   }

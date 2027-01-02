@@ -18,7 +18,7 @@ import org.thunderdog.challegram.ui.MessagesController
  * being written, where the drawings on screen are (they are no views, so a tap needs to be told), and how long reading
  * and laying out takes on this device.
  */
-// feature: chat.drawings
+// feature: chat.markdown
 object SusDrawingDemo {
   private fun log(s: String) = android.util.Log.i("Suslik", s)
 

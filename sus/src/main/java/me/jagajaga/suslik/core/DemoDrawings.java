@@ -16,7 +16,6 @@ import java.util.zip.Deflater;
  * the bot wrote them, one with the ordinary Markdown an answer has beside them, and one that is being written. The site
  * icons of their sources are made up here.
  */
-// feature: chat.drawings
 final class DemoDrawings {
   private DemoDrawings () { }
 
