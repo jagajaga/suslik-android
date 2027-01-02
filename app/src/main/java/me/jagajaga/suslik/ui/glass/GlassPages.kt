@@ -106,18 +106,18 @@ object GlassPages {
     }
     // A section's rows are parted by gaps where the list has its separators: each run between two of them is one row.
     val gap = Expressive.dp(Expressive.ROW_GAP) / 2f
-    var first = start.isNaN() || start >= 0f // the run that starts the group is on screen
+    var opens = start.isNaN() || start >= 0f // the run that starts the group is on screen
     fun row(bottom: Float, last: Boolean) {
-      if (!start.isNaN()) Expressive.drawGroupRow(c, l, start, r, bottom, first, last, f.sheet)
+      if (!start.isNaN()) Expressive.drawGroupRow(c, l, start, r, bottom, opens, last, f.sheet)
     }
     for (i in 0 until count) {
       val child = parent.getChildAt(i)
       val holder = parent.getChildViewHolder(child) ?: continue
       val y = child.translationY
       when (holder.itemViewType) {
-        ListItem.TYPE_SHADOW_TOP -> { start = child.bottom + y; first = true }
+        ListItem.TYPE_SHADOW_TOP -> { start = child.bottom + y; opens = true }
         ListItem.TYPE_SHADOW_BOTTOM -> {
-          if (start.isNaN()) { start = -offscreen; first = false }
+          if (start.isNaN()) { start = -offscreen; opens = false }
           row(child.top + y, true)
           start = Float.NaN
         }
@@ -125,15 +125,11 @@ object GlassPages {
           val mid = (child.top + child.bottom) / 2f + y
           row(mid - gap, false)
           start = mid + gap
-          first = false
+          opens = false
         }
       }
     }
     if (!start.isNaN()) row(parent.height + offscreen, false)
-  }
-
-  private fun panel(c: Canvas, l: Float, t: Float, r: Float, b: Float, radius: Float, f: DeepGlass.Family) {
-    DeepGlass.drawPanel(c, l, t, r, b, radius, f.sheet, f.rim, f.rim2, f.bigShadow, Glass.dp(22f), Glass.dp(8f))
   }
 
   /** The chat list's sheet (`.sheet`: 8 dp from the sides, its top under the first row, running off the bottom). */
