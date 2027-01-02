@@ -2517,6 +2517,18 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     return out;
   }
 
+  /** Suslik (demo checks, SusDrawingDemo): left, top, width and height of each drawing where it was last drawn, in its view. */
+  public java.util.List<int[]> suslikDrawingsForDemo () {
+    java.util.List<int[]> out = new java.util.ArrayList<>();
+    if (parts == null) return out;
+    for (TextPart part : parts) {
+      if (part.suslikDrawing != null) {
+        out.add(new int[] {part.makeX(lastStartX, lastEndX, lastEndXBottomPadding), lastStartY + part.getY(), (int) part.getWidth(), part.getHeight()});
+      }
+    }
+    return out;
+  }
+
   /** Suslik (demo checks): the text's left edge where it was last drawn, in its view's coordinates. */
   public int suslikDrawnStartX () {
     return lastStartX;

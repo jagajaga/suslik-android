@@ -905,6 +905,10 @@ object SusDemoLinks {
           activity.suslikOpenChat(chat, 0)
           if (page.contains("-sheet")) org.thunderdog.challegram.tool.UI.post({ SusBackgroundCards.demoSheet() }, 3000)
         }, 800)
+      } else if (page.startsWith("demo-drawing-")) {
+        return SusDrawingDemo.run(activity, page.removePrefix("demo-drawing-")) { title ->
+          chatIdByTitle(activity, title).takeIf { it != 0L }?.let { activity.suslikOpenChat(it, 0) } != null
+        }
       } else if (page.startsWith("demo-thinking")) {
         val chat = chatIdByTitle(activity, "Code review").takeIf { it != 0L } ?: return false
         val frozen = Regex("-at-(\\d+)").find(page)?.groupValues?.get(1)?.toLongOrNull() ?: -1L

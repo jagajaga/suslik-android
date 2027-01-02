@@ -63,7 +63,7 @@ object SiteIcons {
 
   private val hosts = HashMap<String, String>()
 
-  private fun dir() = File(UI.getAppContext().cacheDir, "site-icons")
+  private fun dir() = File(UI.getContext().applicationContext.cacheDir, "site-icons")
 
   private fun load(host: String) {
     val file = File(dir(), "$host.png")
