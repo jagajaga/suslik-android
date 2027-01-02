@@ -42,6 +42,7 @@ see `NOTICE`).
 ## Added by Suslik
 
 * [MapLibre Native](https://github.com/maplibre/maplibre-native): the meetings map
+* [Lucide](https://lucide.dev): the icons a bot can name in a drawn answer (`sus/src/main/resources/lucide.json`; [ISC and, for those from Feather, MIT](/sus/src/main/resources/lucide-LICENSE))
 * [AndroidX Credentials](https://developer.android.com/jetpack/androidx/releases/credentials): passkeys through Credential Manager
 * `meetingsync/core`: meetings server client, folder watcher and resumable uploader, from the meeting-sync project (`meetingsync/README.md`)
 
