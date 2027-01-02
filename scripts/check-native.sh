@@ -71,7 +71,7 @@ GLASS=app/src/main/java/me/jagajaga/suslik/ui/glass/
 if hits=$(grep -rnE 'RenderEffect|createBlurEffect|setRenderEffect|PixelCopy|BlurMaskFilter|new RenderNode|RenderNode\(' app/src/main/java 2>/dev/null | grep -v "^$GLASS") && [ -n "$hits" ]; then
   err "blur outside the shared glass component: use GlassBackdrop (ui/glass/), one live blur at a time:"; echo "$hits"
 fi
-if hits=$(grep -rnE 'GradientDrawable|RadialGradient|LinearGradient|SweepGradient|setShadowLayer|setOutlineSpotShadowColor' "$SRC" 2>/dev/null | grep -v "^$GLASS" | grep -v '/ui/SusTableController.java:.*GradientDrawable') && [ -n "$hits" ]; then
+if hits=$(grep -rnE 'GradientDrawable|RadialGradient|LinearGradient|SweepGradient|setShadowLayer|setOutlineSpotShadowColor' "$SRC" 2>/dev/null | grep -v "^$GLASS" | grep -v '/ui/SusTableController.java:.*GradientDrawable' | grep -v '/ui/DrawingBlock.kt:') && [ -n "$hits" ]; then
   err "glass-looking drawing in Suslik code (gradients, soft shadows): use GlassDrawable (ui/glass/):"; echo "$hits"
 fi
 if hits=$(grep -rnE '(class|object) [A-Za-z0-9_]*Glass[A-Za-z0-9_]*' app/src/main/java 2>/dev/null | grep -v "^$GLASS") && [ -n "$hits" ]; then
@@ -81,9 +81,22 @@ fi
 # (allowed: SusChipsView chips, SusThinkingDecoration's live elements in a chat (thinking steps, background work: one
 # painter, SusLivePainter), SusCardBlock's form field boxes
 # inside an interactive card in a chat (the card itself is GlassDrawable), SusComments' highlighter over commented
-# text in a bubble: not list sections).
-if hits=$(grep -rnE 'ItemDecoration\(\)|extends RecyclerView\.ItemDecoration|drawRoundRect' "$SRC" 2>/dev/null | grep -v "^$GLASS" | grep -v '/ui/SusChipsView.kt:' | grep -v '/ui/comments/SusComments.kt:.*drawRoundRect' | grep -v '/ui/SusThinkingDecoration.kt:' | grep -v '/ui/cards/SusCardBlock.kt:.*drawRoundRect(r, rad, rad') && [ -n "$hits" ]; then
+# text in a bubble, DrawingBlock's boxes of a drawing a bot wrote: not list sections).
+if hits=$(grep -rnE 'ItemDecoration\(\)|extends RecyclerView\.ItemDecoration|drawRoundRect' "$SRC" 2>/dev/null | grep -v "^$GLASS" | grep -v '/ui/SusChipsView.kt:' | grep -v '/ui/comments/SusComments.kt:.*drawRoundRect' | grep -v '/ui/SusThinkingDecoration.kt:' | grep -v '/ui/cards/SusCardBlock.kt:.*drawRoundRect(r, rad, rad' | grep -v '/ui/DrawingBlock.kt:') && [ -n "$hits" ]; then
   err "own card / list decoration in Suslik code: sections are GlassCards (ui/glass/), attached by RecyclerViewController and SusProfilePager:"; echo "$hits"
+fi
+# Drawings in answers: one painter (ui/DrawingBlock), in the one text of a message (util/text/TextPart); a second one would
+# have its own colours, limits and cache. Source pills: one chip for our own links and for web pages (ui/SusSources).
+if hits=$(grep -rnE '\bDrawingLayout\b' app/src/main/java 2>/dev/null | grep -v '/ui/DrawingBlock.kt:') && [ -n "$hits" ]; then
+  err "a drawing of an answer painted outside the shared component: use DrawingBlock (ui/DrawingBlock.kt):"; echo "$hits"
+fi
+# What a drawing is made of is the look's, in one file: the painter holds no colour, corner or font of its own.
+if hits=$(grep -nE 'Theme\.|ColorId|DeepGlass|Color\.|0x[0-9A-Fa-f]{6}|Fonts\.|Typeface|_DP\b' app/src/main/java/me/jagajaga/suslik/ui/DrawingBlock.kt) && [ -n "$hits" ]; then
+  err "a colour, corner or font in DrawingBlock: it belongs to ui/ViewLook.kt:"; echo "$hits"
+fi
+grep -q 'suslikDrawing.draw(' app/src/main/java/org/thunderdog/challegram/util/text/TextPart.java || err "drawings are no longer part of the message's text (TextPart → DrawingBlock)"
+if hits=$(grep -rn 'SiteIcons\.of(' app/src/main/java 2>/dev/null | grep -v '/ui/SusSources.kt:') && [ -n "$hits" ]; then
+  err "a site's icon outside the shared source chip: use SusSources.drawDisc:"; echo "$hits"
 fi
 grep -q 'GlassCards.attach' app/src/main/java/org/thunderdog/challegram/ui/RecyclerViewController.java || err "Telegram X lists no longer get the shared rounded cards (RecyclerViewController → GlassCards)"
 # The Telegram X components glass hooks into must keep asking the shared component.

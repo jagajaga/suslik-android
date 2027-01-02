@@ -6008,6 +6008,7 @@ public final class SusEngine implements Client.Engine {
       plain = text.replaceAll("[*_`#>~|]+", "");
     }
     plain = plain.replaceAll("\\s+", " ").trim();
+    if (plain.isEmpty() && m.attachments.isEmpty() && !text.trim().isEmpty()) plain = "Drawing"; // one without a title: still a reply to hear of
     if (plain.isEmpty() && !m.attachments.isEmpty()) {
       StringBuilder names = new StringBuilder("\uD83D\uDCCE ");
       for (int i = 0; i < m.attachments.size(); i++) {

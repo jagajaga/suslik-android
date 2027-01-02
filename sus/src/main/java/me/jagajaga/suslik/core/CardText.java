@@ -74,6 +74,6 @@ public final class CardText {
         ents.add(new TdApi.TextEntity(at + e.offset, e.length, e.type));
       }
     }
-    return new TdApi.FormattedText(sb.toString(), ents.toArray(new TdApi.TextEntity[0]));
+    return RichText.carry(message, new TdApi.FormattedText(sb.toString(), ents.toArray(new TdApi.TextEntity[0])));
   }
 }

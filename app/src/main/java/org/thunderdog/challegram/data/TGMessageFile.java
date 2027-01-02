@@ -121,7 +121,7 @@ public class TGMessageFile extends TGMessage {
 
     private boolean updateCaption (boolean animated, boolean force) {
       TdApi.FormattedText caption = translatedCaption != null ? translatedCaption : (this.pendingCaption != null ? this.pendingCaption : this.serverCaption);
-      if (!Td.equalsTo(this.effectiveCaption, caption) || force) {
+      if (!Td.equalsTo(this.effectiveCaption, caption) || !me.jagajaga.suslik.core.RichText.sameMarks(this.effectiveCaption, caption) || force) {
         this.effectiveCaption = Td.isEmpty(caption) ? null : caption;
         if (this.captionWrapper != null) {
           this.captionMediaKeyOffset += this.captionWrapper.getMaxMediaCount();
@@ -134,6 +134,7 @@ public class TGMessageFile extends TGMessage {
                 invalidateTextMediaReceiver(text, specificMedia);
               }
             })
+            .setSuslikMarks(caption)
             .setHighlightText(getHighlightedText(Highlight.Pool.KEY_FILE_CAPTION, caption.text))
             .addTextFlags(Text.FLAG_BIG_EMOJI)
             .setClickCallback(clickCallback());
