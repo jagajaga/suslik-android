@@ -164,7 +164,7 @@ public class DrawingTest {
         }
       }
     }
-    assertEquals(10, drawings);
+    assertEquals(11, drawings);
   }
 
   @Test

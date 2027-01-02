@@ -405,17 +405,35 @@ public final class DrawingLayout {
     for (Drawing.Node c : n.children) need = Math.max(need, min(c));
     int cols = columns(n.cols, n.children.size(), need, n.gap, inner);
     p.cell = (inner - n.gap * (cols - 1)) / cols;
-    // Its first line is still being written: the cells wait for each other when one to come could mean fewer columns.
-    if (n.unfinished && n.children.size() < n.cols) {
-      boolean sure = cols == n.cols;
-      for (Drawing.Node c : n.children) sure &= p.cell - sides(c) >= DrawingText.MIN_COLUMN;
-      if (!sure) return;
+    // Still being written: a cell to come could mean fewer columns and move the others, unless any usual text has room.
+    if (n.unfinished && cols > 1) {
+      for (Drawing.Node c : n.children) if (cols < n.cols || usual(c) > p.cell + .01f) return;
     }
     p.lineGap = n.gap;
     for (int i = 0; i < n.children.size(); i++) {
       Drawing.Node c = n.children.get(i);
       p.children.add(place(c, c.kind == Drawing.Kind.ICON || c.w.given ? own(c, p.cell) : p.cell));
       if (i % cols == cols - 1 || i == n.children.size() - 1) p.line(i - i % cols);
+    }
+  }
+
+  /** What {@code n} would need with a longer text in it. */
+  private float usual (Drawing.Node n) {
+    switch (n.kind) {
+      case TEXT:
+        return Math.max(min(n), DrawingText.MIN_COLUMN + sides(n));
+      case COL: {
+        float most = 0;
+        for (Drawing.Node c : n.children) most = Math.max(most, usual(c));
+        return Math.max(min(n), most + sides(n));
+      }
+      case ROW: {
+        float sum = n.gap * Math.max(0, n.children.size() - 1);
+        for (Drawing.Node c : n.children) sum += fixed(c) ? min(c) : usual(c);
+        return Math.max(min(n), sum + sides(n));
+      }
+      default:
+        return min(n);
     }
   }
 
