@@ -58,8 +58,8 @@ object GlassPages {
       view.alpha = if (cardsOn()) 0f else 1f
       return
     }
-    // The line between two rows: its filling would be an opaque band beside the line on the card.
-    if (view is org.thunderdog.challegram.widget.SeparatorView) view.suslikClear = true
+    // The line between two rows: a gap between them instead ([drawCards]).
+    if (view is org.thunderdog.challegram.widget.SeparatorView) { view.suslikClear = true; view.alpha = if (cardsOn()) 0f else 1f }
     tag(view.background)
   }
 
@@ -104,20 +104,32 @@ object GlassPages {
         q++
       }
     }
+    // A section's rows are parted by gaps where the list has its separators: each run between two of them is one row.
+    val gap = Expressive.dp(Expressive.ROW_GAP) / 2f
+    var first = start.isNaN() || start >= 0f // the run that starts the group is on screen
+    fun row(bottom: Float, last: Boolean) {
+      if (!start.isNaN()) Expressive.drawGroupRow(c, l, start, r, bottom, first, last, f.sheet)
+    }
     for (i in 0 until count) {
       val child = parent.getChildAt(i)
       val holder = parent.getChildViewHolder(child) ?: continue
       val y = child.translationY
       when (holder.itemViewType) {
-        ListItem.TYPE_SHADOW_TOP -> start = child.bottom + y
+        ListItem.TYPE_SHADOW_TOP -> { start = child.bottom + y; first = true }
         ListItem.TYPE_SHADOW_BOTTOM -> {
-          val top = if (start.isNaN()) -offscreen else start
-          panel(c, l, top, r, child.top + y, radius, f)
+          if (start.isNaN()) { start = -offscreen; first = false }
+          row(child.top + y, true)
           start = Float.NaN
+        }
+        ListItem.TYPE_SEPARATOR, ListItem.TYPE_SEPARATOR_FULL -> if (!start.isNaN()) {
+          val mid = (child.top + child.bottom) / 2f + y
+          row(mid - gap, false)
+          start = mid + gap
+          first = false
         }
       }
     }
-    if (!start.isNaN()) panel(c, l, start, r, parent.height + offscreen, radius, f)
+    if (!start.isNaN()) row(parent.height + offscreen, false)
   }
 
   private fun panel(c: Canvas, l: Float, t: Float, r: Float, b: Float, radius: Float, f: DeepGlass.Family) {
@@ -164,7 +176,7 @@ object GlassPages {
     val f = DeepGlass.family() ?: return false
     bubbleRect.set(rect)
     if (outgoing) {
-      DeepGlass.drawPanel(c, rect.left, rect.top, rect.right, rect.bottom, radius, Theme.getColor(ColorId.bubbleOut_background), 0x47FFFFFF, 0, f.bubbleOutShadow, Glass.dp(16f), Glass.dp(5f))
+      DeepGlass.drawPanel(c, rect.left, rect.top, rect.right, rect.bottom, radius, Theme.getColor(ColorId.bubbleOut_background), 0, 0, f.bubbleOutShadow, Glass.dp(16f), Glass.dp(5f))
     } else {
       DeepGlass.drawPanel(c, rect.left, rect.top, rect.right, rect.bottom, radius, Theme.getColor(ColorId.bubbleIn_background), f.bubbleRim, f.bubbleRim2, f.bubbleShadow, Glass.dp(12f), Glass.dp(3f))
     }

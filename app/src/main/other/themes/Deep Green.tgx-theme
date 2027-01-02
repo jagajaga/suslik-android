@@ -7,69 +7,32 @@ dark, parentTheme, shadowDepth: 1
 wallpaperUsageId: 2
 bubbleCorner, bubbleCornerMerged: 19
 #
-attachContact, attachFile, attachInlineBot, attachLocation, attachPhoto, circleButtonChat, circleButtonOverlay, filling, overlayFilling: #123329
-bubble_mediaReply_noWallpaper, bubble_unread_noWallpaper, bubble_date, bubble_date_noWallpaper, bubble_overlay, bubble_overlay_noWallpaper: #062018B0
-bubbleIn_background: #0620188A
-unread, headerBackground, headerLightBackground, notification, notificationPlayer, passcode: #1E6048
-background, chatBackground, chatKeyboard, iv_chatLinkBackground, iv_preBlockBackground: #0A2F24
-iv_textCodeBackground: #FFFFFF24
-iv_textCodeBackgroundPressed: #FFFFFF38
-background_icon, badgeMuted, circleButtonChatIcon, circleButtonOverlayIcon, icon, iv_caption, iv_icon, iv_pageAuthor, iv_pageFooter, headerBadgeMuted: #A9C8B8
-bubbleIn_time, textLight, textPlaceholder, background_text, background_textLight: #BFD2C8
-badge, chatSendButton, circleButtonActive, circleButtonRegular, circleButtonTheme, headerButton, snackbarUpdate: #2BD08C
-bubbleOut_ticksRead, bubbleOut_ticks, bubbleOut_progress, bubbleOut_separator, bubbleOut_time: #F0FBF6
-chatListAction, chatListVerify, checkActive, iconActive, seekDone, sliderActive, ticks, ticksRead, headerBadge, unreadText: #86E4B6
-badgeMutedText: #000
-bubble_button_noWallpaper: #1E6048C0
-bubble_buttonRipple_noWallpaper, iv_textReferenceOutlinePressed: #FFFFFF20
-bubble_chatSeparator, bubbleIn_outline, bubbleIn_separator, bubbleOut_outline, chatSeparator, inputInactive, iv_separator, separator, shareSeparator: #FFFFFF21
-bubble_messageSelection, bubbleIn_pressed: #00000020
-bubble_messageSelectionNoWallpaper: #0000002A
-bubbleIn_progress, controlActive, inputActive, profileSectionActive, profileSectionActiveContent, progress, promo, textSearchQueryHighlight, togglerActive, togglerPositive, playerButtonActive: #4FD69C
-bubbleIn_text: #F1F6F3
-bubbleOut_text, drawerText, headerButtonIcon, headerLightIcon, headerLightText, introSectionActive, iv_blockQuoteLine, iv_header, iv_pageTitle, iv_text, iv_textCode, iv_textMarked, iv_textReference, playerButton, text, themeBlackWhite, fillingActiveContent, bubbleIn_fillingActiveContent, bubbleOut_fillingActiveContent, badgeText, circleButtonRegularIcon, circleButtonThemeIcon, circleButtonActiveIcon, headerText, headerTabActive, headerTabActiveText, statusBarContent: #FFF
-bubbleIn_textLink, iv_textLink, iv_textMarkedLink, messageAuthor, notificationLink, textLink: #8DE6BB
-bubbleIn_textLinkPressHighlight, iv_textLinkPressHighlight, textLinkPressHighlight: #8DE6BB44
-bubbleOut_background, messageSwipeBackground: #0E8056
-bubbleOut_chatCorrectChosenFilling, bubbleOut_chatCorrectFilling, bubbleOut_chatVerticalLine, bubbleOut_inlineIcon, bubbleOut_inlineOutline, bubbleOut_inlineText, bubbleOut_messageAuthor, bubbleOut_textLink, messageCorrectChosenFilling, messageCorrectFilling: #B8F2D4
-bubbleOut_file, bubbleOut_waveformActive, file, bubbleIn_fillingPositive, bubbleIn_fillingPositive_overlay, bubbleOut_fillingPositive, bubbleOut_fillingPositive_overlay: #2FB57E
-bubbleOut_textLinkPressHighlight: #B8F2D440
-bubbleOut_waveformInactive, waveformInactive: #6FA78E
-chatKeyboardButton: #212121
-chatListIcon, chatListMute, togglerInactive: #8FB3A2
-controlInactive, sliderInactive, togglerInactiveBackground: #3F5F52
-drawer, statusBar: #00000040
-fileAttach, playerCoverPlaceholder: #0E2A21
-fillingPressed: #202020
-headerPlaceholder: #FFFFFF10
-iconLight: #4D6B5E
-inlineIcon, inlineOutline, inlineText: #5FA8DC
-introSection: #818181
-iv_blockQuote: #FCFCFC
-iv_pageSubtitle: #9DBCAD
-iv_pullQuote: #F9F9F9
-iv_textReferenceBackground: #F2F2F22A
-iv_textReferenceBackgroundPressed: #E0E0E030
-iv_textReferenceOutline: #FFF4
-messageSelection: #8DE6BB10
-messageVerticalLine: #4FBF8E
-nameInactive, lineInactive, themeNightBlack: #6A6A6A
-placeholder: #FFFFFF0C
-playerCoverIcon: #7C9B8C
+attachContact, attachFile, attachInlineBot, attachLocation, attachPhoto, filling, iv_preBlockBackground, iv_textReferenceBackground, overlayFilling: #1B211D
+background, chatBackground, chatKeyboard, headerBackground, headerLightBackground, iv_chatLinkBackground, passcode: #0F1511
+background_icon, background_text, background_textLight, blockQuoteLine, blockQuoteText, bubbleIn_blockQuoteLine, bubbleIn_blockQuoteText, bubbleIn_time, bubble_buttonText_noWallpaper, bubble_dateText_noWallpaper, bubble_mediaReplyText_noWallpaper, bubble_messageCheckOutlineNoWallpaper, bubble_overlayText_noWallpaper, bubble_unreadText, bubble_unreadText_noWallpaper, chatListIcon, chatListMute, circleButtonChatIcon, circleButtonOverlayIcon, headerIcon, headerLightIcon, headerLightText, headerTabInactiveText, icon, introSection, iv_caption, iv_icon, iv_pageAuthor, iv_pageFooter, iv_pageSubtitle, iv_textReferenceOutline, iv_textReferenceOutlinePressed, playerCoverIcon, textLight, textPlaceholder, themeNightBlack: #C0C9C0
+badge, bubbleIn_fillingPositive, bubbleIn_fillingPositive_overlay, bubbleIn_progress, bubbleIn_textLink, bubbleOut_background, chatListAction, chatListVerify, chatSendButton, checkActive, circleButtonActive, circleButtonRegular, circleButtonTheme, controlActive, file, fillingPositive, headerBadge, headerButton, iconActive, inlineIcon, inlineOutline, inlineText, inputActive, iv_blockQuoteLine, iv_textLink, iv_textMarkedLink, messageAuthor, messageCorrectChosenFilling, messageCorrectFilling, messageSwipeBackground, messageVerticalLine, notificationLink, playerButtonActive, profileSectionActive, profileSectionActiveContent, progress, promo, seekDone, sliderActive, snackbarUpdate, textLink, textNeutral, textSearchQueryHighlight, ticks, ticksRead, togglerActive, togglerPositive, unreadText, waveformActive: #93D5AA
+badgeMuted, headerBadgeMuted: #374B3E
+badgeMutedText, headerTabActive, headerTabActiveText: #D1E8D6
+badgeText, bubbleOut_blockQuoteLine, bubbleOut_blockQuoteText, bubbleOut_chatCorrectChosenFilling, bubbleOut_chatCorrectFilling, bubbleOut_chatVerticalLine, bubbleOut_fileContent, bubbleOut_fillingActiveContent, bubbleOut_inlineIcon, bubbleOut_inlineOutline, bubbleOut_inlineText, bubbleOut_messageAuthor, bubbleOut_progress, bubbleOut_text, bubbleOut_textLink, bubbleOut_ticks, bubbleOut_ticksRead, bubbleOut_time, bubbleOut_waveformActive, circleButtonActiveIcon, circleButtonRegularIcon, circleButtonThemeIcon, headerButtonIcon: #003920
+black, bubbleIn_fillingActiveContent, bubbleIn_text, drawerText, fillingActiveContent, headerText, introSectionActive, ivHeader, iv_blockQuote, iv_header, iv_pageTitle, iv_pullQuote, iv_text, iv_textCode, iv_textMarked, iv_textReference, playerButton, statusBarContent, statusBarLegacyContent, text, themeBlackWhite, tooltip: #DFE4DD
+bubbleIn_background, drawer, statusBar, statusBarLegacy: #0F151100
+bubbleIn_fillingActive, fillingActive: #93D5AA24
+bubbleIn_outline, bubbleIn_separator, bubble_chatSeparator, chatSeparator, inputInactive, iv_separator, separator, shareSeparator, tooltip_outline: #414942
+bubbleIn_pressed: #DFE4DD14
+bubbleIn_textLinkPressHighlight, iv_textLinkPressHighlight, iv_textMarkedLinkPressHighlight, textLinkPressHighlight, tooltip_textLinkPressHighlight: #93D5AA40
+bubbleOut_file, bubbleOut_fillingPositive, bubbleOut_fillingPositive_overlay: #00392033
+bubbleOut_fillingActive: #00392024
+bubbleOut_outline: #00392000
+bubbleOut_pressed: #00392018
+bubbleOut_separator, bubbleOut_textLinkPressHighlight: #00392040
+bubbleOut_waveformInactive: #00392066
+bubble_buttonRipple_noWallpaper: #93D5AA30
+bubble_button_noWallpaper, bubble_date, bubble_date_noWallpaper, bubble_mediaReply_noWallpaper, bubble_overlay, bubble_overlay_noWallpaper, bubble_unread_noWallpaper, chatKeyboardButton, circleButtonChat, circleButtonOverlay, fileAttach, iv_textCodeBackground, notification, notificationPlayer, playerCoverPlaceholder, unread: #262B27
+bubble_messageSelection, bubble_messageSelectionNoWallpaper: #93D5AA26
+controlInactive, iconLight, lineInactive, nameInactive, sliderInactive, togglerInactive: #8A938B
+fillingPressed, headerPlaceholder, iv_textCodeBackgroundPressed, iv_textReferenceBackgroundPressed, placeholder, seekEmpty, seekReady, togglerInactiveBackground, waveformInactive: #313632
+iconNegative, textNegative: #FFB4AB
+messageSelection: #93D5AA14
+notificationSecure, textSecure: #8EE894
 previewBackground: #00000070
-seekEmpty: #0B231B
-seekReady: #2A5344
-textSelectionHighlight: #2C6B52
-togglerActiveBackground, togglerPositiveBackground: #2A7A58
-tooltip: #000E
-tooltip_outline: #0E805620
-waveformActive: #1F5A44
-fillingActive, bubbleIn_fillingActive: #A9C8B826
-bubbleOut_fillingActive: #F0FBF626
-blockQuoteText, blockQuoteLine: #BCD6C8
-bubbleIn_blockQuoteText, bubbleIn_blockQuoteLine: #A3C2B2
-bubbleOut_blockQuoteText, bubbleOut_blockQuoteLine: #A6C8E3
-headerIcon: #E2F2EA
-textNegative, iconNegative: #FFC2BD
-textSecure, notificationSecure: #8EE894
-textNeutral: #8DE6BB
+textSelectionHighlight, togglerActiveBackground, togglerPositiveBackground, tooltip_textLink: #095131

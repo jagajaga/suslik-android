@@ -66,8 +66,12 @@ object Glass {
   /** Whether glass is drawn now. Cheap: called from draw(). */
   @JvmStatic fun on(): Boolean {
     if (!initialized) init()
-    return enabledSetting() && !powerSave && !lowRam
+    // The flat look costs nothing to draw: battery saver and a low-RAM phone keep it.
+    return DeepGlass.on() || enabledSetting() && !powerSave && !lowRam
   }
+
+  /** Whether surfaces blur what is under them (never in the flat look: they are opaque). */
+  @JvmStatic fun blurs(): Boolean = on() && !DeepGlass.on()
 
   /** Why glass is off right now (for the Interface row's subtitle and the log), or null when it is on. */
   @JvmStatic fun offReason(): String? {
@@ -191,7 +195,7 @@ object Glass {
    * from the start after. Nothing else turns it off: not a slow first frame (a cold start after an update), not frame
    * times. The Interface switch (off and on) and the captures' glass-keep link clear a pause at once.
    */
-  @JvmStatic fun liveBarOn(): Boolean = on() && !liveBarPaused()
+  @JvmStatic fun liveBarOn(): Boolean = on() && !DeepGlass.on() && !liveBarPaused()
 
   private var liveBarFailed: Boolean? = null
 
@@ -283,14 +287,14 @@ object Glass {
     /** Deep glass: the same surface where it cannot be see-through (content scrolling under it with no blur); 0 = [fill] made denser. */
     @JvmField val dense: Int = 0)
 
+  /** The flat look's surfaces: opaque, no rim, no sheen; a soft shadow only where the drawable asks for one. */
   private fun deepPalette(f: DeepGlass.Family, style: Int, tint: Int): Palette? = when (style) {
-    STYLE_BAR -> Palette(f.pill, f.rim, f.rim2, Color.argb(0x14, 255, 255, 255), f.pillShadow, f.opaquePill)
-    // Text sits on dense glass (sheets, menus, dialogs, the composer), often with no blur under it: the mockup's see-through
-    // `--comp` let the list behind an option sheet read through its own rows (capture 42102869620). Dense in Deep glass.
-    STYLE_DENSE -> Palette(ColorUtils.setAlphaComponent(f.opaqueDense, if (Theme.isDark()) 0xEB else 0xDB), f.rim, f.rim2, Color.argb(0x10, 255, 255, 255), f.pillShadow, f.opaqueDense)
-    STYLE_PANEL -> Palette(ColorUtils.setAlphaComponent(f.sheet, 0xB8), f.rim, f.rim2, 0, f.bigShadow)
-    STYLE_CARD -> Palette(f.card, f.rim, f.rim2, 0, f.bigShadow, f.opaqueDense)
-    STYLE_TINT -> if (tint == f.accent || tint == f.bubbleOut) Palette(tint, Color.argb(0x73, 255, 255, 255), Color.argb(0x1F, 0, 0, 0), Color.argb(0x30, 255, 255, 255), if (tint == f.accent) f.accentShadow else f.bubbleOutShadow) else null
+    STYLE_BAR -> Palette(f.pill, 0, 0, 0, 0, f.pill)
+    STYLE_DENSE -> Palette(f.opaqueDense, 0, 0, 0, f.pillShadow, f.opaqueDense)
+    STYLE_PANEL -> Palette(Expressive.roles().surfaceContainerLow, 0, 0, 0, f.bigShadow)
+    STYLE_CARD -> Palette(f.card, 0, 0, 0, 0, f.card)
+    STYLE_THUMB -> Palette(Expressive.roles().secondaryContainer, 0, 0, 0, 0)
+    STYLE_TINT -> Palette(ColorUtils.setAlphaComponent(tint, 255), 0, 0, 0, f.accentShadow)
     else -> null
   }
 

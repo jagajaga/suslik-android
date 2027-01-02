@@ -96,9 +96,9 @@ class GlassCards private constructor(
 
   companion object {
     private val CLEAR = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
-    const val MARGIN_DP = 12f
-    private const val FIRST_GAP_DP = 8f
-    const val RADIUS_DP = 18f
+    const val MARGIN_DP = Expressive.MARGIN
+    private const val FIRST_GAP_DP = 4f
+    const val RADIUS_DP = Expressive.GROUP_RADIUS
 
     /** The cards' side margin in [list] (px), 0 when it has none or glass is off. */
     @JvmStatic fun insetOf(list: RecyclerView): Int {

@@ -176,10 +176,10 @@ class GlassDrawable @JvmOverloads constructor(
 
     if (shadow && !shadowByHost) GlassShadow.draw(c, rect, r, Glass.dp(shadowBlurDp), Glass.dp(shadowDyDp), mul(p.shadow, a * shadowAlpha), shadowPaint)
 
-    backdrop?.draw(c, rect, r, a)
+    val bd = if (Glass.blurs()) backdrop else null
+    bd?.draw(c, rect, r, a)
 
     fillPaint.shader = null
-    val bd = backdrop
     // Over content without a blur: near-opaque. Not as white cover glass on a coloured bar (it is over the bar, not the
     // messages; 0.29.1.48788 turned it solid white under a white title).
     val float = overContent && coverFactor < .5f
@@ -213,6 +213,8 @@ class GlassDrawable @JvmOverloads constructor(
 
     // No grain overlay: the sheen and rim gradients are dithered by their paints (±½ level, ordered), the backdrop by
     // its blur; a flat fill has nothing to band.
+
+    if (p.rim == 0 && p.rim2 == 0) return // the flat look has no edges
 
     // Rim: light along the top edge, a faint darker line along the bottom.
     val sw = Math.max(1f, Glass.dp(1f))

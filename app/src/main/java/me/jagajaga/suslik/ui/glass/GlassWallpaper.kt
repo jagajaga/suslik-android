@@ -65,10 +65,12 @@ object GlassWallpaper {
 
   /** Starts the render for the current look before anything is drawn (activity start, a change of theme). */
   @JvmStatic fun prewarm() {
+    if (DeepGlass.on()) return
     val spec = DeepGlass.wallpaperSpec() ?: return
     renderFor(spec)
   }
 
+  private val flat = Paint()
   private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
   private val src = Rect()
   private val dst = Rect()
@@ -106,6 +108,11 @@ object GlassWallpaper {
 
   /** Draws the wallpaper over [bounds] of [host] (a page, a chat): clipped out of the frosted bar's strip, see [Host]. */
   @JvmStatic fun draw(c: Canvas, bounds: Rect, host: View?): Boolean {
+    if (DeepGlass.on()) { // the page is one flat colour
+      flat.color = Expressive.roles().surface
+      c.drawRect(bounds, flat)
+      return true
+    }
     if (host == null || !c.isHardwareAccelerated) return draw(c, bounds)
     if (bounds.isEmpty || DeepGlass.wallpaperSpec() == null) return false
     val h = hosts.getOrPut(host) { Host() }
