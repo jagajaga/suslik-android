@@ -230,7 +230,7 @@ public final class TdFactory {
       return java.util.Collections.singletonList(single(info, files));
     }
     long base = toTdMessageId(info.id);
-    TdApi.FormattedText caption = withCard(info, Mentions.emphasize(Markdown.parse(info.text == null ? "" : Mentions.markdown(info.text, info.mentions))));
+    TdApi.FormattedText caption = withCard(info, Mentions.emphasize(Markdown.parse(info.text == null ? "" : Mentions.markdown(info.text, info.mentions), info.streaming)));
     TdApi.FormattedText none = new TdApi.FormattedText("", new TdApi.TextEntity[0]);
     List<TdApi.Message> out = new ArrayList<>(n);
     List<SusModel.AttachmentInfo> shown = mediaFirst(info.attachments.subList(0, n), a -> a.mimeType);
@@ -356,9 +356,9 @@ public final class TdFactory {
     if (info.streaming && text.isEmpty()) {
       text = "…";
     }
-    TdApi.FormattedText formatted = withCard(info, Mentions.emphasize(Markdown.parse(SkillNotice.linkify(Mentions.markdown(text, info.mentions), info.date))));
+    TdApi.FormattedText formatted = withCard(info, Mentions.emphasize(Markdown.parse(SkillNotice.linkify(Mentions.markdown(text, info.mentions), info.date), info.streaming)));
     if (formatted.text.isEmpty()) {
-      formatted = new TdApi.FormattedText(" ", new TdApi.TextEntity[0]);
+      formatted = RichText.carry(formatted, new TdApi.FormattedText(" ", new TdApi.TextEntity[0])); // a drawing without a title has no text
     }
     return new TdApi.MessageText(formatted, null, null);
   }
@@ -379,7 +379,7 @@ public final class TdFactory {
   }
 
   static TdApi.MessageContent mediaContent (SusModel.MessageInfo info, SusFiles files) {
-    return files.content(info.attachments.get(0), withCard(info, Mentions.emphasize(Markdown.parse(info.text == null ? "" : Mentions.markdown(info.text, info.mentions)))));
+    return files.content(info.attachments.get(0), withCard(info, Mentions.emphasize(Markdown.parse(info.text == null ? "" : Mentions.markdown(info.text, info.mentions), info.streaming))));
   }
 
   /** A bot reply's text with its card's title and text after it (CardText): shown whole, selectable, copied with it. */

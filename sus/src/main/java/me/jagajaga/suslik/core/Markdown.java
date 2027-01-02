@@ -37,8 +37,10 @@ import java.util.regex.Pattern;
  *       the parsed data is available from {@link #tables(String)};</li>
  *   <li>code blocks: never soft-wrapped (that breaks their alignment); a line wider than
  *       {@link #monoColumns()} is cut with "…" and a "Full width" link opens the whole block;</li>
- *   <li>images: a link titled with the alt text.</li>
+ *   <li>images: a link titled with the alt text;</li>
+ *   <li>drawings (a fenced block of a {@link Drawing#isLanguage} language): the title in brackets.</li>
  * </ul>
+ * The chat shows headings, rules, drawings and sources as what they are: {@link RichText} says where they stand.
  * Raw HTML is left as text, except {@code <br>} which becomes a line break.
  */
 public final class Markdown {
@@ -116,14 +118,84 @@ public final class Markdown {
   }
 
   public static TdApi.FormattedText parse (String source) {
-    return finish(render(source), null);
+    return parse(source, false);
+  }
+
+  /**
+   * {@code open}: the text is still being written. What its end will turn into is left out until it is there: the code of
+   * a drawing, a fence that may start one, a link without its address.
+   */
+  public static TdApi.FormattedText parse (String source, boolean open) {
+    return finish(render(source, true, open), null);
+  }
+
+  /** Text inside a {@link Drawing}: a fenced block in it is code, never a drawing in a drawing. */
+  static TdApi.FormattedText parseText (String source) {
+    return finish(render(source, false, false), null);
   }
 
   private static Frag render (String source) {
+    return render(source, true, false);
+  }
+
+  private static Frag render (String source, boolean drawings, boolean open) {
     Parser parser = new Parser();
     Block doc = parser.parse(source == null ? "" : source);
-    Renderer renderer = new Renderer(parser.refs);
+    Renderer renderer = new Renderer(parser.refs, drawings);
+    if (open) {
+      Block last = doc;
+      while (!last.children.isEmpty()) last = last.children.get(last.children.size() - 1);
+      if (last.kind == K.PARA && !last.lines.isEmpty()) {
+        String line = last.lines.get(last.lines.size() - 1);
+        Matcher m = UNFINISHED.matcher(line);
+        if (m.find()) last.lines.set(last.lines.size() - 1, line.substring(0, m.start()));
+      }
+      renderer.last = last;
+    }
     return renderer.children(doc, false, 0);
+  }
+
+  /** The end of a line that is not what it will be: the start of a fence, or a link with no address yet. */
+  private static final Pattern UNFINISHED = Pattern.compile("^`{1,2}$|!?\\[[^\\[\\]\n]{0,120}(?:\\](?:\\([^()\\s]*)?)?$");
+
+  private static final Pattern FENCE_LINE = Pattern.compile("^ {0,3}(`{3,}|~{3,})[ \\t]*(.*)$");
+
+  /**
+   * {@code source} with each drawing as its title in brackets, or left out if it has none; everything else as it is
+   * written. For where the Markdown itself is read: copy as Markdown, a Telegram copy, a quote.
+   */
+  public static String withoutDrawings (String source) {
+    if (source == null || !source.contains("```") && !source.contains("~~~")) return source;
+    StringBuilder out = new StringBuilder(source.length());
+    StringBuilder body = null;
+    String fence = null;
+    boolean drawing = false;
+    for (String line : source.split("\n", -1)) {
+      Matcher m = FENCE_LINE.matcher(line);
+      boolean mark = m.matches();
+      if (fence == null && mark && !(m.group(1).charAt(0) == '`' && m.group(2).indexOf('`') >= 0)) {
+        fence = m.group(1);
+        drawing = Drawing.isLanguage(m.group(2));
+        if (drawing) {
+          body = new StringBuilder();
+          continue;
+        }
+      } else if (fence != null && mark && m.group(2).trim().isEmpty() && m.group(1).startsWith(fence)) {
+        fence = null;
+        if (drawing) {
+          out.append(place(Drawing.of(body.toString(), true))).append('\n');
+          drawing = false;
+          continue;
+        }
+      }
+      (drawing ? body : out).append(line).append('\n');
+    }
+    if (drawing) out.append(place(Drawing.of(body.toString(), true))).append('\n');
+    return out.substring(0, out.length() - 1).replaceAll("\n{3,}", "\n\n").trim();
+  }
+
+  private static String place (Drawing d) {
+    return d.title.isEmpty() ? "" : "[" + d.title + "]";
   }
 
   /**
@@ -296,7 +368,7 @@ public final class Markdown {
     /** Whether a block entity (pre or quote) starts at {@code pos}. */
     boolean blockStartsAt (int pos) {
       for (TdApi.TextEntity e : ents) {
-        if (e.offset == pos && (isPre(e.type) || isQuote(e.type))) return true;
+        if (e.offset == pos && isBlock(e.type)) return true;
       }
       return false;
     }
@@ -304,7 +376,7 @@ public final class Markdown {
     /** Whether {@code pos} lies in a block entity (pre or quote), including its first character. */
     boolean inBlock (int pos) {
       for (TdApi.TextEntity e : ents) {
-        if ((isPre(e.type) || isQuote(e.type)) && e.offset <= pos && pos < e.offset + e.length) return true;
+        if (isBlock(e.type) && e.offset <= pos && pos < e.offset + e.length) return true;
       }
       return false;
     }
@@ -320,6 +392,10 @@ public final class Markdown {
         }
       }
     }
+  }
+
+  private static boolean isBlock (TdApi.TextEntityType t) {
+    return isPre(t) || isQuote(t) || t instanceof RichText.As && ((RichText.As) t).kind == RichText.Kind.DRAWING;
   }
 
   static boolean isPre (TdApi.TextEntityType t) {
@@ -354,6 +430,7 @@ public final class Markdown {
     int lead = 0;
     while (lead < f.sb.length() && isTrim(f.sb.charAt(lead)) && !f.inPre(lead)) lead++;
     f.delete(0, lead);
+    List<RichText.Mark> rich = RichText.take(f);
     String text = f.sb.toString();
     List<TdApi.TextEntity> out = new ArrayList<>(f.ents.size());
     for (TdApi.TextEntity e : f.ents) {
@@ -367,7 +444,53 @@ public final class Markdown {
     addDetectedLinks(text, out);
     out.sort((a, b) -> a.offset != b.offset ? Integer.compare(a.offset, b.offset)
       : a.length != b.length ? Integer.compare(b.length, a.length) : Integer.compare(rank(a.type), rank(b.type)));
-    return new TdApi.FormattedText(text, out.toArray(new TdApi.TextEntity[0]));
+    for (TdApi.TextEntity e : out) if (isSource(text, e, out)) rich.add(new RichText.Mark(RichText.Kind.PILL, e.offset, e.offset + e.length, 0, null));
+    if (rich.isEmpty()) return new TdApi.FormattedText(text, out.toArray(new TdApi.TextEntity[0]));
+    rich.sort((a, b) -> Integer.compare(a.start, b.start));
+    return new RichText(text, out.toArray(new TdApi.TextEntity[0]), rich);
+  }
+
+  /** The longest text of a link that is a source. */
+  static final int MAX_SOURCE = 40;
+
+  /**
+   * Whether a link names where the sentence before it comes from: a web link after a sentence's end, maybe after other
+   * such links, with nothing of the next sentence in it. "See the docs." is such an end, "see [the docs]" is not, and
+   * neither is "Done. [The docs] say more".
+   */
+  private static boolean isSource (String text, TdApi.TextEntity e, List<TdApi.TextEntity> all) {
+    if (!isWebLink(e) || e.length > MAX_SOURCE || text.substring(e.offset, e.offset + e.length).indexOf('\n') >= 0) return false;
+    int a = e.offset, b = e.offset + e.length;
+    for (boolean again = true; again; ) { // over the links side by side
+      again = false;
+      int p = a, q = b;
+      while (p > 0 && text.charAt(p - 1) == ' ') p--;
+      while (q < text.length() && text.charAt(q) == ' ') q++;
+      for (TdApi.TextEntity o : all) {
+        if (!isWebLink(o)) continue;
+        if (p < a && o.offset + o.length == p) {
+          a = o.offset;
+          again = true;
+        } else if (q > b && o.offset == q) {
+          b = o.offset + o.length;
+          again = true;
+        }
+      }
+    }
+    int p = a;
+    while (p > 0 && text.charAt(p - 1) == ' ') p--;
+    if (p == a) return false; // right after the last letter, or at the start of a line
+    while (p > 0 && "»”\")’".indexOf(text.charAt(p - 1)) >= 0) p--;
+    if (p == 0 || ".!?…".indexOf(text.charAt(p - 1)) < 0) return false;
+    if (text.charAt(p - 1) == '.' && p > 1 && Character.isDigit(text.charAt(p - 2)) && (p < 3 || text.charAt(p - 3) == '\n' || Character.isDigit(text.charAt(p - 3)) && (p < 4 || text.charAt(p - 4) == '\n'))) return false; // "1. [a link]" of a list
+    int q = b;
+    while (q < text.length() && text.charAt(q) == ' ') q++;
+    if (q == text.length() || text.charAt(q) == '\n') return true;
+    return q > b && !Character.isLowerCase(text.codePointAt(q)) && Character.isLetterOrDigit(text.codePointAt(q));
+  }
+
+  private static boolean isWebLink (TdApi.TextEntity e) {
+    return e.type instanceof TdApi.TextEntityTypeTextUrl && ((TdApi.TextEntityTypeTextUrl) e.type).url.regionMatches(true, 0, "https://", 0, 8);
   }
 
   /** Nesting order for entities covering the same span: blocks outside, links, then styles, code innermost. */
@@ -422,6 +545,7 @@ public final class Markdown {
     int level;
     // code
     String info = "";
+    boolean fenceClosed;
     char fenceChar;
     int fenceLen;
     int fenceIndent;
@@ -564,6 +688,7 @@ public final class Markdown {
         int ind = indentAt(line, pos);
         int nb = pos + ind;
         if (ind <= 3 && isClosingFence(line.substring(nb), container)) {
+          container.fenceClosed = true;
           close(container);
         } else {
           int strip = Math.min(container.fenceIndent, ind);
@@ -1170,10 +1295,27 @@ public final class Markdown {
 
   static final class Renderer {
     final Map<String, String[]> refs;
+    final boolean drawings;
+    /** The block a text that is still being written ends in; null for a whole one. */
+    Block last;
     int listDepth;
 
-    Renderer (Map<String, String[]> refs) {
+    Renderer (Map<String, String[]> refs, boolean drawings) {
       this.refs = refs;
+      this.drawings = drawings;
+    }
+
+    private Frag drawing (Block b) {
+      Frag f = new Frag();
+      boolean open = b == last && !b.fenceClosed;
+      List<String> lines = b.lines;
+      // The fence that will end it is not a part of it either.
+      if (open && !lines.isEmpty() && lines.get(lines.size() - 1).trim().matches("`{1,2}|~{1,2}")) lines = lines.subList(0, lines.size() - 1);
+      Drawing d = Drawing.of(String.join("\n", lines), !open);
+      if (d.isEmpty()) return f;
+      f.sb.append(d.title.isEmpty() ? RichText.PLACE : place(d));
+      f.add(0, new RichText.As(RichText.Kind.DRAWING, 0, d));
+      return f;
     }
 
     Frag children (Block parent, boolean tight, int quoteDepth) {
@@ -1207,10 +1349,16 @@ public final class Markdown {
         case HEADING: {
           Frag f = inline(b.lines.get(0).trim());
           f.add(0, new TdApi.TextEntityTypeBold());
+          if (b.level <= 3) f.add(0, new RichText.As(RichText.Kind.HEADING, b.level, null));
           return f;
         }
         case FENCED:
         case INDENTED: {
+          if (b.kind == K.FENCED && drawings) {
+            if (Drawing.isLanguage(b.info)) return drawing(b);
+            String start = b.info.trim().toLowerCase(Locale.ROOT);
+            if (b == last && !b.fenceClosed && b.lines.isEmpty() && ("view".startsWith(start) || "svg".startsWith(start))) return new Frag();
+          }
           Frag f = new Frag();
           String body = String.join("\n", b.lines);
           String lang = b.info.isEmpty() ? "" : b.info.split("\\s+")[0];
@@ -1246,6 +1394,7 @@ public final class Markdown {
         case HR: {
           Frag f = new Frag();
           f.sb.append(RULE);
+          f.add(0, new RichText.As(RichText.Kind.RULE, 0, null));
           return f;
         }
         case TABLE: {

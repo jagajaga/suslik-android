@@ -5,92 +5,90 @@
 package me.jagajaga.suslik.core;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 /**
- * A picture in a bot's answer (a fenced block with the language {@code svg}), read into a flat list of things to draw.
- * It is untrusted text, so nothing of it is ever handed to an XML parser, a web view or the network: this reader knows a
- * short list of elements and attributes and drops everything else with what is inside it (scripts, styles, links, images,
- * {@code use}, {@code foreignObject}, document types and the entities they define).
- *
- * <p>Limits: {@link #MAX_BYTES}, {@link #MAX_ELEMENTS}, {@link #MAX_DEPTH}, {@link #MAX_RATIO}; numbers are finite and
- * within {@link #MAX_NUMBER}. A picture past a limit is not {@link #drawable}; it still has its {@link #title}. Reading
- * never throws, whatever the input, also when it stops in the middle (an answer being written): what is complete so far
- * is there, each element once its tag has closed.
+ * An {@code <svg>} of a {@link Drawing}, read into a flat list of things to draw. It knows a short list of elements and
+ * attributes and ignores everything else: nothing in it runs, and no address is ever followed. Numbers are finite and
+ * within {@link #MAX_NUMBER}; what arrow heads, paths and dashes multiply to is limited too. Reading never throws.
  *
  * <p>Colours are names the app fills from its theme ({@link Color#token}), or RGB. Points are in the picture's units;
  * every {@link Item} has its own matrix, so the app only draws them in order.
  */
 public final class Svg {
-  public static final int MAX_BYTES = 100 * 1024, MAX_ELEMENTS = 500, MAX_DEPTH = 20;
-  /** Height over width, at most. */
-  public static final float MAX_RATIO = 3f;
   static final float MAX_NUMBER = 1e6f;
   /** What markers may multiply the elements to, the points of all paths, and the dashes of one line and of all. */
-  static final int MAX_ITEMS = 1000, MAX_SEGMENTS = 20000, MAX_DASHES = 2000, MAX_ALL_DASHES = 10000;
-  static final int MAX_TITLE = 200, MAX_LINE = 1000;
+  static final int MAX_ITEMS = 3000, MAX_SEGMENTS = 30000, MAX_DASHES = 2000, MAX_ALL_DASHES = 10000;
+  static final int MAX_LINE = 1000, MAX_CLIPS = 4;
 
   /** Room between a line of text and the sides of the rect it stands in, and how far a line shrinks for it. */
-  public static final float RECT_ROOM = 8f, RECT_MIN_SCALE = .8f;
+  public static final float RECT_ROOM = 6f, MIN_SCALE = .75f;
 
-  /** The names of {@code var(--…)}. */
-  public static final List<String> TOKENS = Collections.unmodifiableList(java.util.Arrays.asList(
-    "text", "muted", "border", "surface", "accent", "ok", "warn", "danger", "bg"));
+  /** The names of colours: the theme's own, then the hues. */
+  public static final List<String> TOKENS = Collections.unmodifiableList(Arrays.asList(
+    "text", "muted", "border", "surface", "card", "bg", "accent",
+    "red", "orange", "yellow", "green", "teal", "blue", "violet", "pink", "brown", "grey"));
 
   // ---------------------------------------------------------------------------------------------
   // What is drawn
 
-  /** A theme colour ({@link #token} set) or an opaque RGB one. */
+  /** A theme colour ({@link #token} set) or an RGB one, {@link #alpha} opaque. */
   public static final class Color {
-    public static final Color TEXT = new Color("text", 0);
+    public static final Color TEXT = new Color("text", 0, 1f);
+    /** The colour of the icon the picture belongs to; the text's elsewhere. */
+    public static final Color CURRENT = new Color("current", 0, 1f);
     public final String token;
     public final int rgb;
+    public final float alpha;
 
-    Color (String token, int rgb) {
+    Color (String token, int rgb, float alpha) {
       this.token = token;
       this.rgb = rgb;
+      this.alpha = alpha;
     }
 
     @Override
     public String toString () {
-      return token != null ? token : String.format(Locale.ROOT, "#%06x", rgb & 0xFFFFFF);
+      String c = token != null ? token : String.format(Locale.ROOT, "#%06x", rgb);
+      return alpha == 1f ? c : c + "/" + Math.round(alpha * 100);
     }
   }
 
   public static final class Stop {
-    public final float offset, alpha;
+    public final float offset;
     public final Color color;
 
-    Stop (float offset, Color color, float alpha) {
+    Stop (float offset, Color color) {
       this.offset = offset;
       this.color = color;
-      this.alpha = alpha;
     }
   }
 
-  /** A linear gradient; its ends are fractions of the shape's box unless {@link #userSpace}. */
+  /** A gradient from x1, y1 to x2, y2, or around x1, y1 within {@link #radius}; fractions of the shape's box unless {@link #userSpace}. */
   public static final class Gradient {
-    public final float x1, y1, x2, y2;
-    public final boolean userSpace;
+    public final float x1, y1, x2, y2, radius;
+    public final boolean radial, userSpace;
     public final List<Stop> stops = new ArrayList<>();
 
-    Gradient (float x1, float y1, float x2, float y2, boolean userSpace) {
+    Gradient (float x1, float y1, float x2, float y2, float radius, boolean radial, boolean userSpace) {
       this.x1 = x1;
       this.y1 = y1;
       this.x2 = x2;
       this.y2 = y2;
+      this.radius = radius;
+      this.radial = radial;
       this.userSpace = userSpace;
     }
   }
 
   /** A colour or a gradient. Null where nothing is painted ({@code none}). */
   public static final class Ink {
-    public Color color;
+    public final Color color;
     /** Set when the picture defines it; else {@link #color}. */
     public Gradient gradient;
     final String ref;
@@ -101,9 +99,24 @@ public final class Svg {
     }
   }
 
+  /** What is drawn shows only inside these shapes. */
+  public static final class Clip {
+    public final List<Shape> shapes;
+    public final float[] m;
+
+    Clip (List<Shape> shapes, float[] m) {
+      this.shapes = shapes;
+      this.m = m;
+    }
+  }
+
   public abstract static class Item {
     /** a b c d e f: x' = ax + cy + e, y' = bx + dy + f. */
     public final float[] m;
+    /** All of them at once; empty for most. */
+    public List<Clip> clips = Collections.emptyList();
+    /** Names the item needs that came with no meaning: unknown, or not written yet. */
+    boolean unresolved;
 
     Item (float[] m) {
       this.m = m;
@@ -125,7 +138,7 @@ public final class Svg {
     public int cap, join;
     /** x, y, width, height, and the corners' rx, ry, of a {@code rect}; null for other shapes. */
     public float[] rect;
-    String markerStart, markerEnd;
+    String markerStart, markerMid, markerEnd;
 
     Shape (float[] m) {
       super(m);
@@ -144,7 +157,6 @@ public final class Svg {
       s.dash = dash;
       s.cap = cap;
       s.join = join;
-      s.rect = rect;
       return s;
     }
   }
@@ -179,108 +191,95 @@ public final class Svg {
 
     float size () {
       float s = 0;
-      for (Run r : runs) s = Math.max(s, r.size);
+      for (Run r : runs) s = Math.max(s, r.font.size);
       return s;
+    }
+
+    /** As wide as {@code measure} says its runs are, one after another. */
+    public float width (DrawingLayout.Measure measure) {
+      float w = 0;
+      for (Run r : runs) w += r.dx + measure.width(r.text, r.font);
+      return w;
     }
   }
 
   /** A stretch of a {@link Line} in one style, {@link #dx} after the one before it, its baseline {@link #dy} below the line's. */
   public static final class Run {
     public String text = "";
-    public float size, dx, dy, alpha = 1f;
-    public boolean bold, italic;
+    public DrawingLayout.Font font;
+    public float dx, dy, alpha = 1f;
     public Ink fill;
   }
 
-  /** The {@code viewBox}. Zero size when there is none (yet). */
+  /** The {@code viewBox}; zero size when there is none, and then nothing is drawn. */
   public final float x, y, width, height;
-  /** The picture's {@code <title>}, on one line; empty when it has none. */
-  public final String title;
   public final List<Item> items;
-  /** Whether there is a picture to show: a known shape within the limits and, once the block is closed, something in it. */
-  public final boolean drawable;
 
-  private Svg (float[] box, String title, List<Item> items, boolean drawable) {
+  private Svg (float[] box, List<Item> items) {
     this.x = box[0];
     this.y = box[1];
     this.width = box[2];
     this.height = box[3];
-    this.title = title;
     this.items = Collections.unmodifiableList(items);
-    this.drawable = drawable;
   }
 
-  private static final int CACHED = 48;
-  private static final Map<String, Svg> cache = new LinkedHashMap<String, Svg>(64, .75f, true) {
-    @Override
-    protected boolean removeEldestEntry (Map.Entry<String, Svg> eldest) {
-      return size() > CACHED;
-    }
-  };
-
-  /** {@link #parse} once for the same text: the same object again, so what the app prepared for it is found again. */
-  public static Svg of (String source, boolean closed) {
-    if (!closed || source.length() > MAX_BYTES) return parse(source, closed);
-    synchronized (cache) {
-      Svg s = cache.get(source);
-      if (s == null) cache.put(source, s = parse(source, true));
-      return s;
-    }
-  }
-
-  /** Reads {@code source}; {@code closed} is false while the answer is still being written. Never throws, never null. */
-  public static Svg parse (String source, boolean closed) {
-    String s = source == null ? "" : source;
-    boolean tooLong = s.length() > MAX_BYTES || utf8Length(s) > MAX_BYTES;
-    Reader r = new Reader(tooLong ? s.substring(0, Math.min(s.length(), MAX_BYTES / 4)) : s);
+  /**
+   * {@code open}: the answer is still being written and ends inside this picture. What names something not written yet
+   * (a gradient, an arrow head) is left out then, so that nothing changes its look once it is there.
+   */
+  static Svg read (Markup.Tag tag, boolean open) {
+    Reader r = new Reader();
     try {
-      r.run();
-    } catch (RuntimeException | StackOverflowError e) {
-      r.failed = true; // nothing known throws; a picture is never worth a crash
+      r.run(tag, open);
+    } catch (RuntimeException e) {
+      r.items.clear(); // nothing known throws; a picture is never worth a crash
     }
-    float[] box = r.box != null ? r.box : new float[4];
-    boolean shaped = box[2] > 0 && box[3] > 0 && box[3] <= box[2] * MAX_RATIO * 1.0001f;
-    boolean drawable = shaped && !tooLong && !r.failed && (!closed || !r.items.isEmpty());
-    return new Svg(box, r.title, drawable ? r.items : new ArrayList<>(), drawable);
+    boolean shaped = r.box[2] > 0 && r.box[3] > 0;
+    return new Svg(shaped ? r.box : new float[4], shaped ? r.items : new ArrayList<Item>());
   }
 
-  private static int utf8Length (String s) {
-    int n = 0;
-    for (int i = 0; i < s.length(); i++) {
-      char c = s.charAt(i);
-      n += c < 0x80 ? 1 : c < 0x800 ? 2 : Character.isSurrogate(c) ? 2 : 3;
-    }
-    return n;
+  /** The inside of a 24 by 24 line icon, drawn in {@link Color#CURRENT}. */
+  static Svg icon (String inside) {
+    Markup.Tag root = Markup.read("<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>" + inside + "</svg>");
+    return read((Markup.Tag) root.children.get(0), false);
   }
 
   // ---------------------------------------------------------------------------------------------
   // Text that stays inside
 
-  /** The width of a line of text in the picture's units, as the app's font draws it. */
-  public interface Measure {
-    float width (Line line);
+  /** How a line of text is drawn so that it stays inside: this much smaller, and moved this far to the right. */
+  public static final class Fit {
+    static final Fit NONE = new Fit(1f, 0f);
+    public final float scale, shift;
+
+    Fit (float scale, float shift) {
+      this.scale = scale;
+      this.shift = shift;
+    }
   }
 
   /**
-   * How much smaller each item's text is drawn: 1 for shapes and for text that fits. A line standing in a rect keeps
-   * {@link #RECT_ROOM} to its sides, down to {@link #RECT_MIN_SCALE}; no line crosses the picture's edge.
+   * A line standing in a rect keeps {@link #RECT_ROOM} to its sides, down to {@link #MIN_SCALE}; a line that would leave
+   * the picture shrinks the same way, then moves inwards, and only a line longer than the whole picture gets smaller still.
    */
-  public float[] fit (Measure measure) {
-    float[] out = new float[items.size()];
+  public List<Fit> fit (DrawingLayout.Measure measure) {
+    List<Fit> out = new ArrayList<>(items.size());
     List<float[]> rects = new ArrayList<>();
-    for (int i = 0; i < out.length; i++) {
-      out[i] = 1f;
-      Item item = items.get(i);
+    for (Item item : items) {
       float[] m = item.m;
-      if (m[1] != 0 || m[2] != 0 || m[0] <= 0 || m[3] <= 0) continue; // turned text stays as written
+      boolean straight = m[1] == 0 && m[2] == 0 && m[0] > 0 && m[3] > 0; // turned text stays as written
       if (item instanceof Shape) {
         float[] r = ((Shape) item).rect;
-        if (r != null) rects.add(new float[] {m[0] * r[0] + m[4], m[3] * r[1] + m[5], m[0] * r[2], m[3] * r[3]});
+        if (r != null && straight) rects.add(new float[] {m[0] * r[0] + m[4], m[3] * r[1] + m[5], m[0] * r[2], m[3] * r[3]});
+        out.add(Fit.NONE);
         continue;
       }
       Line line = (Line) item;
-      float w = measure.width(line) * m[0];
-      if (!(w > 0)) continue;
+      float w = straight ? line.width(measure) * m[0] : 0;
+      if (!(w > 0)) {
+        out.add(Fit.NONE);
+        continue;
+      }
       float ax = m[0] * line.x + m[4], ay = m[3] * (line.y - line.size() * .3f) + m[5];
       float[] in = null;
       for (float[] r : rects) {
@@ -289,12 +288,14 @@ public final class Svg {
       }
       float scale = 1f;
       if (in != null) {
-        float room = room(line.anchor, ax, in[0] + RECT_ROOM, in[0] + in[2] - RECT_ROOM);
-        scale = Math.max(RECT_MIN_SCALE, Math.min(1f, room / w));
+        float keep = Math.min(RECT_ROOM, in[2] * .18f); // a small box has less to give
+        scale = Math.min(scale, room(line.anchor, ax, in[0] + keep, in[0] + in[2] - keep) / w);
       }
-      float edge = room(line.anchor, ax, x, x + width);
-      if (edge > 0 && w * scale > edge) scale = edge / w;
-      out[i] = scale;
+      scale = Math.max(MIN_SCALE, Math.min(scale, room(line.anchor, ax, x, x + width) / w));
+      scale = Math.min(scale, width / w);
+      float left = line.anchor == START ? ax : line.anchor == END ? ax - w * scale : ax - w * scale / 2f;
+      float shift = left < x ? x - left : Math.min(0, x + width - (left + w * scale));
+      out.add(scale == 1f && Math.abs(shift) < .01f ? Fit.NONE : new Fit(scale, shift / m[0]));
     }
     return out;
   }
@@ -319,11 +320,13 @@ public final class Svg {
     Ink fill = new Ink(Color.TEXT, null), stroke;
     float opacity = 1, fillOpacity = 1, strokeOpacity = 1, strokeWidth = 1, fontSize = 16;
     float[] dash;
-    int cap, join, anchor;
-    boolean bold, italic;
+    int cap, join, anchor, weight = 400;
+    boolean italic;
     /** Added to y, in font sizes. */
     float baseline;
-    String markerStart, markerEnd;
+    String markerStart, markerMid, markerEnd;
+    /** Names of clip paths with the matrix they were named under. */
+    List<Object[]> clips = Collections.emptyList();
 
     Style copy () {
       try {
@@ -334,361 +337,236 @@ public final class Svg {
     }
   }
 
-  private static final class Open {
-    final String name;
+  /** A {@code text} element being read. */
+  private static final class Texts {
+    final List<Line> lines = new ArrayList<>();
     final Style style;
-    /** Where shapes inside go; null: nowhere (defs, an element that is not on the list). */
-    List<Item> sink;
-    boolean skip;
-    Marker marker;
-    Gradient gradient;
-    String id;
-    Texts texts;
-    StringBuilder title;
+    float y, dx, dy;
+    Line line;
+    /** The last character so far, for spaces across runs. */
+    boolean space = true;
 
-    Open (String name, Style style) {
-      this.name = name;
+    Texts (Style style) {
       this.style = style;
     }
   }
 
-  /** A {@code text} element being read. */
-  private static final class Texts {
-    final List<Line> lines = new ArrayList<>();
-    final float[] m;
-    float y, dx, dy;
-    Line line;
-
-    Texts (float[] m) {
-      this.m = m;
-    }
-  }
-
   private static final class Reader {
-    final String s;
-    final int n;
-    int i;
-    float[] box;
-    String title = "";
-    boolean titled, failed;
-    int elements, segments, dashes;
+    float[] box = new float[4];
+    int segments, dashes, runs;
     final List<Item> items = new ArrayList<>();
-    final List<Open> stack = new ArrayList<>();
     final List<Ink> inks = new ArrayList<>();
+    final Map<Item, List<Object[]>> clipped = new java.util.IdentityHashMap<>();
     final Map<String, Gradient> gradients = new HashMap<>();
     final Map<String, Marker> markers = new HashMap<>();
+    final Map<String, List<Item>> clipPaths = new HashMap<>();
 
-    Reader (String s) {
-      this.s = s;
-      this.n = s.length();
-    }
-
-    Open top () {
-      return stack.isEmpty() ? null : stack.get(stack.size() - 1);
-    }
-
-    void run () {
-      boolean ended = false;
-      while (i < n && !failed && !ended) {
-        int lt = s.indexOf('<', i);
-        int to = lt < 0 ? n : lt;
-        if (to > i) chars(s.substring(i, to));
-        if (lt < 0) break;
-        i = lt;
-        if (s.startsWith("<!--", i)) {
-          int e = s.indexOf("-->", i + 4);
-          if (e < 0) break;
-          i = e + 3;
-        } else if (s.startsWith("<![CDATA[", i)) {
-          int e = s.indexOf("]]>", i + 9);
-          if (e < 0) break;
-          i = e + 3;
-        } else if (s.startsWith("<?", i)) {
-          int e = s.indexOf("?>", i + 2);
-          if (e < 0) break;
-          i = e + 2;
-        } else if (s.startsWith("<!", i)) {
-          int e = s.indexOf('>', i), sub = s.indexOf('[', i);
-          if (sub >= 0 && sub < e) { // a document type with its own entities: all of it goes
-            int close = s.indexOf(']', sub);
-            e = close < 0 ? -1 : s.indexOf('>', close);
-          }
-          if (e < 0) break;
-          i = e + 1;
-        } else if (s.startsWith("</", i)) {
-          int e = s.indexOf('>', i);
-          if (e < 0) break;
-          String name = local(s.substring(i + 2, e).trim());
-          i = e + 1;
-          ended = close(name);
-        } else if (i + 1 < n && isNameStart(s.charAt(i + 1))) {
-          if (!open()) break; // the tag is not complete (yet)
-        } else {
-          if (i + 1 >= n) break;
-          chars("<");
-          i++;
-        }
+    void run (Markup.Tag svg, boolean open) {
+      box = viewBox(svg.attrs);
+      if (box[2] <= 0) return;
+      Style st = style(new Style(), svg.attrs);
+      inside(svg, st, items);
+      resolve();
+      if (open) {
+        for (int i = items.size() - 1; i >= 0; i--) if (items.get(i).unresolved) items.remove(i);
       }
-      for (Ink ink : inks) ink.gradient = gradients.get(ink.ref);
-      addMarkers();
     }
 
-    private static boolean isNameStart (char c) {
-      return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+    private void inside (Markup.Tag tag, Style st, List<Item> sink) {
+      for (Object c : tag.children) {
+        if (c instanceof Markup.Tag) element((Markup.Tag) c, st, sink);
+      }
     }
 
-    private static boolean isSpace (char c) {
-      return c == ' ' || c == '\n' || c == '\t' || c == '\r' || c == '\f';
-    }
-
-    private static String local (String name) {
-      return name.startsWith("svg:") ? name.substring(4) : name;
-    }
-
-    /** Reads the start tag at {@link #i} and moves past it; false, unmoved, when it is not complete. */
-    private boolean open () {
-      int p = i + 1;
-      while (p < n && !isSpace(s.charAt(p)) && s.charAt(p) != '>' && s.charAt(p) != '/') p++;
-      String name = local(s.substring(i + 1, p));
-      Map<String, String> attrs = new HashMap<>();
-      boolean selfClosed = false;
-      while (true) {
-        while (p < n && (isSpace(s.charAt(p)) || s.charAt(p) == '/')) {
-          selfClosed = s.charAt(p) == '/';
-          p++;
-        }
-        if (p >= n) return false;
-        if (s.charAt(p) == '>') {
-          p++;
+    private void element (Markup.Tag t, Style up, List<Item> sink) {
+      Map<String, String> a = t.attrs;
+      Style st = style(up, a);
+      switch (t.name) {
+        case "title":
           break;
-        }
-        selfClosed = false;
-        int from = p;
-        while (p < n && !isSpace(s.charAt(p)) && s.charAt(p) != '=' && s.charAt(p) != '>' && s.charAt(p) != '/') p++;
-        String key = s.substring(from, p);
-        while (p < n && isSpace(s.charAt(p))) p++;
-        if (p >= n) return false;
-        if (s.charAt(p) != '=') {
-          if (p == from) p++; // a stray character
-          continue;
-        }
-        p++;
-        while (p < n && isSpace(s.charAt(p))) p++;
-        if (p >= n) return false;
-        char q = s.charAt(p);
-        String value;
-        if (q == '"' || q == '\'') {
-          int e = s.indexOf(q, p + 1);
-          if (e < 0) return false;
-          value = s.substring(p + 1, e);
-          p = e + 1;
-        } else {
-          int v = p;
-          while (p < n && !isSpace(s.charAt(p)) && s.charAt(p) != '>') p++;
-          if (p >= n) return false;
-          value = s.substring(v, p);
-        }
-        if (attrs.size() < 64 && !attrs.containsKey(key)) attrs.put(key, value);
-      }
-      i = p;
-      if (++elements > MAX_ELEMENTS) {
-        failed = true;
-        return true;
-      }
-      if (!selfClosed && (name.equalsIgnoreCase("script") || name.equalsIgnoreCase("style"))) {
-        // Raw text: what looks like a tag in it is not one.
-        int e = s.toLowerCase(Locale.ROOT).indexOf("</" + name.toLowerCase(Locale.ROOT), i);
-        i = e < 0 ? n : e;
-      }
-      element(name, attrs, selfClosed);
-      return true;
-    }
-
-    private void element (String name, Map<String, String> a, boolean selfClosed) {
-      Open up = top();
-      if (up == null && !name.equals("svg")) {
-        // Nothing counts outside the picture; its inside is skipped like any unknown element's.
-        if (!selfClosed) push(skipped(name, new Style()));
-        return;
-      }
-      Style st = style(up == null ? new Style() : up.style, a);
-      Open o = new Open(name, st);
-      if (up != null) {
-        o.sink = up.sink;
-        o.marker = up.marker;
-      }
-      if (up != null && up.skip) {
-        o = skipped(name, st);
-      } else if (up != null && up.texts != null && !name.equals("tspan")) {
-        o = skipped(name, st);
-      } else {
-        switch (name) {
-          case "svg":
-            if (up == null) {
-              box = viewBox(a);
-              o.sink = items;
-            } else {
-              st.m = multiply(st.m, new float[] {1, 0, 0, 1, number(a, "x", 0, 0), number(a, "y", 1, 0)});
-            }
-            break;
-          case "g":
-            break;
-          case "defs":
-            o.sink = null;
-            break;
-          case "title":
-            if (stack.size() == 1 && !titled) o.title = new StringBuilder();
-            else o.skip = true;
-            break;
-          case "text":
-            o.texts = new Texts(st.m);
-            place(o.texts, st, a, true);
-            break;
-          case "tspan":
-            if (up == null || up.texts == null) o.skip = true;
-            else {
-              o.texts = up.texts;
-              place(o.texts, st, a, false);
-            }
-            break;
-          case "linearGradient":
-            o.gradient = new Gradient(fraction(a.get("x1"), 0), fraction(a.get("y1"), 0), fraction(a.get("x2"), 1), fraction(a.get("y2"), 0),
-              "userSpaceOnUse".equals(a.get("gradientUnits")));
-            o.id = a.get("id");
-            break;
-          case "stop":
-            if (up != null && up.gradient != null && up.gradient.stops.size() < 32) {
-              Ink ink = ink(a.containsKey("stop-color") ? a.get("stop-color") : "currentColor", null);
-              float at = Math.max(0, Math.min(1, fraction(a.get("offset"), 0)));
-              List<Stop> stops = up.gradient.stops;
-              if (!stops.isEmpty()) at = Math.max(at, stops.get(stops.size() - 1).offset);
-              stops.add(new Stop(at, ink == null ? Color.TEXT : ink.color, ink == null ? 0 : unit(a.get("stop-opacity"), 1)));
-            }
-            break;
-          case "marker":
-            if (up != null && up.marker == null) {
-              Marker k = new Marker();
-              k.refX = number(a, "refX", 0, 0);
-              k.refY = number(a, "refY", 1, 0);
-              k.width = number(a, "markerWidth", 0, 3);
-              k.height = number(a, "markerHeight", 1, 3);
-              k.box = a.containsKey("viewBox") ? viewBox(a) : null;
-              String orient = a.get("orient") == null ? "" : a.get("orient").trim();
-              k.auto = orient.startsWith("auto");
-              k.reverse = orient.equals("auto-start-reverse");
-              k.angle = k.auto ? 0 : parse(orient, 0);
-              k.userSpace = "userSpaceOnUse".equals(a.get("markerUnits"));
-              o.marker = k;
-              o.sink = k.items;
-              o.id = a.get("id");
-              o.style.m = new float[] {1, 0, 0, 1, 0, 0};
-              o.style.markerStart = o.style.markerEnd = null;
-            } else {
-              o.skip = true;
-            }
-            break;
-          case "rect":
-          case "circle":
-          case "ellipse":
-          case "line":
-          case "polyline":
-          case "polygon":
-          case "path":
-            if (o.sink != null) shape(name, a, st, o.sink);
-            o.sink = null; // nothing is drawn inside a shape
-            break;
-          default:
-            o.skip = true;
-        }
-      }
-      if (selfClosed) {
-        end(o);
-      } else {
-        push(o);
+        case "defs":
+          inside(t, st, null);
+          break;
+        case "svg":
+          st.m = multiply(st.m, new float[] {1, 0, 0, 1, number(a, "x", 0, 0), number(a, "y", 1, 0)});
+          inside(t, st, sink);
+          break;
+        case "text":
+          if (sink != null && t.closed) text(t, st, sink);
+          break;
+        case "lineargradient":
+        case "radialgradient":
+          if (t.closed) gradient(t);
+          break;
+        case "marker":
+          if (t.closed && a.get("id") != null && !markers.containsKey(a.get("id"))) marker(t);
+          break;
+        case "clippath":
+          if (t.closed && a.get("id") != null && !clipPaths.containsKey(a.get("id"))) {
+            List<Item> shapes = new ArrayList<>();
+            Style own = new Style();
+            if (a.get("transform") != null) own.m = transform(a.get("transform"));
+            clipPaths.put(a.get("id"), shapes);
+            inside(t, own, shapes);
+          }
+          break;
+        case "rect":
+        case "circle":
+        case "ellipse":
+        case "line":
+        case "polyline":
+        case "polygon":
+        case "path":
+          if (sink != null) shape(t.name, a, st, sink);
+          inside(t, up, sink); // a shape nobody closed: what follows it is not its own
+          break;
+        default: // g, and what has no meaning here
+          inside(t, st, sink);
       }
     }
 
-    private Open skipped (String name, Style st) {
-      Open o = new Open(name, st);
-      o.skip = true;
-      return o;
-    }
-
-    private void push (Open o) {
-      stack.add(o);
-      if (stack.size() > MAX_DEPTH) failed = true;
-    }
-
-    /** True when the picture itself ended. */
-    private boolean close (String name) {
-      int at = stack.size() - 1;
-      while (at >= 0 && !stack.get(at).name.equals(name)) at--;
-      if (at < 0) return false; // closes nothing that is open
-      while (stack.size() > at) end(stack.remove(stack.size() - 1));
-      return stack.isEmpty() && name.equals("svg");
-    }
-
-    private void end (Open o) {
-      if (o.title != null) {
-        title = clean(o.title.toString(), MAX_TITLE);
-        titled = true;
-      } else if (o.name.equals("text") && o.texts != null && !o.skip) {
-        if (o.sink == null) return;
-        for (Line l : o.texts.lines) {
-          Run last = l.runs.get(l.runs.size() - 1);
-          last.text = trimEnd(last.text);
-          if (!l.text().trim().isEmpty()) add(o.sink, l);
-        }
-      } else if (o.gradient != null && o.id != null && o.name.equals("linearGradient") && !o.gradient.stops.isEmpty()) {
-        gradients.putIfAbsent(o.id, o.gradient);
-      } else if (o.name.equals("marker") && o.marker != null && o.id != null && !o.skip) {
-        markers.putIfAbsent(o.id, o.marker);
-      }
-    }
-
-    private static String trimEnd (String t) {
-      int e = t.length();
-      while (e > 0 && t.charAt(e - 1) == ' ') e--;
-      return t.substring(0, e);
-    }
-
-    private void add (List<Item> sink, Item item) {
+    private void add (List<Item> sink, Item item, Style st) {
       for (float v : item.m) if (!(Math.abs(v) <= 1e9f)) return; // not finite, or nowhere near the picture
-      if (sink.size() >= MAX_ITEMS) failed = true;
-      else sink.add(item);
+      if (sink.size() >= MAX_ITEMS) return;
+      sink.add(item);
+      if (!st.clips.isEmpty()) clipped.put(item, st.clips);
+    }
+
+    private void gradient (Markup.Tag t) {
+      Map<String, String> a = t.attrs;
+      String id = a.get("id");
+      if (id == null || gradients.containsKey(id)) return;
+      boolean radial = t.name.equals("radialgradient"), user = "userSpaceOnUse".equalsIgnoreCase(a.get("gradientunits"));
+      Gradient g;
+      if (radial) {
+        float cx = part(a.get("cx"), .5f, user, 0), cy = part(a.get("cy"), .5f, user, 1);
+        g = new Gradient(cx, cy, cx, cy, Math.max(0, part(a.get("r"), .5f, user, 2)), true, user);
+      } else {
+        g = new Gradient(part(a.get("x1"), 0, user, 0), part(a.get("y1"), 0, user, 1), part(a.get("x2"), 1, user, 0), part(a.get("y2"), 0, user, 1), 0, false, user);
+      }
+      for (Object c : t.children) {
+        if (!(c instanceof Markup.Tag) || !((Markup.Tag) c).name.equals("stop") || g.stops.size() >= 32) continue;
+        Markup.Tag s = (Markup.Tag) c;
+        Color color = s.get("stop-color") == null ? Color.TEXT : color(s.get("stop-color"));
+        if (color == null) color = new Color("text", 0, 0);
+        float at = Math.max(0, Math.min(1, fraction(s.get("offset"), 0)));
+        if (!g.stops.isEmpty()) at = Math.max(at, g.stops.get(g.stops.size() - 1).offset);
+        g.stops.add(new Stop(at, new Color(color.token, color.rgb, color.alpha * unit(s.get("stop-opacity"), 1))));
+      }
+      if (!g.stops.isEmpty()) gradients.put(id, g);
+    }
+
+    /** A gradient's length: a part of the shape's box, or the picture's units. */
+    private float part (String v, float or, boolean user, int axis) {
+      if (!user) return fraction(v, or);
+      float[] l = lengths(v == null ? or * 100 + "%" : v, axis, 16);
+      return l.length > 0 ? l[0] : or;
+    }
+
+    private void marker (Markup.Tag t) {
+      Map<String, String> a = t.attrs;
+      Marker k = new Marker();
+      k.width = number(a, "markerwidth", 0, 3);
+      k.height = number(a, "markerheight", 1, 3);
+      k.box = a.containsKey("viewbox") ? viewBox(a) : null;
+      k.refX = ref(a.get("refx"), k.box == null ? 0 : k.box[0], k.box == null ? k.width : k.box[2]);
+      k.refY = ref(a.get("refy"), k.box == null ? 0 : k.box[1], k.box == null ? k.height : k.box[3]);
+      String orient = a.get("orient") == null ? "" : a.get("orient").trim();
+      k.auto = orient.startsWith("auto");
+      k.reverse = orient.equals("auto-start-reverse");
+      k.angle = k.auto ? 0 : parse(orient, 0);
+      k.userSpace = "userSpaceOnUse".equalsIgnoreCase(a.get("markerunits"));
+      markers.put(a.get("id"), k);
+      Style own = style(new Style(), a);
+      own.markerStart = own.markerMid = own.markerEnd = null;
+      inside(t, own, k.items);
+    }
+
+    private static float ref (String v, float from, float size) {
+      if (v == null) return 0;
+      if (v.equals("center")) return from + size / 2;
+      if (v.equals("right") || v.equals("bottom")) return from + size;
+      return parse(v, 0);
+    }
+
+    /** Everything that names something gets it. */
+    private void resolve () {
+      for (Ink ink : inks) ink.gradient = gradients.get(ink.ref);
+      for (List<Item> shapes : clipPaths.values()) for (int i = shapes.size() - 1; i >= 0; i--) if (!(shapes.get(i) instanceof Shape)) shapes.remove(i);
+      for (Map.Entry<Item, List<Object[]>> e : clipped.entrySet()) {
+        List<Clip> clips = new ArrayList<>();
+        for (Object[] c : e.getValue()) {
+          List<Item> shapes = clipPaths.get((String) c[0]);
+          if (shapes == null) {
+            e.getKey().unresolved = true;
+            continue;
+          }
+          List<Shape> only = new ArrayList<>();
+          for (Item s : shapes) only.add((Shape) s);
+          clips.add(new Clip(only, (float[]) c[1]));
+        }
+        e.getKey().clips = clips;
+      }
+      for (Item item : items) {
+        if (item instanceof Shape) {
+          Shape s = (Shape) item;
+          item.unresolved |= missing(s.fill) || missing(s.stroke);
+          for (String k : new String[] {s.markerStart, s.markerMid, s.markerEnd}) item.unresolved |= k != null && !markers.containsKey(k);
+        } else {
+          for (Run r : ((Line) item).runs) item.unresolved |= missing(r.fill);
+        }
+      }
+      if (!markers.isEmpty()) addMarkers();
+    }
+
+    private static boolean missing (Ink ink) {
+      return ink != null && ink.ref != null && ink.gradient == null;
     }
 
     // Text
 
-    private void chars (String raw) {
-      Open o = top();
-      if (o == null || o.skip) return;
-      if (o.title != null) {
-        if (o.title.length() < 4 * MAX_TITLE) o.title.append(decode(raw));
-        return;
+    private void text (Markup.Tag t, Style st, List<Item> sink) {
+      Texts x = new Texts(st);
+      place(x, st, t.attrs, true);
+      spans(t, x, st);
+      for (Line l : x.lines) {
+        Run last = l.runs.get(l.runs.size() - 1);
+        int e = last.text.length();
+        while (e > 0 && last.text.charAt(e - 1) == ' ') e--;
+        last.text = last.text.substring(0, e);
+        if (!l.text().trim().isEmpty()) add(sink, l, st);
       }
-      if (o.texts == null) return;
-      Texts t = o.texts;
+    }
+
+    private void spans (Markup.Tag t, Texts x, Style st) {
+      for (Object c : t.children) {
+        if (c instanceof String) {
+          chars((String) c, x, st);
+        } else if (!((Markup.Tag) c).name.equals("title")) {
+          Markup.Tag s = (Markup.Tag) c;
+          Style own = style(st, s.attrs);
+          own.m = st.m;
+          place(x, own, s.attrs, false);
+          spans(s, x, own);
+        }
+      }
+    }
+
+    private void chars (String s, Texts t, Style st) {
       StringBuilder b = new StringBuilder();
-      String d = decode(raw);
-      String before = t.line == null ? "" : t.line.text();
-      boolean space = before.isEmpty() || before.endsWith(" ");
-      int room = MAX_LINE - before.length();
-      for (int k = 0; k < d.length() && b.length() < room; k++) {
-        char c = d.charAt(k);
-        boolean ws = isSpace(c) || Character.isISOControl(c);
-        if (ws && space) continue;
+      int room = MAX_LINE - (t.line.runs.isEmpty() ? 0 : t.line.text().length());
+      for (int k = 0; k < s.length() && b.length() < room; k++) {
+        char c = s.charAt(k);
+        boolean ws = Markup.isSpace(c) || Character.isISOControl(c);
+        if (ws && t.space) continue;
         b.append(ws ? ' ' : c);
-        space = ws;
+        t.space = ws;
       }
-      if (b.length() == 0) return;
-      if (Character.isHighSurrogate(b.charAt(b.length() - 1))) b.setLength(b.length() - 1);
-      Style st = o.style;
+      if (b.length() > 0 && Character.isHighSurrogate(b.charAt(b.length() - 1))) b.setLength(b.length() - 1);
+      if (b.length() == 0 || ++runs > MAX_ITEMS) return;
       Run r = new Run();
       r.text = b.toString();
-      r.size = st.fontSize;
-      r.bold = st.bold;
-      r.italic = st.italic;
+      r.font = new DrawingLayout.Font(st.fontSize, st.weight, st.italic, false);
       r.fill = st.fill;
       r.alpha = st.fill == null ? 0 : st.opacity * st.fillOpacity;
       r.dx = t.dx;
@@ -714,75 +592,34 @@ public final class Svg {
       if (dx.length > 0) t.dx += dx[0];
       if (dy.length > 0) t.dy += dy[0];
       if (first || xs.length > 0) {
-        Line l = new Line(t.m);
+        Line l = new Line(t.style.m);
         l.x = xs.length > 0 ? xs[0] : 0;
         l.y = t.y + t.dy;
         t.line = l;
+        t.space = true;
       }
-    }
-
-    private static String clean (String t, int max) {
-      String c = t.replaceAll("[\\s\\p{Cntrl}]+", " ").trim();
-      if (c.length() <= max) return c;
-      int e = max - 1;
-      if (Character.isHighSurrogate(c.charAt(e - 1))) e--;
-      return c.substring(0, e).trim() + "…";
-    }
-
-    /** The five entities of XML and character numbers; a name defined by the text itself is dropped. */
-    static String decode (String t) {
-      if (t.indexOf('&') < 0) return t;
-      StringBuilder b = new StringBuilder(t.length());
-      for (int k = 0; k < t.length(); k++) {
-        char c = t.charAt(k);
-        int e = c == '&' ? t.indexOf(';', k) : -1;
-        if (e < 0 || e - k > 12 || e == k + 1) {
-          b.append(c);
-          continue;
-        }
-        String name = t.substring(k + 1, e);
-        if (!name.matches("#?[A-Za-z0-9]+")) {
-          b.append(c);
-          continue;
-        }
-        k = e;
-        switch (name) {
-          case "amp": b.append('&'); break;
-          case "lt": b.append('<'); break;
-          case "gt": b.append('>'); break;
-          case "quot": b.append('"'); break;
-          case "apos": b.append('\''); break;
-          default:
-            if (name.charAt(0) != '#') break;
-            try {
-              boolean hex = name.length() > 1 && (name.charAt(1) == 'x' || name.charAt(1) == 'X');
-              int cp = hex ? Integer.parseInt(name.substring(2), 16) : Integer.parseInt(name.substring(1));
-              if (cp >= 32 && Character.isValidCodePoint(cp) && !(cp >= 0xD800 && cp <= 0xDFFF)) b.appendCodePoint(cp);
-            } catch (NumberFormatException ignored) { }
-        }
-      }
-      return b.toString();
     }
 
     // Attributes
 
     private float[] viewBox (Map<String, String> a) {
-      float[] v = numbers(a.get("viewBox"), 4);
+      float[] v = numbers(a.get("viewbox"), 4);
       if (v.length == 4) return v[2] > 0 && v[3] > 0 ? v : new float[4];
-      float w = parse(a.get("width"), 0), h = parse(a.get("height"), 0);
-      boolean known = w > 0 && h > 0 && !a.get("width").contains("%") && !a.get("height").contains("%");
-      return known ? new float[] {0, 0, w, h} : new float[4];
+      String w = a.containsKey("width") ? a.get("width") : a.get("w"), h = a.containsKey("height") ? a.get("height") : a.get("h");
+      if (w == null || h == null || w.contains("%") || h.contains("%")) return new float[4];
+      float fw = parse(w, 0), fh = parse(h, 0);
+      return fw > 0 && fh > 0 ? new float[] {0, 0, fw, fh} : new float[4];
     }
 
     private Style style (Style up, Map<String, String> a) {
       Style s = up.copy();
       for (Map.Entry<String, String> e : a.entrySet()) {
-        String v = e.getValue().trim();
+        String v = e.getValue();
         if (v.equals("inherit")) continue;
         switch (e.getKey()) {
           case "transform": s.m = multiply(up.m, transform(v)); break;
-          case "fill": s.fill = ink(v, up.fill); break;
-          case "stroke": s.stroke = ink(v, up.stroke); break;
+          case "fill": s.fill = ink(v); break;
+          case "stroke": s.stroke = ink(v); break;
           case "opacity": s.opacity = up.opacity * unit(v, 1); break;
           case "fill-opacity": s.fillOpacity = unit(v, up.fillOpacity); break;
           case "stroke-opacity": s.strokeOpacity = unit(v, up.strokeOpacity); break;
@@ -795,7 +632,7 @@ public final class Svg {
             if (f > 0) s.fontSize = Math.min(f, 2000);
             break;
           }
-          case "font-weight": s.bold = v.startsWith("bold") || parse(v, 400) >= 600; break;
+          case "font-weight": s.weight = weight(v, up.weight); break;
           case "font-style": s.italic = v.equals("italic") || v.equals("oblique"); break;
           case "text-anchor": s.anchor = v.equals("middle") ? MIDDLE : v.equals("end") ? END : START; break;
           case "dominant-baseline":
@@ -803,9 +640,16 @@ public final class Svg {
               : v.equals("text-after-edge") || v.equals("ideographic") || v.equals("text-bottom") ? -.22f : 0;
             break;
           case "marker-start": s.markerStart = reference(v); break;
+          case "marker-mid": s.markerMid = reference(v); break;
           case "marker-end": s.markerEnd = reference(v); break;
           default: break;
         }
+      }
+      String clip = a.get("clip-path") == null ? null : reference(a.get("clip-path"));
+      if (clip != null && s.clips.size() < MAX_CLIPS) {
+        List<Object[]> clips = new ArrayList<>(s.clips);
+        clips.add(new Object[] {clip, s.m});
+        s.clips = clips;
       }
       return s;
     }
@@ -819,8 +663,7 @@ public final class Svg {
       }
       if (!(sum > 0)) return null;
       if (d.length % 2 == 0) return d;
-      float[] twice = new float[d.length * 2];
-      System.arraycopy(d, 0, twice, 0, d.length);
+      float[] twice = Arrays.copyOf(d, d.length * 2);
       System.arraycopy(d, 0, twice, d.length, d.length);
       return twice;
     }
@@ -834,27 +677,14 @@ public final class Svg {
     }
 
     /** Null for none. */
-    private Ink ink (String v, Ink up) {
-      v = v.trim();
-      if (v.equals("none") || v.equals("transparent")) return null;
-      if (v.equals("inherit")) return up;
+    private Ink ink (String v) {
       if (v.startsWith("url(")) {
         Ink k = new Ink(Color.TEXT, reference(v));
         if (k.ref != null) inks.add(k);
         return k;
       }
-      return new Ink(color(v), null);
-    }
-
-    /** A length as a part of 1: "50%" and ".5" are both a half. */
-    private static float fraction (String v, float or) {
-      if (v == null) return or;
-      float f = parse(v, or);
-      return v.trim().endsWith("%") ? f / 100f : f;
-    }
-
-    private static float unit (String v, float or) {
-      return v == null ? or : Math.max(0, Math.min(1, fraction(v, or)));
+      Color c = color(v);
+      return c == null ? null : new Ink(c, null);
     }
 
     /** An attribute's length; per cent of the picture's width (axis 0), height (1) or both (2). */
@@ -867,12 +697,12 @@ public final class Svg {
       if (v == null) return new float[0];
       String t = v.trim();
       int cut = 0;
-      while (cut < t.length() && !isSpace(t.charAt(cut)) && t.charAt(cut) != ',') cut++;
+      while (cut < t.length() && !Markup.isSpace(t.charAt(cut)) && t.charAt(cut) != ',') cut++;
       t = t.substring(0, cut);
       float f = parse(t, Float.NaN);
       if (Float.isNaN(f)) return new float[0];
       if (t.endsWith("%")) {
-        float w = box == null ? 0 : box[2], h = box == null ? 0 : box[3];
+        float w = box[2], h = box[3];
         f = f / 100f * (axis == 0 ? w : axis == 1 ? h : (float) Math.sqrt((w * w + h * h) / 2));
       } else if (t.endsWith("em")) {
         f *= em;
@@ -947,14 +777,10 @@ public final class Svg {
         default:
           path.read(a.get("d") == null ? "" : a.get("d"));
       }
-      if (path.count < 2) return;
+      if (path.count < 2 || segments + path.count > MAX_SEGMENTS) return;
       segments += path.count;
-      if (segments > MAX_SEGMENTS) {
-        failed = true;
-        return;
-      }
-      p.ops = java.util.Arrays.copyOf(path.ops, path.count);
-      p.points = java.util.Arrays.copyOf(path.points, path.used);
+      p.ops = Arrays.copyOf(path.ops, path.count);
+      p.points = Arrays.copyOf(path.points, path.used);
       p.fill = name.equals("line") ? null : st.fill;
       p.stroke = st.strokeWidth > 0 ? st.stroke : null;
       p.fillAlpha = st.opacity * st.fillOpacity;
@@ -962,8 +788,11 @@ public final class Svg {
       p.strokeWidth = st.strokeWidth;
       p.cap = st.cap;
       p.join = st.join;
-      p.markerStart = name.equals("rect") || name.equals("circle") || name.equals("ellipse") ? null : st.markerStart;
-      p.markerEnd = name.equals("rect") || name.equals("circle") || name.equals("ellipse") ? null : st.markerEnd;
+      if (!name.equals("rect") && !name.equals("circle") && !name.equals("ellipse")) {
+        p.markerStart = st.markerStart;
+        p.markerMid = st.markerMid;
+        p.markerEnd = st.markerEnd;
+      }
       if (st.dash != null && p.stroke != null) {
         float period = 0;
         for (float d : st.dash) period += d;
@@ -973,55 +802,125 @@ public final class Svg {
           p.dash = st.dash;
         }
       }
-      if (p.fill == null && p.stroke == null && p.markerStart == null && p.markerEnd == null) {
-        if (p.rect == null) return; // an unpainted rect still frames its text
-      }
-      add(sink, p);
+      // A rect nobody paints still frames its text.
+      if (p.fill != null || p.stroke != null || p.markerStart != null || p.markerMid != null || p.markerEnd != null || p.rect != null) add(sink, p, st);
     }
 
-    /** Arrow heads: each marker's shapes again at the end of each line that names it, right after that line. */
+    /** Arrow heads: each marker's shapes again at the points of each line that names it, right after that line. */
     private void addMarkers () {
-      if (failed || markers.isEmpty()) return;
       List<Item> out = new ArrayList<>(items.size());
       for (Item item : items) {
         if (out.size() < MAX_ITEMS) out.add(item);
         if (!(item instanceof Shape)) continue;
         Shape s = (Shape) item;
-        if (s.markerStart != null) mark(s, markers.get(s.markerStart), true, out);
-        if (s.markerEnd != null) mark(s, markers.get(s.markerEnd), false, out);
+        if (s.markerStart == null && s.markerMid == null && s.markerEnd == null) continue;
+        float[][] v = corners(s);
+        for (int i = 0; i < v.length; i++) {
+          String name = i == 0 ? s.markerStart : i == v.length - 1 ? s.markerEnd : s.markerMid;
+          if (name != null) mark(s, markers.get(name), v[i], i == 0, out);
+        }
       }
       items.clear();
       items.addAll(out);
     }
 
-    private static void mark (Shape s, Marker k, boolean start, List<Item> out) {
-      if (k == null || k.items.isEmpty() || out.size() + k.items.size() > MAX_ITEMS) return;
-      float[] p = s.points;
-      int n = p.length;
-      float x = start ? p[0] : p[n - 2], y = start ? p[1] : p[n - 1], ox = x, oy = y;
-      for (int i = start ? 2 : n - 4; i >= 0 && i + 1 < n && ox == x && oy == y; i += start ? 2 : -2) {
-        ox = p[i];
-        oy = p[i + 1];
+    /** The points a shape's line goes through: x, y and the direction there in degrees. */
+    private static float[][] corners (Shape s) {
+      List<float[]> out = new ArrayList<>(); // x, y, the way in dx dy, the way out dx dy
+      float x = 0, y = 0, sx = 0, sy = 0;
+      int p = 0;
+      for (byte op : s.ops) {
+        float fx = x, fy = y, inX, inY;
+        if (op == CLOSE) {
+          x = sx;
+          y = sy;
+          inX = x - fx;
+          inY = y - fy;
+          out.get(out.size() - 1)[4] = inX;
+          out.get(out.size() - 1)[5] = inY;
+        } else {
+          int n = op == CUBIC ? 6 : 2;
+          x = s.points[p + n - 2];
+          y = s.points[p + n - 1];
+          inX = x - fx;
+          inY = y - fy;
+          if (op == MOVE) {
+            sx = x;
+            sy = y;
+            inX = inY = 0;
+          } else {
+            float[] from = out.get(out.size() - 1);
+            from[4] = inX;
+            from[5] = inY;
+            if (op == CUBIC) {
+              for (int k = 0; k < 4; k += 2) {
+                float dx = s.points[p + k] - fx, dy = s.points[p + k + 1] - fy;
+                if (dx != 0 || dy != 0) {
+                  from[4] = dx;
+                  from[5] = dy;
+                  break;
+                }
+              }
+              for (int k = 2; k >= 0; k -= 2) {
+                float dx = x - s.points[p + k], dy = y - s.points[p + k + 1];
+                if (dx != 0 || dy != 0) {
+                  inX = dx;
+                  inY = dy;
+                  break;
+                }
+              }
+            }
+          }
+          p += n;
+        }
+        out.add(new float[] {x, y, inX, inY, 0, 0});
       }
-      double angle = k.angle;
-      if (k.auto) {
-        angle = Math.toDegrees(start ? Math.atan2(oy - y, ox - x) : Math.atan2(y - oy, x - ox));
-        if (start && k.reverse) angle += 180;
+      float[][] v = new float[out.size()][];
+      for (int i = 0; i < v.length; i++) {
+        float[] c = out.get(i);
+        double in = Math.hypot(c[2], c[3]), on = Math.hypot(c[4], c[5]);
+        double dx = (in > 0 ? c[2] / in : 0) + (on > 0 ? c[4] / on : 0), dy = (in > 0 ? c[3] / in : 0) + (on > 0 ? c[5] / on : 0);
+        v[i] = new float[] {c[0], c[1], (float) Math.toDegrees(Math.atan2(dy, dx))};
       }
-      float[] m = multiply(s.m, new float[] {1, 0, 0, 1, x, y});
-      m = multiply(m, turn((float) angle));
+      return v;
+    }
+
+    private static void mark (Shape s, Marker k, float[] at, boolean start, List<Item> out) {
+      if (k == null || out.size() + k.items.size() > MAX_ITEMS) return;
+      float[] m = multiply(s.m, new float[] {1, 0, 0, 1, at[0], at[1]});
+      m = multiply(m, turn(k.auto ? at[2] + (start && k.reverse ? 180 : 0) : k.angle));
       float scale = k.userSpace ? 1 : s.strokeWidth;
       if (k.box != null && k.box[2] > 0) scale *= Math.min(k.width / k.box[2], k.height / k.box[3]);
       if (!(scale > 0)) return;
       m = multiply(m, new float[] {scale, 0, 0, scale, 0, 0});
       m = multiply(m, new float[] {1, 0, 0, 1, -k.refX, -k.refY});
       for (float v : m) if (!(Math.abs(v) <= 1e9f)) return;
-      for (Item item : k.items) out.add(item.moved(m));
+      for (Item item : k.items) {
+        Item copy = item.moved(m);
+        copy.clips = s.clips;
+        out.add(copy);
+      }
     }
   }
 
   // ---------------------------------------------------------------------------------------------
   // Numbers, colours, matrices
+
+  /** A length as a part of 1: "50%" and ".5" are both a half. */
+  static float fraction (String v, float or) {
+    float f = parse(v, Float.NaN);
+    return Float.isNaN(f) ? or : v.endsWith("%") ? f / 100f : f;
+  }
+
+  static float unit (String v, float or) {
+    return v == null ? or : Math.max(0, Math.min(1, fraction(v, or)));
+  }
+
+  static int weight (String v, int or) {
+    if (v.startsWith("bold")) return 700;
+    if (v.equals("normal")) return 400;
+    return (int) Math.max(300, Math.min(800, parse(v, or)));
+  }
 
   private static float bound (float f) {
     return Math.max(-MAX_NUMBER, Math.min(MAX_NUMBER, f));
@@ -1046,7 +945,7 @@ public final class Svg {
       out[n++] = f;
       s.unit();
     }
-    return java.util.Arrays.copyOf(out, n);
+    return Arrays.copyOf(out, n);
   }
 
   /** Reads numbers as path data writes them: "1-2.5.5e1" is 1, -2.5, 5. */
@@ -1060,7 +959,7 @@ public final class Svg {
     }
 
     void space () {
-      while (i < s.length() && (Reader.isSpace(s.charAt(i)) || s.charAt(i) == ',')) i++;
+      while (i < s.length() && (Markup.isSpace(s.charAt(i)) || s.charAt(i) == ',')) i++;
     }
 
     void unit () {
@@ -1120,33 +1019,45 @@ public final class Svg {
     }
   }
 
-  private static final Map<String, Integer> NAMES = new HashMap<>();
+  private static final Map<String, Color> COLORS = new HashMap<>();
 
   static {
-    Object[] n = {"black", 0x000000, "white", 0xFFFFFF, "red", 0xFF0000, "green", 0x008000, "blue", 0x0000FF, "yellow", 0xFFFF00,
-      "orange", 0xFFA500, "purple", 0x800080, "gray", 0x808080, "grey", 0x808080, "silver", 0xC0C0C0, "maroon", 0x800000,
-      "navy", 0x000080, "teal", 0x008080, "olive", 0x808000, "lime", 0x00FF00, "aqua", 0x00FFFF, "cyan", 0x00FFFF,
-      "fuchsia", 0xFF00FF, "magenta", 0xFF00FF, "pink", 0xFFC0CB, "brown", 0xA52A2A, "gold", 0xFFD700};
-    for (int i = 0; i < n.length; i += 2) NAMES.put((String) n[i], (Integer) n[i + 1]);
+    for (String t : TOKENS) COLORS.put(t, new Color(t, 0, 1f));
+    COLORS.put("gray", COLORS.get("grey"));
+    COLORS.put("currentcolor", Color.CURRENT);
   }
 
-  /** A theme name, {@code #rgb}, {@code #rrggbb} or a basic name; anything else is the text colour. */
+  /**
+   * A name of {@link #TOKENS} (also as {@code var(--name)}), {@code #rgb} or {@code #rrggbb}, each also with its percent of
+   * opacity after a slash; null for none. Anything else is the text colour.
+   */
   static Color color (String v) {
-    String c = v.trim();
-    if (c.startsWith("var(") && c.endsWith(")")) {
-      String name = c.substring(4, c.length() - 1).trim();
-      int comma = name.indexOf(',');
-      if (comma >= 0) name = name.substring(0, comma).trim();
-      if (name.startsWith("--") && TOKENS.contains(name.substring(2))) return new Color(name.substring(2), 0);
-      return Color.TEXT;
+    String c = v.trim().toLowerCase(Locale.ROOT);
+    float alpha = 1f;
+    int slash = c.lastIndexOf('/');
+    if (slash > 0) {
+      alpha = Math.max(0, Math.min(1, parse(c.substring(slash + 1), 100) / 100f));
+      c = c.substring(0, slash).trim();
     }
-    if (c.matches("#[0-9a-fA-F]{6}")) return new Color(null, Integer.parseInt(c.substring(1), 16));
-    if (c.matches("#[0-9a-fA-F]{3}")) {
-      int s = Integer.parseInt(c.substring(1), 16);
-      return new Color(null, ((s >> 8) & 15) * 0x110000 + ((s >> 4) & 15) * 0x1100 + (s & 15) * 0x11);
+    if (c.equals("none") || c.equals("transparent")) return null;
+    if (c.startsWith("var(")) {
+      int e = c.indexOf(')'), comma = c.indexOf(',');
+      String name = c.substring(4, e < 0 ? c.length() : comma > 0 && comma < e ? comma : e).trim();
+      c = name.startsWith("--") ? name.substring(2) : "";
     }
-    Integer named = NAMES.get(c.toLowerCase(Locale.ROOT));
-    return named != null ? new Color(null, named) : Color.TEXT;
+    Color named = COLORS.get(c);
+    if (named == null && c.startsWith("#") && (c.length() == 4 || c.length() == 7)) {
+      int rgb = 0;
+      boolean hex = true;
+      for (int i = 1; i < c.length() && hex; i++) {
+        int d = Character.digit(c.charAt(i), 16);
+        hex = d >= 0;
+        rgb = c.length() == 4 ? rgb << 8 | d * 17 : rgb << 4 | d;
+      }
+      if (hex) named = new Color(null, rgb & 0xFFFFFF, 1f);
+    }
+    if (named == null) named = Color.TEXT;
+    return alpha == 1f ? named : new Color(named.token, named.rgb, alpha);
   }
 
   static float[] multiply (float[] a, float[] b) {
@@ -1174,8 +1085,8 @@ public final class Svg {
 
     private void op (byte op, float... p) {
       if (count > MAX_SEGMENTS) return;
-      if (count == ops.length) ops = java.util.Arrays.copyOf(ops, count * 2);
-      while (used + p.length > points.length) points = java.util.Arrays.copyOf(points, points.length * 2);
+      if (count == ops.length) ops = Arrays.copyOf(ops, count * 2);
+      while (used + p.length > points.length) points = Arrays.copyOf(points, points.length * 2);
       ops[count++] = op;
       for (float v : p) points[used++] = bound(v == v ? v : 0);
       if (p.length > 0) {
