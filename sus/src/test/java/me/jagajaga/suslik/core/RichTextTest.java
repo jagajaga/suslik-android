@@ -158,6 +158,26 @@ public class RichTextTest {
   }
 
   @Test
+  public void aScreenReaderHearsWhatIsDrawn () {
+    assertEquals("before\n\nA moon. Full\n\nafter", RichText.spoken(Markdown.parse("before\n\n```view\n<title>A moon</title><text>Full</text>\n```\n\nafter")));
+    assertEquals("before\n\nFull\nafter", RichText.spoken(Markdown.parse("before\n\n```view\n<text>Full</text>\n```\n\nafter")));
+    assertEquals("a\n\n\n\nb", RichText.spoken(Markdown.parse("a\n\n---\n\nb")));
+    assertEquals("plain", RichText.spoken(Markdown.parse("plain")));
+  }
+
+  @Test
+  public void drawingsAreReadAheadOnce () {
+    java.util.List<String> read = new java.util.ArrayList<>();
+    Drawing.setAhead(d -> read.add(d.title));
+    try {
+      Markdown.parse(DRAWING + "\n\nand\n\n" + UNTITLED + "\n\n```view\n<use/>\n```");
+    } finally {
+      Drawing.setAhead(null);
+    }
+    assertEquals(java.util.Arrays.asList("A moon", ""), read);
+  }
+
+  @Test
   public void aGrowingDrawingIsNotTheSameText () {
     String s = "```view\n<title>A</title><box h='5' fill='red'/>";
     TdApi.FormattedText a = Markdown.parse(s, true), b = Markdown.parse(s + "<box h='5' fill='red'/>", true);

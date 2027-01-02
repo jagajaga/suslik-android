@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.util.SparseArray
 import androidx.core.content.ContextCompat
@@ -22,6 +23,9 @@ import org.thunderdog.challegram.tool.UI
  * `[Report](suslik://workspace/<path>)` (a document in the assistant's workspace looks like a note). A link of
  * that kind in reading text is a small chip with a coloured disc; the answer's row sums them up as "Sources". The gateway
  * sends no separate list of sources, so an answer without such links simply has no chips.
+ *
+ * A web page the bot names after a sentence (core RichText, a pill) is the same chip, with the site's own icon on its
+ * disc ([SiteIcons]), a globe until it is there.
  */
 // feature: chat.sources
 object SusSources {
@@ -37,8 +41,10 @@ object SusSources {
   @JvmStatic fun isSource(url: String?): Boolean = url != null && url.startsWith("suslik://") && look(url) !== OTHER_NONE
 
   private val OTHER_NONE = Look(0, 0)
+  private val WEB = Look(0xFF7B8794.toInt(), R.drawable.baseline_language_24)
 
   private fun look(url: String): Look {
+    if (url.startsWith("https://")) return WEB
     val rest = url.removePrefix("suslik://")
     return when {
       rest.startsWith("meeting") -> MEETING
@@ -53,8 +59,11 @@ object SusSources {
   private val disc = Paint(Paint.ANTI_ALIAS_FLAG)
   private val icons = SparseArray<Drawable>()
 
-  /** The disc of a chip or of the row's stack, centred on (cx, cy), [ring] 0 for none. */
-  @JvmStatic fun drawDisc(c: Canvas, url: String, cx: Float, cy: Float, ring: Int, alpha: Float) {
+  private val siteIcon = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+  private val siteRect = RectF()
+
+  /** The disc of a chip or of the row's stack, centred on (cx, cy), [ring] 0 for none; [changed] when it will look different. */
+  @JvmStatic @JvmOverloads fun drawDisc(c: Canvas, url: String, cx: Float, cy: Float, ring: Int, alpha: Float, changed: Runnable? = null) {
     val l = look(url)
     if (l === OTHER_NONE) return
     val r = Screen.dp(8f).toFloat()
@@ -64,9 +73,17 @@ object SusSources {
       disc.alpha = a
       c.drawCircle(cx, cy, r + Screen.dp(1.5f), disc)
     }
-    disc.color = l.color
+    val site = if (l === WEB) SiteIcons.of(url, changed) else null
+    disc.color = if (site != null) -1 else l.color // a site's icon is made for a white page
     disc.alpha = a
     c.drawCircle(cx, cy, r, disc)
+    if (site != null) {
+      val half = Screen.dp(5.5f).toFloat()
+      siteRect.set(cx - half, cy - half, cx + half, cy + half)
+      siteIcon.alpha = a
+      c.drawBitmap(site, null, siteRect, siteIcon)
+      return
+    }
     val d = icons[l.icon] ?: ContextCompat.getDrawable(UI.getContext(), l.icon)?.mutate()?.also {
       it.colorFilter = PorterDuffColorFilter(-1, PorterDuff.Mode.SRC_IN)
       icons.put(l.icon, it)

@@ -175,7 +175,8 @@ public final class SusShare {
   public static void share (ViewController<?> c, TdApi.Message[] messages) {
     if (messages == null || messages.length == 0) return;
     List<Item> items = itemsOf(messages);
-    markdownOf(c, messages, text -> {
+    markdownOf(c, messages, markdown -> {
+      String text = me.jagajaga.suslik.core.Markdown.withoutDrawings(markdown); // another app shows no drawing: its title
       if (items.isEmpty()) {
         if (text.isEmpty()) return;
         Intent intent = new Intent(Intent.ACTION_SEND);
@@ -420,6 +421,34 @@ public final class SusShare {
     try {
       c.context().startActivity(Intent.createChooser(view, SusStrings.get(SusStrings.OPEN_WITH)));
     } catch (ActivityNotFoundException e) {
+      UI.showToast(me.jagajaga.suslik.core.PlainReason.of(e), Toast.LENGTH_LONG);
+    }
+  }
+
+  /** A picture this app made (a drawing of an answer) into the Gallery. */
+  // feature: chat.drawings
+  static void savePicture (ViewController<?> c, File picture) {
+    try {
+      save(c.context(), picture, picture.getName(), "image/png");
+      UI.showToast(SusStrings.get(SusStrings.SAVED_ONE), Toast.LENGTH_SHORT);
+    } catch (Exception e) {
+      UI.showToast(me.jagajaga.suslik.core.PlainReason.of(e), Toast.LENGTH_LONG);
+    }
+  }
+
+  /** The same to the clipboard: a copy of its own, which the next share leaves alone. */
+  static void copyPicture (ViewController<?> c, File picture) {
+    try {
+      File dir = new File(c.context().getFilesDir(), "media/copied");
+      dir.mkdirs();
+      File[] old = dir.listFiles();
+      if (old != null) for (File f : old) f.delete();
+      File copy = new File(dir, picture.getName());
+      java.nio.file.Files.copy(picture.toPath(), copy.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+      android.content.ClipboardManager clipboard = (android.content.ClipboardManager) c.context().getSystemService(Context.CLIPBOARD_SERVICE);
+      clipboard.setPrimaryClip(ClipData.newUri(c.context().getContentResolver(), "Picture", U.contentUriFromFile(copy)));
+      if (Build.VERSION.SDK_INT < 33) UI.showToast("Picture copied", Toast.LENGTH_SHORT); // Android 13 says so itself
+    } catch (Exception e) {
       UI.showToast(me.jagajaga.suslik.core.PlainReason.of(e), Toast.LENGTH_LONG);
     }
   }

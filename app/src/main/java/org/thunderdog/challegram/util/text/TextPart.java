@@ -199,6 +199,18 @@ public class TextPart {
     return getSpoiler() != null ? entity : null;
   }
 
+  // Suslik: a part that is not its letters (core RichText).
+  /** A drawing, over the characters of its title. */
+  @Nullable me.jagajaga.suslik.ui.DrawingBlock suslikDrawing;
+  /** A hairline, over the characters it is in plain text. */
+  boolean suslikRule;
+  /** What a source pill shows: its text, or the start of it with "…". */
+  @Nullable String suslikShown;
+
+  private boolean isSuslikPiece () {
+    return suslikDrawing != null || suslikRule || suslikShown != null;
+  }
+
   private @Nullable TextMedia media;
   private EmojiInfo emojiInfo;
 
@@ -212,7 +224,7 @@ public class TextPart {
   }
 
   public boolean isStaticElement () { // Media cannot be trimmed
-    return isRecognizedEmoji() || isCustomEmoji() || hasMedia();
+    return isRecognizedEmoji() || isCustomEmoji() || hasMedia() || isSuslikPiece();
   }
 
   public boolean isCustomEmoji () {
@@ -269,7 +281,7 @@ public class TextPart {
   }
 
   public boolean wouldMergeWithNextPart (TextPart part) {
-    return part != null && part != this && emojiInfo == null && part.emojiInfo == null && media == null && part.media == null && this.y == part.y && line == part.line && end == part.start && isSameEntity(part.entity) && bidiEntity == part.bidiEntity && requiresTopLayer() == part.requiresTopLayer();
+    return part != null && part != this && !isSuslikPiece() && !part.isSuslikPiece() && emojiInfo == null && part.emojiInfo == null && media == null && part.media == null && this.y == part.y && line == part.line && end == part.start && isSameEntity(part.entity) && bidiEntity == part.bidiEntity && requiresTopLayer() == part.requiresTopLayer();
   }
 
   @NonNull
@@ -291,7 +303,7 @@ public class TextPart {
       throw new IllegalStateException("static elements can't be merged");
     TextPaint paint = getPaint(partIndex, alpha, colorProvider);
     final float textSize = paint.getTextSize();
-    final int textY = y + source.getAscent(textSize) + paint.baselineShift;
+    final int textY = y + source.suslikAscent(entity, textSize) + paint.baselineShift;
     c.drawText(line, start, end, x, textY, paint);
   }
 
@@ -347,6 +359,15 @@ public class TextPart {
   public void draw (int partIndex, Canvas c, int startX, int endX, int endXBottomPadding, int startY, float alpha, @Nullable TextColorSet colorProvider, @Nullable ComplexReceiver receiver) {
     final int y = startY + this.y;
     final int x = makeX(startX, endX, endXBottomPadding);
+    if (suslikDrawing != null) {
+      suslikDrawing.draw(c, x, y + Text.suslikDrawingTop(), source.getTextColor(colorProvider, null, false, false), alpha);
+      return;
+    }
+    if (suslikRule) {
+      final int line = Screen.separatorSize(), top = y + (height - line) / 2;
+      c.drawRect(x, top, x + width, top + line, Paints.fillingPaint(ColorUtils.alphaColor(alpha, me.jagajaga.suslik.ui.DrawingBlock.hairline(source.getTextColor(colorProvider, null, false, false)))));
+      return;
+    }
     final TextPaint textPaint = getPaint(partIndex, alpha, colorProvider);
     final float textSize = textPaint.getTextSize();
     final float textAlpha = textPaint.getAlpha() / 255f;
@@ -399,14 +420,16 @@ public class TextPart {
     } else if (isRecognizedEmoji()) {
       drawEmoji(c, x, y, textPaint, alpha);
     } else {
-      final int textY = y + source.getAscent(textSize) + textPaint.baselineShift;
+      final int textY = y + source.suslikAscent(entity, textSize) + textPaint.baselineShift;
       if (DEBUG && BiDiUtils.isValid(bidiEntity)) {
         final int color = BiDiUtils.isRtl(bidiEntity) ? 0x400000FF : 0x40FF0000;
         c.drawRect(x, textY - Screen.dp(16), x + width, textY, Paints.fillingPaint(color));
         c.drawRect(x, textY - Screen.dp(16), x + width, textY, Paints.strokeSmallPaint(0xFF000000));
       }
 
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && BiDiUtils.isValid(bidiEntity)) {
+      if (suslikShown != null) {
+        c.drawText(suslikShown, x, textY, textPaint);
+      } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && BiDiUtils.isValid(bidiEntity)) {
         c.drawTextRun(line, start, end, 0, line.length(), x, textY, BiDiUtils.isRtl(bidiEntity), textPaint);
       } else {
         c.drawText(line, start, end, x, textY, textPaint);

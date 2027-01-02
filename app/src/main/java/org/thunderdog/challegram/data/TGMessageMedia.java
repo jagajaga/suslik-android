@@ -463,7 +463,7 @@ public class TGMessageMedia extends TGMessage {
 
   private boolean setCaption (TdApi.FormattedText caption, long messageId, boolean force) {
     this.captionMessageId = messageId;
-    if (!Td.equalsTo(this.caption, caption) || force) {
+    if (!Td.equalsTo(this.caption, caption) || !me.jagajaga.suslik.core.RichText.sameMarks(this.caption, caption) || force) {
       this.caption = caption;
       if (this.wrapper != null) {
         this.wrapper.performDestroy();
@@ -476,6 +476,7 @@ public class TGMessageMedia extends TGMessage {
               invalidateTextMediaReceiver(text, specificMedia);
             }
           })
+          .setSuslikMarks(fText)
           .setHighlightText(getHighlightedText(Highlight.Pool.KEY_MEDIA_CAPTION, fText.text))
           .addTextFlags(Text.FLAG_BIG_EMOJI)
           .setClickCallback(clickCallback());

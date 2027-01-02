@@ -447,6 +447,7 @@ public final class Markdown {
     for (TdApi.TextEntity e : out) if (isSource(text, e, out)) rich.add(new RichText.Mark(RichText.Kind.PILL, e.offset, e.offset + e.length, 0, null));
     if (rich.isEmpty()) return new TdApi.FormattedText(text, out.toArray(new TdApi.TextEntity[0]));
     rich.sort((a, b) -> Integer.compare(a.start, b.start));
+    for (RichText.Mark m : rich) if (m.drawing != null) Drawing.readAhead(m.drawing);
     return new RichText(text, out.toArray(new TdApi.TextEntity[0]), rich);
   }
 

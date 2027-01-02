@@ -126,6 +126,22 @@ public final class Drawing {
     }
   };
 
+  /** Lays a drawing out before anyone looks at it, on the thread that read it. */
+  public interface Ahead {
+    void read (Drawing drawing);
+  }
+
+  private static volatile Ahead ahead;
+
+  public static void setAhead (Ahead ahead) {
+    Drawing.ahead = ahead;
+  }
+
+  static void readAhead (Drawing drawing) {
+    Ahead a = ahead;
+    if (a != null && !drawing.isEmpty()) a.read(drawing);
+  }
+
   /** {@link #read}, once for the same finished text: the same object again, so what was laid out for it is found again. */
   public static Drawing of (String source, boolean closed) {
     if (!closed) return read(source, false);

@@ -137,6 +137,14 @@ public class TextWrapper implements ListAnimator.Measurable, Destroyable, Text.T
     return this;
   }
 
+  private java.util.List<me.jagajaga.suslik.core.RichText.Mark> suslikMarks = java.util.Collections.emptyList();
+
+  /** Suslik: what else than letters [text], the one this was made of, has (core RichText). */
+  public TextWrapper setSuslikMarks (TdApi.FormattedText text) {
+    this.suslikMarks = me.jagajaga.suslik.core.RichText.marksOf(text);
+    return this;
+  }
+
   public TextWrapper setHighlightText (Highlight highlight) {
     this.highlightText = highlight;
     return this;
@@ -242,6 +250,7 @@ public class TextWrapper implements ListAnimator.Measurable, Destroyable, Text.T
           .viewProvider(viewProvider)
           .highlight(highlightText)
           .lineWidthProvider(lineWidthProvider)
+          .suslikMarks(suslikMarks)
           .textFlags(BitwiseUtils.setFlag(textFlags, Text.FLAG_BIG_EMOJI, false));
         text = b.build();
         if (needBigEmoji) {

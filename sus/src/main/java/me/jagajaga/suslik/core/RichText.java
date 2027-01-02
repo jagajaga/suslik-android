@@ -76,6 +76,22 @@ public final class RichText extends TdApi.FormattedText {
     return true;
   }
 
+  /** {@code text} for a screen reader: a drawing says what it shows and every text in it. */
+  public static String spoken (TdApi.FormattedText text) {
+    StringBuilder b = new StringBuilder();
+    int at = 0;
+    for (Mark m : marksOf(text)) {
+      if (!m.isBlock()) continue;
+      b.append(text.text, at, m.start);
+      if (m.kind == Kind.DRAWING) {
+        b.append(m.drawing.spoken());
+        if (m.start == m.end) b.append('\n');
+      }
+      at = m.end;
+    }
+    return b.append(text.text, at, text.text.length()).toString().trim();
+  }
+
   // ---------------------------------------------------------------------------------------------
   // Made by Markdown
 

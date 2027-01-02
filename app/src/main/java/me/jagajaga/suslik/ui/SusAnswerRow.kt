@@ -276,7 +276,7 @@ class SusAnswerRow(private val msg: TGMessage) {
     private fun answerText(m: TGMessage): String =
       answerMessages(m).mapNotNull { msg ->
         val shown = (msg.content as? TdApi.MessageText)?.text?.text ?: return@mapNotNull null
-        val source = me.jagajaga.suslik.core.SusEngine.sourceText(msg.chatId, msg.id)
+        val source = me.jagajaga.suslik.core.SusEngine.sourceText(msg.chatId, msg.id)?.let { me.jagajaga.suslik.core.Markdown.withoutDrawings(it) } // a drawing is its title
         if (source != null && (source.contains("```") || source.contains("~~~") || me.jagajaga.suslik.core.Markdown.tables(source).isNotEmpty())) source else shown
       }.joinToString("\n\n")
 
