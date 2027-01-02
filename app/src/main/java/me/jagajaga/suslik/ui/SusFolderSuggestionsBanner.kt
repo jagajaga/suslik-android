@@ -15,7 +15,7 @@ import org.thunderdog.challegram.navigation.ViewController
 
 /**
  * The way to the AI's folder suggestions from the chat list (owner: they were only in a folder tab's
- * long-press menu): a strip over the chats, under "2 things need you" and the same component
+ * long-press menu): a strip over the chats
  * ([ExpressiveStrip]), "3 folder suggestions · Review" and ✕; it never covers a chat. A tap opens them
  * ([SusFolderSuggestions]); ✕ hides the strip until the set of suggestions changes. Shown only when some wait.
  */

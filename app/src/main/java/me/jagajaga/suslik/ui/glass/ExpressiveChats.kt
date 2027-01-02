@@ -310,9 +310,9 @@ class ExpressiveFolders(context: Context, private val pick: (Int) -> Unit, priva
 }
 
 /**
- * A line over the chats that wants something: a symbol, a few words, a button and, when it can be put away, ✕. Both of
- * them are this one: "2 things need you" and, under it, what the folders and the organiser have to say
- * (ui/SusFolderSuggestionsBanner).
+ * A line over the chats that wants something: a symbol, a few words, a button and, when it can be put away, ✕: what the folders
+ * and the organiser have to say (ui/SusFolderSuggestionsBanner). What waits in the Inbox is the number on its tab, never
+ * a strip here.
  */
 class ExpressiveStrip(context: Context, private val onHide: (() -> Unit)? = null) : ViewGroup(context) {
   /**
@@ -438,20 +438,18 @@ class ExpressiveStrip(context: Context, private val onHide: (() -> Unit)? = null
   private companion object { const val TEXT = 14.5f; const val SMALL = 12.5f }
 }
 
-/** The folders' chips and the strips ([ExpressiveStrip]), on the page's own colour, and under them the [pages] of chats. */
-class ExpressiveChatsTop(context: Context, private val folders: View, private val needs: View, private val offer: View, private val pages: View) : ViewGroup(context) {
+/** The folders' chips and the strip ([ExpressiveStrip]), on the page's own colour, and under them the [pages] of chats. */
+class ExpressiveChatsTop(context: Context, private val folders: View, private val offer: View, private val pages: View) : ViewGroup(context) {
   init {
     setWillNotDraw(false)
-    addView(pages); addView(folders); addView(needs); addView(offer)
+    addView(pages); addView(folders); addView(offer)
     ExpressiveShell.restyle(this, colours = { invalidate(); over().forEach { ExpressiveShell.repaint(it) } })
   }
-  private fun over() = arrayOf(folders, needs, offer).filter { it.visibility != GONE }
-  /** One UI's strips have air between them; Material's have it in their own height. */
-  private fun between() = if (Expressive.oneUi() && needs.visibility != GONE && offer.visibility != GONE) px(6f) else 0
+  private fun over() = arrayOf(folders, offer).filter { it.visibility != GONE }
 
   /** Chats are being selected: nothing over them answers, and it looks so. */
   fun setQuiet(quiet: Boolean) {
-    for (v in arrayOf(folders, needs, offer)) v.alpha = if (quiet) .38f else 1f
+    for (v in arrayOf(folders, offer)) v.alpha = if (quiet) .38f else 1f
     this.quiet = quiet
   }
   private var quiet = false
@@ -459,25 +457,18 @@ class ExpressiveChatsTop(context: Context, private val folders: View, private va
   @SuppressLint("ClickableViewAccessibility")
   override fun onTouchEvent(e: android.view.MotionEvent) = quiet
 
-  /** On a wide screen (a phone on its side, where height is dear) both strips share one line. */
-  private fun beside(width: Int) = width >= px(600f) && needs.visibility != GONE && offer.visibility != GONE
-
   override fun onMeasure(w: Int, h: Int) {
     val width = MeasureSpec.getSize(w); val high = MeasureSpec.getSize(h)
-    val one = beside(width)
     fun exactly(v: Int) = MeasureSpec.makeMeasureSpec(v, MeasureSpec.EXACTLY)
-    for (v in over()) v.measure(exactly(if (one && v !== folders) (width + px(Expressive.MARGIN)) / 2 else width), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
-    val top = over().sumOf { it.measuredHeight } + if (one) -offer.measuredHeight else between()
+    for (v in over()) v.measure(exactly(width), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+    val top = over().sumOf { it.measuredHeight }
     pages.measure(exactly(width), exactly(maxOf(0, high - top)))
     setMeasuredDimension(width, high)
   }
   override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
     var y = 0
-    val w = r - l; val one = beside(w)
     for (v in over() + pages) {
-      if (one && v === offer) y -= needs.measuredHeight else if (v === offer) y += between()
-      val x = if (one && (v === offer) != Lang.rtl() && v !== folders && v !== pages) w - v.measuredWidth else 0
-      v.layout(x, y, x + v.measuredWidth, y + v.measuredHeight)
+      v.layout(0, y, v.measuredWidth, y + v.measuredHeight)
       y += v.measuredHeight
     }
   }

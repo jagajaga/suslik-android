@@ -162,6 +162,8 @@ public class OpenRightChatGuardTest {
     assertTrue("Open in normal case", !notice.contains("uppercase") && notice.contains("SusStrings.get(if (o is Opening.Web) SusStrings.OPEN_LINK else SusStrings.OPEN)"));
     String offer = code(SUS.resolve("ui/SusFolderSuggestionsBanner.kt"));
     assertTrue("the chat list's offers are a strip over the chats, never a pill on them", offer.contains("ExpressiveStrip(ctx)") && !offer.contains("GlassPill"));
+    String chats = code(TGX.resolve("ui/MainController.java"));
+    assertFalse("what waits in the Inbox is the number on its tab in the bar below, never a strip over the chats", chats.contains("InboxNeeds") || chats.contains("ExpressiveStrip("));
     assertTrue(code(SUS.resolve("ui/glass/GlassPill.kt")).contains("GlassDrawable(GlassDrawable.SHAPE_CAPSULE, Glass.STYLE_DENSE, ColorId.filling)"));
   }
 

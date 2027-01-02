@@ -199,11 +199,11 @@ object model. Suslik keeps both interfaces and replaces what is behind them:
   something there needs its owner), Meetings, People, Notes, Graphs and Files, the newest favourites, meetings and people,
   the account, night mode and the lock. A new section is one line in `SusDrawer.onClick` and a tile or row on More.
   `SusDrawer` also keeps the counts: `SusDrawer.inbox` (sus `InboxNeeds`; `needs`, how many items wait for an answer, is the one
-  number on the badge, the strip, More and the Inbox's title) is read again when the app or a tab shows and when an item changes; `SusDrawer.listen` tells who shows them.
+  number on the badge, More and the Inbox's title) is read again when the app or a tab shows and when an item changes; `SusDrawer.listen` tells who shows them.
 - Chat list (`MainController` + `ChatsController`, `ui/glass/ExpressiveChats.kt`): a search field with the user's picture
   (opens More) and a microphone (a new chat, already recording), the folders as chips over Telegram X's own pager, and a
-  strip "N things need you" while the Inbox has such items; under it the same strip (`ExpressiveStrip`) for the folder
-  suggestions, Tidy up and the organiser (`ui/SusFolderSuggestionsBanner.kt`), so nothing but the bar floats over chats. Rows stand in groups, Pinned, Today and Earlier (sus
+  strip (`ExpressiveStrip`) for the folder suggestions, Tidy up and the organiser (`ui/SusFolderSuggestionsBanner.kt`), so
+  nothing but the bar floats over chats; what waits in the Inbox is only the number on its tab. Rows stand in groups, Pinned, Today and Earlier (sus
   `ChatGroups`, `ChatGroupRows` draws them); a group never changes the order the server and the pins give. A folder's
   long-press menu has "Show only…" (Telegram X's filters).
 - One UI's bar is frosted (`ui/glass/ExpressiveFrost.kt`): the page under it blurred by a RenderNode, only on Android 12+
