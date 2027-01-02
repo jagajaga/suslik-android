@@ -273,7 +273,6 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
 
   // message
 
-  @Override
   /** Suslik: the message is drawn on a canvas; this is what it says. A drawing says its title and its texts. */
   @Override
   public void onInitializeAccessibilityNodeInfo (android.view.accessibility.AccessibilityNodeInfo info) {
@@ -284,6 +283,7 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
     }
   }
 
+  @Override
   public TGMessage getMessage () {
     return msg;
   }

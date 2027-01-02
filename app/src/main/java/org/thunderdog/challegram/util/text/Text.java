@@ -2646,11 +2646,13 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
   }
 
   /** A site's icon arrived. */
-  private final Runnable suslikRedraw = () -> {
+  private final Runnable suslikRedraw = this::suslikRedraw;
+
+  private void suslikRedraw () {
     if (viewProvider != null) {
       viewProvider.invalidate();
     }
-  };
+  }
 
   private Paint lastSpacePaint;
   private float lastSpaceSize, lastSpaceTextSize;

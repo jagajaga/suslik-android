@@ -47,7 +47,7 @@ if [ "$DW-$theme" = 1080-light ]; then
   adb logcat -d -s Suslik:I | grep "drawing bench .*:" | sed 's/.*drawing bench /drawings bench /' | tee -a "$OUT/drawings.txt"
   adb logcat -d -s Suslik:I | grep "drawing laid out" | sed 's/.* on \([^:]*\):.*/\1/' | sort | uniq -c | sed 's/^/drawings laid out on thread: /' | tee -a "$OUT/drawings.txt"
   dfling() { for _ in 1 2 3 4 5 6; do adb shell input swipe $((DW / 2)) $((DH * 30 / 100)) $((DW / 2)) $((DH * 78 / 100)) 120; sleep 0.8; adb shell input swipe $((DW / 2)) $((DH * 78 / 100)) $((DW / 2)) $((DH * 30 / 100)) 120; sleep 0.8; done; }
-  for p in "settings/demo-drawing-moon" "settings/demo-drawing-kant" "settings/demo-selection-chat"; do
+  for p in "settings/demo-drawing-moon" "settings/demo-drawing-kant" "settings/demo-chipwrap-chat"; do
     front_link "$p"; sleep 6; dfling # once to have everything drawn
     adb shell dumpsys gfxinfo "$PKG" reset >/dev/null; dfling
     echo "drawings frames ${p##*/}: $(adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames rendered|Janky frames:|50th percentile|90th percentile|95th percentile|99th percentile" | head -6 | tr -s ' ' | tr '\n' ';')" | tee -a "$OUT/drawings.txt"
