@@ -24,7 +24,7 @@ import org.thunderdog.challegram.theme.ThemeManager
 object DeepGlass {
   /** Whether [themeId] is one of the Deep themes. */
   @JvmStatic fun isDeepTheme(themeId: Int): Boolean =
-    themeId == ThemeId.DEEP_GREEN || themeId == ThemeId.DEEP_GREEN_LIGHT || themeId == ThemeId.DEEP_BLUE || themeId == ThemeId.DEEP_BLUE_LIGHT
+    themeId == ThemeId.DEEP_GREEN || themeId == ThemeId.DEEP_GREEN_LIGHT || themeId == ThemeId.DEEP_BLUE || themeId == ThemeId.DEEP_BLUE_LIGHT || isOne(themeId)
 
   /** The theme being shown, or being animated to. */
   private fun currentId(): Int = ThemeManager.instance().suslikTargetThemeId()
@@ -34,8 +34,12 @@ object DeepGlass {
 
   @JvmStatic fun isBlue(themeId: Int) = themeId == ThemeId.DEEP_BLUE || themeId == ThemeId.DEEP_BLUE_LIGHT
 
+  /** One UI's pair: the second look ([Expressive.oneUi]). */
+  @JvmStatic fun isOne(themeId: Int) = themeId == ThemeId.DEEP_ONE || themeId == ThemeId.DEEP_ONE_LIGHT
+
   /** The same accent for the other half of the day (Night Mode's toggle): the theme pair of [themeId]. */
   @JvmStatic fun pair(themeId: Int, dark: Boolean): Int = when {
+    isOne(themeId) -> if (dark) ThemeId.DEEP_ONE else ThemeId.DEEP_ONE_LIGHT
     isBlue(themeId) -> if (dark) ThemeId.DEEP_BLUE else ThemeId.DEEP_BLUE_LIGHT
     else -> if (dark) ThemeId.DEEP_GREEN else ThemeId.DEEP_GREEN_LIGHT
   }
@@ -64,8 +68,8 @@ object DeepGlass {
   /** The flat surfaces of [Expressive]: opaque, no rim, a shadow only under what floats. */
   private fun flat(x: Expressive.Roles) = Family(
     bar = x.surface, barShadow = 0, pill = x.surfaceContainerHigh, rim = 0, rim2 = 0, pillShadow = 0x33000000,
-    comp = x.surfaceContainerHighest, sheet = x.surfaceContainer, hair = x.outlineVariant, bigShadow = 0,
-    accent = x.primary, accentShadow = 0x33000000, bubbleOut = x.primary, bubbleOutShadow = 0,
+    comp = if (Expressive.oneUi()) x.surfaceContainer else x.surfaceContainerHighest, sheet = x.surfaceContainer, hair = x.outlineVariant, bigShadow = 0,
+    accent = x.primary, accentShadow = 0x33000000, bubbleOut = Expressive.bubbleOut(), bubbleOutShadow = 0,
     bubbleIn = x.surface, bubbleRim = 0, bubbleRim2 = 0, bubbleShadow = 0,
     card = x.surfaceContainer, opaqueDense = x.surfaceContainerHigh, opaquePill = x.surfaceContainerHigh, opaqueBar = x.surface,
   )

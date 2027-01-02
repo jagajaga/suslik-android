@@ -20,6 +20,8 @@ import androidx.annotation.NonNull;
 import org.thunderdog.challegram.theme.builtin.ThemeBlackWhite;
 import org.thunderdog.challegram.theme.builtin.ThemeDeepBlue;
 import org.thunderdog.challegram.theme.builtin.ThemeDeepBlueLight;
+import org.thunderdog.challegram.theme.builtin.ThemeDeepOne;
+import org.thunderdog.challegram.theme.builtin.ThemeDeepOneLight;
 import org.thunderdog.challegram.theme.builtin.ThemeDeepGreen;
 import org.thunderdog.challegram.theme.builtin.ThemeDeepGreenLight;
 import org.thunderdog.challegram.theme.builtin.ThemeClassic;
@@ -117,6 +119,10 @@ public class ThemeSet {
         return new ThemeDeepBlue();
       case ThemeId.DEEP_BLUE_LIGHT:
         return new ThemeDeepBlueLight();
+      case ThemeId.DEEP_ONE:
+        return new ThemeDeepOne();
+      case ThemeId.DEEP_ONE_LIGHT:
+        return new ThemeDeepOneLight();
 
       case ThemeId.NIGHT_BLUE:
         return new ThemeNightBlue();

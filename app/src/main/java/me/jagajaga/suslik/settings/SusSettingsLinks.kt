@@ -23,6 +23,8 @@ object SusSettingsLinks {
           "theme-light" -> ThemeId.DEEP_GREEN_LIGHT
           "theme-blue-night" -> ThemeId.DEEP_BLUE
           "theme-blue-light" -> ThemeId.DEEP_BLUE_LIGHT
+          "theme-one-night" -> ThemeId.DEEP_ONE
+          "theme-one-light" -> ThemeId.DEEP_ONE_LIGHT
           "theme-classic-night" -> ThemeId.NIGHT_BLUE
           "theme-classic-black" -> ThemeId.NIGHT_BLACK
           else -> ThemeId.BLUE
