@@ -200,6 +200,25 @@ public class TextEntityMessage extends TextEntity {
     return copy;
   }
 
+  private static @Nullable TdApi.TextEntity suslikSlice (@Nullable TdApi.TextEntity entity, int from, int to) {
+    if (entity == null) return null;
+    final int start = Math.max(entity.offset, from);
+    return new TdApi.TextEntity(start - from, Math.min(entity.offset + entity.length, to) - start, entity.type);
+  }
+
+  @Override
+  TextEntity suslikSlice (int from, int to, boolean code, int depth) {
+    final TextEntityMessage copy = (TextEntityMessage) createCopy();
+    final boolean inQuote = quoteEntity != null && quoteEntity.offset >= from && quoteEntity.offset + quoteEntity.length <= to; // not one the whole of it is in
+    final TextEntityMessage slice = new TextEntityMessage(tdlib, needFakeBold, Math.max(start, from) - from, Math.min(end, to) - from,
+      code ? null : suslikSlice(clickableEntity, from, to), suslikSlice(spoilerEntity, from, to), suslikSlice(emojiEntity, from, to), inQuote ? suslikSlice(quoteEntity, from, to) : null,
+      code ? copy.flags & ~FLAG_CLICKABLE : copy.flags, openParameters);
+    slice.customColorSet = customColorSet;
+    slice.suslikDepth = depth;
+    if (!code) slice.onClickListener = onClickListener;
+    return slice;
+  }
+
   private TextColorSetOverride monospaceColorSet;
 
   @Override
@@ -217,7 +236,7 @@ public class TextEntityMessage extends TextEntity {
 
           @Override
           public int backgroundColor (boolean isPressed) {
-            return org.thunderdog.challegram.theme.Theme.getColor(org.thunderdog.challegram.theme.ColorId.iv_textCodeBackground);
+            return me.jagajaga.suslik.ui.AnswerBox.chip(suslikDepth);
           }
 
           @Override
@@ -240,7 +259,7 @@ public class TextEntityMessage extends TextEntity {
           // Suslik: the chip behind inline code (Deep glass only; a code block is plain text as before).
           @Override
           public int backgroundColor (boolean isPressed) {
-            return isSuslikCodeChip() && !suslikNoChip ? org.thunderdog.challegram.theme.Theme.getColor(org.thunderdog.challegram.theme.ColorId.iv_textCodeBackground) : super.backgroundColor(isPressed);
+            return isSuslikCodeChip() && !suslikNoChip ? me.jagajaga.suslik.ui.AnswerBox.chip(suslikDepth) : super.backgroundColor(isPressed);
           }
 
           @Override
@@ -782,15 +801,7 @@ public class TextEntityMessage extends TextEntity {
             break;
           }
         }
-        CharSequence copied = copyText;
-        if ((clickableEntity.type.getConstructor() == TdApi.TextEntityTypePre.CONSTRUCTOR || clickableEntity.type.getConstructor() == TdApi.TextEntityTypePreCode.CONSTRUCTOR) && view instanceof org.thunderdog.challegram.component.chat.MessageView) {
-          // Suslik: a code line cut with "…" copies whole (ui/SusCopy).
-          org.thunderdog.challegram.data.TGMessage msg = ((org.thunderdog.challegram.component.chat.MessageView) view).getMessage();
-          if (msg != null) {
-            copied = me.jagajaga.suslik.ui.SusCopy.of(msg.getChatId(), msg.getMessage().id, text.getText(), clickableEntity.offset, clickableEntity.offset + clickableEntity.length);
-          }
-        }
-        UI.copyText(copied, message);
+        UI.copyText(copyText, message);
       } else if (id == R.id.btn_shareLink) {
         if (shareState[0] == 0) {
           shareState[0] = 1;

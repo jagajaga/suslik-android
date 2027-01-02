@@ -1534,6 +1534,30 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     }
   }
 
+  /** Suslik: which details (core RichText) of this message are open. */
+  protected final org.thunderdog.challegram.util.text.SuslikRich.Details suslikDetails = new org.thunderdog.challegram.util.text.SuslikRich.Details(this::suslikDetailsChanged);
+
+  /** Suslik: lays out again what was made with {@link #suslikDetails}. */
+  protected void suslikLayoutTextAgain () { }
+
+  private void suslikDetailsChanged (View view) {
+    suslikLayoutTextAgain();
+    if (view != null && view.getParent() instanceof androidx.recyclerview.widget.RecyclerView) {
+      // The list stands on its bottom edge, so a message grows upwards; but what was touched stays where it is.
+      final androidx.recyclerview.widget.RecyclerView list = (androidx.recyclerview.widget.RecyclerView) view.getParent();
+      final int top = view.getTop();
+      list.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+        @Override
+        public boolean onPreDraw () {
+          list.getViewTreeObserver().removeOnPreDrawListener(this);
+          if (view.getParent() == list && view.getTop() != top) list.scrollBy(0, view.getTop() - top);
+          return true;
+        }
+      });
+    }
+    rebuildAndUpdateContent();
+  }
+
   protected void rebuildAndUpdateContent () {
     boolean isBackground = Looper.myLooper() != Looper.getMainLooper();
     if (isBackground) {

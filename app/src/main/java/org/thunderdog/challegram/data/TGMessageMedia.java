@@ -454,6 +454,11 @@ public class TGMessageMedia extends TGMessage {
   }
 
   @Override
+  protected void suslikLayoutTextAgain () {
+    if (wrapper != null) wrapper.suslikLayoutAgain();
+  }
+
+  @Override
   protected void onUpdateHighlightedText () {
     if (mosaicWrapper != null) {
       checkCommonCaption(true);
@@ -476,7 +481,7 @@ public class TGMessageMedia extends TGMessage {
               invalidateTextMediaReceiver(text, specificMedia);
             }
           })
-          .setSuslikMarks(fText)
+          .setSuslikMarks(fText, suslikDetails)
           .setHighlightText(getHighlightedText(Highlight.Pool.KEY_MEDIA_CAPTION, fText.text))
           .addTextFlags(Text.FLAG_BIG_EMOJI)
           .setClickCallback(clickCallback());

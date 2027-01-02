@@ -193,16 +193,4 @@ public class CardTextTest {
     assertEquals("Тима, привет! Найдёшь 30 минут?", r.botMessage.card.answer.text);
     assertEquals("Тима, привет! Найдёшь 30 минут?", r.botMessage.card.shownText());
   }
-
-  @Test
-  public void copyingTheShownTextPastTheReplyCopiesWhatIsShown () {
-    String source = "```\n" + new String(new char[400]).replace('\0', 'x') + "\n```";
-    Card c = card(DRAFT_CARD);
-    String shown = shown(source, c).text;
-    String reply = Markdown.parse(source).text;
-    assertTrue("the code line is cut on screen", reply.contains("…"));
-    assertEquals("the whole code line, then the draft as shown", Markdown.copyText(source, reply, 0, reply.length()) + shown.substring(reply.length()),
-      Markdown.copyText(source, shown, 0, shown.length()));
-    assertTrue(Markdown.copyText(source, shown, 0, shown.length()).contains(new String(new char[400]).replace('\0', 'x')));
-  }
 }

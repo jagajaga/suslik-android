@@ -168,31 +168,6 @@ public final class SusEngine implements Client.Engine {
     }
   }
 
-  /** The device switched networks: drop a possibly dead socket and reconnect now. */
-  /**
-   * The bubble's text width in monospace characters (the app measures it at the chat font size). When it changes, the
-   * held messages with tables or code are shown again at the new width (Markdown renders them to fit).
-   */
-  public static void setMonoColumns (int columns) {
-    if (!Markdown.setMonoColumns(columns)) return;
-    for (SusEngine e : liveEngines()) e.post(e::renderMonoAgain);
-  }
-
-  /** How the app measures monospace lines (its paint changed): held tables and code are laid out again with it. */
-  public static void setMonoMeasure (Markdown.MonoMeasure measure) {
-    Markdown.setMonoMeasure(measure);
-    for (SusEngine e : liveEngines()) e.post(e::renderMonoAgain);
-  }
-
-  private void renderMonoAgain () {
-    for (ChatState c : chats.values()) {
-      for (SusModel.MessageInfo m : new ArrayList<>(c.messages.values())) {
-        if (m.text == null || !Markdown.hasMonoBlocks(m.text)) continue;
-        for (TdApi.Message part : tdMessages(m)) emit(new TdApi.UpdateMessageContent(c.info.id, part.id, part.content));
-      }
-    }
-  }
-
   /** A held message's text as written (markdown): what Copy gives for a reply with a table or code. Null when not held. */
   public static String sourceText (long chatId, long tdMessageId) {
     long id = TdFactory.toGatewayMessageId(tdMessageId);

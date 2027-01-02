@@ -100,6 +100,16 @@ fi
 # ColorUtils throws on a ground that is not quite opaque, and blends of opaque colours are such: only contrast() may ask it.
 [ "$(grep -c 'ColorUtils.calculateContrast(' app/src/main/java/me/jagajaga/suslik/ui/ViewLook.kt)" = 1 ] || err "ViewLook asks ColorUtils.calculateContrast itself: use its contrast(), which takes any ground"
 grep -q 'suslikDrawing.draw(' app/src/main/java/org/thunderdog/challegram/util/text/TextPart.java || err "drawings are no longer part of the message's text (TextPart → DrawingBlock)"
+# Tables, code and details in answers are one box (util/text/SuslikBox) with one look (ui/AnswerBox): it says where things
+# are, and every colour, corner and line of it, and the check boxes of lists, come from there.
+if hits=$(grep -nE 'Theme\.|ColorId|Expressive|DeepGlass|Color\.|0x[0-9A-Fa-f]{6}|Fonts\.|Typeface|Paints\.|c\.draw' app/src/main/java/org/thunderdog/challegram/util/text/SuslikBox.java) && [ -n "$hits" ]; then
+  err "a colour, font or shape in SuslikBox: it belongs to ui/AnswerBox.kt:"; echo "$hits"
+fi
+if hits=$(grep -rnE 'AnswerBox\.(surface|hairline|check)\(|Symbols\.CHECK_BOX' app/src/main/java 2>/dev/null | grep -v '/ui/AnswerBox.kt:' | grep -vE '/util/text/(SuslikBox|Text).java:') && [ -n "$hits" ]; then
+  err "a box or a check box of an answer painted outside the message's text: use SuslikBox (util/text/):"; echo "$hits"
+fi
+for k in TABLE CODE DETAILS; do grep -q "case $k:" app/src/main/java/org/thunderdog/challegram/util/text/SuslikBox.java || err "$k of an answer is no longer a SuslikBox"; done
+grep -q 'suslikBox.draw(' app/src/main/java/org/thunderdog/challegram/util/text/TextPart.java || err "tables, code and details are no longer part of the message's text (TextPart → SuslikBox)"
 if hits=$(grep -rn 'SiteIcons\.of(' app/src/main/java 2>/dev/null | grep -v '/ui/SusSources.kt:') && [ -n "$hits" ]; then
   err "a site's icon outside the shared source chip: use SusSources.drawDisc:"; echo "$hits"
 fi

@@ -20,6 +20,8 @@ final class DemoDrawings {
   private DemoDrawings () { }
 
   static final String LIVE_CHAT = "Being written";
+  /** Everything an answer has beside drawings: tables, code, details, lists, check boxes. */
+  private static final String RICH_CHAT = "A weekend by the lake";
 
   /** Resource, chat, question. */
   private static final String[][] CHATS = {
@@ -43,6 +45,7 @@ final class DemoDrawings {
     for (String[] c : CHATS) avatar(fb.addChat(c[1], at -= 3600, c[2], text(c[0])));
     avatar(fb.addChat("Ferry or train", at -= 3600, "Ferry or train to the coast?", SOURCES));
     avatar(fb.addChat(LIVE_CHAT, at - 3600, "Write it while I watch", "I will."));
+    avatar(fb.addChat(RICH_CHAT, at - 7200, "Что по поездке?", text("rich"))); // last, so the others keep their ids
   }
 
   private static void avatar (SusModel.ChatInfo chat) {
@@ -52,7 +55,7 @@ final class DemoDrawings {
 
   static String chatOf (String name) {
     for (String[] c : CHATS) if (c[0].equals(name)) return c[1];
-    return name.equals("sources") ? "Ferry or train" : LIVE_CHAT;
+    return name.equals("sources") ? "Ferry or train" : name.equals("rich") ? RICH_CHAT : LIVE_CHAT;
   }
 
   static String text (String name) {

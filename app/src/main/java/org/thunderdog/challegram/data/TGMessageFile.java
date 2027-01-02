@@ -134,7 +134,7 @@ public class TGMessageFile extends TGMessage {
                 invalidateTextMediaReceiver(text, specificMedia);
               }
             })
-            .setSuslikMarks(caption)
+            .setSuslikMarks(caption, suslikDetails)
             .setHighlightText(getHighlightedText(Highlight.Pool.KEY_FILE_CAPTION, caption.text))
             .addTextFlags(Text.FLAG_BIG_EMOJI)
             .setClickCallback(clickCallback());
@@ -511,6 +511,12 @@ public class TGMessageFile extends TGMessage {
     }
 
     return result;
+  }
+
+  @Override
+  protected void suslikLayoutTextAgain () {
+    if (filesList == null) return;
+    for (CaptionedFile file : filesList) if (file.captionWrapper != null) file.captionWrapper.suslikLayoutAgain();
   }
 
   @Override

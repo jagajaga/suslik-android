@@ -37,3 +37,4 @@ Tiles   More (ui/SusMoreController): the six sections as two columns of Expressi
 ExpressiveChatsHeader   ui/glass/ExpressiveChats: the chat list's search field with the owner's picture and a microphone (One UI: a title and a pill); Telegram X has a tab strip there
 Row   ui/glass/ExpressiveChats: the folders' chips side by side inside their scrolling strip
 ExpressiveChatsTop   ui/glass/ExpressiveChats: the chips and the strip of offers over the pages of chats
+SusTableView      the page "Open table" opens (ui/SusMonoViewer): a table at its natural width, scrolled both ways; Telegram X's Instant View table needs a server page block and draws in its own look, this one is painted by ui/AnswerBox like the table in the message

@@ -43,7 +43,13 @@ public final class SyncFunctions {
       case TdApi.ParseMarkdown.CONSTRUCTOR: {
         TdApi.FormattedText text = ((TdApi.ParseMarkdown) f).text;
         // The composer's @-mention tokens (link entities) stay: they go in as markdown links (sus Mentions).
-        return Markdown.parse(text != null ? Mentions.composerMarkdown(text) : "");
+        TdApi.FormattedText parsed = Markdown.parse(text != null ? Mentions.composerMarkdown(text) : "");
+        // Only the characters are sent. Those of a table, code or details no longer say what they were: such a text goes as
+        // written, for the bot to read and for the bubble to draw.
+        for (RichText.Mark m : RichText.marksOf(parsed)) {
+          if (m.kind == RichText.Kind.TABLE || m.kind == RichText.Kind.CODE || m.kind == RichText.Kind.DETAILS) return text;
+        }
+        return parsed;
       }
       case TdApi.GetMarkdownText.CONSTRUCTOR: {
         TdApi.FormattedText text = ((TdApi.GetMarkdownText) f).text;

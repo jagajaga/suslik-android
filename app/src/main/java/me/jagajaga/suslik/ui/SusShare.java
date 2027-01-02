@@ -176,7 +176,7 @@ public final class SusShare {
     if (messages == null || messages.length == 0) return;
     List<Item> items = itemsOf(messages);
     markdownOf(c, messages, markdown -> {
-      String text = me.jagajaga.suslik.core.Markdown.withoutDrawings(markdown); // another app shows no drawing: its title
+      String text = me.jagajaga.suslik.core.Markdown.readable(markdown); // another app shows no drawing: its title
       if (items.isEmpty()) {
         if (text.isEmpty()) return;
         Intent intent = new Intent(Intent.ACTION_SEND);
