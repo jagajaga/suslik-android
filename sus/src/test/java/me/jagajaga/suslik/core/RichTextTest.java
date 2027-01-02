@@ -35,7 +35,7 @@ public class RichTextTest {
   public void headingsAndRules () {
     TdApi.FormattedText t = Markdown.parse("# One\n\ntext\n\n## Two\n### Three\n#### Four\n\n---\n\nend");
     assertEquals("One\n\ntext\n\nTwo\n\nThree\nFour\n——————————\n\nend", t.text);
-    assertEquals("HEADING1(One)@0 HEADING2(Two)@11 HEADING3(Three)@16 RULE(——————————)@26", marks(t));
+    assertEquals("HEADING1(One)@0 HEADING2(Two)@11 HEADING3(Three)@16 RULE(——————————)@27", marks(t));
     for (TdApi.TextEntity e : t.entities) assertTrue(e.type instanceof TdApi.TextEntityTypeBold); // as before for everyone else
     assertEquals("", marks(Markdown.parse("plain **text**")));
     assertFalse(Markdown.parse("plain") instanceof RichText);
