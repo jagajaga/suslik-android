@@ -33,7 +33,7 @@ import org.thunderdog.challegram.unsorted.Settings
  *
  * The one component for it: the chat, the picture of it ([bitmap]) and whatever shows a drawing next use this.
  */
-// feature: chat.markdown
+// feature: chat.drawings
 class DrawingBlock private constructor(@JvmField val drawing: Drawing, private val layout: DrawingLayout, private val density: Float) {
   @JvmField val width = Math.round(layout.width * density)
   @JvmField val height = Math.ceil((layout.height * density).toDouble()).toInt()
