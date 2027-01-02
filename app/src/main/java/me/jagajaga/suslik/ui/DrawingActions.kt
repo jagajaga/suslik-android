@@ -13,6 +13,7 @@ import android.view.View
 import android.widget.Toast
 import me.jagajaga.suslik.core.Drawing
 import me.jagajaga.suslik.core.PlainReason
+import org.drinkless.tdlib.TdApi
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.loader.ImageGalleryFile
 import org.thunderdog.challegram.mediaview.MediaViewController
@@ -26,7 +27,7 @@ import java.util.concurrent.Executors
 
 /**
  * What a drawing in an answer does when it is touched: a link in it opens, a tap anywhere else shows the drawing alone in
- * the app's own picture viewer (pinch to zoom), a long press offers it as a picture.
+ * the app's own picture viewer (pinch to zoom), a long press offers its words and the picture.
  */
 // feature: chat.drawings
 object DrawingActions {
@@ -44,13 +45,17 @@ object DrawingActions {
   @JvmStatic fun hold(view: View, block: DrawingBlock, textColor: Int): Boolean {
     val c = rootOf(view) ?: return false
     view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+    val words = block.drawing.words()
+    val some = words.isNotEmpty()
     c.showOptions(
       block.drawing.title.ifEmpty { null },
-      intArrayOf(R.id.btn_copyPicture, R.id.btn_saveToGallery, R.id.btn_suslikShare),
-      arrayOf("Copy picture", "Save picture", SusStrings.get(SusStrings.SHARE)), null,
-      intArrayOf(R.drawable.baseline_content_copy_24, R.drawable.baseline_image_24, R.drawable.baseline_share_24)
+      (if (some) intArrayOf(R.id.btn_copyText, R.id.btn_suslikSelectText) else intArrayOf()) + intArrayOf(R.id.btn_copyPicture, R.id.btn_saveToGallery, R.id.btn_suslikShare),
+      (if (some) arrayOf("Copy text", SusStrings.get(SusStrings.SELECT_TEXT)) else arrayOf()) + arrayOf("Copy picture", "Save picture", SusStrings.get(SusStrings.SHARE)), null,
+      (if (some) intArrayOf(R.drawable.baseline_content_copy_24, R.drawable.baseline_format_text_24) else intArrayOf()) + intArrayOf(R.drawable.baseline_content_copy_24, R.drawable.baseline_image_24, R.drawable.baseline_share_24)
     ) { _, id ->
-      picture(c, block, textColor) { file, _, _ ->
+      if (id == R.id.btn_copyText) UI.copyText(words, R.string.CopiedText)
+      else if (id == R.id.btn_suslikSelectText) SusTextController.open(c, TdApi.FormattedText(words, arrayOf()))
+      else picture(c, block, textColor) { file, _, _ ->
         when (id) {
           R.id.btn_copyPicture -> SusShare.copyPicture(c, file)
           R.id.btn_saveToGallery -> SusShare.savePicture(c, file)

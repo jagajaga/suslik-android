@@ -143,7 +143,7 @@ public final class Markdown {
   private static final Pattern FENCE_LINE = Pattern.compile("^ {0,3}(`{3,}|~{3,})[ \\t]*(.*)$");
 
   /**
-   * {@code source} without what only this app can show: each drawing is its title in brackets, or left out if it has none,
+   * {@code source} without what only this app can show: each drawing is its words (its title in brackets if it has none),
    * and a {@code <details>} is its summary in bold with what it hides after it. Everything else is as it is written. For
    * where the Markdown itself is read: copy as Markdown, a Telegram copy, a quote.
    */
@@ -172,7 +172,7 @@ public final class Markdown {
       } else if (fence != null && mark && m.group(2).trim().isEmpty() && m.group(1).startsWith(fence)) {
         fence = null;
         if (drawing) {
-          out.append(place(Drawing.of(body.toString(), true))).append('\n');
+          out.append(written(Drawing.of(body.toString(), true))).append('\n');
           drawing = false;
         } else {
           out.append(line).append('\n');
@@ -181,7 +181,7 @@ public final class Markdown {
       }
       (drawing ? body : fence != null ? out : plain).append(line).append('\n');
     }
-    if (drawing) out.append(place(Drawing.of(body.toString(), true))).append('\n');
+    if (drawing) out.append(written(Drawing.of(body.toString(), true))).append('\n');
     out.append(details ? withoutTags(plain) : plain);
     return out.substring(0, out.length() - 1).replaceAll("\n{3,}", "\n\n").trim();
   }
@@ -219,6 +219,12 @@ public final class Markdown {
       s = OTHER_TAG.matcher(ITALIC_TAG.matcher(BOLD_TAG.matcher(s).replaceAll("**")).replaceAll("*")).replaceAll("");
     }
     return s.replaceAll("\\s+", " ").trim().replaceFirst("^#{1,6} ", "");
+  }
+
+  /** A drawing where it cannot be drawn: what it says, each line a paragraph's line of its own. */
+  private static String written (Drawing d) {
+    String words = d.words();
+    return words.isEmpty() ? place(d) : words.replace("\n", "  \n");
   }
 
   private static String place (Drawing d) {

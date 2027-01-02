@@ -113,6 +113,57 @@ public final class Drawing {
     return spoken;
   }
 
+  /** A part of more lines than this stands on lines of its own, also beside others. */
+  private static final int SHORT = 3;
+
+  /**
+   * Every text in it as it is read, for copying: what stands beside each other on one line ("5 · Tue · Call with Ann"), the
+   * rest under each other. Empty when there is no text in it.
+   */
+  public String words () {
+    List<String> out = new ArrayList<>();
+    if (root != null) words(root, out);
+    return String.join("\n", out);
+  }
+
+  private static void words (Node n, List<String> out) {
+    if (n.text != null) {
+      for (String s : n.text.text.split("\n")) if (!s.trim().isEmpty()) out.add(s.trim());
+      return;
+    }
+    if (n.kind == Kind.SVG) {
+      for (Svg.Item i : n.svg.items) if (i instanceof Svg.Line) {
+        String s = ((Svg.Line) i).text().trim();
+        if (!s.isEmpty()) out.add(s);
+      }
+      return;
+    }
+    final int beside = n.kind == Kind.ROW ? Math.max(1, n.children.size()) : n.kind == Kind.GRID ? n.cols : 1;
+    for (int from = 0; from < n.children.size(); from += beside) {
+      List<List<String>> parts = new ArrayList<>();
+      boolean brief = true, single = true;
+      int cards = 0;
+      for (Node c : n.children.subList(from, Math.min(n.children.size(), from + beside))) {
+        List<String> part = new ArrayList<>();
+        words(c, part);
+        brief &= part.size() <= SHORT;
+        final boolean several = part.size() > 1 || part.size() == 1 && part.get(0).contains(" · ");
+        single &= !several;
+        if (several && c.painted()) cards++;
+        if (!part.isEmpty()) parts.add(part);
+      }
+      // Cells and cards that say several things each are a line of their own; any other row is one thing.
+      final boolean line = beside > 1 && brief && (n.kind == Kind.ROW ? cards < 2 : single);
+      List<String> together = new ArrayList<>();
+      for (List<String> part : parts) {
+        if (line) together.addAll(part);
+        else if (beside > 1 && (n.kind == Kind.GRID || cards > 1) && part.size() <= SHORT) out.add(String.join(" · ", part));
+        else out.addAll(part);
+      }
+      if (!together.isEmpty()) out.add(String.join(" · ", together));
+    }
+  }
+
   /** Whether a fenced block with this info string is a drawing: {@code view}, or {@code svg} with a bare picture. */
   public static boolean isLanguage (String info) {
     String l = language(info);
