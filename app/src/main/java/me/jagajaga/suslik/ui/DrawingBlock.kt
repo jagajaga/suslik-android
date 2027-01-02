@@ -159,9 +159,9 @@ class DrawingBlock private constructor(@JvmField val drawing: Drawing, private v
       val item = piece.item
       if (item is Svg.Shape) {
         item.fill?.let {
-          fills[n] = ink(it, piece, op, item.fillAlpha, textColor, if (piece.bare) on else ViewLook.Ground(on.color, on.hue))
+          fills[n] = ink(it, piece, op, item.fillAlpha, textColor, if (piece.bare) on else null)
           val w = word(it.gradient?.stops?.firstOrNull()?.color ?: it.color, op.current, item.fillAlpha)
-          grounds[n] = ViewLook.lying(w, ViewLook.fill(w, on, textColor), on, false)
+          grounds[n] = ViewLook.lying(w, if (piece.bare) ViewLook.fill(w, on, textColor) else ViewLook.stroke(w, textColor), on, false)
         }
         item.stroke?.let { strokes[n] = ink(it, piece, op, item.strokeAlpha, textColor, null) }
       } else if (item is Svg.Line) {
@@ -176,7 +176,7 @@ class DrawingBlock private constructor(@JvmField val drawing: Drawing, private v
     out.fills[i] = fills; out.strokes[i] = strokes; out.runs[i] = runs
   }
 
-  /** [on]: what a fill lies on; null for a line. */
+  /** [on]: what a fill lies on; null for a line, and for a shape over another: there a tint is glass, not a surface. */
   private fun ink(ink: Svg.Ink, piece: Piece, op: DrawingLayout.Picture, alpha: Float, textColor: Int, on: ViewLook.Ground?): Ink {
     fun of(c: Svg.Color, strength: Float): Int {
       val w = word(c, op.current, strength)
