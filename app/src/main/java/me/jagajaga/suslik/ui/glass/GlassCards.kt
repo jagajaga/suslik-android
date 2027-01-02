@@ -96,9 +96,9 @@ class GlassCards private constructor(
 
   companion object {
     private val CLEAR = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
-    const val MARGIN_DP = 12f
-    private const val FIRST_GAP_DP = 8f
-    const val RADIUS_DP = 18f
+    @JvmStatic val MARGIN_DP: Float get() = Expressive.MARGIN
+    private const val FIRST_GAP_DP = 4f
+    @JvmStatic val RADIUS_DP: Float get() = Expressive.GROUP_RADIUS
 
     /** The cards' side margin in [list] (px), 0 when it has none or glass is off. */
     @JvmStatic fun insetOf(list: RecyclerView): Int {
@@ -147,12 +147,13 @@ class GlassCards private constructor(
       list.addItemDecoration(GlassCards(firstGap = false), 0)
     }
 
-    /** The chat list on its sheet (Deep glass; design/depth.mjs `.sheet`): nothing in the other looks. */
-    @JvmStatic fun attachChatSheet(list: RecyclerView) = GlassPages.attachChatSheet(list)
-
     /** Cards inside a glass sheet ([GlassSheet]): the sheet's glass between and around them. */
     @JvmStatic fun attachInSheet(list: RecyclerView) {
       for (i in 0 until list.itemDecorationCount) if (list.getItemDecorationAt(i) is GlassCards) return
+      if (DeepGlass.on()) { // flat: the same groups of rows as on a page
+        list.addItemDecoration(GlassCards(firstGap = false), 0)
+        return
+      }
       list.setLayerType(View.LAYER_TYPE_HARDWARE, null)
       list.addItemDecoration(GlassCards(clear = true), 0)
     }

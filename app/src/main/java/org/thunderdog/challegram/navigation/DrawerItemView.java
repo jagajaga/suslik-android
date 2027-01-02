@@ -113,7 +113,6 @@ public class DrawerItemView extends BaseView implements FactorAnimator.Target, A
 
   // Suslik: the side menu marks the section on screen (active filling, accent icon).
   private boolean isActive;
-  private me.jagajaga.suslik.ui.glass.GlassDrawable glassThumb;
 
   public void setActive (boolean isActive, boolean animated) {
     if (this.isActive != isActive) {
@@ -321,28 +320,14 @@ public class DrawerItemView extends BaseView implements FactorAnimator.Target, A
       c.drawColor(ColorUtils.alphaColor(.85f, Theme.fillingColor()));
     }
     if (isActive) {
-      org.thunderdog.challegram.BaseActivity a = org.thunderdog.challegram.tool.UI.getContext(getContext());
-      if (a != null && a.getDrawer() != null && a.getDrawer().isSuslikGlass()) {
-        // Suslik (design/mockups/liquid): the section on screen is a glass pill on the glass panel.
-        if (glassThumb == null) {
-          glassThumb = new me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_CAPSULE, me.jagajaga.suslik.ui.glass.Glass.STYLE_THUMB);
-          glassThumb.shadow = true;
-          glassThumb.shadowBlurDp = 3f; // fades out inside the row (rows clip: a separator row fills its whole canvas)
-          glassThumb.shadowDyDp = 1f;
-        }
-        int h = Screen.dp(3f);
-        glassThumb.setBounds(Screen.dp(10f), h, viewWidth - Screen.dp(10f), getMeasuredHeight() - h);
-        glassThumb.draw(c);
-      } else {
-        c.drawColor(Theme.getColor(ColorId.fillingActive));
-      }
+      c.drawColor(Theme.getColor(ColorId.fillingActive));
     }
     if (icon != null) {
       Drawables.draw(c, icon, rtl ? viewWidth - iconLeft - icon.getMinimumWidth() : iconLeft, iconTop, isActive ? Paints.getPorterDuffPaint(Theme.getColor(ColorId.iconActive)) : Paints.getIconGrayPorterDuffPaint());
     }
     if (trimmedText != null) {
       // Suslik (design/mockups/liquid): the section on screen is named in the accent colour on its glass pill.
-      trimmedText.draw(c, textLeft, textLeft + trimmedText.getWidth(), 0, Screen.dp(17f), isActive && glassThumb != null && me.jagajaga.suslik.ui.glass.Glass.on() ? TextColorSets.Regular.NEUTRAL : null);
+      trimmedText.draw(c, textLeft, textLeft + trimmedText.getWidth(), 0, Screen.dp(17f), null);
     }
     emojiStatusHelper.draw(c, textLeft + (trimmedText != null ? trimmedText.getWidth() + Screen.dp(6) : 0), Screen.dp(17f));
     if (receiver != null) {

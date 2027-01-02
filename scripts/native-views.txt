@@ -22,3 +22,18 @@ webview app/src/main/java/org/thunderdog/challegram/v/WebViewProxy.java Telegram
 webview app/src/main/java/org/thunderdog/challegram/widget/PageBlockWrapView.java Telegram X's own, from before the fork
 AgentTile   individual accessible preview in the shared SusGallery, with adaptive crops and native media navigation
 AgentMapView   an embedded MapLibre texture with a pinned centre and a lifecycle tied to the recycled result row. Telegram X has no interactive map holder for SettingsAdapter
+ExpressiveWorkRow   Inbox and Agents rows (ui/glass/ExpressiveWork.kt): a group row that is its own rounded surface, slides off whole when swiped, with an icon shape, a value or button at its end and the travelling wave; SettingView and BetterChatView draw none of these
+ExpressiveApproval   the Inbox's approval card: the words to approve with their answer buttons; no Telegram X row holds buttons of this kind
+ExpressiveEmpty   an empty Inbox or Agents page: a shape, a sentence, a button
+ExpressiveTitle   the Inbox's and Agents' title with its count on the same line ("Inbox  2 waiting"); DoubleHeaderView puts the count under it
+ExpressiveIcon   an icon in its shape inside a card (the same drawing as a row's)
+ExpressiveWorkButton   the work pages' button: a symbol and words on a role's colour
+AgentWave   the travelling wave under a running agent's heading, as in its row on the list
+SusTabBar   the floating bottom bar of the four tabs and the round button beside it: Telegram X has a side menu instead; drawn with ui/glass/Expressive
+SusTabBarItem   one tab of that bar (or its button): a symbol, the open tab's name on a pill, a count
+ExpressiveButton   ui/glass/ExpressiveShell: base of the self-drawn buttons of the first screens (pressed state, button role)
+Header   More (ui/SusMoreController): the page's head, the owner's picture, a greeting and the settings button; Telegram X's headers have a title, not a greeting
+Tiles   More (ui/SusMoreController): the six sections as two columns of ExpressiveTile; Telegram X's lists have one column
+ExpressiveChatsHeader   ui/glass/ExpressiveChats: the chat list's search field with the owner's picture and a microphone (One UI: a title and a pill); Telegram X has a tab strip there
+Row   ui/glass/ExpressiveChats: the folders' chips side by side inside their scrolling strip
+ExpressiveChatsTop   ui/glass/ExpressiveChats: the chips and the "needs you" line over the pages of chats

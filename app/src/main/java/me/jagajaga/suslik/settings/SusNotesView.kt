@@ -39,13 +39,13 @@ class SusNotesView(context: Context) : View(context) {
     invalidate()
   }
 
-  /** The title row's text column (SettingView: 73dp after an icon, 17dp on the right). */
-  private fun textLeft() = Screen.dp(73f)
-  private fun textRight(width: Int) = width - Screen.dp(17f)
-  private fun indent() = Screen.dp(16f)
+  /** The title row's text column (SettingView's, after an icon). */
+  private fun textLeft() = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TEXT_START)
+  private fun textRight(width: Int) = width - Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveRows.PLAIN_START)
+  private fun indent() = Screen.dp(14f)
   private val padTop get() = Screen.dp(2f)
-  private val padBottom get() = Screen.dp(18f)
-  private val itemGap get() = Screen.dp(8f)
+  private val padBottom get() = Screen.dp(12f)
+  private val itemGap get() = Screen.dp(6f)
 
   private fun layout(width: Int) {
     if (width == laidOutWidth) return
@@ -74,7 +74,7 @@ class SusNotesView(context: Context) : View(context) {
     val width = measuredWidth
     layout(width)
     val rtl = Lang.rtl()
-    val left = if (rtl) Screen.dp(17f).toFloat() else textLeft().toFloat()
+    val left = if (rtl) Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveRows.PLAIN_START).toFloat() else textLeft().toFloat()
     val right = if (rtl) (width - textLeft()).toFloat() else textRight(width).toFloat()
     itemPaint.color = Theme.getColor(ColorId.text)
     val bulletPaint = Paints.fillingPaint(Theme.getColor(ColorId.textLight))

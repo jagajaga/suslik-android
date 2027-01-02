@@ -53,7 +53,6 @@ object SusCommentsSheet {
     items.add(ListItem(ListItem.TYPE_HEADER_PADDED, R.id.btn_suslikCommentsTitle, 0, TextComments.countText(comments.size), false).setTextColorId(ColorId.text))
     items.add(ListItem(ListItem.TYPE_HEADER_MULTILINE, R.id.btn_suslikCommentsNote, 0,
       "They go out as one message, with what is in the message field as an overall note.", false).setTextColorId(ColorId.textLight))
-    items.add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     items.add(ListItem(ListItem.TYPE_SHADOW_TOP))
     comments.forEachIndexed { i, c ->
       if (i > 0) items.add(ListItem(ListItem.TYPE_SEPARATOR))
@@ -98,13 +97,10 @@ object SusCommentsSheet {
         view.setTextColor(Theme.getColor(item.getTextColorId(ColorId.textNeutral)))
         when (item.id) {
           R.id.btn_suslikCommentsTitle -> {
-            view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20f)
-            view.setPadding(Screen.dp(20f), Screen.dp(14f), Screen.dp(20f), 0)
-            view.layoutParams?.height = Screen.dp(52f)
+            me.jagajaga.suslik.ui.glass.GlassSheet.title(view)
           }
           R.id.btn_suslikCommentsNote -> {
-            view.typeface = Fonts.getRobotoRegular()
-            view.setPadding(Screen.dp(20f), 0, Screen.dp(20f), Screen.dp(8f))
+            me.jagajaga.suslik.ui.glass.GlassSheet.note(view)
           }
         }
       }

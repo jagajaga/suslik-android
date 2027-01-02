@@ -139,7 +139,8 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
   private final MultipleViewProvider currentViews = new MultipleViewProvider();
 
   private final BounceAnimator scheduleAnimator;
-  private final Counter counter, mentionCounter, reactionsCounter, viewCounter;
+  private Counter counter, mentionCounter, reactionsCounter; // Suslik: made again when the rows' sizes change
+  private final Counter viewCounter;
 
   private final ReactionsCounterDrawable reactionsCounterDrawable;
   private final HashMap<String, TGReactions.MessageReactionEntry> reactionsMapEntry = new HashMap<>();
@@ -154,7 +155,7 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
     this.chatList = chatList;
     this.chat = Td.copyOf(chat);
     this.archive = null;
-    this.listMode = Settings.instance().getChatListMode();
+    this.listMode = ChatView.listMode();
     this.dataType = chat.type.getConstructor();
     switch (dataType) {
       case TdApi.ChatTypeBasicGroup.CONSTRUCTOR: {
@@ -183,15 +184,7 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
       AnimatorUtils.DECELERATE_INTERPOLATOR,
       MessagesRecyclerView.ITEM_ANIMATOR_DURATION + 50L);
     this.reactionsCounterDrawable = new ReactionsCounterDrawable(reactionsAnimator);
-    this.counter = new Counter.Builder().callback(this).build();
-    this.mentionCounter = new Counter.Builder()
-      .drawable(R.drawable.baseline_at_16, 16f, 0f, Gravity.CENTER)
-      .callback(this)
-      .build();
-    this.reactionsCounter = new Counter.Builder()
-      .drawable(R.drawable.baseline_favorite_14, 16f, 0f, Gravity.CENTER)
-      .callback(this)
-      .build();
+    suslikMakeCounters();
     this.viewCounter = new Counter.Builder()
       .textSize(11f)
       .callback(this)
@@ -218,22 +211,14 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
     this.chat = null;
     this.chatList = null;
     this.archive = list;
-    this.listMode = Settings.instance().getChatListMode();
+    this.listMode = ChatView.listMode();
     this.scheduleAnimator = new BounceAnimator(currentViews);
     this.reactionsAnimator = new ReactionsListAnimator(
       (a) -> currentViews.invalidate(),
       AnimatorUtils.DECELERATE_INTERPOLATOR,
       MessagesRecyclerView.ITEM_ANIMATOR_DURATION + 50L);
     this.reactionsCounterDrawable = new ReactionsCounterDrawable(reactionsAnimator);
-    this.counter = new Counter.Builder().callback(this).build();
-    this.mentionCounter = new Counter.Builder()
-      .drawable(R.drawable.baseline_at_16, 16f, 0f, Gravity.CENTER)
-      .callback(this)
-      .build();
-    this.reactionsCounter = new Counter.Builder()
-      .drawable(R.drawable.baseline_favorite_14, 16f, 0f, Gravity.CENTER)
-      .callback(this)
-      .build();
+    suslikMakeCounters();
     this.viewCounter = null;
     this.flags |= FLAG_ARCHIVE;
     setCounter(false);
@@ -242,6 +227,23 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
       buildLayout(Screen.currentWidth());
     }
   }
+
+  /** Suslik: the badges, smaller in the app's own rows (18 dp high, as every badge). */
+  private void suslikMakeCounters () {
+    suslikLook = ChatView.suslikLook();
+    float size = suslikLook != 0 ? 11f : 13f, pad = suslikLook != 0 ? 5f : 3f;
+    this.counter = new Counter.Builder().textSize(size).backgroundPadding(pad).callback(this).build();
+    this.mentionCounter = new Counter.Builder().textSize(size).backgroundPadding(pad)
+      .drawable(R.drawable.baseline_at_16, 16f, 0f, Gravity.CENTER)
+      .callback(this)
+      .build();
+    this.reactionsCounter = new Counter.Builder().textSize(size).backgroundPadding(pad)
+      .drawable(R.drawable.baseline_favorite_14, 16f, 0f, Gravity.CENTER)
+      .callback(this)
+      .build();
+  }
+
+  private int suslikLook;
 
   private int lastCounterAddWidth;
 
@@ -299,9 +301,13 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
   }
 
   public void checkChatListMode () {
-    int newMode = Settings.instance().getChatListMode();
-    if (listMode != newMode) {
+    int newMode = ChatView.listMode();
+    if (listMode != newMode || suslikLook != ChatView.suslikLook()) {
       listMode = newMode;
+      if (suslikLook != ChatView.suslikLook()) {
+        suslikMakeCounters();
+        setCounter(false);
+      }
       currentWidth = 0;
       if (avatarPlaceholder != null) {
         setAvatar();
@@ -484,6 +490,13 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
   public boolean isPinned () {
     TdApi.ChatPosition position = getPosition();
     return position != null && position.isPinned;
+  }
+
+  /** Suslik: which group of the list it is in (core/ChatGroups); {@code midnight}: when today began, in seconds. */
+  public int suslikGroup (long midnight) {
+    if (isArchive()) return me.jagajaga.suslik.core.ChatGroups.ARCHIVE;
+    TdApi.ChatPosition position = getPosition();
+    return position == null ? me.jagajaga.suslik.core.ChatGroups.EARLIER : me.jagajaga.suslik.core.ChatGroups.of(position.order, position.isPinned || position.source != null, midnight);
   }
 
   public boolean isPinnedOrSpecial () {
@@ -1058,7 +1071,7 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
     boolean changed = !time.equals(this.time);
     if (changed) {
       this.time = time;
-      this.timeWidth = (int) U.measureText(time, ChatView.getTimePaint());
+      this.timeWidth = (int) U.measureText(time, ChatView.getRowTimePaint());
     }
     layoutTime();
     setReactions(UI.inUiThread());
@@ -1212,10 +1225,12 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
   private int textIconsPadding;
 
   private static TextStyleProvider getTextStyleProvider (int chatListMode) {
+    if (ChatView.suslikRows()) return Paints.robotoStyleProvider(me.jagajaga.suslik.ui.glass.Expressive.LINE_SP);
     return Paints.robotoStyleProvider(chatListMode == Settings.CHAT_MODE_3LINE ? 15 : 16);
   }
 
   private static TextStyleProvider getTitleStyleProvider (int chatListMode) {
+    if (ChatView.suslikRows()) return Paints.robotoStyleProvider(me.jagajaga.suslik.ui.glass.Expressive.TITLE_SP);
     return Paints.robotoStyleProvider(chatListMode == Settings.CHAT_MODE_3LINE ? 16 : 17);
   }
 

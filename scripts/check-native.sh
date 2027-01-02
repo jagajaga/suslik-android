@@ -53,18 +53,21 @@ while IFS= read -r line; do
   echo "$allowed" | grep -qx "$name" || err "custom View $name ($file) is not in scripts/native-views.txt: use a Telegram X row/view, or add it there with the reason it has to exist"
 done < <(grep -rnE 'class [A-Za-z0-9_]+(\([^)]*\))? *(: *|extends +)(android\.view\.)?(View|ViewGroup|TextView|ImageView|LinearLayout|FrameLayout|RelativeLayout|FrameLayoutFix|WebView|android\.webkit\.WebView)\b' "$SRC" 2>/dev/null)
 
-# Navigation (ui/SusNavigation.kt): top-level sections get the menu button from SusDrawer.openSection, never by
-# hard-coding it (a hard-coded menu button had no side menu behind it); swipe-back is decided by SusNavigation
+# Navigation (ui/SusNavigation.kt): the four tabs get the bottom bar (ui/SusTabBar) from SusDrawer.openSection; there is
+# no side menu and no menu button; swipe-back is decided by SusNavigation
 # (conversations only, list pinned by SusNavigationTest), so Telegram X's gesture/back hooks must keep asking it.
 if hits=$(grep -rnE 'BackHeaderButton\.TYPE_MENU' "$SRC" 2>/dev/null) && [ -n "$hits" ]; then
-  err "Suslik code hard-codes the menu button: open the section with SusDrawer.openSection (it marks it top-level):"; echo "$hits"
+  err "a menu button, but there is no side menu: open the section with SusDrawer.openSection:"; echo "$hits"
 fi
 NAVD=app/src/main/java/org/thunderdog/challegram/navigation
 [ "$(grep -c 'suslikSwipe(' $NAVD/NavigationGestureController.java)" -ge 3 ] || err "NavigationGestureController no longer asks SusNavigation (suslikSwipe) before swiping back"
-grep -q 'isSuslikTopLevel()' $NAVD/HeaderView.java || err "HeaderView no longer gives top-level sections the menu button"
-grep -q 'isSuslikTopLevel()' $NAVD/NavigationController.java || err "Back on a top-level section no longer opens the side menu (NavigationController)"
+grep -q 'isSuslikTopLevel()' $NAVD/HeaderView.java || err "HeaderView no longer leaves the back button off the tabs"
+for f in NavigationController TelegramViewController; do  # the second one hands on insets that change while a tab is open
+  grep -q 'SusTabBar.setInsets' $NAVD/$f.java || err "the tabs no longer get the bottom bar's inset ($f → SusTabBar.setInsets)"
+done
 
-# 4. Liquid glass (design/mockups/liquid): one component, ui/glass/ (Glass, GlassDrawable, GlassBackdrop, GlassPress).
+# 4. Surfaces: one component, ui/glass/. The app's own look is flat (Expressive: Material, or One UI): colours, corners, row
+# heights, icons and switches come from there. The blurred glass below it is only for the themes that are not the app's own.
 # Blur, backdrop copies and soft glass-looking surfaces built anywhere else are hand-rolled glass: no dither, no opaque
 # fallback (battery saver, low RAM, slow frames, the Interface switch), no single look. Fails on them.
 GLASS=app/src/main/java/me/jagajaga/suslik/ui/glass/
@@ -91,11 +94,32 @@ TGX=app/src/main/java/org/thunderdog/challegram
 grep -q 'GlassDrawable.circleSelector' $TGX/theme/Theme.java || err "Theme.circleSelector no longer builds glass circle buttons (GlassDrawable.circleSelector)"
 grep -q 'GlassDrawable.headerButton()' $TGX/navigation/HeaderButton.java || err "HeaderButton no longer draws the round glass button"
 grep -q 'setSuslikGlassThumb' app/src/main/java/me/jagajaga/suslik/ui/SusProfilePager.kt || err "SusProfilePager no longer has glass pill tabs"
-grep -q 'GlassBackdrop.Snapshot' $TGX/navigation/DrawerController.java || err "DrawerController is no longer a glass panel"
 grep -q 'glassBlur.drawBar' $TGX/navigation/HeaderFilling.java || err "the header is no longer the frosted glass bar (HeaderFilling → GlassLiveBlur)"
 grep -q 'Glass.outlineAlpha' $TGX/tool/Views.java || err "circle buttons keep Telegram X's elevation shadow under glass (Views.initCircleButton)"
 
-# 5. Liquid glass everywhere (design/liquid-coverage.md): every screen (ViewController subclass, found through the
+# The flat look: no gradient, shader, blur or shadow in the files that draw it, and everything that can blur asks Glass.blurs()
+# first (false in the app's own themes), so neither Material nor One UI gets glass back by accident.
+FLAT="Expressive ExpressiveRows ExpressiveCover LookRow SusLook"
+for n in $FLAT; do
+  [ -f "$GLASS$n.kt" ] || { err "$GLASS$n.kt is gone: update the flat look's guard"; continue; }
+  if hits=$(grep -nE 'LinearGradient|RadialGradient|SweepGradient|BitmapShader|RuntimeShader|RenderEffect|BlurMaskFilter|setShadowLayer|GlassShadow|GlassBackdrop' "$GLASS$n.kt") && [ -n "$hits" ]; then
+    err "$n draws a gradient, a blur or a shadow: the look is flat:"; echo "$hits"
+  fi
+done
+grep -q 'if (!Glass.blurs()) return false' "${GLASS}GlassScrim.kt" && grep -q 'activity != null && Glass.blurs()' "${GLASS}GlassScrim.kt" || err "popups blur the screen behind them without asking Glass.blurs() (GlassScrim)"
+grep -q 'if (!Glass.blurs()) {' "${GLASS}GlassDialogs.kt" || err "alerts blur the screen behind them without asking Glass.blurs() (GlassDialogs)"
+grep -q 'if (Glass.blurs()) backdrop' "${GLASS}GlassDrawable.kt" || err "surfaces draw a blurred backdrop without asking Glass.blurs() (GlassDrawable)"
+# One row, one switch, one icon: Telegram X's row views and its switch are drawn by ExpressiveRows.
+for f in component/base/SettingView.java widget/BetterChatView.java; do
+  grep -q 'ExpressiveRows' $TGX/$f || err "$f no longer takes its sizes and icons from ExpressiveRows"
+done
+[ "$(grep -c 'ExpressiveRows.drawSwitch(' $TGX/component/base/TogglerView.java)" -ge 2 ] || err "TogglerView no longer draws the one switch (ExpressiveRows.drawSwitch)"
+# A list sheet's title and note: GlassSheet.title / note, not sizes of its own.
+if hits=$(grep -rnE 'setTextSize\((android\.util\.)?TypedValue\.COMPLEX_UNIT_DIP, 20f\)' "$SRC" | grep -E 'Sheet|Naming|Progress|ChatFolders') && [ -n "$hits" ]; then
+  err "a sheet sizes its own title: use GlassSheet.title / GlassSheet.note:"; echo "$hits"
+fi
+
+# 5. The shared surfaces everywhere: every screen (ViewController subclass, found through the
 # class hierarchy) and every popup type (a file that builds a PopupLayout, a toast or an alert) is in
 # scripts/glass-surfaces.txt as glass (it, a listed glass base class, or its file uses ui/glass) or as exempt with the
 # reason. A new screen or popup without glass fails here until it is glass or listed with a reason; a listed one that
@@ -123,7 +147,7 @@ while read -r name file; do
   [ -z "$name" ] && continue
   line=$(listed controller "$name")
   if [ -z "$line" ]; then
-    err "screen $name ($file) is not in $GS: make it liquid glass (a glass base, or ui/glass in its file) or list it as exempt with the reason"
+    err "screen $name ($file) is not in $GS: give it the shared surfaces (a glass base, or ui/glass in its file) or list it as exempt with the reason"
     continue
   fi
   if echo "$line" | grep -qE "^controller +$name +glass "; then

@@ -61,7 +61,7 @@ public class AgentActionGuardTest {
     String rows = Files.readString(ui.resolve("AgentRows.kt"));
     String index = screen.substring(screen.indexOf("private fun MutableList<ListItem>.agentList"), screen.indexOf("private fun controls"));
     assertFalse(index.contains("\"goal\""));
-    assertTrue(index.contains("listOf(\"running\", \"paused\")"));
+    assertTrue(index.contains("active(data, \"running\")") && index.contains("active(data, \"paused\")"));
     assertFalse(screen.contains("ListItem.TYPE_SETTING"));
     assertTrue(screen.contains("includeRevisions=1"));
     assertTrue(screen.contains("runs.drop(1)"));

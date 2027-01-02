@@ -199,6 +199,7 @@ class SusNotificationActions : BroadcastReceiver() {
         // A reply's text comes back to the user; a button's notification stays, so it can be tapped again.
         if (reply) notSent(app, me.jagajaga.suslik.inbox.SusInbox.NOTIFICATION_TAG, notificationId, text, SusStrings.REPLY_FAILED, SusLink.inbox(id), intent.getStringExtra(KEY_SIGN_IN))
       } else {
+        if (!reply) me.jagajaga.suslik.inbox.SusInbox.markAnswered(app, id)
         me.jagajaga.suslik.inbox.SusInbox.cancel(app, id)
       }
       me.jagajaga.suslik.inbox.SusInbox.bump()

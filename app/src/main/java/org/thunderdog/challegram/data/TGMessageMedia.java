@@ -256,7 +256,7 @@ public class TGMessageMedia extends TGMessage {
   }
 
   private int suslikRowX (int startX) {
-    return useBubbles() ? startX + xBubblePadding : startX;
+    return useBubbles() ? startX + suslikTextInset() : startX;
   }
 
   private static long suslikRowKey (int index) {
@@ -761,7 +761,7 @@ public class TGMessageMedia extends TGMessage {
   @Override
   protected void drawContent (MessageView view, Canvas c, int startX, int startY, int maxWidth, ComplexReceiver complexReceiver) {
     final boolean clipped = useBubbles() && !useForward();
-    final int saveCount = clipped ? ViewSupport.clipPath(c, getBubbleClipPath()) : Integer.MIN_VALUE;
+    final int saveCount = clipped ? ViewSupport.clipPath(c, suslikNoBubble() ? suslikPictureClip(startX, startY) : getBubbleClipPath()) : Integer.MIN_VALUE;
     mosaicWrapper.draw(view, c, startX, startY, complexReceiver, useFullWidth());
     if (clipped) {
       ViewSupport.restoreClipPath(c, saveCount);
@@ -821,6 +821,26 @@ public class TGMessageMedia extends TGMessage {
 
   private static float TEXT_MARGIN = 10f;
 
+  private final android.graphics.Path suslikPicturePath = new android.graphics.Path();
+
+  /** Suslik: pictures with no bubble around them are a card of their own, round on every corner. */
+  private android.graphics.Path suslikPictureClip (int startX, int startY) {
+    final float radius = Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveChat.getBUBBLE_RADIUS());
+    suslikPicturePath.reset();
+    suslikPicturePath.addRoundRect(startX, startY, startX + mosaicWrapper.getWidth(), startY + mosaicWrapper.getHeight(), radius, radius, android.graphics.Path.Direction.CW);
+    return suslikPicturePath;
+  }
+
+  @Override
+  protected float suslikContentSide () {
+    return me.jagajaga.suslik.ui.glass.ExpressiveChat.SIDE;
+  }
+
+  /** The caption and the files under the pictures: as far from the bubble's side as text; with no bubble, on the chat's text line. */
+  private int suslikTextInset () {
+    return suslikNoBubble() ? Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveChat.TEXT_SIDE - me.jagajaga.suslik.ui.glass.ExpressiveChat.SIDE) : xBubblePadding;
+  }
+
   private int getTextX (View view, @NonNull TextWrapper wrapper, boolean rtl) {
     if (rtl) {
       if (useBubbles())
@@ -830,7 +850,7 @@ public class TGMessageMedia extends TGMessage {
       int startX = getContentX();
       return Math.max(startX + mosaicWrapper.getWidth(), startX + wrapper.getWidth());
     } else {
-      return useBubbles() ? (useForward() ? getContentX() : getContentX() + xBubblePadding) : getRealContentX();
+      return useBubbles() ? (useForward() ? getContentX() : getContentX() + suslikTextInset()) : getRealContentX();
     }
   }
 

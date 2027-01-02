@@ -292,7 +292,6 @@ object SusVoiceProgress {
         VoiceTask.Status.LOST -> VoiceTasks.summary(t, who)
       }
       add(ListItem(ListItem.TYPE_HEADER_MULTILINE, R.id.btn_suslikProgressNote, 0, note, false).setTextColorId(ColorId.textLight))
-      add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
       if (t.status == VoiceTask.Status.DONE && !expanded) {
         // Over: one summary row (tap shows the steps again).
@@ -310,8 +309,8 @@ object SusVoiceProgress {
       }
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
       if (t.matches.isNotEmpty()) {
-        add(ListItem(ListItem.TYPE_SHADOW_TOP))
         add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Similar voices in other recordings", false).setTextColorId(ColorId.textNeutral))
+        add(ListItem(ListItem.TYPE_SHADOW_TOP))
         t.matches.take(4).forEachIndexed { i, m ->
           if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
           add(ListItem(ListItem.TYPE_CUSTOM - TYPE_MATCH, R.id.btn_suslikProgressMatch).setData(m))
@@ -328,6 +327,7 @@ object SusVoiceProgress {
         VoiceTask.Status.DONE -> add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikProgressClose, R.drawable.baseline_check_24, "Done", false).setTextColorId(ColorId.textNeutral))
         VoiceTask.Status.RUNNING -> add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikProgressClose, R.drawable.baseline_close_24, "Hide — keep working", false))
       }
+      add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     }
 
     /** One line centred in the row (Telegram X's plain setting row), or two with the counts under it. */
@@ -401,15 +401,11 @@ object SusVoiceProgress {
           view.setTextColor(org.thunderdog.challegram.theme.Theme.getColor(item.getTextColorId(ColorId.textNeutral)))
           when (item.id) {
             R.id.btn_suslikProgressTitle -> {
-              view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 20f)
-              view.setPadding(Screen.dp(20f), Screen.dp(14f), Screen.dp(20f), 0)
-              view.layoutParams?.height = Screen.dp(52f)
+              me.jagajaga.suslik.ui.glass.GlassSheet.title(view)
             }
             R.id.btn_suslikProgressNote -> {
-              view.typeface = org.thunderdog.challegram.tool.Fonts.getRobotoRegular()
-              view.setPadding(Screen.dp(20f), 0, Screen.dp(20f), Screen.dp(8f))
+              me.jagajaga.suslik.ui.glass.GlassSheet.note(view)
             }
-            else -> view.setPadding(Screen.dp(16f), Screen.dp(8f), Screen.dp(16f), 0)
           }
         }
 
@@ -428,7 +424,7 @@ object SusVoiceProgress {
         }
 
         override fun initCustom(parent: ViewGroup, customViewType: Int): SettingHolder = SettingHolder(BetterChatView(ctx, tdlib).apply {
-          layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(72f))
+          layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT))
           Views.setClickable(this)
           RippleSupport.setSimpleWhiteBackground(this, owner)
           setOnClickListener(click)

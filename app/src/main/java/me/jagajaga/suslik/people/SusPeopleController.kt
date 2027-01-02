@@ -16,6 +16,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.jagajaga.suslik.settings.SusList
+import me.jagajaga.suslik.settings.addCard
+import me.jagajaga.suslik.settings.addHeader
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.data.AvatarPlaceholder
 import org.thunderdog.challegram.navigation.HeaderView
@@ -88,19 +90,14 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     }
     if (query.isEmpty()) {
       if (d.unknown.isNotEmpty()) {
-        add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikVoicesToName).setData(VoicesRow(d.unknown)))
-        add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-        add(ListItem(ListItem.TYPE_SHADOW_TOP))
+        addCard(listOf(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikVoicesToName).setData(VoicesRow(d.unknown))))
       }
       if (d.people.isEmpty()) {
         add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, "Nobody named yet. Name a voice in any recording and they appear here.", false))
       }
       for ((letter, people) in People.sections(d.people)) {
-        add(ListItem(ListItem.TYPE_HEADER, 0, 0, letter, false).setTextColorId(org.thunderdog.challegram.theme.ColorId.textNeutral))
-        people.forEachIndexed { i, p ->
-          if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
-          add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikPeopleRow).setData(Row(p)))
-        }
+        addHeader(letter)
+        addCard(people.map { ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikPeopleRow).setData(Row(it)) })
       }
       return@buildList
     }
@@ -110,19 +107,16 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, "Nobody found", false))
     }
-    fun rows(list: List<PersonEntry>) = list.forEachIndexed { i, p ->
-      if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
-      add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikPeopleRow).setData(Row(p)))
-    }
+    fun rows(list: List<PersonEntry>) = addCard(list.map { ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikPeopleRow).setData(Row(it)) })
     rows(local)
     if (more.isNotEmpty()) {
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Everyone", false).setTextColorId(org.thunderdog.challegram.theme.ColorId.textNeutral))
+      addHeader("Everyone")
       rows(more)
     }
   }
 
   override fun createRow(): View = BetterChatView(context(), tdlib).apply {
-    layoutParams = RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(72f))
+    layoutParams = RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT))
     Views.setClickable(this)
     RippleSupport.setSimpleWhiteBackground(this, this@SusPeopleController)
     setOnClickListener(this@SusPeopleController)
@@ -178,9 +172,6 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   /** A voice was named or joined while this list is open (the naming sheet over it): refresh in place. */
   private val voiceChanged: () -> Unit = { if (!isDestroyed) load() }
-
-  /** Letter headers sit on the list itself, like a contact list (design 08), not between shadows. */
-  override fun bindHeader(item: ListItem, view: android.widget.TextView) = PeopleText.filledHeader(view, this)
 
   private var focusedOnce = false
 

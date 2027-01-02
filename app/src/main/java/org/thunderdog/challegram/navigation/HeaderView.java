@@ -949,9 +949,9 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
     FrameLayoutFix.LayoutParams params = FrameLayoutFix.newParams(ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(38f), Gravity.TOP | (Lang.rtl() ? Gravity.RIGHT : Gravity.LEFT));
     params.topMargin = Screen.dp(15f) + getCurrentHeaderOffset();
     if (Lang.rtl()) {
-      params.rightMargin = Screen.dp(68f);
+      params.rightMargin = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START);
     } else {
-      params.leftMargin = Screen.dp(68f);
+      params.leftMargin = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START);
     }
     ToggleHeaderView view = new ToggleHeaderView(context);
 
@@ -998,9 +998,9 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
   public static CounterHeaderView genCounterHeader (Context context, @ColorId int colorId) {
     FrameLayoutFix.LayoutParams params = FrameLayoutFix.newParams(ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(53f), Gravity.TOP | (Lang.rtl() ? Gravity.RIGHT : Gravity.LEFT));
     if (Lang.rtl()) {
-      params.rightMargin = Screen.dp(68f);
+      params.rightMargin = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START);
     } else {
-      params.leftMargin = Screen.dp(68f);
+      params.leftMargin = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START);
     }
     CounterHeaderView view = new CounterHeaderView(context);
     view.initDefault(colorId);
@@ -1015,9 +1015,9 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
   public static HeaderEditText genSearchHeader (ViewGroup parent, boolean isLight, @Nullable ViewController<?> themeProvider) {
     FrameLayoutFix.LayoutParams params = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(53f),  Gravity.TOP | (Lang.rtl() ? Gravity.RIGHT : Gravity.LEFT));
     if (Lang.rtl()) {
-      params.rightMargin = Screen.dp(68f);
+      params.rightMargin = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START);
     } else {
-      params.leftMargin = Screen.dp(68f);
+      params.leftMargin = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START);
     }
     HeaderEditText view = HeaderEditText.createStyled(parent, isLight);
     view.setTextColor(Theme.getColor(ColorId.headerText));
@@ -1040,9 +1040,9 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
   public static HeaderEditText genGreySearchHeader (ViewGroup parent, ViewController<?> themeProvider) {
     FrameLayoutFix.LayoutParams params = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(53f), Gravity.TOP | (Lang.rtl() ? Gravity.RIGHT : Gravity.LEFT));
     if (Lang.rtl()) {
-      params.rightMargin = Screen.dp(68f);
+      params.rightMargin = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START);
     } else {
-      params.leftMargin = Screen.dp(68f);
+      params.leftMargin = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START);
     }
     HeaderEditText view = HeaderEditText.createGreyStyled(parent);
     view.setTextColor(Theme.textAccentColor());
@@ -1252,17 +1252,23 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
       ((TextView) textTitle).setTextSize(TypedValue.COMPLEX_UNIT_DIP, large ? 24f : 19f);
     }
     int top = Screen.dp(large ? 11f : 15f) + currentHeaderOffset;
-    if (item.getBackButton() != BackHeaderButton.TYPE_NONE) {
+    if (textTitle instanceof TextView) {
+      // Suslik: the capitals stand in the middle of the bar, level with its round buttons, whatever the font's line height.
+      android.graphics.Paint paint = ((TextView) textTitle).getPaint();
+      top = currentHeaderOffset + Math.round(getSize(false) / 2f + paint.getTextSize() * .355f + paint.getFontMetricsInt().top);
+    }
+    int start = Screen.dp(large ? 16f : 18f);
+    if (item.getBackButton() != BackHeaderButton.TYPE_NONE && !item.isSuslikTopLevel()) {
       if (Lang.rtl()) {
-        updated = Views.setMargins((FrameLayout.LayoutParams) textTitle.getLayoutParams(), menuWidth, top, Screen.dp(68f), 0);
+        updated = Views.setMargins((FrameLayout.LayoutParams) textTitle.getLayoutParams(), menuWidth, top, Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START), 0);
       } else {
-        updated = Views.setMargins((FrameLayout.LayoutParams) textTitle.getLayoutParams(), Screen.dp(68f), top, menuWidth, 0);
+        updated = Views.setMargins((FrameLayout.LayoutParams) textTitle.getLayoutParams(), Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START), top, menuWidth, 0);
       }
     } else {
       if (Lang.rtl()) {
-        updated = Views.setMargins((FrameLayout.LayoutParams) textTitle.getLayoutParams(), menuWidth, top, Screen.dp(18f), 0);
+        updated = Views.setMargins((FrameLayout.LayoutParams) textTitle.getLayoutParams(), menuWidth, top, start, 0);
       } else {
-        updated = Views.setMargins((FrameLayout.LayoutParams) textTitle.getLayoutParams(), Screen.dp(18f), top, menuWidth, 0);
+        updated = Views.setMargins((FrameLayout.LayoutParams) textTitle.getLayoutParams(), start, top, menuWidth, 0);
       }
     }
     if (updated)
@@ -2166,8 +2172,8 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
 
     // title.setPadding(item.getBackButton() != BackHeaderButton.TYPE_NONE ? Size._68 : Size._18, 0, -, 0);
 
-    if (item.getBackButton() != BackHeaderButton.TYPE_NONE) {
-      backButton.setButtonFactor(item.getBackButton());
+    if (getBackButton(item, false) != BackHeaderButton.TYPE_NONE) {
+      backButton.setButtonFactor(getBackButton(item, false));
       backButton.setVisibility(View.VISIBLE);
       if (item.getBackButtonResource() != 0) {
         backButton.setBackgroundResource(item.getBackButtonResource());
@@ -2699,10 +2705,12 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
     removeView(menuPreview);
     ViewController<?> current = stack.getCurrent();
     if (current != null) {
-      if (current.getBackButton() == BackHeaderButton.TYPE_NONE) {
+      // Suslik: what the screen shows now: a tab has no back button of its own, and one while it searches or selects.
+      if (getBackButton(current, true) == BackHeaderButton.TYPE_NONE) {
         backButton.setVisibility(View.GONE);
       } else {
-        backButton.setButtonFactor(current.getBackButton());
+        backButton.setVisibility(View.VISIBLE);
+        backButton.setButtonFactor(getBackButton(current, true));
         backButton.invalidate();
       }
       int menuId = getMenuId(current, true);
@@ -2796,7 +2804,7 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
       }
     }
     if (c.isSuslikTopLevel()) {
-      return BackHeaderButton.TYPE_MENU; // Suslik: a top-level section has the menu button
+      return BackHeaderButton.TYPE_NONE; // Suslik: a tab has the bottom bar instead of a button
     }
     return c.getBackButton();
   }

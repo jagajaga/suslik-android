@@ -1295,6 +1295,10 @@ public final class FakeBackend implements SusBackend {
     // Opening an Inbox item (SusInbox.open): every demo item's chat is "Week plan", but "demo-long", whose chat is seeded
     // on its first open (as the gateway does) with a long title; the answer can be held back (inboxOpenDelayMs) to show a
     // late answer's "Open" notice.
+    if ("POST".equals(method) && path != null && path.matches("^/api/v1/inbox/[^/]+/(open|read|action|reply|dismiss)$")) {
+      String[] part = path.split("/");
+      inboxHandled.add(path.endsWith("/dismiss") ? part[4] + ":dismiss" : part[4]);
+    }
     if ("POST".equals(method) && path != null && path.matches("^/api/v1/inbox/[^/]+/open$")) {
       String opened = "{\"chatId\":" + ("/api/v1/inbox/demo-long/open".equals(path) ? seededLongChat() : inboxChatId) + "}";
       timer.schedule(() -> callback.onResult(opened, null), latencyMs + inboxOpenDelayMs, TimeUnit.MILLISECONDS);
@@ -1323,7 +1327,7 @@ public final class FakeBackend implements SusBackend {
       : "/api/v1/devices".equals(path) ? "{\"devices\":[{\"id\":1,\"name\":\"Pixel 9\",\"method\":\"demo\",\"current\":true,\"created_at\":1793400000,\"last_seen_at\":1793500000},{\"id\":2,\"name\":\"Pixel 8\",\"method\":\"demo\",\"current\":false,\"created_at\":1793300000,\"last_seen_at\":1793400000}]}"
       : "/api/v1/tts/voices".equals(path) ? ReadAloud.DEMO_VOICES
       : "/api/v1/settings".equals(path) ? "{\"telegramMirror\":{\"available\":true,\"enabled\":true}}"
-      : "/api/v1/inbox".equals(path) ? demoInbox()
+      : "/api/v1/inbox".equals(path) ? demoInbox(inboxHandled)
       : MemoryImport.PATH.equals(path) ? DemoMemoryImport.json()
       : path != null && path.startsWith("/api/v1/search?") ? search(path)
       : path != null && path.startsWith(Find.PATH + "?") ? find(path)
@@ -1997,7 +2001,7 @@ public final class FakeBackend implements SusBackend {
       }
     }
     try {
-      org.json.JSONArray items = new org.json.JSONObject(demoInbox()).optJSONArray("items");
+      org.json.JSONArray items = new org.json.JSONObject(demoInbox(java.util.Collections.emptySet())).optJSONArray("items");
       for (int i = 0; items != null && i < items.length(); i++) {
         org.json.JSONObject o = items.getJSONObject(i);
         docs.add(new DemoFind.Doc(Find.INBOX, "inbox:" + o.optString("id"), o.optString("title"), null, o.optString("body"), "suslik://inbox/" + o.optString("id"), o.optLong("createdAt")));
@@ -2038,8 +2042,11 @@ public final class FakeBackend implements SusBackend {
     }
   }
 
-  /** The inbox (design 12). */
-  private static String demoInbox () {
+  /** What was read or answered in this demo session ("id"), and dismissed ("id:dismiss"). */
+  private final java.util.Set<String> inboxHandled = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+
+  /** The inbox (design 12). Kind, title, body, age in seconds, read, buttons ("id=Label;…"). */
+  private static String demoInbox (java.util.Set<String> handled) {
     long now = System.currentTimeMillis() / 1000;
     String[][] rows = {
       {"meeting", "Summary ready: Meeting 2", "Summary 2. Tap to open the meeting.", "600", "0"},
@@ -2049,14 +2056,21 @@ public final class FakeBackend implements SusBackend {
       {"security", "Neo4j has a security update", "Server is fine, the update waits for your OK.", "180000", "1"},
       {"backup", "Backup finished", "Restored and verified 173,285 entities.", "190000", "1"},
       {"birthday", "Celeste's birthday is on Monday", "Last year you sent flowers. Same again?", "270000", "1"},
+      {"email", "Send this to the hotel?", "“We arrive on Tuesday around 10:30. Could we leave our bags at the desk?”", "120", "0", "approve=Approve;edit=Edit"},
     };
     StringBuilder b = new StringBuilder("{\"items\":[");
     for (int i = 0; i < rows.length; i++) {
       String[] r = rows[i];
-      if (i > 0) b.append(',');
+      if (handled.contains("demo" + i + ":dismiss")) continue;
+      StringBuilder actions = new StringBuilder();
+      if (r.length > 5) for (String a : r[5].split(";")) {
+        if (actions.length() > 0) actions.append(',');
+        actions.append("{\"id\":\"").append(a, 0, a.indexOf('=')).append("\",\"label\":\"").append(a.substring(a.indexOf('=') + 1)).append("\"}");
+      }
+      if (b.charAt(b.length() - 1) != '[') b.append(',');
       b.append("{\"id\":\"demo").append(i).append("\",\"kind\":\"").append(r[0]).append("\",\"title\":\"").append(r[1])
-        .append("\",\"body\":\"").append(r[2]).append("\",\"priority\":\"normal\",\"actions\":[],\"createdAt\":")
-        .append(now - Long.parseLong(r[3])).append(",\"read\":").append("1".equals(r[4])).append('}');
+        .append("\",\"body\":\"").append(r[2]).append("\",\"priority\":\"normal\",\"actions\":[").append(actions).append("],\"createdAt\":")
+        .append(now - Long.parseLong(r[3])).append(",\"read\":").append("1".equals(r[4]) || handled.contains("demo" + i)).append('}');
     }
     return b.append("]}").toString();
   }

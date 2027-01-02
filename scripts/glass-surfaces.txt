@@ -9,10 +9,9 @@
 
 base RecyclerViewController app/src/main/java/org/thunderdog/challegram/ui/RecyclerViewController.java GlassCards.attach
 base SusProfilePager app/src/main/java/me/jagajaga/suslik/ui/SusProfilePager.kt setSuslikGlassThumb
-base MainController app/src/main/java/org/thunderdog/challegram/ui/MainController.java GlassLiveBlur
+base MainController app/src/main/java/org/thunderdog/challegram/ui/MainController.java ExpressiveChatsTop
 base MessagesController app/src/main/java/org/thunderdog/challegram/ui/MessagesController.java GlassComposer
 base MediaBottomBaseController app/src/main/java/org/thunderdog/challegram/component/attach/MediaBottomBaseController.java ui.glass.GlassDrawable
-base DrawerController app/src/main/java/org/thunderdog/challegram/navigation/DrawerController.java GlassBackdrop.Snapshot
 
 controller BottomSheetBaseRecyclerViewController exempt unreachable: bottom-sheet bases with no reachable subclass
 controller BottomSheetViewController exempt unreachable: bottom-sheet bases with no reachable subclass
@@ -25,7 +24,7 @@ controller ChatJoinRequestsController exempt unreachable: groups and channels re
 controller ChatLinkMembersController exempt unreachable: groups and channels removed; menu items filtered
 controller ChatLinksController exempt unreachable: groups and channels removed; menu items filtered
 controller ChatStatisticsController exempt unreachable: groups and channels removed; menu items filtered
-controller ChatsController glass the chat list page via MainController (frosted bar, glass header buttons and FAB)
+controller ChatsController glass the chat list page via MainController (rows in groups, ui/glass ChatGroupRows)
 controller ContactsController exempt reached only through PeopleController → add contact; contacts are removed (ARCHITECTURE "Removed")
 controller Controller exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
 controller CountryController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
@@ -36,7 +35,6 @@ controller CreatePollController exempt unreachable: polls removed
 controller DisposableMediaViewController exempt unreachable: no secret chats or self-destructing media
 controller DisposableMediaViewControllerAudio exempt unreachable: no secret chats or self-destructing media
 controller DisposableMediaViewControllerVideo exempt unreachable: no secret chats or self-destructing media
-controller DrawerController glass side menu: glass panel over the blurred screen
 controller EditBaseController glass base of sign-in: glass Done button (CircleButton), via SusLoginController
 controller EditBioController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
 controller EditChatFolderController glass the folder editor: GlassCards on its list (name, chats; no chat types, exclusions or invite links)
@@ -70,7 +68,7 @@ controller InviteLinkController exempt unreachable: groups and channels removed;
 controller JoinDialogController exempt unreachable: groups and channels removed; menu items filtered
 controller JoinRequestsController exempt unreachable: groups and channels removed; menu items filtered
 controller LanguageController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
-controller MainController glass root: chat list under the frosted bar, large "Chats" title, glass FAB
+controller MainController glass root: search field, folder chips and "needs you" line over the chat list (ui/glass ExpressiveChats)
 controller MediaBottomBaseController glass attach sheet page base: a glass sheet with rounded top corners
 controller MediaBottomContactsController exempt unreachable: attach tabs removed (Files and Gallery only)
 controller MediaBottomFilesController glass attach menu Files (MediaBottomBaseController glass sheet)
@@ -169,6 +167,7 @@ controller SusLiveController glass list page (SusList → RecyclerViewController
 controller SusMeetingsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusNoteController glass note page via InstantViewController: scrolls under the frosted bar, glass header buttons
 controller SusMonoViewer glass table/code viewer: the text on a glass card (as the option sheets), scrolls under the frosted bar, glass header buttons
+controller SusMoreController glass the More tab: Expressive tiles and grouped rows (ui/glass/ExpressiveShell)
 controller SusNoteFolderController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusNotesController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusNotificationsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons

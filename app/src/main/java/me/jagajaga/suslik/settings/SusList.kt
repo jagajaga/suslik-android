@@ -168,7 +168,7 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
   protected val ready: Boolean get() = ::adapter.isInitialized && !isDestroyed
 
   /** Rows came or went. */
-  protected fun rebuild() {
+  protected open fun rebuild() {
     if (!ready) return
     // The adapter replaces every row when their number changes, which drops the list to its top: a row that left (a
     // fixed problem on Memory) must not move the page away from where he tapped. The first row on screen stays put.

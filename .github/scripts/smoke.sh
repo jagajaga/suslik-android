@@ -733,7 +733,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
         case "$page" in picker|speaker-match|*tab=naming|*tab=people) front_link settings/demo-naming-reset; sleep 1 ;; esac
         # page#end: the page scrolled to its end (a long sheet's last cards), captured as <name>-end.
         end=""; case "$page" in *'#end') page=${page%'#end'}; end=1 ;; esac
-        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-cards|memory-sources|connectors|extensions|live|selection|chipwrap|attach-plus|draft-versions|backup-destination) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_TEST_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *demo-organiser-note|*demo-organiser-failed|*demo-organiser-folders*) front_link "$page"; sleep 4 ;; *demo-organiser-tidy*) front_link "$page"; sleep 2 ;; *) front_link "$page" ;; esac
+        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" resid btn_suslikMore ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-cards|memory-sources|connectors|extensions|live|selection|chipwrap|attach-plus|draft-versions|backup-destination) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_TEST_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *demo-organiser-note|*demo-organiser-failed|*demo-organiser-folders*) front_link "$page"; sleep 4 ;; *demo-organiser-tidy*) front_link "$page"; sleep 2 ;; *) front_link "$page" ;; esac
         sleep 3
         name=${page##*/}; name=${name//\?tab=/-}; name=${name%%.md}; name=${name//%20/-}
         if [ -n "$end" ]; then
@@ -1122,22 +1122,22 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
           widget-bot) widget_pair "$1" '1080-night|720-light' && widget_flow "capture-${1%%x*}-$theme-widget-bot" demo-widget-bot w_demobot 0 ""; continue ;;
           files)
             # Files (owner: "all files on left menu — see all files from all chats; in each chat press on the
-            # header and there see files from that chat"). Real taps: side menu → Files lists every demo file; the Photos
+            # header and there see files from that chat"). Real taps: More → Files lists every demo file; the Photos
             # kind keeps photos; a photo opens in the media viewer; PDF, a PDF opens with the app chooser; a long
             # press shows the file in its chat; a chat's header lists that chat's files. Kinds are set by demo link (the
             # kind sheet is Telegram X's radio sheet, drawn rows); finding (sort, filter chips, search) is checked after.
             FI="capture-${1%%x*}-$theme-files"
             flog() { adb logcat -d -s Suslik:I | grep "files $1" | tail -n +$((${2:-0} + 1)) | tail -1 | sed "s/.*files //"; }
             fcount() { adb logcat -d -s Suslik:I | grep -c "files $1" || true; }
-            front_link chats; sleep 3; dump "$OUT/.fi.xml"; tap "$OUT/.fi.xml" menubtn; sleep 2
+            front_link chats; sleep 3; dump "$OUT/.fi.xml"; tap "$OUT/.fi.xml" resid btn_suslikMore; sleep 3
             n0=$(fcount "all:")
-            dump "$OUT/.fi.xml"; tap "$OUT/.fi.xml" drawerrow 8 || fail "files ($FI): no Files row in the side menu"; sleep 5
+            dump "$OUT/.fi.xml"; tap "$OUT/.fi.xml" resid btn_suslikFiles || fail "files ($FI): no Files tile on More"; sleep 5
             # Thumbnails arriving redraw their own rows only (owner: "each loading of the preview is refreshing the screen"):
             # after the first list, no more whole-list rebuilds while the photos' pictures come in.
             sleep 4; r=$(adb logcat -d -s Suslik:I | grep "files rebuild" | tail -1 | sed 's/.*files rebuild //'); th=$(adb logcat -d -s Suslik:I | grep -c "files thumb " || true)
             [ "${th:-0}" -ge 1 ] && [ "${r:-0}" -le 1 ] && echo "files: $th thumbnails in place, $r whole-list draw" || fail "files ($FI): thumbnails rebuilt the list ($r rebuilds for $th thumbnails)"
             dump "$OUT/.fi.xml"; shot "$FI-1-all"
-            t=$(python3 "$HERE/ui.py" "$OUT/.fi.xml" title 2>/dev/null); [ "$t" = Files ] && echo "files: the side menu opened Files" || fail "files ($FI): the side menu row opened '$t'"
+            t=$(python3 "$HERE/ui.py" "$OUT/.fi.xml" title 2>/dev/null); [ "$t" = Files ] && echo "files: More opened Files" || fail "files ($FI): the tile on More opened '$t'"
             l=$(flog "all:" "$n0"); n=$(echo "$l" | tr '|' '\n' | grep -c '@' || true)
             [ "${n:-0}" -ge 11 ] && echo "files: $n files from every chat" || fail "files ($FI): $n files listed (${l:-nothing})"
             n0=$(fcount "image:")
@@ -2439,8 +2439,8 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
                   else fail "qa ($Q): no menu on a bot message"; fi
                   adb shell input keyevent 4; sleep 2; front ;;
                 pages)
-                  # The side menu, Settings (its end: the version), a person: no call anywhere, the version as 2.x.
-                  q_home; dump "$OUT/.q.xml"; tap "$OUT/.q.xml" menubtn; sleep 3; shot "$Q-pages-01-drawer"; q_nocalls "$Q-pages-01-drawer"; adb shell input keyevent 4; sleep 2
+                  # More, Settings (its end: the version), a person: no call anywhere, the version as 2.x.
+                  q_home; dump "$OUT/.q.xml"; tap "$OUT/.q.xml" resid btn_suslikMore; sleep 3; shot "$Q-pages-01-more"; q_nocalls "$Q-pages-01-more"; adb shell input keyevent 4; sleep 2
                   front_link settings/root; sleep 4; shot "$Q-pages-02-settings"; q_nocalls "$Q-pages-02-settings"
                   q_up; shot "$Q-pages-03-settings"; q_up; shot "$Q-pages-04-settings-end"
                   # The version Settings shows under Updates is the package's (the row is drawn, not in the dump): 2.x.y.
@@ -3430,7 +3430,7 @@ PY
             ;;
           memory)
             # Memory (owner: "Memory etc must be a separate point on the left"; memory/SusMemoryController): its
-            # own row in the side menu, with a "!" badge when something there needs him (sus MemoryPage: a paused import,
+            # own tile on More, with a "!" mark when something there needs him (sus MemoryPage: a paused import,
             # a key missing for a source that is on, a stale source). Calm demo (importing, every source fresh): the row,
             # no badge. Attention demo (paused by its cap, Telegram behind): the badge, said in the row's description; a
             # real tap on the row opens the page with every section, scrolled through: what needs him, the import's
@@ -3442,14 +3442,14 @@ PY
             M_TITLE="Memory"; M_NEEDS="Needs you: "; M_NEEDS_HEADER="Needs you"; M_CONN="Connections"
             mlast() { adb logcat -d -s Suslik:I | grep "$1" | tail -n +$(( $2 + 1 )) | tail -1 | sed "s/^.*$1//"; }
             mcount() { adb logcat -d -s Suslik:I | grep -c "$1" || true; }
-            mbadge() { # mbadge <mark> <want glob>: the side menu's badge after the mark, waiting for the server's answers
+            mbadge() { # mbadge <mark> <want glob>: Memory's mark on More after the log line, waiting for the server's answers
               local i r; for i in $(seq 1 12); do r=$(mlast "memory badge: " "$1"); case "$r" in $2) echo "$r"; return 0 ;; esac; sleep 1; done
               echo "$r"; return 1
             }
-            mdrawer() { # opens the side menu from the chat list; the Memory row's resource id must be in it
-              front_link chats; sleep 3; dump "$OUT/.mem.xml"; tap "$OUT/.mem.xml" menubtn; sleep 3
-              dump "$OUT/.mem.xml"; ui "$OUT/.mem.xml" drawer || { fail "memory ($MP): the side menu did not open"; return 1; }
-              ui "$OUT/.mem.xml" resid btn_suslikMemory >/dev/null || { fail "memory ($MP): no Memory row in the side menu"; return 1; }
+            mdrawer() { # opens More from the chat list; the Memory tile must be on it
+              front_link chats; sleep 3; dump "$OUT/.mem.xml"; tap "$OUT/.mem.xml" resid btn_suslikMore; sleep 3
+              dump "$OUT/.mem.xml"; ui "$OUT/.mem.xml" resid btn_suslikMoreTiles >/dev/null || { fail "memory ($MP): More did not open"; return 1; }
+              ui "$OUT/.mem.xml" resid btn_suslikMemory >/dev/null || { fail "memory ($MP): no Memory tile on More"; return 1; }
             }
             mdesc() { python3 - "$1" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
@@ -3462,7 +3462,7 @@ PY
             # 1. Calm: the row, no badge.
             B=$(mcount "memory badge: "); front_link settings/demo-memory-calm; sleep 1
             if mdrawer; then
-              # the side menu asked the server when it opened: its three answers are in after a few seconds
+              # More asked the server when it opened: its three answers are in after a few seconds
               sleep 5; r=$(mlast "memory badge: " "$B")
               case "$r" in "off -") echo "memory: calm, the badge is off ($r)" ;; *) fail "memory ($MP): calm demo, the badge says '$r'" ;; esac
               sleep 1; shot "$MP-1-drawer"
@@ -3867,7 +3867,7 @@ PY
             ;;
           graphs-flow)
             # Graphs by hand (en only: it taps English labels): a tap on a dot opens its sheet, "Their network" opens that
-            # person's graph; a sideways drag from inside the graph neither opens the side menu nor leaves; a real
+            # person's graph; a sideways drag from inside the graph does not leave; a real
             # two-finger pinch zooms (the app's scale > 1.3) and more names fit; a drag then pans; Data health: a problem's
             # sheet names what cannot be done yet, "Different people" (confirmed) fixes a likely duplicate and it leaves the
             # list, "Ask Suslik" opens a new chat with the question as an unsent draft.
@@ -3904,7 +3904,7 @@ PY
                   || fail "graphs-flow ($GF): Their network did not open Blake Ito's graph"
               else fail "graphs-flow ($GF): no 'Their network' in the dot's sheet"; fi
             fi
-            # 2. Sideways from 15 % in, inside the graph: not the side menu, still Graphs.
+            # 2. Sideways from 15 % in, inside the graph: still Graphs.
             front_link graphs/circles; sleep 4
             gwhere; read -r bl bt br bb sc0 lb0 <<< "$(gbox)"
             # The middle of the part of the graph on screen (at 720 px its bottom is below the navigation bar).
@@ -3912,9 +3912,7 @@ PY
             my=$(( (bt + vb) / 2 ))
             adb shell input swipe $((GW * 15 / 100)) "$my" $((GW - 4)) "$my" 1200; sleep 2
             shot "$GF-3-sideways"
-            if ui "$OUT/$GF-3-sideways.xml" drawer >/dev/null 2>&1; then fail "graphs-flow ($GF): a sideways drag in the graph opened the side menu"; adb shell input keyevent 4; sleep 2
-            else echo "graphs-flow: a sideways drag in the graph stayed in the graph"; fi
-            [ "$(ui "$OUT/$GF-3-sideways.xml" title 2>/dev/null)" = Graphs ] || fail "graphs-flow ($GF): left Graphs after a sideways drag ('$(ui "$OUT/$GF-3-sideways.xml" title 2>/dev/null)')"
+            [ "$(ui "$OUT/$GF-3-sideways.xml" title 2>/dev/null)" = Graphs ] && echo "graphs-flow: a sideways drag in the graph stayed in the graph" || fail "graphs-flow ($GF): left Graphs after a sideways drag ('$(ui "$OUT/$GF-3-sideways.xml" title 2>/dev/null)')"
             # 3. A real pinch out in the graph's middle (sendevent: two fingers on a vertical line).
             TS=$(adb shell getevent -pl 2>/dev/null | tr -d '\r' | awk '/^add device/ { d = $4 } /name:/ && /"virtio_input_multi_touch_1"/ { print d; exit }')
             [ -n "$TS" ] || TS=$(adb shell getevent -pl 2>/dev/null | tr -d '\r' | awk '/^add device/ { d = $4 } /ABS_MT_POSITION_X/ { print d; exit }')
@@ -4430,18 +4428,23 @@ PY
   [ -n "$FAILED" ] && . "$HERE/failed-send.sh"
   if [ -n "$UPLOADS" ]; then adb logcat -G 16M 2>/dev/null; bash "$HERE/upload-latency.sh" "$OUT"; fi
   if [ -n "$NAV" ]; then
-    # Navigation (ui/SusNavigation.kt): every section from the side menu has a menu button that opens the menu; an
-    # edge swipe on a section never leaves it (it may open the menu); in a chat the swipe goes back to the chat list;
-    # a page in the stack goes back with its arrow and does not swipe. Gesture navigation at 1080 px (the left edge
+    # Navigation (ui/SusNavigation.kt): the floating bar opens the four tabs and is on them only; the sections on More
+    # are pages with a back arrow that returns to More; Back on a tab returns to Chats; a swipe never leaves a tab or a
+    # page (there is no side menu to pull out); in a chat the swipe goes back to the chat list.
+    # Gesture navigation at 1080 px (the left edge
     # is the system Back there), 3-button navigation at 720 px (the edge goes to the app). Swipes start at the very edge
     # and 15 % in, beyond the system Back zone, where only Telegram X's own swipe can act. They run to the right edge:
     # Telegram X completes a back swipe only past 67 % of the width, measured from where it recognised the swipe, so the
     # swipe is slow (1.2 s): on the emulator's ARM translation a fast one is recognised only at its last move event.
     navshot() { shot "nav-$L-$1"; }
-    menu_open() { dump "$OUT/.nav.xml"; ui "$OUT/.nav.xml" drawer; }
+    bar() { dump "$OUT/.nav.xml"; ui "$OUT/.nav.xml" resid view_suslikTabBar >/dev/null 2>&1; }
     title() { dump "$OUT/.nav.xml"; ui "$OUT/.nav.xml" title 2>/dev/null; }
-    close_menu() { menu_open && { adb shell input keyevent 4; sleep 2; }; menu_open && fail "$L: Back did not close the side menu"; return 0; }
-    tap_menu() { dump "$OUT/.nav.xml"; tap "$OUT/.nav.xml" menubtn && sleep 2; }
+    press() { dump "$OUT/.nav.xml"; tap "$OUT/.nav.xml" resid "$1" && sleep 3; }
+    tab_on() { python3 - "$OUT/.nav.xml" "$1" <<'PY'
+import sys, xml.etree.ElementTree as ET
+sys.exit(0 if any(n.get('resource-id', '').endswith(':id/' + sys.argv[2]) and n.get('selected') == 'true' for n in ET.parse(sys.argv[1]).getroot().iter('node')) else 1)
+PY
+    }
     for setup in "1080x2400 420 gestural" "720x1600 320 threebutton"; do
       set -- $setup
       adb shell wm size "$1"; adb shell wm density "$2"
@@ -4455,38 +4458,35 @@ PY
       front_link settings/theme-light; sleep 2
       front_link chats; sleep 3
       navshot chats
-      tap_menu; menu_open || fail "$L: the menu button on Chats did not open the side menu"
-      i=1
-      for name in Meetings People Graphs Memory Notes Inbox Favourites Files Settings; do
-        menu_open || { tap_menu; menu_open; } || { fail "$L: no side menu before opening $name"; break; }
-        dump "$OUT/.nav.xml"; tap "$OUT/.nav.xml" drawerrow $i || fail "$L: no side menu row $i ($name)"
-        i=$((i + 1)); sleep 4
-        navshot "$name"
-        t=$(title); [ "$t" = "$name" ] || fail "$L: the side menu row for $name opened '$t'"
-        tap_menu; navshot "$name-menu"
-        menu_open && echo "nav $L $name: menu button opened the side menu" || fail "$L $name: the menu button did not open the side menu"
-        close_menu
+      bar || fail "$L: no bottom bar on Chats"
+      for tab in Inbox Agents More; do
+        press "btn_suslik$tab" || fail "$L: no $tab on the bar"
+        navshot "$tab"
+        bar && tab_on "btn_suslik$tab" && echo "nav $L: the bar opened $tab" || fail "$L: the bar did not open $tab"
         for x in 2 $((W * 15 / 100)); do
+          # With gesture navigation a swipe from the very edge is the system's own Back.
+          [ "$x" = 2 ] && [ "$3" = gestural ] && continue
           adb shell input swipe $x $((H / 2)) $((W - 4)) $((H / 2)) 1200; sleep 2
-          navshot "$name-swipe$x"
-          menu_open && echo "nav $L $name: swipe from x=$x opened the side menu" || echo "nav $L $name: swipe from x=$x did nothing"
-          close_menu
-          t=$(title); [ "$t" = "$name" ] && echo "nav $L $name: still on $name after the swipe from x=$x" || fail "$L $name: the swipe from x=$x navigated to '$t'"
+          bar && tab_on "btn_suslik$tab" && echo "nav $L: still on $tab after the swipe from x=$x" || fail "$L: the swipe from x=$x left $tab"
         done
-        if [ "$name" = People ]; then
-          # A page in the stack: "Voices to name" (first row) has a back arrow and no swipe.
-          dump "$OUT/.nav.xml"; tap "$OUT/.nav.xml" firstrow; sleep 4
-          navshot people-voices; sub=$(title)
-          adb shell input swipe $((W * 15 / 100)) $((H / 2)) $((W - 4)) $((H / 2)) 1200; sleep 2
-          t=$(title); [ "$t" = "$sub" ] && echo "nav $L: '$sub' did not swipe back" || fail "$L: '$sub' swiped back to '$t'"
-          tap_menu; t=$(title); navshot people-voices-back
-          [ "$t" = People ] && echo "nav $L: back arrow on '$sub' returned to People" || fail "$L: back arrow on '$sub' went to '$t'"
-          menu_open && { fail "$L: back arrow on '$sub' opened the side menu"; close_menu; }
-        fi
-        tap_menu
+        adb shell input keyevent 4; sleep 3
+        bar && tab_on btn_suslikChats && echo "nav $L: Back on $tab returned to Chats" || fail "$L: Back on $tab did not return to Chats"
+      done
+      for page in Memory:Memory Meetings:Meetings People:People Notes:Notes Graphs:Graphs Files:Files settings:Settings Favourites:Favourites; do
+        id="btn_suslik${page%%:*}"; [ "$id" = btn_susliksettings ] && id=btn_settings
+        name=${page##*:}
+        front_link chats; sleep 2; press btn_suslikMore
+        press "$id" || fail "$L: no $name on More"
+        sleep 1; navshot "$name"
+        t=$(title); [ "$t" = "$name" ] || fail "$L: $name on More opened '$t'"
+        bar && fail "$L: the bottom bar is on $name"
+        adb shell input swipe $((W * 15 / 100)) $((H / 2)) $((W - 4)) $((H / 2)) 1200; sleep 2
+        t=$(title); [ "$t" = "$name" ] && echo "nav $L $name: did not swipe back" || fail "$L $name: swiped to '$t'"
+        dump "$OUT/.nav.xml"; tap "$OUT/.nav.xml" menubtn; sleep 3
+        bar && tab_on btn_suslikMore && echo "nav $L $name: the back arrow returned to More" || fail "$L $name: the back arrow did not return to More"
       done
       # A conversation swipes back: from the very edge and from 6 % in.
-      close_menu; front_link chats; sleep 3
+      front_link chats; sleep 3
       for x in 2 $((W * 15 / 100)); do
         dump "$OUT/.nav.xml"; tap "$OUT/.nav.xml" firstrow; sleep 5
         dump "$OUT/.nav.xml"; ui "$OUT/.nav.xml" edit 0 >/dev/null || fail "$L: the first chat did not open (no message field)"
@@ -4532,10 +4532,10 @@ if [ "$MODE" = gateway ]; then
   adb shell input tap $((W / 2)) $ROW2; sleep 6
   shot 14-photo-pdf
   adb shell input keyevent 4; sleep 2; front
-  # Drawer and our settings screen.
-  adb shell input tap $((W * 7 / 100)) $((H * 6 / 100)); sleep 2
-  shot 15-drawer
-  tap "$OUT/15-drawer.xml" text "Settings" || adb shell input tap $((W / 3)) $((H * 31 / 100))
+  # More and our settings screen.
+  dump "$OUT/.more.xml"; tap "$OUT/.more.xml" resid btn_suslikMore; sleep 3
+  shot 15-more
+  tap "$OUT/15-more.xml" resid btn_settings || fail "no Settings button on More"
   sleep 4
   shot 16-settings
   adb shell input swipe $((W / 2)) $((H * 75 / 100)) $((W / 2)) $((H * 25 / 100)) 400; sleep 2

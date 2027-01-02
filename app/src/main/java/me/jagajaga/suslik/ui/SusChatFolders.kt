@@ -115,10 +115,9 @@ object SusChatFolders {
         if (view.background == null && !glass) ViewSupport.setThemedBackground(view, ColorId.filling, owner)
         view.setTextColor(Theme.getColor(item.getTextColorId(ColorId.textNeutral)))
         if (item.id == R.id.btn_suslikChatFolders) {
-          view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20f)
-          view.setPadding(Screen.dp(20f), Screen.dp(14f), Screen.dp(20f), 0)
+          me.jagajaga.suslik.ui.glass.GlassSheet.title(view)
         } else {
-          view.setPadding(Screen.dp(20f), 0, Screen.dp(20f), Screen.dp(8f))
+          me.jagajaga.suslik.ui.glass.GlassSheet.note(view)
         }
       }
     }
@@ -132,7 +131,7 @@ object SusChatFolders {
     ViewSupport.setThemedBackground(list, ColorId.background, owner)
 
     val maxH = minOf(Screen.dp(560f), Screen.currentHeight() * 17 / 20)
-    val wanted = Screen.dp(7f) + Screen.dp(52f) + Screen.dp(40f) + Screen.dp(12f) * 2 + Screen.dp(56f) * (ordered.size + if (tdlib.canCreateChatFolder()) 1 else 0) + Screen.dp(24f)
+    val wanted = Screen.dp(7f + GlassSheet.TITLE_HEIGHT + 30f + 24f + (me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT + 1f) * (ordered.size + if (tdlib.canCreateChatFolder()) 1 else 0) + 24f)
     val h = minOf(maxH, wanted)
     val shadow = ShadowView(ctx).apply { setSimpleTopShadow(true) }
     owner.addThemeInvalidateListener(shadow)

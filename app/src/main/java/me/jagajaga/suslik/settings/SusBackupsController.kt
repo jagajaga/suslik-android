@@ -19,11 +19,8 @@ import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.base.SettingView
 import org.thunderdog.challegram.telegram.Tdlib
 import org.thunderdog.challegram.theme.ColorId
-import org.thunderdog.challegram.tool.Paints
 import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.ui.ListItem
-import org.thunderdog.challegram.util.text.TextColorSets
-import org.thunderdog.challegram.util.text.TextWrapper
 
 /**
  * Settings ▸ Backups (core BackupPage: the same page and words on Mac and iPhone): what the server's backup did, where
@@ -196,8 +193,7 @@ class SusBackupsController(context: Context, tdlib: Tdlib) : SusList(context, td
     if (item.viewType != ListItem.TYPE_INFO_MULTILINE) return
     val tone = BackupPage.Tone.values()[item.intValue]
     val line = item.stringValue
-    view.setText(TextWrapper(item.string.toString(), Paints.robotoStyleProvider(16f),
-      TextColorSets.Regular.NORMAL))
+    view.setText(me.jagajaga.suslik.ui.glass.ExpressiveRows.title(item.string.toString()))
     view.setAllowMultiLineName(true)
     view.setDataColorId(colorOf(tone))
     view.setName(null) // laid out again for its new words

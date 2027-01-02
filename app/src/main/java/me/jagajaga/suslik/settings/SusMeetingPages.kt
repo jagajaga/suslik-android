@@ -4,6 +4,7 @@
  */
 package me.jagajaga.suslik.settings
 
+import me.jagajaga.suslik.ui.glass.Expressive
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -408,9 +409,9 @@ internal class UploadRowView(context: Context, tdlib: Tdlib) : BetterChatView(co
   override fun onDraw(c: Canvas) {
     super.onDraw(c)
     val p = progress ?: return
-    val radius = Screen.dp(26f).toFloat()
-    val cx = Screen.dp(11f) + radius // where BetterChatView puts its avatar
-    val cy = Screen.dp(10f) + radius
+    val radius = Screen.dp(21f).toFloat()
+    val cx = Screen.dp(Expressive.ROW_PAD + Expressive.ICON / 2f).toFloat() // round BetterChatView's picture
+    val cy = Screen.dp(Expressive.ROW_HEIGHT / 2f).toFloat()
     oval.set(cx - radius, cy - radius, cx + radius, cy + radius)
     c.drawArc(oval, -90f, 360f * p, false, Paints.getProgressPaint(Theme.getColor(ColorId.progress), Screen.dp(2f).toFloat()))
   }
@@ -437,10 +438,7 @@ class SusUploadsController(context: Context, tdlib: Tdlib) : SusList(context, td
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, str(SusStrings.MEET_NOTHING_SENT), false))
     }
-    all.forEachIndexed { i, r ->
-      if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
-      add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikUploadRow).setData(r))
-    }
+    addCard(all.map { ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikUploadRow).setData(it) })
   }
 
   private fun mb(bytes: Long) = UploadBook.mb(bytes)
@@ -450,7 +448,7 @@ class SusUploadsController(context: Context, tdlib: Tdlib) : SusList(context, td
 
   override fun createRow(): View = UploadRowView(context(), tdlib).apply {
     id = R.id.btn_suslikUploadRow
-    layoutParams = androidx.recyclerview.widget.RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(72f))
+    layoutParams = androidx.recyclerview.widget.RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT))
     Views.setClickable(this)
     RippleSupport.setSimpleWhiteBackground(this, this@SusUploadsController)
     setOnClickListener(this@SusUploadsController)

@@ -875,7 +875,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
   private boolean suslikRowShown;
 
   private boolean hasSuslikAnswerRow () {
-    return suslikPlain && isBottomMessage() && !hasSusCard() && !hasSusWidget() && (inlineKeyboard == null || inlineKeyboard.isEmpty()) && me.jagajaga.suslik.ui.SusAnswerRow.wanted(this);
+    return suslikPlain && isBottomMessage() && !hasSusCard() && !hasSusWidget() && me.jagajaga.suslik.ui.SusAnswerRow.wanted(this);
   }
 
   /** Suslik: whether this message carries the answer row (the demo's read-aloud capture finds it). */
@@ -933,10 +933,35 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     final int x;
     if (needAvatar() && !isOutgoing()) {
       x = xBubbleLeft1 + Screen.dp(40f);
+    } else if (suslikNoBubble()) {
+      x = Screen.dp(suslikContentSide()) - getBubblePaddingLeft();
     } else {
-      x = Device.NEED_BIGGER_BUBBLE_OFFSETS ? xBubbleLeft2 : xBubbleLeft1;
+      x = bubbleSide();
     }
     return x;
+  }
+
+  /** Suslik: in the Deep themes the bot's files, pictures and voice stand on the chat itself, as its text does. */
+  protected final boolean suslikNoBubble () {
+    return me.jagajaga.suslik.ui.glass.DeepGlass.on() && useBubbles() && !isOutgoingBubble() && !needAvatar() && !isEventLog();
+  }
+
+  /** Where such a message's content starts, dp. */
+  protected float suslikContentSide () {
+    return me.jagajaga.suslik.ui.glass.ExpressiveChat.TEXT_SIDE;
+  }
+
+  /** A bubble's distance from the screen's side. */
+  private static int bubbleSide () {
+    if (me.jagajaga.suslik.ui.glass.DeepGlass.on()) {
+      return Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveChat.SIDE);
+    }
+    return Device.NEED_BIGGER_BUBBLE_OFFSETS ? xBubbleLeft2 : xBubbleLeft1;
+  }
+
+  /** Suslik: the widest an own text may be (TGMessageText), or the whole room. */
+  protected int suslikMaxBubbleWidth (int width) {
+    return Integer.MAX_VALUE;
   }
 
   private int computeBubbleTop () {
@@ -1269,7 +1294,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     if (useBubbles()) {
       pRealContentX = computeBubbleLeft();
       // Suslik: bubbles may use ~95% of the width (Telegram X keeps 56dp free on the other side).
-      pRealContentMaxWidth = width - (Device.NEED_BIGGER_BUBBLE_OFFSETS ? xBubbleLeft2 : xBubbleLeft1) - computeBubbleLeft() - Screen.dp(8f);
+      pRealContentMaxWidth = Math.min(width - bubbleSide() - computeBubbleLeft() - (me.jagajaga.suslik.ui.glass.DeepGlass.on() ? 0 : Screen.dp(8f)), suslikMaxBubbleWidth(width));
       if (suslikPlain) {
         pRealContentMaxWidth = width - Screen.dp(SUSLIK_PLAIN_MARGIN_DP) * 2 + getBubblePaddingLeft() + getBubblePaddingRight();
       }
@@ -1392,6 +1417,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
   }
 
   private int measureKeyboardLeft () {
+    if (suslikPlain) {
+      return plainBlockLeft();
+    }
     return useBubbles() ? alignBubbleRight() ? getActualRightContentEdge() - inlineKeyboard.getWidth() : getActualLeftContentEdge() : pRealContentX;
   }
 
@@ -1431,6 +1459,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
   }
 
   private int measureSusWidgetLeft () {
+    if (suslikPlain) {
+      return plainBlockLeft();
+    }
     return useBubbles() ? alignBubbleRight() ? getActualRightContentEdge() - susWidget.getWidth() : getActualLeftContentEdge() : pRealContentX;
   }
 
@@ -1450,9 +1481,22 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     return hasSusWidget() ? susWidget.getContentHeight() : 0;
   }
 
+  /** Under a plain answer, cards, buttons and widgets go from side to side of the chat's column. */
+  private static int plainBlockLeft () {
+    return Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveChat.SIDE);
+  }
+
+  private int plainBlockWidth () {
+    return width - plainBlockLeft() * 2;
+  }
+
+  private int answerRowTop () {
+    return inlineKeyboard != null && !inlineKeyboard.isEmpty() ? measureKeyboardTop() + inlineKeyboard.getHeight() : bottomContentEdge - Screen.dp(SUSLIK_ROW_RISE_DP);
+  }
+
   private int measureSusCardLeft () {
     if (suslikPlain) {
-      return Screen.dp(8f);
+      return plainBlockLeft();
     }
     return useBubbles() ? alignBubbleRight() ? getActualRightContentEdge() - susCard.getWidth() : getActualLeftContentEdge() : pRealContentX;
   }
@@ -1543,7 +1587,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       }
       suslikRowShown = hasSuslikAnswerRow();
       if (suslikRowShown) {
-        height += Screen.dp(me.jagajaga.suslik.ui.SusAnswerRow.HEIGHT_DP - SUSLIK_ROW_RISE_DP);
+        height += Screen.dp(me.jagajaga.suslik.ui.SusAnswerRow.HEIGHT_DP - (inlineKeyboard != null && !inlineKeyboard.isEmpty() ? 0f : SUSLIK_ROW_RISE_DP));
       }
       if (useReactionBubbles()) {
         if (useMediaBubbleReactions()) {
@@ -1696,9 +1740,11 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     return !isOutgoing() && isDemoGroupChat();
   }
 
-  private static final float SUSLIK_PLAIN_MARGIN_DP = 18f;
+  /** Suslik: the date pill's text in the Deep themes. */
+  private static final float DATE_TEXT_SIZE_DP = 12f;
+  private static final float SUSLIK_PLAIN_MARGIN_DP = me.jagajaga.suslik.ui.glass.ExpressiveChat.TEXT_SIDE;
   /** How far the action row comes up into the (invisible) bubble's bottom padding: mockup's 2 dp below the text. */
-  private static final float SUSLIK_ROW_RISE_DP = 6f;
+  private static final float SUSLIK_ROW_RISE_DP = 5f;
 
   private boolean useBubbleTime () {
     return !suslikPlain && !headerDisabled() && (!useForward() || (isOutgoing() || (flags & FLAG_HEADER_ENABLED) != 0)) && !(this instanceof TGMessageCall);
@@ -2055,7 +2101,10 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       int textColor = glass ? Theme.getColor(ColorId.text) : getBubbleDateTextColor();
 
       int padding = Screen.dp(glass ? 11f : 8f);
-      rectF.set(centerX - pDateWidth / 2 - padding, startY + Screen.dp(5f), centerX + pDateWidth / 2 + padding, startY + Screen.dp(5f) + Screen.dp(26f));
+      final boolean deep = me.jagajaga.suslik.ui.glass.DeepGlass.on();
+      if (deep) textColor = Theme.getColor(ColorId.textLight);
+      final int inset = Screen.dp(deep ? 7f : 5f), pillHeight = Screen.dp(deep ? 22f : 26f);
+      rectF.set(centerX - pDateWidth / 2 - padding, startY + inset, centerX + pDateWidth / 2 + padding, startY + inset + pillHeight);
       int radius = Screen.dp(Theme.getBubbleDateRadius());
       if (glass) {
         me.jagajaga.suslik.ui.glass.Glass.drawPill(c, rectF, alpha); // Suslik (design/mockups/liquid): a glass date pill
@@ -2063,8 +2112,8 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
         c.drawRoundRect(rectF, radius, radius, Paints.fillingPaint(ColorUtils.alphaColor(alpha, color)));
       }
       textX = centerX - pDateWidth / 2;
-      textY = startY + xDateTop - Screen.dp(3f);
-      textPaint = Paints.getBoldPaint13((flags & FLAG_DATE_FAKE_BOLD) != 0, textColor);
+      textPaint = deep ? Paints.getBoldTextPaint(DATE_TEXT_SIZE_DP, textColor) : Paints.getBoldPaint13((flags & FLAG_DATE_FAKE_BOLD) != 0, textColor);
+      textY = deep ? Math.round(rectF.centerY() - (textPaint.ascent() + textPaint.descent()) / 2f) : startY + xDateTop - Screen.dp(3f);
     } else {
       if (detachFactor > 0f && glass) {
         int padding = Screen.dp(11f);
@@ -2139,7 +2188,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
         // Suslik (design/mockups/liquid): "Unread messages" as a compact centred glass pill: the text and the chevron
         // inside it, both centred on the pill's middle, the same padding on both sides, in the theme's text colour.
         final boolean icon = isFirstUnread();
-        final int color = Theme.getColor(ColorId.text);
+        final int color = Theme.getColor(me.jagajaga.suslik.ui.glass.DeepGlass.on() ? ColorId.textLight : ColorId.text);
         float tw = U.measureText(uBadge.text, mBadge);
         int iconW = icon ? iBadge.getMinimumWidth() : 0, iconH = icon ? iBadge.getMinimumHeight() : 0;
         float gap = icon ? Screen.dp(4f) : 0f;
@@ -2200,7 +2249,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     if (hasBubble) {
       final int bubbleColor = Theme.getColor(isOutgoingBubble() && !useCircleBubble() ? ColorId.bubbleOut_background : ColorId.bubbleIn_background);
       lineFactor = Theme.getBubbleOutlineFactor();
-      if (me.jagajaga.suslik.ui.glass.GlassPages.drawBubble(c, bubblePath, bubblePathRect, Math.max(topLeftRadius, Math.max(topRightRadius, Math.max(bottomLeftRadius, bottomRightRadius))), isOutgoingBubble() && !useCircleBubble())) {
+      if (suslikNoBubble() && !useCircleBubble()) {
+        lineFactor = -1f;
+      } else if (me.jagajaga.suslik.ui.glass.GlassPages.drawBubble(c, bubblePathRect, topLeftRadius, topRightRadius, bottomRightRadius, bottomLeftRadius, isOutgoingBubble() && !useCircleBubble())) {
         lineFactor = -1f; // Suslik: Deep glass, drawn with its own lift
       }
       /*if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP && lineFactor < 1f) {
@@ -2239,7 +2290,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     }
 
     if (hasBubble) {
-      if (needBubbleCornerFix()) {
+      if (needBubbleCornerFix() && !suslikNoBubble()) {
         int padding = getBubbleContentPadding();
         drawCornerFixes(c, this, 1f,
           bubblePathRect.left + padding, bubblePathRect.top + padding, bubblePathRect.right - padding, bubblePathRect.bottom - padding,
@@ -2279,7 +2330,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
 
       // Author
       if (needName(true)) {
-        int left = useBubbles ? getActualLeftContentEdge() + xBubblePadding + xBubblePaddingSmall : xContentLeft;
+        int left = useBubbles ? getActualLeftContentEdge() + bubbleInset() : xContentLeft;
         int top = useBubbles ? topContentEdge + xBubbleNameTop : xNameTop + getHeaderPadding();
         boolean isPsa = isPsa() && forceForwardOrImportInfo();
         if (hAuthorNameT != null) {
@@ -2302,7 +2353,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
             hAuthorChatMark.draw(c, cmLeft, cmLeft + hAuthorChatMark.getWidth(), 0, newTop + ((hAuthorNameT.getLineHeight(false) - hAuthorChatMark.getLineHeight(false)) / 2));
           }
         }
-        int right = getActualRightContentEdge() - xBubblePadding - xBubblePaddingSmall;
+        int right = getActualRightContentEdge() - bubbleInset();
         if (useBubbles && needAdminSign() && hAdminNameT != null) {
           right -= hAdminNameT.getWidth();
           int y = top - Screen.dp(1.5f);
@@ -2409,12 +2460,17 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     if (useBubbles) {
       if (selectableFactor > 0 && canBeSelected()) {
         int centerY = (findTopEdge() / 2 + findBottomEdge() / 2);
-        int centerX = Screen.dp(18f) - contentOffset;
+        int centerX = Screen.dp(me.jagajaga.suslik.ui.glass.DeepGlass.on() ? me.jagajaga.suslik.ui.glass.ExpressiveChat.SELECT_CHECK : 18f) - contentOffset;
         if (contentOffset != 0) {
           centerX -= Screen.dp(28f) * (1f - selectableFactor);
         }
         if (Lang.rtl()) {
           centerX = viewWidth - centerX;
+        }
+
+        // Suslik: on a narrow screen the widest own bubble reaches under the check, often in the same colour: set it apart
+        if (me.jagajaga.suslik.ui.glass.DeepGlass.on() && isOutgoingBubble() && !Lang.rtl() && bubblePathRect.left < centerX + Screen.dp(11f)) {
+          c.drawCircle(centerX, centerY, Screen.dp(12f), Paints.fillingPaint(ColorUtils.alphaColor(selectableFactor, Theme.getColor(ColorId.chatBackground))));
         }
 
         // float darkFactor = Theme.getDarkFactor();
@@ -2458,7 +2514,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       inlineKeyboard.draw(view, c, measureKeyboardLeft(), measureKeyboardTop());
     }
     if (suslikRowShown) {
-      suslikAnswerRow().draw(c, bottomContentEdge - Screen.dp(SUSLIK_ROW_RISE_DP), width - contentOffset);
+      suslikAnswerRow().draw(c, answerRowTop(), width - contentOffset);
     }
     if (hasSusCard()) {
       susCard.draw(view, c, measureSusCardLeft(), measureKeyboardTop());
@@ -2571,8 +2627,8 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       boolean mergeTop, mergeBottom;
 
       if (useBubbles) {
-        lineTop = replyData != null ? (topContentEdge + (useBubble() ? xBubblePadding + xBubblePaddingSmall : Screen.dp(8f)) + (useBubbleName() ? getBubbleNameHeight() : 0)) : forwardY;
-        lineBottom = bottomContentEdge - xBubblePadding - xBubblePaddingSmall - (useBubbleTime() ? getBubbleTimePartHeight() : 0);
+        lineTop = replyData != null ? (topContentEdge + (useBubble() ? bubbleInsetTop() : Screen.dp(8f)) + (useBubbleName() ? getBubbleNameHeight() : 0)) : forwardY;
+        lineBottom = bottomContentEdge - bubbleInsetTop() - (useBubbleTime() ? getBubbleTimePartHeight() : 0);
         if (useReactionBubbles) {
           lineBottom = (int) (lineBottom - (messageReactions.getAnimatedHeight() + xReactionBubblePaddingTop * messageReactions.getVisibility()) + (getBubbleTimePartHeight() * (1f - messageReactions.getTimeHeightExpand()) * messageReactions.getVisibility())); // - xReactionBubblePaddingBottom * messageReactions.getVisibility());
         }
@@ -2623,7 +2679,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       int width = replyData.width(useBubbles && !useBubble());
 
       if (useBubbles) {
-        top = topContentEdge + (useBubble() ? xBubblePadding + xBubblePaddingSmall : Screen.dp(8f)) + (useBubbleName() ? getBubbleNameHeight() : 0);
+        top = topContentEdge + (useBubble() ? bubbleInsetTop() : Screen.dp(8f)) + (useBubbleName() ? getBubbleNameHeight() : 0);
         if (isOutgoing() && (!useBubble() || separateReplyFromBubble())) {
           startX = getActualRightContentEdge() - width;
           endX = getInternalBubbleEndX();
@@ -2687,16 +2743,17 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
   }
 
   private int getInternalBubbleStartX () {
-    return getActualLeftContentEdge() + xBubblePadding + xBubblePaddingSmall;
+    return getActualLeftContentEdge() + bubbleInset();
   }
 
   private int getInternalBubbleEndX () {
-    return getActualRightContentEdge() - xBubblePadding - xBubblePaddingSmall;
+    return getActualRightContentEdge() - bubbleInset();
   }
 
   public final int getSelectableContentOffset (float selectableFactor) {
-    if (suslikPlain) {
-      return (int) (Screen.dp(14f) * selectableFactor); // Suslik: a full-width column has only its margins to give: never past the edge
+    if (suslikPlain || (suslikNoBubble() && !headerDisabled())) {
+      // Suslik: a full-width column has only its margins to give: never past the edge
+      return (int) (Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveChat.SELECT_SHIFT) * selectableFactor);
     }
     return useBubbles() && !isOutgoingBubble() && !headerDisabled() ? (int) (Screen.dp(28f) * selectableFactor) : 0;
   }
@@ -3225,7 +3282,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     if (!isEventLog() && hasSusWidget() && susWidget.onTouchEvent(view, e, measureSusWidgetLeft(), measureKeyboardTop())) {
       return true;
     }
-    if (suslikRowShown && suslikAnswerRow().onTouchEvent(view, e, bottomContentEdge - Screen.dp(SUSLIK_ROW_RISE_DP))) {
+    if (suslikRowShown && suslikAnswerRow().onTouchEvent(view, e, answerRowTop())) {
       return true;
     }
     if (!isEventLog() && hasSusCard() && susCard.onTouchEvent(view, e, measureSusCardLeft(), measureKeyboardTop())) {
@@ -3267,7 +3324,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     boolean needFakeBold = Text.needFakeBold(date);
     this.flags = BitwiseUtils.setFlag(flags, FLAG_DATE_FAKE_BOLD, needFakeBold);
     // TextPaint paint = useBubbles() ? Paints.getDatePaint() : Paints.getTitlePaint(false);
-    TextPaint paint = useBubbles() ? Paints.getBoldPaint13(needFakeBold) : Paints.getTitlePaint(needFakeBold);
+    TextPaint paint = useBubbles() ? me.jagajaga.suslik.ui.glass.DeepGlass.on() ? Paints.getBoldTextPaint(DATE_TEXT_SIZE_DP) : Paints.getBoldPaint13(needFakeBold) : Paints.getTitlePaint(needFakeBold);
     this.pDateWidth = StringUtils.isEmpty(date) ? 0 : (int) U.measureText(date, paint);
   }
 
@@ -3377,7 +3434,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       if (susWidget == null) {
         susWidget = new me.jagajaga.suslik.ui.widgets.SusWidgetBlock(this);
       }
-      susWidget.set(widget, useBubbles() && useBubble() ? pRealContentMaxWidth + getBubblePaddingLeft() + getBubblePaddingRight() : pRealContentMaxWidth);
+      susWidget.set(widget, suslikPlain ? plainBlockWidth() : useBubbles() && useBubble() ? pRealContentMaxWidth + getBubblePaddingLeft() + getBubblePaddingRight() : pRealContentMaxWidth);
       if (!hadWidget) {
         onSusWidgetRowChanged();
       }
@@ -3397,7 +3454,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       }
       int maxWidth = useBubbles() && useBubble() ? pRealContentMaxWidth + getBubblePaddingLeft() + getBubblePaddingRight() : pRealContentMaxWidth;
       if (suslikPlain) {
-        maxWidth = width - Screen.dp(8f) * 2;
+        maxWidth = plainBlockWidth();
       }
       TdApi.FormattedText cardMessageText = tgx.td.Td.textOrCaption(replyMarkupMessage.content);
       susCard.set(card, replyMarkupMessage.id, maxWidth, cardMessageText != null ? cardMessageText.text : "");
@@ -3410,7 +3467,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
         inlineKeyboard = new TGInlineKeyboard(this, true);
         inlineKeyboard.setViewProvider(currentViews);
       }
-      if (useBubbles() && useBubble()) {
+      if (suslikPlain) {
+        inlineKeyboard.set(replyMarkupMessage.id, (TdApi.ReplyMarkupInlineKeyboard) replyMarkupMessage.replyMarkup, plainBlockWidth(), plainBlockWidth());
+      } else if (useBubbles() && useBubble()) {
         int width = getActualRightContentEdge() - getActualLeftContentEdge();
         int maxWidth = pRealContentMaxWidth + getBubblePaddingLeft() + getBubblePaddingRight();
         inlineKeyboard.set(replyMarkupMessage.id, (TdApi.ReplyMarkupInlineKeyboard) replyMarkupMessage.replyMarkup, width, maxWidth);
@@ -3623,7 +3682,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       pTimeWidth = (int) U.measureText(time, mTimeBubble());
 
       // header part
-      int maxWidth = (allowMessageHorizontalExtend() ? pRealContentMaxWidth : getContentWidth()) + getBubblePaddingRight() + getBubblePaddingRight() - (xBubblePadding + xBubblePaddingSmall) * 2;
+      int maxWidth = (allowMessageHorizontalExtend() ? pRealContentMaxWidth : getContentWidth()) + getBubblePaddingRight() + getBubblePaddingRight() - bubbleInset() * 2;
 
       if (needAdminSign()) {
         hAdminNameT = new Text.Builder(getAdministratorSign(), maxWidth, getTimeTextStyleProvider(), getDecentColorSet()).singleLine().build();
@@ -3816,7 +3875,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
 
     float totalMax;
     if (useBubbles()) {
-      totalMax = allowMessageHorizontalExtend() ? pRealContentMaxWidth : getContentWidth() + (getBubblePaddingRight() + getBubblePaddingLeft() - (xBubblePaddingSmall + xBubblePadding) * 2);
+      totalMax = allowMessageHorizontalExtend() ? pRealContentMaxWidth : getContentWidth() + (getBubblePaddingRight() + getBubblePaddingLeft() - bubbleInset() * 2);
     } else {
       totalMax = this.width - xfContentLeft - xPaddingRight;
     }
@@ -4130,11 +4189,20 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
             bubbleClipPathRect.set(bubblePathRect);
           } else {
             bubblePathRect.set(leftContentEdge, topContentEdge, rightContentEdge, bottomContentEdge);
+            if (me.jagajaga.suslik.ui.glass.DeepGlass.on()) {
+              // Suslik: every bubble has the same corners, and its tail at the bottom on its sender's side.
+              final int big = Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveChat.getBUBBLE_RADIUS()), tail = Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveChat.getBUBBLE_TAIL());
+              DrawAlgorithms.buildPath(bubblePath, bubblePathRect, topLeftRadius = big, topRightRadius = big, bottomRightRadius = alignContentRight ? tail : big, bottomLeftRadius = alignContentRight ? big : tail);
+              bubbleClipPathRect.set(leftContentEdge + bubblePaddingLeft, topContentEdge + bubblePaddingTop - getBubbleSpecialPaddingTop(), rightContentEdge - bubblePaddingRight, bottomContentEdge - bubblePaddingBottom);
+              final int inner = Math.max(tail, big - bubblePaddingLeft), innerTail = Math.max(Screen.dp(4f), tail - bubblePaddingLeft);
+              DrawAlgorithms.buildPath(bubbleClipPath, bubbleClipPathRect, inner, inner, alignContentRight ? innerTail : inner, alignContentRight ? inner : innerTail);
+            } else {
             DrawAlgorithms.buildPath(bubblePath, bubblePathRect, topLeftRadius = (mergeTop && !alignContentRight ? mr : dr), topRightRadius = (mergeTop && alignContentRight ? mr : dr), bottomRightRadius = (mergeBottom && alignContentRight ? mr : dr), bottomLeftRadius = (mergeBottom && !alignContentRight ? mr : dr));
             bubbleClipPathRect.set(leftContentEdge + bubblePaddingLeft, topContentEdge + bubblePaddingTop - getBubbleSpecialPaddingTop(), rightContentEdge - bubblePaddingRight, bottomContentEdge - bubblePaddingBottom);
             dr /= 1.5;
             mr /= 1.5;
             DrawAlgorithms.buildPath(bubbleClipPath, bubbleClipPathRect, mergeTop && !alignContentRight ? mr : dr, mergeTop && alignContentRight ? mr : dr, mergeBottom && alignContentRight ? mr : dr, mergeBottom && !alignContentRight ? mr : dr);
+            }
           }
         }
       }
@@ -6462,8 +6530,22 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     return xBubblePadding;
   }
 
+  /** Suslik: text stands further from the bubble's sides than from its top. */
+  protected int getBubbleSidePadding () {
+    return getBubbleContentPadding();
+  }
+
+  /** What a header, a reply or a footer inside the bubble keeps from its sides: the same as the text. */
+  private int bubbleInset () {
+    return Math.max(xBubblePadding + xBubblePaddingSmall, getBubbleSidePadding());
+  }
+
+  private int bubbleInsetTop () {
+    return getBubbleSidePadding() != getBubbleContentPadding() ? getBubbleContentPadding() : xBubblePadding + xBubblePaddingSmall;
+  }
+
   private int getBubblePaddingLeft () {
-    return useForward() ? xBubblePadding + xBubblePaddingSmall : getBubbleContentPadding();
+    return useForward() ? bubbleInset() : getBubbleSidePadding();
   }
 
   private static int getBubbleNameHeight () {
@@ -6504,7 +6586,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
   }
 
   protected final int getBubblePaddingRight () {
-    return useForward() ? xBubblePadding + xBubblePaddingSmall : getBubbleContentPadding();
+    return useForward() ? bubbleInset() : getBubbleSidePadding();
   }
 
   private int getBubblePaddingBottom () {
@@ -7901,7 +7983,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     int contentX, contentY = getFooterTop();
     if (useBubbles()) {
       // int bubblePadding = getBubbleContentPadding();
-      contentX = getActualLeftContentEdge() + xBubblePadding + xBubblePaddingSmall;
+      contentX = getActualLeftContentEdge() + bubbleInset();
     } else {
       contentX = pContentX;
     }

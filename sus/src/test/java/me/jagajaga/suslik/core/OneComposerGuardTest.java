@@ -16,9 +16,9 @@ import java.util.regex.Pattern;
  * sources (run from sus/):
  *
  * <ul>
- * <li>MessagesController always builds the two-level composer: no switch between it and Telegram X's one-line bar
- *     (that switch was decided once per chat screen from glass, theme and preview state, so some chats kept the
- *     old bar), and nothing in the app builds a one-level GlassComposer;</li>
+ * <li>MessagesController always builds the one composer, a pill and a send square: no switch to another one (such a
+ *     switch was decided once per chat screen from glass, theme and preview state, so some chats kept an old bar),
+ *     and it takes its places (text, "+", mic, send) from GlassComposer alone;</li>
  * <li>the buttons' row is "+", mic and send, its views listed in full: no emoji button (the keyboard has its own),
  *     no camera and no "Use system camera" setting; nothing opens Telegram X's emoji panel, message options included
  *     (they hid the keyboard behind it);</li>
@@ -40,13 +40,26 @@ public class OneComposerGuardTest {
   }
 
   @Test
-  public void everyChatGetsTheTwoLevelComposer () {
-    assertFalse("no switch to a one-line composer", MESSAGES.contains("suslikTwoLevel") || MESSAGES.contains("suslikGlassComposer"));
-    assertEquals("the chat builds the two-level composer once", 1, count(MESSAGES, "new me.jagajaga.suslik.ui.glass.GlassComposer(true)"));
-    assertTrue("its text gets the upper level", MESSAGES.contains("GlassComposer.applyTwoLevel(inputView);"));
+  public void everyChatGetsTheOneComposer () {
+    assertFalse("no switch to another composer", MESSAGES.contains("suslikTwoLevel") || MESSAGES.contains("suslikGlassComposer"));
+    assertEquals("the chat builds the composer once", 1, count(MESSAGES, "new me.jagajaga.suslik.ui.glass.GlassComposer()"));
+    assertTrue("the field's room is the composer's", MESSAGES.contains("GlassComposer.apply(inputView);"));
+    for (String place : new String[] {"PLUS_CENTER_DP", "MIC_CENTER_DP", "SEND_CENTER_DP"}) {
+      assertTrue(place + " places its button", MESSAGES.contains("GlassComposer." + place));
+    }
+    assertTrue("the recording's mic is on the send square", RECORDER.contains("GlassComposer.SEND_CENTER_DP"));
     for (Path p : TelegramChannelsGuardTest.sources()) {
       String code = UpstreamPromosGuardTest.code(p);
-      assertFalse(p + " builds a one-level composer", Pattern.compile("GlassComposer\\((false)?\\)").matcher(code).find());
+      assertFalse(p + " builds another composer", Pattern.compile("new [\\w.]*GlassComposer\\((true|false)\\)").matcher(code).find());
+    }
+  }
+
+  /** Picking Material, One UI or another theme restyles an open chat: what was measured once is measured again. */
+  @Test
+  public void anOpenChatFollowsTheLook () {
+    String change = UpstreamPromosGuardTest.body(MESSAGES, "public void onThemeChanged (");
+    for (String part : new String[] {"suslikResizeFloating(scrollToBottomButtonWrap", "suslikSetPlusIcon()", "headerCell.suslikRestyle()", "GlassComposer.restyle(replyBarView.getBackground())", "suslikCommentsTray.restyle()", "manager.rebuildLayouts()"}) {
+      assertTrue("a change of look calls " + part, change.contains(part));
     }
   }
 

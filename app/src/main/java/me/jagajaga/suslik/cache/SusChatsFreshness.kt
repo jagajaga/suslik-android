@@ -4,7 +4,6 @@
  */
 package me.jagajaga.suslik.cache
 
-import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import me.jagajaga.suslik.core.Freshness
@@ -17,10 +16,10 @@ import org.thunderdog.challegram.tool.UI
  * The chat list's freshness ([SusSync], the one indicator): the chats the engine showed from the phone's copy
  * (sus ChatStore) say "Updating…" while the server's list is slow to come, and the chat list says "Offline · updated
  * 5 min ago" (the server's last list) whenever the phone has no network. Telegram X's header keeps its own "Connecting…"; the capsule adds what it cannot say: how old
- * the chats on screen are. Sits above the folder suggestions pill when that shows (both bottom left).
+ * the chats on screen are.
  */
 // feature: cache.offline, offline.cache
-class SusChatsFreshness(private val owner: ViewController<*>, root: FrameLayout, private val banner: View?) {
+class SusChatsFreshness(private val owner: ViewController<*>, root: FrameLayout) {
   private val sync = SusSync(owner, "chats")
   private var key = ""
   private var shownAt = -1L
@@ -31,13 +30,11 @@ class SusChatsFreshness(private val owner: ViewController<*>, root: FrameLayout,
     check()
   }
 
-  /** Bottom margin of the compose button's row (the banner's margin), so the capsule stays clear of it. */
+  /** [bottomMargin]: just over the bottom bar. */
   fun place(bottomMargin: Int) {
     val lp = sync.view.layoutParams as? ViewGroup.MarginLayoutParams ?: return
-    val bannerUp = banner?.visibility == View.VISIBLE
-    lp.bottomMargin = bottomMargin + if (bannerUp) Screen.dp(me.jagajaga.suslik.ui.SusFolderSuggestionsBanner.HEIGHT_DP + 8f) else 0
-    // above the pill it is above the compose button too: the whole width; beside the button, clear of it
-    lp.rightMargin = Screen.dp(if (bannerUp) 16f else 16f + 56f + 12f)
+    lp.bottomMargin = bottomMargin
+    lp.rightMargin = Screen.dp(16f)
     sync.view.layoutParams = lp
   }
 

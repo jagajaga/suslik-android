@@ -210,7 +210,7 @@ public class CollapseListView extends FrameLayoutFix implements Destroyable {
 
       positionY += height;
 
-      entry.shadowView.setAlpha(visibility);
+      entry.shadowView.setAlpha(me.jagajaga.suslik.ui.glass.DeepGlass.on() ? 0f : visibility); // Suslik: the Deep themes have no line under the bars
       entry.shadowView.setTranslationY(positionY);
       if (entry.shadowView.getVisibility() != viewVisibility) {
         entry.shadowView.setVisibility(viewVisibility);

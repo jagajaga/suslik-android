@@ -143,7 +143,13 @@ public class VoiceVideoButtonView extends View implements FactorAnimator.Target,
         }
 
         paint.setAlpha((int) ((float) savedAlpha * alpha));
-        Drawables.drawCentered(c, micIcon, cx, cy, paint);
+        if (me.jagajaga.suslik.ui.glass.DeepGlass.on()) {
+          final me.jagajaga.suslik.ui.glass.Expressive.Roles roles = me.jagajaga.suslik.ui.glass.Expressive.roles();
+          me.jagajaga.suslik.ui.glass.Expressive.drawSymbol(c, me.jagajaga.suslik.ui.glass.Symbols.MIC, cx, cy, Screen.dp(hasTouchControls ? 21f : 26f),
+            me.jagajaga.suslik.ui.glass.Expressive.fade(hasTouchControls ? roles.onSurface : roles.onPrimary, alpha), !hasTouchControls);
+        } else {
+          Drawables.drawCentered(c, micIcon, cx, cy, paint);
+        }
 
         if (scale != 1f) {
           c.restore();

@@ -32,6 +32,8 @@ see `NOTICE`).
 * [subsampling-scale-image-view](https://github.com/davemorrissey/subsampling-scale-image-view): large images
 * [mp4parser](https://github.com/sannies/mp4parser): MP4 metadata
 
+* [Google Sans](https://fonts.google.com/specimen/Google+Sans): the app's typeface, `app/src/main/assets/fonts/GoogleSans-*.ttf` (static cuts of the variable font), under the [SIL Open Font License 1.1](https://openfontlicense.org)
+* [Material Symbols Rounded](https://github.com/google/material-design-icons): the symbols of rows, cards and avatars, `app/src/main/assets/fonts/Symbols-*.ttf` (a subset, filled and outlined), under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
 * [Google's Material Icons](https://fonts.google.com/icons): most of the icons
 * [Material Design Icons](https://pictogrammers.com/library/mdi/): various icons by [Austin Andrews](https://twitter.com/Templarian), [Yasmina Lembachar](https://twitter.com/belledeboheme), [Haley Halcyon](https://twitter.com/itsspelledhaley), [Michael Richins](https://twitter.com/MrGrigri)
 

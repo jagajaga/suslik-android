@@ -17,13 +17,11 @@ import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
-import me.jagajaga.suslik.ui.glass.Glass
-import me.jagajaga.suslik.ui.glass.GlassDrawable
+import me.jagajaga.suslik.ui.glass.Expressive
+import me.jagajaga.suslik.ui.glass.ExpressiveFill
+import me.jagajaga.suslik.ui.glass.ExpressiveText
 import org.json.JSONObject
 import org.thunderdog.challegram.R
-import org.thunderdog.challegram.theme.ColorId
-import org.thunderdog.challegram.theme.Theme
-import org.thunderdog.challegram.tool.Fonts
 import org.thunderdog.challegram.tool.Screen
 import me.jagajaga.suslik.core.When
 
@@ -32,10 +30,11 @@ internal fun buildAgentFlow(context: Context, bundle: JSONObject, expanded: Muta
   AgentFlow(context, expanded, go).build(bundle)
 
 private class AgentFlow(val ctx: Context, val expanded: MutableSet<String>, val go: (String) -> Unit) {
-  private val accent = Theme.getColor(ColorId.textLink)
-  private val ink = Theme.textAccentColor()
-  private val muted = agentSecondaryColor()
-  private val warning = Theme.getColor(ColorId.textNegative)
+  private val roles = Expressive.roles()
+  private val accent = roles.primary
+  private val ink = roles.onSurface
+  private val muted = roles.onSurfaceVariant
+  private val warning = ExpressiveText.danger()
   private val root = column()
   private fun dp(n: Int) = Screen.dp(n.toFloat())
   private fun column() = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
@@ -45,9 +44,7 @@ private class AgentFlow(val ctx: Context, val expanded: MutableSet<String>, val 
   }
   private fun label(value: String, size: Int, tone: Int, bold: Boolean = false) = TextView(ctx).apply {
     text = value
-    textSize = size.toFloat()
-    setTextColor(tone)
-    typeface = if (bold) Fonts.getRobotoMedium() else Fonts.getRobotoRegular()
+    ExpressiveText.style(this, size.toFloat(), tone, medium = bold)
   }
 
   private fun branch(parent: LinearLayout) = object : LinearLayout(ctx) {
@@ -72,7 +69,7 @@ private class AgentFlow(val ctx: Context, val expanded: MutableSet<String>, val 
       for (i in childCount - 1 downTo 0) {
         val child = getChildAt(i)
         if (child.visibility == GONE) continue
-        val y = child.top + dp(28).toFloat()
+        val y = child.top + dp(4 + 24).toFloat()
         path.reset()
         path.moveTo(x, 0f)
         path.lineTo(x, y - r)
@@ -89,26 +86,23 @@ private class AgentFlow(val ctx: Context, val expanded: MutableSet<String>, val 
                    detail: String, live: Boolean = false, failed: Boolean = false, actions: List<Pair<String, String>> = emptyList()): LinearLayout {
     val tone = when { failed -> warning; live -> accent; else -> muted }
     val panel = column().apply { isActivated = live }
-    parent.addView(panel, LayoutParams(-1, -2).apply { topMargin = dp(8) })
+    parent.addView(panel, LayoutParams(-1, -2).apply { topMargin = dp(4) })
     val head = LinearLayout(ctx).apply {
       gravity = Gravity.CENTER_VERTICAL
-      minimumHeight = dp(54)
-      setPaddingRelative(dp(9), dp(9), dp(10), dp(9))
+      minimumHeight = dp(48)
+      setPaddingRelative(dp(10), dp(6), dp(10), dp(6))
       background = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, 36)),
-        GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_BAR, ColorId.background, 0f, 13f), null)
+        ExpressiveFill({ FloatArray(4) { 14f } }) { if (live) roles.secondaryContainer else roles.surfaceContainerHigh }, ExpressiveFill({ FloatArray(4) { 14f } }) { -1 })
     }
     panel.addView(head, -1, -2)
     fun glyph(res: Int, color: Int) = ImageView(ctx).apply {
       setImageResource(res)
       setColorFilter(color)
     }
-    val marker = glyph(icon, if (live) Theme.getColor(ColorId.filling) else if (failed) warning else accent)
+    val marker = glyph(icon, if (live) roles.onPrimary else if (failed) warning else accent)
     if (live) {
       marker.setPadding(dp(5), dp(5), dp(5), dp(5))
-      marker.background = GlassDrawable(GlassDrawable.SHAPE_CIRCLE, Glass.STYLE_TINT, ColorId.iconActive, 30f).apply {
-        autoStyle = false
-        tintColorId = ColorId.iconActive
-      }
+      marker.background = ExpressiveFill { accent }
     }
     val size = dp(if (live) 30 else 20)
     head.addView(marker, size, size)

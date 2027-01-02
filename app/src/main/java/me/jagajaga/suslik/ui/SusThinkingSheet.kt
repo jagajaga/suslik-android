@@ -41,7 +41,6 @@ object SusThinkingSheet {
     val whenText = if (run.startedAt > 0) me.jagajaga.suslik.core.When.`when`(run.startedAt / 1000L) else null
     items.add(ListItem(ListItem.TYPE_HEADER_MULTILINE, R.id.btn_suslikStepsNote, 0,
       note ?: listOfNotNull(ThinkingSteps.stepsCount(run.steps.size), whenText).joinToString(" · "), false).setTextColorId(ColorId.textLight))
-    items.add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     items.add(ListItem(ListItem.TYPE_SHADOW_TOP))
     run.steps.forEachIndexed { i, s ->
       if (i > 0) items.add(ListItem(ListItem.TYPE_SEPARATOR))
@@ -61,13 +60,10 @@ object SusThinkingSheet {
         view.setTextColor(org.thunderdog.challegram.theme.Theme.getColor(item.getTextColorId(ColorId.textNeutral)))
         when (item.id) {
           R.id.btn_suslikStepsTitle -> {
-            view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 20f)
-            view.setPadding(Screen.dp(20f), Screen.dp(14f), Screen.dp(20f), 0)
-            view.layoutParams?.height = Screen.dp(52f)
+            me.jagajaga.suslik.ui.glass.GlassSheet.title(view)
           }
           R.id.btn_suslikStepsNote -> {
-            view.typeface = org.thunderdog.challegram.tool.Fonts.getRobotoRegular()
-            view.setPadding(Screen.dp(20f), 0, Screen.dp(20f), Screen.dp(8f))
+            me.jagajaga.suslik.ui.glass.GlassSheet.note(view)
           }
         }
       }

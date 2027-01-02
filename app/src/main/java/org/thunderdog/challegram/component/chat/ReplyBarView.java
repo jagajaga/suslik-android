@@ -107,7 +107,7 @@ public class ReplyBarView extends FrameLayoutFix implements View.OnClickListener
     FrameLayoutFix.LayoutParams params;
 
     pinnedMessagesBar = new PinnedMessagesBar(getContext(), false);
-    pinnedMessagesBar.setPadding(Screen.dp(49.5f), 0, 0, 0);
+    pinnedMessagesBar.setPadding(Screen.dp(49.5f), 0, Screen.dp(me.jagajaga.suslik.ui.glass.GlassComposer.SIDE_DP + 6f), 0); // Suslik: the text ends inside the card
     pinnedMessagesBar.setCollapseButtonVisible(false);
     pinnedMessagesBar.setIgnoreAlbums(true);
     pinnedMessagesBar.setMessageListener(new PinnedMessagesBar.MessageListener() {

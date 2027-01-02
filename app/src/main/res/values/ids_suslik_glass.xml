@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Suslik: Settings → Interface → Liquid glass (own file: no shared table to collide in). -->
+<!-- Suslik: Settings → Interface → Design, wallpaper colours (own file: no shared table to collide in). -->
 <resources>
-  <item type="id" name="btn_suslikLiquidGlass" />
+  <item type="id" name="btn_suslikLook" />
+  <item type="id" name="btn_suslikWallpaperColors" />
   <!-- a bottom sheet whose width SheetWidth caps on wide screens -->
   <item name="suslik_sheetWidth" type="id"/>
 </resources>

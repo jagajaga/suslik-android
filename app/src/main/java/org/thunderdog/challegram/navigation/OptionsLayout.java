@@ -87,7 +87,7 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
 
     headerView = new CustomTextView(context, parent.tdlib());
     headerView.setTextSize(18f);
-    headerView.setPadding(Screen.dp(16f), Screen.dp(18f), Screen.dp(16f), Screen.dp(6f));
+    headerView.setPadding(Screen.dp(16f), Screen.dp(13f), Screen.dp(16f), Screen.dp(4f));
     headerView.setTextColorId(ColorId.text);
     headerView.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     headerView.setMaxLineCount(1);
@@ -95,7 +95,7 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
     addView(headerView);
 
     textView = new CustomTextView(context, parent.tdlib());
-    textView.setPadding(Screen.dp(16f), Screen.dp(14f), Screen.dp(16f), Screen.dp(6f));
+    textView.setPadding(Screen.dp(16f), Screen.dp(12f), Screen.dp(16f), Screen.dp(6f));
     textView.setTextColorId(ColorId.textLight);
     textView.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     addView(textView);
@@ -103,10 +103,11 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
     if (suslikGlass) {
       // Suslik (design/mockups/liquid): a floating glass card, inset from the edges, rows clipped to its corners.
       suslikGlassCard = new me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_ROUND,
-        me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling, 0f, me.jagajaga.suslik.ui.glass.Glass.SHEET_RADIUS_DP);
+        me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling, 0f, me.jagajaga.suslik.ui.glass.Glass.getSHEET_RADIUS_DP());
       // Over the screen it opened on, with no blur behind the popup: near-opaque, or its rows read through the chat list
       // under it (owner's folders dropdown in light mode, 2026-11-11).
       suslikGlassCard.overContent = true;
+      suslikGlassCard.solid = !me.jagajaga.suslik.ui.glass.Glass.blurs();
       ViewUtils.setBackground(this, suslikGlassCard);
       setClipToOutline(true);
     } else ViewUtils.setBackground(this, new Drawable() {
@@ -220,7 +221,7 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
 
     text.setId(id);
     text.setTypeface(Fonts.getRobotoRegular());
-    text.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f);
+    text.setTextSize(TypedValue.COMPLEX_UNIT_DIP, me.jagajaga.suslik.ui.glass.Expressive.TITLE_SP);
     final int textColorId = getOptionColorId(textColor);
     if (forcedTheme != null) {
       text.setTextColor(forcedTheme.getColor(textColorId));
@@ -233,8 +234,8 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
     text.setSingleLine(true);
     text.setEllipsize(TextUtils.TruncateAt.END);
     text.setGravity(Lang.rtl() ? Gravity.RIGHT | Gravity.CENTER_VERTICAL : Gravity.LEFT | Gravity.CENTER_VERTICAL);
-    text.setPadding(Screen.dp(17f), Screen.dp(1f), Screen.dp(17f), 0);
-    text.setCompoundDrawablePadding(Screen.dp(18f));
+    text.setPadding(Screen.dp(16f), 0, Screen.dp(16f), 0);
+    text.setCompoundDrawablePadding(Screen.dp(14f));
     if (icon != 0) {
       Drawable drawable = Drawables.get(context.getResources(), icon);
       if (drawable != null) {
@@ -322,7 +323,7 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
     text.setTypeface(Fonts.getRobotoRegular());
     text.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f);
     text.setGravity(Lang.rtl() ? Gravity.RIGHT | Gravity.CENTER_VERTICAL : Gravity.LEFT | Gravity.CENTER_VERTICAL);
-    text.setPadding(Screen.dp(17f), Screen.dp(6f), Screen.dp(17f), 0);
+    text.setPadding(Screen.dp(16f), Screen.dp(4f), Screen.dp(16f), 0);
     text.setCompoundDrawablePadding(Screen.dp(8f));
     text.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     return text;

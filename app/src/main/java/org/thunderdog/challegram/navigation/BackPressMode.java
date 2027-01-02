@@ -9,13 +9,11 @@ import java.lang.annotation.RetentionPolicy;
 @IntDef({
   BackPressMode.SYSTEM_ACTION_REQUIRED,
   BackPressMode.CUSTOM_ACTION_PERFORMED,
-  BackPressMode.NAVIGATE_BACK_IN_STACK,
-  BackPressMode.CLOSE_NAVIGATION_DRAWER
+  BackPressMode.NAVIGATE_BACK_IN_STACK
 })
 public @interface BackPressMode {
   int
     SYSTEM_ACTION_REQUIRED = 0,
     CUSTOM_ACTION_PERFORMED = 1,
-    NAVIGATE_BACK_IN_STACK = 2,
-    CLOSE_NAVIGATION_DRAWER = 3;
+    NAVIGATE_BACK_IN_STACK = 2;
 }

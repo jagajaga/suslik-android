@@ -61,7 +61,7 @@ public class ThemeManager implements FactorAnimator.Target, GlobalAccountListene
 
   /** Suslik: one of its own Deep glass themes (the only built-in themes Settings → Themes offers). */
   public static boolean isDeepTheme (@ThemeId int themeId) {
-    return themeId == ThemeId.DEEP_GREEN || themeId == ThemeId.DEEP_GREEN_LIGHT || themeId == ThemeId.DEEP_BLUE || themeId == ThemeId.DEEP_BLUE_LIGHT;
+    return themeId == ThemeId.DEEP_GREEN || themeId == ThemeId.DEEP_GREEN_LIGHT || themeId == ThemeId.DEEP_BLUE || themeId == ThemeId.DEEP_BLUE_LIGHT || themeId == ThemeId.DEEP_ONE || themeId == ThemeId.DEEP_ONE_LIGHT;
   }
 
   public static boolean isCustomTheme (@ThemeId int themeId) {
@@ -128,6 +128,9 @@ public class ThemeManager implements FactorAnimator.Target, GlobalAccountListene
       case ThemeId.DEEP_BLUE:
       case ThemeId.DEEP_BLUE_LIGHT:
         return R.string.ThemeDeepBlue;
+      case ThemeId.DEEP_ONE:
+      case ThemeId.DEEP_ONE_LIGHT:
+        return R.string.ThemeDeepOne;
     }
     throw Theme.newError(themeId, "themeId");
   }
@@ -155,6 +158,7 @@ public class ThemeManager implements FactorAnimator.Target, GlobalAccountListene
     int[] builtInThemeIds = new int[] {
       suslikDark ? ThemeId.DEEP_GREEN : ThemeId.DEEP_GREEN_LIGHT,
       suslikDark ? ThemeId.DEEP_BLUE : ThemeId.DEEP_BLUE_LIGHT,
+      suslikDark ? ThemeId.DEEP_ONE : ThemeId.DEEP_ONE_LIGHT,
     };
     List<ThemeInfo> themes = new ArrayList<>(builtInThemeIds.length);
     for (int themeId : builtInThemeIds) {
@@ -376,8 +380,14 @@ public class ThemeManager implements FactorAnimator.Target, GlobalAccountListene
       notifyThemeColorsChanged(false, null);
       unload(tempTheme);
     }
+    me.jagajaga.suslik.ui.glass.SusLook.onThemeChanged(tempTheme.getFromTheme().getId(), newTheme.getId());
     U.run(after);
     return true;
+  }
+
+  /** Suslik: the current theme's colours are other ones now (the wallpaper's, ui/glass/SusLook). */
+  public void suslikColorsChanged () {
+    notifyThemeColorsChanged(false, null);
   }
 
   public void setInNightMode (boolean inNightMode, boolean force) {
@@ -514,6 +524,8 @@ public class ThemeManager implements FactorAnimator.Target, GlobalAccountListene
       case ThemeId.DEEP_GREEN_LIGHT:
       case ThemeId.DEEP_BLUE:
       case ThemeId.DEEP_BLUE_LIGHT:
+      case ThemeId.DEEP_ONE:
+      case ThemeId.DEEP_ONE_LIGHT:
         return themeId;
 
       case ThemeId.TEMPORARY:
@@ -645,6 +657,8 @@ public class ThemeManager implements FactorAnimator.Target, GlobalAccountListene
       case ThemeId.DEEP_GREEN_LIGHT:
       case ThemeId.DEEP_BLUE:
       case ThemeId.DEEP_BLUE_LIGHT:
+      case ThemeId.DEEP_ONE:
+      case ThemeId.DEEP_ONE_LIGHT:
         return savedThemeId;
       default: {
         if (allowCustom) {

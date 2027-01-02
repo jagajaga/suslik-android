@@ -21,13 +21,32 @@ public final class SusActions {
    */
   // feature: chats.new
   public static void newChat (ViewController<?> context) {
+    newChat(context, null);
+  }
+
+  /** The microphone in the chat list's field: a new chat that records at once, hands-free; its own Send sends it. */
+  public static void speak (ViewController<?> context) {
+    newChat(context, () -> record(context.context(), 20));
+  }
+
+  /** Waits for the chat to be on screen: the recorder refuses while the screens still move. */
+  private static void record (org.thunderdog.challegram.BaseActivity activity, int tries) {
+    if (activity.isDestroyed()) return;
+    if (!activity.navigation().isAnimating() && activity.navigation().getCurrentStackItem() instanceof org.thunderdog.challegram.ui.MessagesController) {
+      activity.getRecordAudioVideoController().suslikStartHandsFree();
+    } else if (tries > 0) {
+      UI.post(() -> record(activity, tries - 1), 100L);
+    }
+  }
+
+  private static void newChat (ViewController<?> context, Runnable then) {
     int folderId = context instanceof org.thunderdog.challegram.ui.MainController ? ((org.thunderdog.challegram.ui.MainController) context).suslikCurrentFolderId() : 0;
     context.tdlib().client().send(new SusFunctions.CreateChat("", folderId), result -> {
       if (result.getConstructor() == TdApi.Chat.CONSTRUCTOR) {
         long chatId = ((TdApi.Chat) result).id;
         context.tdlib().ui().post(() -> {
           if (!context.isDestroyed()) {
-            context.tdlib().ui().openChat(context, chatId, null);
+            context.tdlib().ui().openChat(context, chatId, then != null ? new org.thunderdog.challegram.telegram.TdlibUi.ChatOpenParameters().onDone(then) : null);
           }
         });
       } else if (result.getConstructor() == TdApi.Error.CONSTRUCTOR) {

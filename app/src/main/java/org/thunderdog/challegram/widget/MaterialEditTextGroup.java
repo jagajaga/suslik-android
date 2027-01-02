@@ -141,7 +141,7 @@ public class MaterialEditTextGroup extends FrameLayoutFix implements View.OnFocu
     FrameLayoutFix.LayoutParams params;
 
     params = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-    params.topMargin = Screen.dp(needHint ? 20f : 8f);
+    params.topMargin = Screen.dp(needHint ? 16f : 8f);
 
     editText = new MaterialEditText(context, tdlib) {
       @Override
@@ -156,19 +156,19 @@ public class MaterialEditTextGroup extends FrameLayoutFix implements View.OnFocu
     editText.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI);
     editText.setTypeface(Fonts.getRobotoRegular());
     editText.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
-    editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17f);
+    editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f);
     editText.setBackgroundResource(R.drawable.transparent);
     editText.setTextColor(Theme.getColor(textColorId));
     editText.setHintTextColor(Theme.textPlaceholderColor());
     editText.setLayoutParams(params);
     editText.addTextChangedListener(this);
-    editText.setPadding(Screen.dp(1.5f), Screen.dp(8f), Screen.dp(1.5f), Screen.dp(9f));
+    editText.setPadding(Screen.dp(1.5f), Screen.dp(6f), Screen.dp(1.5f), Screen.dp(8f));
     // editText.setMinimumHeight(Screen.dp(40f));
     addView(editText);
 
     if (needHint) {
-      params = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(40f));
-      params.topMargin = Screen.dp(20f);
+      params = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(34f));
+      params.topMargin = Screen.dp(16f);
 
       hintView = new NoScrollTextView(context) {
         @Override
@@ -186,7 +186,7 @@ public class MaterialEditTextGroup extends FrameLayoutFix implements View.OnFocu
       hintView.setSingleLine(true);
       hintView.setEllipsize(TextUtils.TruncateAt.END);
       hintView.setTextColor(Theme.textPlaceholderColor());
-      hintView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17f);
+      hintView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f);
       hintView.setPadding(Screen.dp(1.5f), 0, Screen.dp(1.5f), 0);
       hintView.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
       hintView.setLayoutParams(params);
@@ -260,7 +260,7 @@ public class MaterialEditTextGroup extends FrameLayoutFix implements View.OnFocu
 
       FrameLayoutFix.LayoutParams params;
       params = FrameLayoutFix.newParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-      params.topMargin = reduceOffset ? Screen.dp(19f) : Screen.dp(20f) + Screen.dp(11f);
+      params.topMargin = reduceOffset ? Screen.dp(17f) : Screen.dp(16f) + Screen.dp(9f);
       params.leftMargin = params.rightMargin = Screen.dp(6f);
       params.gravity = isRtl ? Gravity.LEFT : Gravity.RIGHT;
 

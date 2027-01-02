@@ -167,6 +167,10 @@ public abstract class TelegramViewController<T> extends ViewController<T> {
   @Override
   public void dispatchSystemInsets (View parentView, ViewGroup.MarginLayoutParams originalParams, Rect legacyInsets, Rect insets, Rect insetsWithoutIme, Rect systemInsets, Rect systemInsetsWithoutIme, boolean fitsSystemWindows) {
     super.dispatchSystemInsets(parentView, originalParams, legacyInsets, insets, insetsWithoutIme, systemInsets, systemInsetsWithoutIme, fitsSystemWindows);
+    if (isSuslikTopLevel()) {
+      me.jagajaga.suslik.ui.SusTabBar.setInsets(this, insets.bottom, insetsWithoutIme.bottom);
+      return;
+    }
     setBottomInset(insets.bottom, insetsWithoutIme.bottom);
   }
 

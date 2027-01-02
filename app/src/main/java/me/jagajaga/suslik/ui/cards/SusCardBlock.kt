@@ -25,8 +25,12 @@ import me.jagajaga.suslik.core.CardDraft
 import me.jagajaga.suslik.core.CardFold
 import me.jagajaga.suslik.core.CardText
 import me.jagajaga.suslik.core.SusFunctions
+import me.jagajaga.suslik.ui.glass.DeepGlass
+import me.jagajaga.suslik.ui.glass.Expressive
+import me.jagajaga.suslik.ui.glass.ExpressiveChat
 import me.jagajaga.suslik.ui.glass.Glass
 import me.jagajaga.suslik.ui.glass.GlassDrawable
+import me.jagajaga.suslik.ui.glass.Symbols
 import org.drinkless.tdlib.TdApi
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.base.TogglerView
@@ -59,6 +63,9 @@ import kotlin.math.roundToInt
  * shows its first rows and "Show all 24", which unfolds the rest in place ([CardFold]); an answered card is compact,
  * its title and "✓ answer · date", a checklist with "Show the list" to see what was ticked.
  *
+ * In the Deep themes (ui/glass/Expressive) the card is a group of rows with small gaps between them, a few short options
+ * are connected buttons, and a confirm is a coloured card.
+ *
  * What is picked lives in [CardDraft.of] (kept while scrolling). Answers go to the engine ([SusFunctions.AnswerCard]);
  * the frozen card comes back as a new reply markup.
  */
@@ -67,6 +74,7 @@ class SusCardBlock(private val msg: TGMessage) {
   private var card: Card? = null
   private var messageId = 0L
   private var laidUnfolded = false
+  private var laidLook = -1
   private var width = 0
   private var height = 0
   private val rows = ArrayList<Row>()
@@ -89,7 +97,7 @@ class SusCardBlock(private val msg: TGMessage) {
   private var messageText = ""
 
   fun set(card: Card, messageId: Long, maxWidth: Int, messageText: String = "") {
-    val same = this.card?.json == card.json && this.width == maxWidth && laidUnfolded == CardFold.unfolded(card) && this.messageText == messageText
+    val same = this.card?.json == card.json && this.width == maxWidth && laidUnfolded == CardFold.unfolded(card) && this.messageText == messageText && laidLook == ExpressiveChat.look()
     this.messageText = messageText
     this.card = card
     this.messageId = messageId
@@ -119,6 +127,7 @@ class SusCardBlock(private val msg: TGMessage) {
     fun add(r: Row) { r.y = y; y += r.h; rows.add(r) }
     if (card.media.isNotEmpty()) add(GalleryRow(card))
     laidUnfolded = CardFold.unfolded(card)
+    laidLook = ExpressiveChat.look()
     val shown = CardFold.shownItems(card)
     if (d.frozen()) {
       // Answered: the title and "✓ answer · date"; a checklist can still unfold what was ticked, read-only.
@@ -149,7 +158,8 @@ class SusCardBlock(private val msg: TGMessage) {
           add(HeaderRow(card, w, links = false))
           add(Separator(full = true))
         }
-        card.options.forEachIndexed { i, o ->
+        if (DeepGlass.on() && segmentsFit(card, w)) add(SegmentRow(card, w))
+        else card.options.forEachIndexed { i, o ->
           if (i > 0) add(Separator(full = false))
           add(OptionRow(o))
         }
@@ -203,8 +213,12 @@ class SusCardBlock(private val msg: TGMessage) {
   }
 
   private inner class Separator(val full: Boolean) : Row(0) {
-    init { h = max(1, Screen.separatorSize()) }
+    init { h = if (DeepGlass.on()) dp(Expressive.ROW_GAP) else max(1, Screen.separatorSize()) }
     override fun draw(c: Canvas, d: CardDraft) {
+      if (DeepGlass.on()) { // the gap between two rows of the group; One UI's line between two alike rows
+        if (Expressive.oneUi() && !full) Expressive.drawHairline(c, dp(50f).toFloat(), width - dp(16f).toFloat(), y.toFloat())
+        return
+      }
       fill.color = separatorColor()
       c.drawRect(if (full) 0f else dp(50f).toFloat(), y.toFloat(), width.toFloat(), (y + h).toFloat(), fill)
     }
@@ -328,6 +342,43 @@ class SusCardBlock(private val msg: TGMessage) {
     }
   }
 
+  /** A few short options as connected buttons: the picked one is a full pill with a check, a bit wider. */
+  private inner class SegmentRow(val card: Card, w: Int) : Row(13) {
+    init {
+      h = dp(10f) + dp(Expressive.BUTTON_HEIGHT) + dp(2f)
+      val cell = (w - dp(12f) * 2f) / card.options.size
+      for (i in card.options.indices) targets.add(RectF(dp(12f) + cell * i, 0f, dp(12f) + cell * (i + 1), h.toFloat()))
+    }
+
+    override fun tap(index: Int) {
+      val d = draft ?: return
+      if (d.pick(card.options[index].id)) msg.invalidate()
+    }
+
+    override fun draw(c: Canvas, d: CardDraft) {
+      val roles = Expressive.roles()
+      val n = card.options.size
+      val gap = dp(ExpressiveChat.CONNECTED_GAP)
+      val picked = card.options.indexOfFirst { it.id == d.option() }
+      val unit = (width - dp(12f) * 2f - gap * (n - 1)) / (n + if (picked >= 0) PICKED_WIDER else 0f)
+      val t = (y + dp(10f)).toFloat(); val b = t + dp(Expressive.BUTTON_HEIGHT)
+      var x = dp(12f).toFloat()
+      card.options.forEachIndexed { i, o ->
+        val chosen = i == picked
+        val r = x + unit * (if (chosen) 1f + PICKED_WIDER else 1f)
+        ExpressiveChat.drawConnected(c, x, t, r, b, i == 0, i == n - 1, chosen, if (chosen) Expressive.bubbleOut() else roles.secondaryContainer)
+        if (pressedIs(this, i)) ExpressiveChat.drawConnected(c, x, t, r, b, i == 0, i == n - 1, chosen, pressColor())
+        val p = medium(14f); p.color = if (chosen) roles.onPrimary else roles.onSecondaryContainer
+        val check = if (chosen) dp(23f) else 0
+        val tw = min(p.measureText(o.label), r - x - check - dp(8f))
+        val left = (x + r - tw - check) / 2f
+        if (chosen) Expressive.drawSymbol(c, Symbols.CHECK, left + dp(9f), (t + b) / 2f, Expressive.dp(18f), p.color, false)
+        line(c, o.label, left + check, t, dp(Expressive.BUTTON_HEIGHT), p, tw + 1f)
+        x = r + gap
+      }
+    }
+  }
+
   /** One or two fields side by side: label in the accent colour, the input under it. */
   private inner class FieldRow(val fields: List<Card.Field>, w: Int) : Row(4) {
     val colW = if (fields.size == 2) (w - dp(16f) - dp(14f) - dp(12f)) / 2 else w - dp(16f) - dp(14f)
@@ -383,7 +434,7 @@ class SusCardBlock(private val msg: TGMessage) {
               val cx = if (dir < 0) box.left + dp(5f) + stepD / 2f else box.right - dp(5f) - stepD / 2f
               val r = RectF(cx - stepD / 2f, box.centerY() - stepD / 2f, cx + stepD / 2f, box.centerY() + stepD / 2f)
               val on = d.canStep(f.id, dir)
-              glass(c, stepGlass, r, alpha * (if (on) 1f else .5f))
+              stepButton(c, r, alpha * (if (on) 1f else .5f))
               val col = withAlpha(accent(), alpha * (if (on) 1f else .4f))
               if (dir < 0) { fill.color = col; c.drawRect(cx - dp(6f), box.centerY() - dp(1f), cx + dp(6f), box.centerY() + dp(1f), fill) }
               else icon(c, R.drawable.baseline_add_24, cx - dp(10f), box.centerY() - dp(10f), dp(20f), col)
@@ -444,10 +495,21 @@ class SusCardBlock(private val msg: TGMessage) {
     init {
       val tw = w - dp(16f) - dp(40f) - dp(14f) - dp(16f)
       title = layoutOf(card.title, medium(16.5f), tw)
-      h = dp(16f) + max(dp(40f), title.height) + dp(6f)
+      h = if (DeepGlass.on()) dp(12f) + max(dp(36f), title.height) else dp(16f) + max(dp(40f), title.height) + dp(6f)
     }
 
     override fun draw(c: Canvas, d: CardDraft) {
+      if (DeepGlass.on()) {
+        val tone = toneOf(card)
+        val cx = dp(12f) + dp(18f).toFloat(); val cy = y + dp(12f) + dp(18f).toFloat()
+        Expressive.drawShape(c, Expressive.Shape.COOKIE, cx, cy, Expressive.dp(18f), tone.deep())
+        Expressive.drawSymbol(c, if (card.danger) Symbols.DELETE else Symbols.HELP, cx, cy, Expressive.dp(19f), tone.on())
+        c.save()
+        c.translate(dp(58f).toFloat(), y + dp(12f) + max(0, dp(36f) - title.height) / 2f)
+        paintFor(title).color = tone.onCard(); title.draw(c)
+        c.restore()
+        return
+      }
       val alpha = if (d.frozen()) .55f else 1f
       val tint = if (card.danger) Theme.getColor(ColorId.iconNegative) else accent()
       val cx = dp(16f) + dp(20f).toFloat(); val cy = y + dp(16f) + dp(20f).toFloat()
@@ -465,10 +527,18 @@ class SusCardBlock(private val msg: TGMessage) {
   private inner class Footer(val card: Card, w: Int, top: Int = dp(10f)) : Row(7) {
     val buttons = ArrayList<Pair<RectF, Int>>() // rect, what: 1 submit, 2 cancel
     init {
-      h = top + dp(44f) + dp(12f)
-      val l = dp(12f).toFloat(); val r = w - dp(12f).toFloat(); val t = top.toFloat(); val b = t + dp(44f)
-      val gap = dp(8f)
+      val deep = DeepGlass.on()
+      val tall = dp(if (!deep) 44f else if (card.kind == Card.CONFIRM) 40f else Expressive.BUTTON_HEIGHT)
+      h = top + tall + dp(12f)
+      val l = dp(12f).toFloat(); val r = w - dp(12f).toFloat(); val t = top.toFloat(); val b = t + tall
+      val gap = dp(if (deep) 6f else 8f)
       when {
+        deep && card.kind == Card.CONFIRM -> {
+          // The action first and wider, as on the Inbox's cards.
+          val mid = l + (r - l - gap) * 1.6f / 2.6f
+          buttons.add(RectF(l, t, mid, b) to 1)
+          buttons.add(RectF(mid + gap, t, r, b) to 2)
+        }
         card.kind == Card.CONFIRM -> {
           val mid = (l + r) / 2f
           buttons.add(RectF(l, t, mid - gap / 2f, b) to 2)
@@ -496,6 +566,7 @@ class SusCardBlock(private val msg: TGMessage) {
       buttons.forEachIndexed { i, (r0, what) ->
         val r = RectF(r0.left, r0.top + y, r0.right, r0.bottom + y)
         val down = pressedIs(this, i)
+        if (DeepGlass.on()) { drawDeep(c, d, r, what, down); return@forEachIndexed }
         val p = medium(15.5f)
         when (what) {
           1 -> {
@@ -532,6 +603,40 @@ class SusCardBlock(private val msg: TGMessage) {
     }
   }
 
+  private fun drawButton(c: Canvas, r: RectF, radius: Float, fillColor: Int, textColor: Int, text: String, check: Boolean, down: Boolean) {
+    ExpressiveChat.drawRound(c, r.left, r.top, r.right, r.bottom, Expressive.dp(radius), fillColor)
+    if (down) ExpressiveChat.drawRound(c, r.left, r.top, r.right, r.bottom, Expressive.dp(radius), withAlpha(textColor, .12f))
+    val p = medium(14.5f); p.color = textColor
+    val ic = if (check) dp(18f) + dp(5f) else 0
+    val tw = min(p.measureText(text), r.width() - ic - dp(16f))
+    val x = r.centerX() - (tw + ic) / 2f
+    if (check) Expressive.drawSymbol(c, Symbols.CHECK, x + dp(9f), r.centerY(), Expressive.dp(18f), textColor, false)
+    line(c, text, x + ic, r.top, r.height().roundToInt(), p, tw + 1f)
+  }
+
+  private fun Footer.drawDeep(c: Canvas, d: CardDraft, r: RectF, what: Int, down: Boolean) {
+    val roles = Expressive.roles()
+    val submit = what == 1
+    val label = if (!submit) card.cancelLabel() else if (d.sending) "…" else d.submitText()
+    if (card.kind == Card.CONFIRM) {
+      val tone = toneOf(card)
+      val one = Expressive.oneUi()
+      when {
+        !submit -> drawButton(c, r, if (one) 20f else 14f, tone.button2(), tone.onButton2(), label, false, down)
+        one && card.danger -> drawButton(c, r, 20f, ExpressiveChat.danger(), ExpressiveChat.onDanger(), label, false, down)
+        else -> drawButton(c, r, 20f, tone.button(), tone.onButton(), label, !card.danger, down)
+      }
+      return
+    }
+    val enabled = !submit || d.canSubmit() || d.sending
+    val check = submit && card.kind == Card.CHECKLIST
+    when {
+      !enabled -> drawButton(c, r, 19f, roles.surfaceContainerHighest, roles.onSurfaceVariant, label, check, down)
+      submit -> drawButton(c, r, 19f, Expressive.bubbleOut(), roles.onPrimary, label, check, down)
+      else -> drawButton(c, r, 19f, roles.secondaryContainer, roles.onSecondaryContainer, label, false, down)
+    }
+  }
+
   /** Answered: ✓ (✕ for a cancel) the answer in the text colour, then " · in Telegram · 11:52" lighter (as the Mac). */
   private inner class ResultRow(val card: Card, w: Int) : Row(8) {
     private val answer = CardFold.answerText(card)
@@ -542,7 +647,8 @@ class SusCardBlock(private val msg: TGMessage) {
       val lineTop = y.toFloat()
       val cy = lineTop + dp(12f)
       val cancelled = CardFold.cancelled(card)
-      icon(c, if (cancelled) R.drawable.baseline_close_18 else R.drawable.baseline_check_18, dp(16f).toFloat(), cy - dp(9f), dp(18f), if (cancelled) lightColor() else accent())
+      if (DeepGlass.on()) Expressive.drawSymbol(c, if (cancelled) Symbols.CLOSE else Symbols.CHECK_CIRCLE, dp(25f).toFloat(), cy, Expressive.dp(19f), if (cancelled) lightColor() else accent())
+      else icon(c, if (cancelled) R.drawable.baseline_close_18 else R.drawable.baseline_check_18, dp(16f).toFloat(), cy - dp(9f), dp(18f), if (cancelled) lightColor() else accent())
       val x = dp(16f) + dp(18f) + dp(8f).toFloat()
       val right = width - dp(14f).toFloat()
       val tp = regular(14f); tp.color = lightColor()
@@ -663,9 +769,40 @@ class SusCardBlock(private val msg: TGMessage) {
     applyDeep()
     val s = c.save()
     c.translate(left.toFloat(), top.toFloat())
-    glass(c, cardGlass, RectF(0f, 0f, width.toFloat(), height.toFloat()))
+    if (DeepGlass.on()) drawGroup(c, card, d) else glass(c, cardGlass, RectF(0f, 0f, width.toFloat(), height.toFloat()))
     for (r in rows) r.draw(c, d)
     c.restoreToCount(s)
+  }
+
+  /** What lies under the rows: a group of them, big corners at its ends and small ones at the gaps; a confirm's coloured card. */
+  private fun drawGroup(c: Canvas, card: Card, d: CardDraft) {
+    if (card.kind == Card.CONFIRM && !d.frozen()) {
+      ExpressiveChat.drawToneCard(c, 0f, 0f, width.toFloat(), height.toFloat(), toneOf(card), Expressive.Shape.SUN, atTop = true)
+      return
+    }
+    val roles = Expressive.roles()
+    if (Expressive.oneUi()) {
+      // One plain card; only what is picked has a colour of its own.
+      val big = Expressive.dp(Expressive.CARD_RADIUS)
+      ExpressiveChat.drawRound(c, 0f, 0f, width.toFloat(), height.toFloat(), big, roles.surfaceContainer)
+      for (r in rows) if (r is OptionRow && d.option() == r.option.id) {
+        val top = if (r === rows.first()) big else 0f
+        ExpressiveChat.drawCorners(c, 0f, r.y.toFloat(), width.toFloat(), (r.y + r.h).toFloat(), top, top, 0f, 0f, roles.secondaryContainer)
+      }
+      return
+    }
+    var start = 0
+    while (start < rows.size) {
+      var end = start
+      while (end < rows.size && rows[end] !is Separator) end++
+      if (end > start) {
+        val option = (rows[start] as? OptionRow)?.option
+        val picked = option != null && d.option() == option.id
+        Expressive.drawGroupRow(c, 0f, rows[start].y.toFloat(), width.toFloat(), (rows[end - 1].y + rows[end - 1].h).toFloat(),
+          start == 0, end == rows.size, if (picked) roles.secondaryContainer else roles.surfaceContainer)
+      }
+      start = end + 1
+    }
   }
 
   private var view: MessageView? = null
@@ -743,6 +880,12 @@ class SusCardBlock(private val msg: TGMessage) {
 
   /** A field's inset box: darker in the dark themes, near-white in the light ones, a hairline round it. */
   private fun fieldBox(c: Canvas, r: RectF, pressed: Boolean, alpha: Float) {
+    if (DeepGlass.on()) {
+      val radius = Expressive.dp(12f)
+      ExpressiveChat.drawRound(c, r.left, r.top, r.right, r.bottom, radius, withAlpha(Expressive.roles().surfaceContainerHighest, alpha))
+      if (pressed) ExpressiveChat.drawRound(c, r.left, r.top, r.right, r.bottom, radius, pressColor())
+      return
+    }
     val dark = Theme.isDark()
     fill.color = withAlpha(if (!Glass.on()) Theme.getColor(ColorId.background) else if (dark) Color.argb(0x33, 0, 0, 0) else Color.argb(0x9E, 255, 255, 255), alpha)
     val rad = dp(12f).toFloat()
@@ -755,6 +898,19 @@ class SusCardBlock(private val msg: TGMessage) {
 
   companion object {
     private fun dp(v: Float) = Screen.dp(v)
+
+    private const val PICKED_WIDER = .2f
+    private const val MAX_SEGMENTS = 3
+
+    /** Two or three options, no description or picture, each short enough for its part of the row. */
+    private fun segmentsFit(card: Card, w: Int): Boolean {
+      val n = card.options.size
+      if (n !in 2..MAX_SEGMENTS || card.options.any { it.description.isNotEmpty() }) return false
+      val room = (w - dp(12f) * 2f - dp(ExpressiveChat.CONNECTED_GAP) * (n - 1)) / (n + PICKED_WIDER)
+      return card.options.all { medium(14f).measureText(it.label) + dp(18f) <= room && medium(14f).measureText(it.label) + dp(23f) + dp(12f) <= room * (1f + PICKED_WIDER) }
+    }
+
+    private fun toneOf(card: Card) = if (card.danger) Expressive.Tone.ROSE else Expressive.Tone.LEAF
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).also { it.style = Paint.Style.STROKE }
@@ -833,6 +989,12 @@ class SusCardBlock(private val msg: TGMessage) {
     private val dangerGlass = GlassDrawable(GlassDrawable.SHAPE_CAPSULE, Glass.STYLE_TINT, ColorId.iconNegative).also { it.autoStyle = false; it.tintColorId = ColorId.iconNegative }
     private val thumbGlass = GlassDrawable(GlassDrawable.SHAPE_CAPSULE, Glass.STYLE_THUMB, ColorId.background)
     private val stepGlass = GlassDrawable(GlassDrawable.SHAPE_CIRCLE, Glass.STYLE_THUMB, ColorId.filling)
+
+    /** A number field's round − and +. */
+    private fun stepButton(c: Canvas, r: RectF, alpha: Float) {
+      if (DeepGlass.on()) ExpressiveChat.drawRound(c, r.left, r.top, r.right, r.bottom, r.height() / 2f, withAlpha(Expressive.roles().secondaryContainer, alpha))
+      else glass(c, stepGlass, r, alpha)
+    }
 
     /** Glass drawn at the origin (its gradients are built once per size, not per scroll position). */
     private fun glass(c: Canvas, g: GlassDrawable, r: RectF, alpha: Float = 1f) {

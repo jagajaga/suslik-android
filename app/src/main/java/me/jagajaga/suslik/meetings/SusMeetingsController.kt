@@ -20,6 +20,7 @@ import me.jagajaga.meetingsync.UploadBook
 import me.jagajaga.suslik.core.MeetingSelection
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.SusList
+import me.jagajaga.suslik.settings.addCard
 import me.jagajaga.suslik.settings.UploadRowView
 import me.jagajaga.suslik.settings.rowTime
 import org.thunderdog.challegram.R
@@ -79,12 +80,11 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
 
   override fun items(): List<ListItem> = buildList {
     // feature: live.session
-    if (query.isEmpty() && liveNow) {
-      add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikMeetingLive).setData(LiveRow))
-      add(ListItem(ListItem.TYPE_SEPARATOR))
-    }
+    addCard(buildList {
+      if (query.isEmpty() && liveNow) add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikMeetingLive).setData(LiveRow))
+    })
     val up = if (query.isEmpty()) uploading() else null
-    if (up != null) add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikMeetingUpload).setData(up))
+    if (up != null) addCard(listOf(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikMeetingUpload).setData(up)))
     val rows = visible()
     if (all != null && rows.isEmpty() && up == null) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -94,14 +94,11 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         else -> "No recordings yet"
       }, false))
     }
-    rows.forEachIndexed { i, r ->
-      if (i > 0 || up != null) add(ListItem(ListItem.TYPE_SEPARATOR))
-      add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikMeetingRow).setData(r))
-    }
+    addCard(rows.map { ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikMeetingRow).setData(it) })
   }
 
   override fun createRow(): View = UploadRowView(context(), tdlib).apply {
-    layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(80f))
+    layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT))
     Views.setClickable(this)
     RippleSupport.setSimpleWhiteBackground(this, this@SusMeetingsController)
     setOnClickListener(this@SusMeetingsController)
@@ -115,7 +112,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     when (val d = item.data) {
       is LiveRow -> {
         val live = me.jagajaga.suslik.live.SusLive
-        row.layoutParams.height = Screen.dp(72f)
+        row.layoutParams.height = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT)
         row.setSubtitleLines(1)
         val mac = !live.listening && !live.saving
         row.setTitle(if (mac) "Your Mac is listening to a call" else "Live meeting")
@@ -133,7 +130,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         row.id = R.id.btn_suslikMeetingLive
       }
       is FileUpload -> {
-        row.layoutParams.height = Screen.dp(72f)
+        row.layoutParams.height = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT)
         row.setSubtitleLines(1)
         row.setTitle(d.name.substringBeforeLast('.'))
         val size = d.uploadSize ?: d.size
@@ -156,8 +153,8 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         row.id = R.id.btn_suslikMeetingUpload
       }
       is MeetingData.Recording -> {
-        row.layoutParams.height = Screen.dp(80f)
-        row.setSubtitleLines(2)
+        row.layoutParams.height = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT)
+        row.setSubtitleLines(1)
         val (emoji, accent) = MeetingLook.of(d)
         row.setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(accent), Letters(emoji)))
         row.setTitle(d.title ?: d.filename.substringBeforeLast('.'))

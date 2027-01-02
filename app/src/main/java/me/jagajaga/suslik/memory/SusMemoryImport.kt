@@ -86,7 +86,7 @@ object SusMemoryImport {
     val headline = MemoryImportText.headline(m, now, zone(), h24(view.context))
     val detail = MemoryImportText.detail(m, now, zone(), h24(view.context))
     // stalled: in red, nothing moves (never a time left)
-    view.setText(TextWrapper(headline, Paints.robotoStyleProvider(16f), TextColorSets.Regular.NORMAL))
+    view.setText(me.jagajaga.suslik.ui.glass.ExpressiveRows.title(headline))
     // the row draws its text in its own colour (SettingView is the text's colour set): red there
     view.setTextColorId(if (m.state == MemoryImport.State.STALLED) ColorId.textNegative else ColorId.text)
     view.setAllowMultiLineName(true)

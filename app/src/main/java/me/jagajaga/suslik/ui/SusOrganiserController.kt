@@ -137,7 +137,7 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
     val frame = FrameLayout(ctx)
     frame.id = R.id.btn_suslikOrganiserRow
     frame.layoutParams = RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
-    frame.minimumHeight = Screen.dp(80f)
+    frame.minimumHeight = Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveRows.HEIGHT_TWO)
     Views.setClickable(frame)
     RippleSupport.setSimpleWhiteBackground(frame, this)
     frame.setOnClickListener(this)
@@ -146,15 +146,13 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
     chat.setSubtitleGrows(true)
     frame.addView(chat, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
       Gravity.CENTER_VERTICAL).apply { marginEnd = Screen.dp(KEEP_WIDTH_DP) })
-    // TogglerView draws its track 12..46 dp into its 66 dp, 20..34 dp from its top: the switch sits a little below the
-    // row's middle and the word is centred over the track just above it.
+    // The switch sits a little below the row's middle, at every other switch's place from its end, its word over it.
     val toggler = TogglerView(ctx)
     toggler.id = R.id.btn_suslikOrganiserKeep
     toggler.init(false)
     addThemeInvalidateListener(toggler)
     frame.addView(toggler, FrameLayout.LayoutParams(Screen.dp(66f), Screen.dp(48f), Gravity.END or Gravity.CENTER_VERTICAL).apply {
-      marginEnd = Screen.dp(4f)
-      topMargin = Screen.dp(4f) // a centred child moves by its whole margin: the track's middle 7 dp below the row's
+      topMargin = Screen.dp(8f) // a centred child moves by its whole margin
     })
     val word = TextView(ctx)
     word.text = "Keep"
@@ -168,9 +166,8 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
     word.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     frame.addView(word, FrameLayout.LayoutParams(Screen.dp(50f), FrameLayout.LayoutParams.WRAP_CONTENT,
       Gravity.END or Gravity.CENTER_VERTICAL).apply {
-      // The track's middle is 4 + (66 - 29) = 41 dp from the row's end; the 50 dp word centred on it ends 16 dp from it.
-      marginEnd = Screen.dp(41f - 25f)
-      bottomMargin = Screen.dp(14f) // the word's middle 14 dp above the row's, just over the knob
+      marginEnd = Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveRows.END + me.jagajaga.suslik.ui.glass.ExpressiveRows.SWITCH_WIDTH / 2f - 25f) // centred on the track
+      bottomMargin = Screen.dp(14f)
     })
     return frame
   }
@@ -312,7 +309,7 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
 
   private companion object {
     /** The Keep word and switch at the row's end: the chat row stops before them. */
-    const val KEEP_WIDTH_DP = 4f + 66f
+    const val KEEP_WIDTH_DP = 66f
     const val REFERENCE = "Reference"
   }
 }

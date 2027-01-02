@@ -80,7 +80,9 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
   private val glass = me.jagajaga.suslik.ui.glass.Glass.on()
   private lateinit var panel: CustomRecyclerView
   /** How far the glass panel floats above the bottom edge (0 without glass). */
-  private fun panelLift(): Int = if (glass) Screen.dp(me.jagajaga.suslik.ui.glass.Glass.SHEET_MARGIN_DP + 16f) else 0
+  private fun panelLift(): Int = if (glass) Screen.dp(me.jagajaga.suslik.ui.glass.Glass.SHEET_MARGIN_DP + panelGap()) else 0
+  /** Room under the panel besides its margin: none in the flat look. */
+  private fun panelGap(): Float = if (me.jagajaga.suslik.ui.glass.DeepGlass.on()) 0f else 16f
   private lateinit var panelShadow: ShadowView
   private lateinit var adapter: SettingsAdapter
   private var headerCell: DoubleHeaderView? = null
@@ -103,7 +105,7 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
 
   // liquid: the bar in the glass bars' colours (white / Night Blue's filling), as every other page; the map's GL surface
   // cannot be recorded into the frosted blur, so it is the bar's colour without the blur.
-  override fun getHeaderColorId(): Int = if (glass) ColorId.filling else super.getHeaderColorId()
+  override fun getHeaderColorId(): Int = if (me.jagajaga.suslik.ui.glass.DeepGlass.on()) ColorId.background else if (glass) ColorId.filling else super.getHeaderColorId()
   override fun getHeaderIconColorId(): Int = if (glass) ColorId.icon else super.getHeaderIconColorId()
   override fun getHeaderTextColorId(): Int = if (glass) ColorId.text else super.getHeaderTextColorId()
 
@@ -137,7 +139,7 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
         me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling, 0f, me.jagajaga.suslik.ui.glass.Glass.SHEET_RADIUS_DP)
       panel.clipToOutline = true
       val m = Screen.dp(me.jagajaga.suslik.ui.glass.Glass.SHEET_MARGIN_DP)
-      (panel.layoutParams as FrameLayout.LayoutParams).setMargins(m, 0, m, m + Screen.dp(16f))
+      (panel.layoutParams as FrameLayout.LayoutParams).setMargins(m, 0, m, m + Screen.dp(panelGap()))
     } else {
       ViewSupport.setThemedBackground(panel, ColorId.filling, this)
     }
@@ -152,7 +154,6 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
         Views.setClickable(this)
         RippleSupport.setSimpleWhiteBackground(this, this@SusMapController)
         setOnClickListener(this@SusMapController)
-        setSubtitleLines(2)
         attach()
       })
 
@@ -170,6 +171,7 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
       map = m
       m.uiSettings.isLogoEnabled = false
       m.uiSettings.isAttributionEnabled = true
+      placeAttribution(m)
       m.uiSettings.isRotateGesturesEnabled = false
       m.uiSettings.isTiltGesturesEnabled = false
       m.addOnMapClickListener { latLng -> onMapClick(m, latLng); true }
@@ -232,9 +234,13 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
     panel.layoutParams = (panel.layoutParams as FrameLayout.LayoutParams).also { it.height = height }
     panelShadow.layoutParams = (panelShadow.layoutParams as FrameLayout.LayoutParams).also { it.bottomMargin = height }
     panelShadow.visibility = if (height > 0 && !glass) View.VISIBLE else View.GONE
-    map?.let { m ->
-      m.uiSettings.setAttributionMargins(Screen.dp(8f), 0, 0, height + Screen.dp(4f) + panelLift())
-    }
+    map?.let(::placeAttribution)
+  }
+
+  /** The map's credits: just above the panel, in the quiet text's colour. */
+  private fun placeAttribution(m: MapLibreMap) {
+    m.uiSettings.setAttributionMargins(Screen.dp(8f), 0, 0, panel.layoutParams.height + Screen.dp(4f) + panelLift())
+    m.uiSettings.setAttributionTintColor(Theme.getColor(ColorId.textLight))
   }
 
   private fun bindMeeting(item: ListItem, row: BetterChatView) {
@@ -272,17 +278,20 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
       source.setGeoJson(data)
     } else {
       style.addSource(GeoJsonSource(SOURCE, data, GeoJsonOptions().withCluster(true).withClusterRadius(44).withClusterMaxZoom(15)))
-      val accent = Theme.getColor(ColorId.iconActive)
+      val flat = me.jagajaga.suslik.ui.glass.DeepGlass.on()
+      val roles = me.jagajaga.suslik.ui.glass.Expressive.roles()
+      val accent = if (flat) roles.primary else Theme.getColor(ColorId.iconActive)
+      val countColor = if (androidx.core.graphics.ColorUtils.calculateLuminance(accent) > .6) Color.BLACK else Color.WHITE // Night Black's accent is white
       style.addLayer(CircleLayer("clusters", SOURCE).withProperties(
         PropertyFactory.circleColor(accent),
         PropertyFactory.circleRadius(Expression.step(Expression.coalesce(Expression.get("point_count"), Expression.literal(1)),
           Expression.literal(17), Expression.stop(10, 19), Expression.stop(50, 23))),
-        PropertyFactory.circleStrokeColor(Color.WHITE), PropertyFactory.circleStrokeWidth(2f),
+        PropertyFactory.circleStrokeColor(if (flat) roles.surface else countColor), PropertyFactory.circleStrokeWidth(2f),
       ))
       style.addLayer(SymbolLayer("cluster-count", SOURCE).withProperties(
         PropertyFactory.textField(Expression.toString(Expression.coalesce(Expression.get("point_count"), Expression.literal(1)))),
         PropertyFactory.textFont(arrayOf("Noto Sans Bold")), PropertyFactory.textSize(14f),
-        PropertyFactory.textColor(Color.WHITE), PropertyFactory.textAllowOverlap(true), PropertyFactory.textIgnorePlacement(true),
+        PropertyFactory.textColor(if (flat) roles.onPrimary else countColor), PropertyFactory.textAllowOverlap(true), PropertyFactory.textIgnorePlacement(true),
       ))
     }
     if (!cameraSet && loaded) {
@@ -404,8 +413,8 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
     private const val LIGHT_STYLE = "https://tiles.openfreemap.org/styles/positron"
     private const val DARK_STYLE = "https://tiles.openfreemap.org/styles/dark"
     private const val SOURCE = "meetings"
-    private const val ROW_HEIGHT = 80f
-    private const val PLACE_HEIGHT = 64f
+    private const val ROW_HEIGHT = me.jagajaga.suslik.ui.glass.ExpressiveRows.HEIGHT
+    private const val PLACE_HEIGHT = me.jagajaga.suslik.ui.glass.ExpressiveRows.HEIGHT
 
     /** suslik://map[/person/<id>|/meeting/<id>]: over whatever is open. */
     @JvmStatic

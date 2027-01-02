@@ -197,6 +197,7 @@ import org.thunderdog.challegram.theme.ColorId;
 import org.thunderdog.challegram.theme.ColorState;
 import org.thunderdog.challegram.theme.TGBackground;
 import org.thunderdog.challegram.theme.Theme;
+import org.thunderdog.challegram.theme.ThemeDelegate;
 import org.thunderdog.challegram.theme.ThemeManager;
 import org.thunderdog.challegram.tool.Drawables;
 import org.thunderdog.challegram.tool.Fonts;
@@ -359,7 +360,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   private SendButton sendButton;
   private HapticMenuHelper sendMenu;
   private ImageView mediaButton; // Suslik: a plain button (a camera button opened the camera on a swipe up)
-  private static final float SUSLIK_SEND_IDLE_ALPHA = .55f;
+  private static final float SUSLIK_SEND_IDLE_ALPHA = 1f;
   private InvisibleImageView scheduleButton;
   private InvisibleImageView commandButton;
   private @Nullable SilentButton silentButton;
@@ -739,8 +740,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
     params = new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0);
     params.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
 
-    // Suslik (design/depth.mjs): one composer in every chat, on two levels, the text above and the buttons below, in a
-    // capsule over the wallpaper (GlassComposer: glass, or opaque while glass is off). Telegram X's one-line bar is gone.
+    // Suslik: one composer in every chat, a pill with "+", the field and the mic, and the send square beside it
+    // (GlassComposer). Telegram X's full-width bar is gone.
     bottomSpace = new FillingSpace(context);
     bottomSpace.setLayoutParams(params);
 
@@ -800,10 +801,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
       addThemeHintTextColorListener(inputView, ColorId.textPlaceholder);
       inputView.setLinkTextColor(Theme.textLinkColor());
       addThemeLinkTextColorListener(inputView, ColorId.textLink);
-      // The capsule, and the send button as its own tinted circle (ui/glass/GlassComposer).
-      suslikComposer = new me.jagajaga.suslik.ui.glass.GlassComposer(true);
+      suslikComposer = new me.jagajaga.suslik.ui.glass.GlassComposer();
       inputView.setBackground(suslikComposer);
-      me.jagajaga.suslik.ui.glass.GlassComposer.applyTwoLevel(inputView);
+      me.jagajaga.suslik.ui.glass.GlassComposer.apply(inputView);
       addThemeInvalidateListener(inputView);
       inputView.setHighlightColor(Theme.fillingTextSelectionColor());
       addThemeHighlightColorListener(inputView, ColorId.textSelectionHighlight);
@@ -825,7 +825,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       replyBarView.setAnimationsDisabled(true);
       replyBarView.initWithCallback(this, this);
       // Suslik (design/mockups/liquid): the reply / edit bar is a card on top of the composer.
-      replyBarView.setSuslikGlass(me.jagajaga.suslik.ui.glass.GlassComposer.replyCard(true));
+      replyBarView.setSuslikGlass(me.jagajaga.suslik.ui.glass.GlassComposer.replyCard());
       addThemeInvalidateListener(replyBarView);
       replyBarView.setOnClickListener(this);
       replyBarView.setLayoutParams(params);
@@ -982,12 +982,14 @@ public class MessagesController extends ViewController<MessagesController.Argume
     params.addRule(RelativeLayout.ABOVE, R.id.msg_bottom);
 
     mentionButtonWrap = new FrameLayoutFix(context);
+    suslikFloatingRoom(mentionButtonWrap, params);
     mentionButtonWrap.setLayoutParams(params);
     setMentionButtonFactor(0f);
 
     final int padding = Screen.dp(4);
-    FrameLayoutFix.LayoutParams fparams = FrameLayoutFix.newParams(Screen.dp(24f) * 2 + padding * 2, Screen.dp(24f) * 2 + padding * 2, Gravity.RIGHT | Gravity.BOTTOM);
-    params.rightMargin = params.bottomMargin = Screen.dp(16f) - padding;
+    // Suslik: over the send square's middle, a step smaller than it.
+    final float floatingSize = suslikFloatingSize();
+    FrameLayoutFix.LayoutParams fparams = FrameLayoutFix.newParams(Screen.dp(floatingSize) + padding * 2, Screen.dp(floatingSize) + padding * 2, Gravity.RIGHT | Gravity.BOTTOM);
 
     mentionButton = new CircleButton(context);
     mentionButton.setId(R.id.btn_mention);
@@ -1001,13 +1003,13 @@ public class MessagesController extends ViewController<MessagesController.Argume
       return false;
     });
     addThemeInvalidateListener(mentionButton);
-    mentionButton.init(R.drawable.baseline_alternate_email_24, 48f, 4f, ColorId.circleButtonChat, ColorId.circleButtonChatIcon);
+    mentionButton.init(R.drawable.baseline_alternate_email_24, floatingSize, 4f, ColorId.circleButtonChat, ColorId.circleButtonChatIcon);
     mentionButton.setLayoutParams(fparams);
     mentionButtonWrap.addView(mentionButton);
 
     int buttonPadding = Screen.dp(24f);
     fparams = FrameLayoutFix.newParams(buttonPadding + fparams.width, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.RIGHT | Gravity.BOTTOM);
-    fparams.bottomMargin = Screen.dp(24f) * 2 - Screen.dp(28f) / 2;
+    fparams.bottomMargin = Screen.dp(floatingSize) - Screen.dp(28f) / 2;
 
     mentionCountView = new CounterBadgeView(context);
     mentionCountView.setLayoutParams(fparams);
@@ -1023,14 +1025,14 @@ public class MessagesController extends ViewController<MessagesController.Argume
     params.addRule(RelativeLayout.ABOVE, R.id.msg_bottom);
 
     scrollToBottomButtonWrap = new FrameLayoutFix(context);
+    suslikFloatingRoom(scrollToBottomButtonWrap, params);
     scrollToBottomButtonWrap.setLayoutParams(params);
     scrollToBottomButtonWrap.setAlpha(0f);
     if (isInForceTouchMode()) {
       scrollToBottomButtonWrap.setTranslationY(-Screen.dp(16f) + Screen.dp(4f));
     }
 
-    fparams = FrameLayoutFix.newParams(Screen.dp(24f) * 2 + padding * 2, Screen.dp(24f) * 2 + padding * 2, Gravity.RIGHT | Gravity.BOTTOM);
-    params.rightMargin = params.bottomMargin = Screen.dp(16f) - padding;
+    fparams = FrameLayoutFix.newParams(Screen.dp(floatingSize) + padding * 2, Screen.dp(floatingSize) + padding * 2, Gravity.RIGHT | Gravity.BOTTOM);
 
     scrollToBottomButton = new CircleButton(context());
     scrollToBottomButton.setId(R.id.btn_scroll);
@@ -1040,12 +1042,12 @@ public class MessagesController extends ViewController<MessagesController.Argume
       return true;
     });
     addThemeInvalidateListener(scrollToBottomButton);
-    scrollToBottomButton.init(R.drawable.baseline_arrow_downward_24, 48f, 4f, ColorId.circleButtonChat, ColorId.circleButtonChatIcon);
+    scrollToBottomButton.init(R.drawable.baseline_arrow_downward_24, floatingSize, 4f, ColorId.circleButtonChat, ColorId.circleButtonChatIcon);
     scrollToBottomButton.setLayoutParams(fparams);
     scrollToBottomButtonWrap.addView(scrollToBottomButton);
 
     fparams = FrameLayoutFix.newParams(buttonPadding + fparams.width, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.RIGHT | Gravity.BOTTOM);
-    fparams.bottomMargin = Screen.dp(24f) * 2 - Screen.dp(28f) / 2;
+    fparams.bottomMargin = Screen.dp(floatingSize) - Screen.dp(28f) / 2;
 
     unreadCountView = new CounterBadgeView(context);
     unreadCountView.setPadding(buttonPadding, 0, 0, 0);
@@ -1061,16 +1063,16 @@ public class MessagesController extends ViewController<MessagesController.Argume
     params.addRule(RelativeLayout.ABOVE, R.id.msg_bottom);
 
     reactionsButtonWrap = new FrameLayoutFix(context);
+    suslikFloatingRoom(reactionsButtonWrap, params);
     reactionsButtonWrap.setLayoutParams(params);
 
-    fparams = FrameLayoutFix.newParams(Screen.dp(24f) * 2 + padding * 2, Screen.dp(24f) * 2 + padding * 2, Gravity.RIGHT | Gravity.BOTTOM);
-    params.rightMargin = params.bottomMargin = Screen.dp(16f) - padding;
+    fparams = FrameLayoutFix.newParams(Screen.dp(floatingSize) + padding * 2, Screen.dp(floatingSize) + padding * 2, Gravity.RIGHT | Gravity.BOTTOM);
 
     reactionsButton = new CircleButton(context(), tdlib);
     reactionsButton.setId(R.id.btn_reaction);
     reactionsButton.setOnClickListener(this);
     addThemeInvalidateListener(reactionsButton);
-    reactionsButton.init(R.drawable.baseline_favorite_20, 48f, 4f, ColorId.circleButtonChat, ColorId.circleButtonChatIcon);
+    reactionsButton.init(R.drawable.baseline_favorite_20, floatingSize, 4f, ColorId.circleButtonChat, ColorId.circleButtonChatIcon);
     reactionsButton.setLayoutParams(fparams);
     reactionsButton.setOnClickListener(this);
     reactionsButton.setOnLongClickListener(v -> {
@@ -1083,7 +1085,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     });
 
     fparams = FrameLayoutFix.newParams(buttonPadding + fparams.width, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.RIGHT | Gravity.BOTTOM);
-    fparams.bottomMargin = Screen.dp(24f) * 2 - Screen.dp(28f) / 2;
+    fparams.bottomMargin = Screen.dp(floatingSize) - Screen.dp(28f) / 2;
 
     reactionsCountView = new CounterBadgeView(context);
     reactionsCountView.setLayoutParams(fparams);
@@ -1195,11 +1197,14 @@ public class MessagesController extends ViewController<MessagesController.Argume
     addThemeFilterListener(mediaButton, ColorId.icon);
     mediaButton.setOnClickListener(this);
     // The "+" at the start of the buttons' row (Media, Files): always there, while the mic gives way to Send.
-    mediaButton.setImageResource(R.drawable.baseline_add_24);
+    suslikSetPlusIcon();
     RelativeLayout.LayoutParams plus = new RelativeLayout.LayoutParams(Screen.dp(46f), Screen.dp(49f));
     plus.addRule(RelativeLayout.ALIGN_PARENT_TOP);
     plus.addRule(Lang.rtl() ? RelativeLayout.ALIGN_PARENT_RIGHT : RelativeLayout.ALIGN_PARENT_LEFT);
-    if (Lang.rtl()) plus.rightMargin = Screen.dp(13f); else plus.leftMargin = Screen.dp(13f);
+    {
+      int margin = Screen.dp(me.jagajaga.suslik.ui.glass.GlassComposer.PLUS_CENTER_DP - 46f / 2f);
+      if (Lang.rtl()) plus.rightMargin = margin; else plus.leftMargin = margin;
+    }
     mediaButton.setLayoutParams(plus);
 
     if (!areScheduled /*&& isSelfChat()*/) {
@@ -1278,10 +1283,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
     sendButton.setAlpha(0f);
     sendButton.setLayoutParams(params);
     {
-      // Over the bright circle, which keeps its margin inside the capsule.
-      float shift = me.jagajaga.suslik.ui.glass.GlassComposer.twoLevelButtonShift() * (Lang.rtl() ? -1 : 1);
-      sendButton.setTranslationX(shift);
-      attachButtons.setTranslationX(shift - Screen.dp(50f) * (Lang.rtl() ? -1 : 1));
+      // Send over its square, the mic at the pill's end.
+      final int away = Lang.rtl() ? 1 : -1;
+      sendButton.setTranslationX(away * Screen.dp(me.jagajaga.suslik.ui.glass.GlassComposer.SEND_CENTER_DP - 55f / 2f));
+      attachButtons.setTranslationX(away * Screen.dp(me.jagajaga.suslik.ui.glass.GlassComposer.MIC_CENTER_DP - 2f - 2f - (ATTACH_BUTTONS_WIDTH - 2f) / 2f));
       sendButton.setAlpha(SUSLIK_SEND_IDLE_ALPHA);
       sendButton.setVisibility(View.VISIBLE);
     }
@@ -7898,7 +7903,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   private float prevButtonsY;
 
   private void updateButtonsY () {
-    float y = bottomWrap.getTop() + (inputView != null ? inputView.getBottom() : Screen.dp(49f)) - Screen.dp(49f) - me.jagajaga.suslik.ui.glass.GlassComposer.twoLevelRowLift() - getKeyboardOffset();
+    float y = bottomWrap.getTop() + (inputView != null ? inputView.getBottom() : Screen.dp(49f)) - Screen.dp(49f) - me.jagajaga.suslik.ui.glass.GlassComposer.rowLift() - getKeyboardOffset();
 
     sendButton.setTranslationY(y);
     attachButtons.setTranslationY(y); // with the mic in it
@@ -8143,7 +8148,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   // Silent mode
 
   public int getHorizontalInputPadding () {
-    return 0; // Suslik: the text has the composer's upper level to itself
+    return me.jagajaga.suslik.ui.glass.GlassComposer.textEnd(); // Suslik: the mic and the send square
   }
 
   private void updateSilentButton (boolean visible) {
@@ -9302,10 +9307,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   // Record
 
-  /** Suslik: where the recording's bar goes in the composer, from its top: the buttons' row of a two-level composer. */
+  /** Suslik: where the recording's bar goes in the composer, from its top: the composer's row. */
   public int suslikRecordRowOffset () {
     if (inputView == null) return 0;
-    return inputView.getBottom() - Screen.dp(49f) - Math.round(me.jagajaga.suslik.ui.glass.GlassComposer.twoLevelRowLift());
+    return inputView.getBottom() - Screen.dp(49f) - Math.round(me.jagajaga.suslik.ui.glass.GlassComposer.rowLift());
   }
 
   public LinearLayout getBottomWrap () {
@@ -12887,6 +12892,74 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   private boolean needHideAttachedFiles () {
     return inSearchMode() || isEditingMessage();
+  }
+
+  // Suslik: a look (ExpressiveChat.look) is colours and a few sizes. Colours follow the theme by themselves; here is
+  // what was measured or made once.
+
+  private int suslikLook = me.jagajaga.suslik.ui.glass.ExpressiveChat.look();
+
+  private static float suslikFloatingSize () {
+    return me.jagajaga.suslik.ui.glass.DeepGlass.on() ? 40f : 48f;
+  }
+
+  /** From the screen's end to a floating button's view (its circle and 4 dp around it). */
+  private static int suslikFloatingEnd () {
+    final float end = me.jagajaga.suslik.ui.glass.DeepGlass.on() ? me.jagajaga.suslik.ui.glass.GlassComposer.SEND_CENTER_DP - suslikFloatingSize() / 2f : 16f;
+    return Screen.dp(end) - Screen.dp(4f);
+  }
+
+  /** A floating button's gaps to the screen's end and the composer are inside its wrap: the button's shadow falls there, not cut. */
+  private static void suslikFloatingRoom (ViewGroup wrap, ViewGroup.LayoutParams params) {
+    final int end = suslikFloatingEnd(), bottom = Screen.dp(16f) - Screen.dp(4f);
+    wrap.setPadding(0, 0, end, bottom);
+    wrap.setClipToPadding(false);
+    params.width = Screen.dp(118f) + end;
+    params.height = Screen.dp(74f) + bottom;
+  }
+
+  private void suslikSetPlusIcon () {
+    if (me.jagajaga.suslik.ui.glass.DeepGlass.on()) {
+      mediaButton.setImageDrawable(new me.jagajaga.suslik.ui.glass.SymbolDrawable(me.jagajaga.suslik.ui.glass.Symbols.ADD, 21f));
+    } else {
+      mediaButton.setImageResource(R.drawable.baseline_add_24);
+    }
+  }
+
+  private void suslikResizeFloating (@Nullable ViewGroup wrap, @Nullable CircleButton button, @Nullable View badge, int icon) {
+    if (wrap == null || button == null) return;
+    final float size = suslikFloatingSize();
+    final int side = Screen.dp(size) + Screen.dp(4f) * 2;
+    suslikFloatingRoom(wrap, wrap.getLayoutParams());
+    wrap.requestLayout();
+    button.init(icon, size, 4f, ColorId.circleButtonChat, ColorId.circleButtonChatIcon);
+    button.getLayoutParams().width = button.getLayoutParams().height = side;
+    button.requestLayout();
+    if (badge != null) {
+      FrameLayoutFix.LayoutParams params = (FrameLayoutFix.LayoutParams) badge.getLayoutParams();
+      params.width = Screen.dp(24f) + side;
+      params.bottomMargin = Screen.dp(size) - Screen.dp(28f) / 2;
+      badge.requestLayout();
+    }
+  }
+
+  @Override
+  public void onThemeChanged (ThemeDelegate fromTheme, ThemeDelegate toTheme) {
+    super.onThemeChanged(fromTheme, toTheme);
+    final int look = me.jagajaga.suslik.ui.glass.ExpressiveChat.look();
+    if (suslikLook == look || messagesView == null || manager == null) return;
+    suslikLook = look;
+    suslikResizeFloating(mentionButtonWrap, mentionButton, mentionCountView, R.drawable.baseline_alternate_email_24);
+    suslikResizeFloating(scrollToBottomButtonWrap, scrollToBottomButton, unreadCountView, R.drawable.baseline_arrow_downward_24);
+    suslikResizeFloating(reactionsButtonWrap, reactionsButton, reactionsCountView, R.drawable.baseline_favorite_20);
+    if (mediaButton != null) suslikSetPlusIcon();
+    if (headerCell != null) headerCell.suslikRestyle();
+    if (pinnedMessagesBar != null) pinnedMessagesBar.suslikRestyle();
+    if (replyBarView != null) me.jagajaga.suslik.ui.glass.GlassComposer.restyle(replyBarView.getBackground());
+    if (suslikCommentsTray != null) suslikCommentsTray.restyle();
+    messagesView.setClipChildren(!me.jagajaga.suslik.ui.glass.DeepGlass.on());
+    manager.rebuildLayouts();
+    messagesView.invalidateItemDecorations();
   }
 
   @Override

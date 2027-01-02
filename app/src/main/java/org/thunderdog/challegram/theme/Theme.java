@@ -260,6 +260,8 @@ public class Theme {
         return ColorId.themeGreen;
       case ThemeId.DEEP_BLUE:
       case ThemeId.DEEP_BLUE_LIGHT:
+      case ThemeId.DEEP_ONE:
+      case ThemeId.DEEP_ONE_LIGHT:
         return ColorId.themeBlue;
     }
     throw newError(themeId, "themeId");

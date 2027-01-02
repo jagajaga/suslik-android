@@ -14,6 +14,9 @@ import android.view.View
 import android.view.ViewConfiguration
 import androidx.core.graphics.ColorUtils
 import me.jagajaga.suslik.core.Widget
+import me.jagajaga.suslik.ui.glass.DeepGlass
+import me.jagajaga.suslik.ui.glass.Expressive
+import me.jagajaga.suslik.ui.glass.ExpressiveChat
 import me.jagajaga.suslik.ui.glass.Glass
 import me.jagajaga.suslik.ui.glass.GlassDrawable
 import org.thunderdog.challegram.R
@@ -75,8 +78,8 @@ class SusWidgetBlock(private val msg: TGMessage) {
     SusWidgetHost.checkTheme()
     val s = c.save()
     c.translate(left.toFloat(), top.toFloat())
-    cardGlass.setBounds(0, 0, width, getHeight())
-    cardGlass.draw(c)
+    if (DeepGlass.on()) ExpressiveChat.drawRound(c, 0f, 0f, width.toFloat(), getHeight().toFloat(), Expressive.dp(RADIUS_DP), Expressive.roles().surfaceContainer)
+    else { cardGlass.setBounds(0, 0, width, getHeight()); cardGlass.draw(c) }
     val h = headerHeight()
     // Title, and the full-screen button on the right.
     val iconSize = Screen.dp(22f)
@@ -90,7 +93,7 @@ class SusWidgetBlock(private val msg: TGMessage) {
     val paint = Paints.getPorterDuffPaint(Theme.getColor(ColorId.icon))
     if (pressedFull) Paints.fillingPaint(ColorUtils.setAlphaComponent(Theme.getColor(ColorId.text), 0x14)).let { c.drawCircle((iconRight - iconSize / 2).toFloat(), h / 2f, Screen.dp(18f).toFloat(), it) }
     Drawables.draw(c, icon, (iconRight - iconSize).toFloat(), (h - iconSize) / 2f, paint)
-    c.drawRect(0f, (h - Screen.separatorSize()).toFloat(), width.toFloat(), h.toFloat(), Paints.fillingPaint(ColorUtils.setAlphaComponent(Theme.getColor(ColorId.separator), 0x80)))
+    if (!DeepGlass.on()) c.drawRect(0f, (h - Screen.separatorSize()).toFloat(), width.toFloat(), h.toFloat(), Paints.fillingPaint(ColorUtils.setAlphaComponent(Theme.getColor(ColorId.separator), 0x80)))
     // The page's area.
     if (!SusWidgetHost.isLive(w.id)) drawArea(view, c, w, h)
     gallery?.draw(c, width, h + contentHeight, view.context.cacheDir) { view.invalidate() }
@@ -163,8 +166,9 @@ class SusWidgetBlock(private val msg: TGMessage) {
   }
 
   companion object {
-    const val RADIUS_DP = 18f
-    const val HEADER_DP = 44f
+    /** The frame's corners: a card's. */
+    val RADIUS_DP: Float get() = Expressive.CARD_RADIUS
+    const val HEADER_DP = 42f
     const val DEFAULT_HEIGHT_DP = 420
     const val MIN_HEIGHT_DP = 120
 
@@ -174,7 +178,7 @@ class SusWidgetBlock(private val msg: TGMessage) {
       return min(if (preferred > 0) preferred else DEFAULT_HEIGHT_DP, cap).coerceAtLeast(MIN_HEIGHT_DP)
     }
 
-    private val cardGlass = GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_DENSE, ColorId.filling, 0f, RADIUS_DP)
+    private val cardGlass = GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_DENSE, ColorId.filling, 0f, 20f)
     private var titleP: TextPaint? = null
     private var hintP: TextPaint? = null
     private fun titlePaint() = titleP ?: TextPaint(TextPaint.ANTI_ALIAS_FLAG).also { it.typeface = Fonts.getRobotoMedium(); it.textSize = Screen.dp(15f).toFloat(); titleP = it }

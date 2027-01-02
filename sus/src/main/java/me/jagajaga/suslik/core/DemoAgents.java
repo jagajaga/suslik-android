@@ -16,10 +16,14 @@ import org.json.JSONObject;
 final class DemoAgents {
   private final HashMap<String, String> goals = new HashMap<>();
   private final HashSet<String> deleted = new HashSet<>();
+  private final HashMap<String, String> states = new HashMap<>();
 
   synchronized Object answer (String method, String path, String json) {
     if ("GET".equals(method)) return current(path);
-    if (!"POST".equals(method) || !(path.endsWith("/edit") || path.endsWith("/delete"))) return null;
+    if (!"POST".equals(method)) return null;
+    String op = path.substring(path.lastIndexOf('/') + 1);
+    String state = "pause".equals(op) ? "paused" : "resume".equals(op) || "start".equals(op) ? "running" : "stop".equals(op) ? "stopped" : null;
+    if (!"edit".equals(op) && !"delete".equals(op) && state == null) return null;
     String agentPath = path.substring(0, path.lastIndexOf('/'));
     String source = current(agentPath);
     if (source == null) return new SusException(404, "Agent not found");
@@ -31,6 +35,10 @@ final class DemoAgents {
         if (!Boolean.TRUE.equals(body.opt("confirm"))) return new SusException(400, "Confirm deletion");
         deleted.add(id);
         return new JSONObject().put("ok", true).toString();
+      }
+      if (state != null) {
+        states.put(id, state);
+        return current(agentPath + "?includeRevisions=1");
       }
       if (!agent.getString("goal").equals(body.opt("expectedGoal"))) return new SusException(409, "Task changed");
       String goal = body.getString("goal").trim();
@@ -44,6 +52,29 @@ final class DemoAgents {
 
   static String read (String path) {
     return new DemoAgents().current(path);
+  }
+
+  /** The fixtures' clock: their last check (run_c24's start) and the one the demo shows, 25 minutes ago. */
+  private static final long CHECKED_AT = 1797086400L;
+
+  /** Moves every time in a fixture by [by] seconds, so the demo is as fresh as real data. */
+  private static void shift (Object value, long by) throws org.json.JSONException {
+    if (value instanceof JSONArray) {
+      JSONArray list = (JSONArray) value;
+      for (int i = 0; i < list.length(); i++) {
+        if (list.get(i) instanceof JSONObject || list.get(i) instanceof JSONArray) shift(list.get(i), by);
+      }
+      return;
+    }
+    JSONObject o = (JSONObject) value;
+    java.util.List<String> keys = new java.util.ArrayList<>();
+    for (java.util.Iterator<String> it = o.keys(); it.hasNext();) keys.add(it.next());
+    for (String key : keys) {
+      Object v = o.get(key);
+      if (v instanceof JSONObject || v instanceof JSONArray) shift(v, by);
+      else if (v instanceof Number && ((Number) v).longValue() > 1_700_000_000L && ((Number) v).longValue() < 1_900_000_000L)
+        o.put(key, ((Number) v).longValue() + by);
+    }
   }
 
   private String current (String path) {
@@ -60,8 +91,15 @@ final class DemoAgents {
           byte[] buffer = new byte[4096];
           for (int n; (n = in.read(buffer)) != -1;) bytes.write(buffer, 0, n);
           JSONObject bundle = new JSONObject(new String(bytes.toByteArray(), StandardCharsets.UTF_8));
+          shift(bundle, System.currentTimeMillis() / 1000 - 25 * 60 - CHECKED_AT);
           JSONObject agent = bundle.getJSONObject("agent");
           String id = agent.getString("id");
+          if (states.containsKey(id)) {
+            boolean paused = "paused".equals(states.get(id));
+            agent.put("state", states.get(id)).put("pauseReason", paused ? "user" : JSONObject.NULL);
+            if (!"running".equals(states.get(id))) agent.put("nextRunAt", JSONObject.NULL);
+            else if (agent.isNull("nextRunAt")) agent.put("nextRunAt", System.currentTimeMillis() / 1000 + 86400);
+          }
           if (deleted.contains(id)) continue;
           if (goals.containsKey(id)) agent.put("goal", goals.get(id));
           agent.remove("chatId");

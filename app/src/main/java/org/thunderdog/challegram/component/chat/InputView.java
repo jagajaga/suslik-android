@@ -967,7 +967,7 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
 
   public void checkPlaceholderWidth () {
     if ((lastPlaceholderRes != 0 || !StringUtils.isEmpty(placeholderTitleText) || placeholderIcon != null) && controller != null) {
-      int availWidth = Math.max(0, getMeasuredWidth() - controller.getHorizontalInputPadding() - getPaddingLeft() - Screen.dp(placeholderIcon != null ? 20 : 0));
+      int availWidth = Math.max(0, getMeasuredWidth() - (Lang.rtl() ? getPaddingRight() : controller.getHorizontalInputPadding()) - getPaddingLeft() - Screen.dp(placeholderIcon != null ? 20 : 0));
       if (this.lastPlaceholderAvailWidth != availWidth) {
         this.lastPlaceholderAvailWidth = availWidth;
 
@@ -1403,6 +1403,12 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
     for (EmojiSpan span : mediaHolder.topLayerUsages()) {
       span.onOverlayDraw(c, this, layout);
     }
+  }
+
+  @Override
+  public void setTextSize (int unit, float size) {
+    super.setTextSize(unit, size);
+    if (paint != null) paint.setTextSize(getTextSize()); // Suslik: the placeholder is the text's size
   }
 
   @Override

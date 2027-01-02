@@ -269,6 +269,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
 
     @Override
     public void onDraw (@NonNull Canvas c, RecyclerView parent, @NonNull RecyclerView.State state) {
+      if (ChatView.suslikRows()) return; // Suslik: groups instead of lines (ChatGroupRows)
       final int childCount = parent.getChildCount();
       final int separatorLeft = Screen.dp(72f);
       final int separatorHeight = Math.max(1, Screen.dp(.5f, 3f));
@@ -288,8 +289,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
         if (view instanceof ChatView) {
           offsetTop = ((ChatView) view).isDragging() || (context.animatorFlags & ANIMATOR_FLAG_DRAGGING) != 0 ? 0 : (int) view.getTranslationY();
           TGChat chat = ((ChatView) view).getChat();
-          // Suslik: on the Deep glass sheet the rows are inset, so their lines end at the row's edge, not at its width.
-          right = me.jagajaga.suslik.ui.glass.GlassPages.cardsOn() ? view.getRight() : view.getMeasuredWidth();
+          right = view.getMeasuredWidth();
           boolean needSeparator = true;
           if (chat != null) {
             int adapterPosition = parent.getChildAdapterPosition(view);
@@ -320,7 +320,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
                 View nextView = parent.getLayoutManager().findViewByPosition(adapterPosition + 1);
                 final int bottom = (nextView != null ? nextView.getTop() : parent.getLayoutManager().getDecoratedBottom(view)) + offsetTop;
 
-                if (!me.jagajaga.suslik.ui.glass.GlassPages.cardsOn()) c.drawRect(0, top, right, bottom, Paints.fillingPaint(Theme.backgroundColor()));
+                c.drawRect(0, top, right, bottom, Paints.fillingPaint(Theme.backgroundColor()));
 
                 if (shadowFactor != 0f) {
                   final int alpha = (int) (255f * maxAlpha * shadowFactor);
@@ -352,7 +352,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
             if (Lang.rtl()) {
               c.drawRect(0, separatorTop, right - separatorLeft, separatorTop + separatorHeight, Paints.fillingPaint(separatorColor));
             } else {
-              c.drawRect(separatorLeft + (me.jagajaga.suslik.ui.glass.GlassPages.cardsOn() ? view.getLeft() : 0), separatorTop, right, separatorTop + separatorHeight, Paints.fillingPaint(separatorColor));
+              c.drawRect(separatorLeft, separatorTop, right, separatorTop + separatorHeight, Paints.fillingPaint(separatorColor));
             }
           }
         } else if (viewType == ChatsAdapter.VIEW_TYPE_SUGGESTED_CHATS) {
@@ -375,7 +375,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
               fillingTop = Math.max(fillingTop, prevView.getBottom() + (int) prevView.getTranslationY());
             }
           }
-          if (decoratedTop < top && top > 0 && !me.jagajaga.suslik.ui.glass.GlassPages.cardsOn()) {
+          if (decoratedTop < top && top > 0) {
             c.drawRect(0, fillingTop, right, top, Paints.fillingPaint(Theme.backgroundColor()));
             needLiveLocation = true;
             liveLocationClipTop = fillingTop;
@@ -433,6 +433,11 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
         return;
       }
 
+      if (ChatView.suslikRows()) { // Suslik: ChatGroupRows has the gaps and the groups' titles
+        outRect.top = outRect.bottom = 0;
+        return;
+      }
+
       TGChat next = context.adapter.getChatByItemPosition(position + 1);
       if (next != null && (current.isArchive() != next.isArchive() || current.isPinnedOrSpecial() != next.isPinnedOrSpecial())) {
         outRect.bottom = Screen.dp(12f);
@@ -460,6 +465,44 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
         }
       }
     }
+  }
+
+  // Suslik: the list in groups (ui/glass ChatGroupRows, core/ChatGroups).
+  private me.jagajaga.suslik.ui.glass.ChatGroupRows suslikGroups;
+  private long suslikMidnight, suslikMidnightRead;
+
+  private int suslikGroupAt (int position) {
+    TGChat chat = position >= 0 ? adapter.getChatByItemPosition(position) : null;
+    return chat != null ? chat.suslikGroup(suslikMidnight()) : me.jagajaga.suslik.core.ChatGroups.NONE;
+  }
+
+  /** When today began, in seconds; asked again after a while, as the app may stay open overnight. */
+  private long suslikMidnight () {
+    long now = SystemClock.elapsedRealtime();
+    if (suslikMidnight == 0 || now - suslikMidnightRead > 10_000L) {
+      suslikMidnightRead = now;
+      java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+      suslikMidnight = java.time.LocalDate.now(zone).atStartOfDay(zone).toEpochSecond();
+    }
+    return suslikMidnight;
+  }
+
+  /** How high everything over row {@code position} of the list is. */
+  private int suslikHeightAbove (int position) {
+    int sum = 0;
+    for (int i = 0; i < position; i++) {
+      if (adapter.getItemViewType(i) == ChatsAdapter.VIEW_TYPE_CHAT) sum += suslikGroups.above(i);
+      sum += ChatsViewHolder.measureHeightForType(adapter.getItemViewType(i));
+    }
+    return sum;
+  }
+
+  /** The theme went from one look to the other: other row sizes. */
+  private void suslikRestyle () {
+    if (isDestroyed() || adapter == null) return;
+    adapter.checkChatListMode();
+    adapter.notifyDataSetChanged(); // the rows' backgrounds too
+    chatsView.invalidateItemDecorations();
   }
 
   private long initializationTime;
@@ -502,7 +545,6 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
     // feature: chats.list
     // Suslik: the chat list scrolls under the frosted bar. Posted: this page is built inside MainController's own
     // onCreateView, and asking for its view here built it again, forever (0.29.1.46563 hung on start).
-    if (parentController != null) chatsView.post(() -> parentController.suslikScrollUnder(chatsView));
     chatsView.setId(R.id.chats_list);
     chatsView.setMeasureListener((v, oldWidth, oldHeight, newWidth, newHeight) -> {
       if (newHeight != oldHeight && adapter.hasArchive() && hideArchive && adapter.getItemCount() > 0) {
@@ -517,7 +559,9 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
     chatsView.setHasFixedSize(true);
     chatsView.addItemDecoration(new ChatPinSeparatorDecoration(this));
     ViewSupport.setThemedBackground(chatsView, ColorId.filling, this).suslikWallpaper = true; // Suslik: Deep glass
-    me.jagajaga.suslik.ui.glass.GlassCards.attachChatSheet(chatsView);
+    suslikGroups = new me.jagajaga.suslik.ui.glass.ChatGroupRows(this::suslikGroupAt, position -> archiveCollapsed && suslikGroupAt(position) == me.jagajaga.suslik.core.ChatGroups.ARCHIVE);
+    chatsView.addItemDecoration(suslikGroups, 0); // under everything else the list draws
+    me.jagajaga.suslik.ui.glass.ExpressiveShell.restyle(chatsView, this::suslikRestyle);
 
     touchHelper = new ItemTouchHelper(new ItemTouchHelper.Callback() {
       @Override
@@ -1050,6 +1094,12 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
       chatsView.stopScroll();
 
       LinearLayoutManager manager = (LinearLayoutManager) chatsView.getLayoutManager();
+      if (ChatView.suslikRows()) {
+        int first = manager.findFirstVisibleItemPosition();
+        View firstView = first != RecyclerView.NO_POSITION ? manager.findViewByPosition(first) : null;
+        if (firstView != null) chatsView.smoothScrollBy(0, manager.getDecoratedTop(firstView) - chatsView.getPaddingTop() - suslikHeightAbove(first));
+        return;
+      }
       int pinnedItemCount = adapter.getHeaderChatCount(true, null);
       int chatItemHeight = ChatsViewHolder.measureHeightForType(ChatsAdapter.VIEW_TYPE_CHAT);
 
@@ -1097,6 +1147,12 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
   }
 
   protected int calculateTotalScrollContentHeight () {
+    if (ChatView.suslikRows()) {
+      int height = suslikHeightAbove(adapter.getItemCount());
+      // While the Archive is hidden above the list, its row does not count (collapsed, it takes nothing already).
+      if (adapter.hasArchive() && hideArchive && !archiveCollapsed) height -= suslikHeightAbove(1);
+      return height;
+    }
     int pinnedItemCount = adapter.getHeaderChatCount(true, null);
     int chatHeight = ChatsViewHolder.measureHeightForType(ChatsAdapter.VIEW_TYPE_CHAT);
 
@@ -1152,7 +1208,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
 
   @Override
   public int getBackButton () {
-    return isBaseController() ? BackHeaderButton.TYPE_MENU : BackHeaderButton.TYPE_BACK;
+    return isBaseController() ? BackHeaderButton.TYPE_NONE : BackHeaderButton.TYPE_BACK;
   }
 
   private boolean isBaseController () {
@@ -2096,11 +2152,6 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
     }
   }
 
-  @Override
-  protected boolean useDrawer () {
-    return true;
-  }
-
   // load more
 
   @Override
@@ -2157,7 +2208,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
 
   @Override
   protected int getSearchHeaderColorId () {
-    return ColorId.filling;
+    return me.jagajaga.suslik.ui.glass.DeepGlass.on() ? ColorId.background : ColorId.filling; // Suslik: every bar is the page's colour
   }
 
   @Override
@@ -3037,6 +3088,8 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
   public void onDateChanged () {
     if (!isDestroyed() && chatsView != null) {
       chatsView.updateRelativeDate();
+      suslikMidnight = 0; // Suslik: what was today's is now under "Earlier"
+      chatsView.invalidateItemDecorations();
     }
   }
 

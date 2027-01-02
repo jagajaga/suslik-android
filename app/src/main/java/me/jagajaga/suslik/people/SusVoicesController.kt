@@ -63,11 +63,12 @@ class SusVoicesController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   }
 
   override fun createRow(): View = BetterChatView(context(), tdlib).apply {
-    layoutParams = RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(80f))
+    layoutParams = RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT))
     Views.setClickable(this)
     RippleSupport.setSimpleWhiteBackground(this, this@SusVoicesController)
     setOnClickListener(this@SusVoicesController)
     setSubtitleLines(2)
+    setSubtitleGrows(true)
     attach()
   }
 

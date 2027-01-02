@@ -54,8 +54,22 @@ public class ChatHeaderView extends ComplexHeaderView implements ConnectionListe
     setBackgroundResource(ThemeDeprecated.headerSelector());
     // Suslik (design/mockups/liquid): the title pill keeps the same 6 dp gap to the ⋮ glass circle as to the back circle
     // (back: 56 dp button, circle 6–50 dp; ⋮: 49 dp button, circle from 46.5 dp off the edge).
-    setInnerMargins(Screen.dp(56f), me.jagajaga.suslik.ui.glass.Glass.on() ? Screen.dp(46.5f + 6f) : Screen.dp(49f));
-    setSuslikGlassPill(true); // Suslik (design/mockups/liquid): the chat's title on a glass pill
+    suslikSetMargins();
+    setSuslikGlassPill(true); // Suslik (design/mockups/liquid): the chat's title on a glass pill (on the bar itself in the Deep themes)
+  }
+
+  private void suslikSetMargins () {
+    if (me.jagajaga.suslik.ui.glass.DeepGlass.on()) {
+      setInnerMargins(Screen.dp(8f + 38f + 8f), Screen.dp(8f + 38f + 8f)); // the round buttons, 8 dp from the edges, and the gap
+    } else {
+      setInnerMargins(Screen.dp(56f), me.jagajaga.suslik.ui.glass.Glass.on() ? Screen.dp(46.5f + 6f) : Screen.dp(49f));
+    }
+  }
+
+  /** Suslik: the theme changed to another look: the icon's and the title's sizes and places. */
+  public void suslikRestyle () {
+    suslikSetMargins();
+    buildLayout();
   }
 
   private CharSequence forcedSubtitle;

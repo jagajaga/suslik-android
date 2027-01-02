@@ -334,7 +334,7 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
     val m = item.data as? Multi
     if (m != null && item.viewType == ListItem.TYPE_INFO_MULTILINE) {
       val colors = when (m.tone) { TONE_RED -> TextColorSets.Regular.NEGATIVE; TONE_LIGHT -> TextColorSets.Regular.LIGHT; else -> TextColorSets.Regular.NORMAL }
-      val w = m.wrapper ?: TextWrapper(m.text, Paints.robotoStyleProvider(16f), colors).also { m.wrapper = it }
+      val w = m.wrapper ?: TextWrapper(m.text, Paints.robotoStyleProvider(me.jagajaga.suslik.ui.glass.Expressive.TITLE_SP), colors).also { m.wrapper = it }
       view.setText(w)
       view.contentDescription = if (item.string.isNullOrEmpty()) m.text else "${item.string}: ${m.text}" // drawn text: for screen readers and the capture's dump
       return

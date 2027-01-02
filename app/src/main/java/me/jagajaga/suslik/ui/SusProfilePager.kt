@@ -42,6 +42,8 @@ import org.thunderdog.challegram.widget.ShadowView
 import org.thunderdog.challegram.widget.rtl.RtlViewPager
 import me.vkryl.android.widget.FrameLayoutFix
 import me.jagajaga.suslik.ui.glass.Glass
+import me.jagajaga.suslik.ui.glass.DeepGlass
+import me.jagajaga.suslik.ui.glass.Expressive
 import me.jagajaga.suslik.ui.glass.GlassDrawable
 
 /**
@@ -86,9 +88,11 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
   protected val sizeDiff: Int get() = Size.getHeaderSizeDifference(true)
   /** Glass pill tabs (design/mockups/liquid): decided when the page is built; the opaque strip otherwise. */
   private val glassTabs = Glass.on()
+  /** The app's own themes: a cover of one tone, the tabs on the page under it. */
+  private val flat get() = DeepGlass.on()
   /** Room above the glass strip for its shadow (hidden under the header) and below it. */
-  private val stripRoomTop: Int get() = if (glassTabs) Screen.dp(16f) else 0
-  private val stripRoomBottom: Int get() = if (glassTabs) Screen.dp(32f) else Screen.dp(6f)
+  private val stripRoomTop: Int get() = if (glassTabs && !flat) Screen.dp(16f) else 0
+  private val stripRoomBottom: Int get() = if (flat) 0 else if (glassTabs) Screen.dp(32f) else Screen.dp(6f)
   private var stripExtension: android.graphics.drawable.ColorDrawable? = null
   /** What the glass strip shows through it while it lies on the cover's edge: the cover above, the page below. */
   private val stripBackdrop = me.jagajaga.suslik.ui.glass.GlassBackdrop.Edge()
@@ -105,10 +109,10 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
   override fun getSuslikGlassCover(): Float {
     if (!::headerCell.isInitialized) return -1f
     val bar = headerView?.filling?.color?.let { Glass.coverFactor(it) } ?: 0f
-    return maxOf(headerCell.avatarExpandFactor, bar)
+    return if (flat) headerCell.avatarExpandFactor else maxOf(headerCell.avatarExpandFactor, bar)
   }
 
-  override fun getHeaderIconColorId(): Int = if (::headerCell.isInitialized && !headerCell.isCollapsed) ColorId.white else ColorId.headerIcon
+  override fun getHeaderIconColorId(): Int = if (!flat && ::headerCell.isInitialized && !headerCell.isCollapsed) ColorId.white else ColorId.headerIcon
 
   val currentTab: Int get() = if (::pager.isInitialized) pager.currentItem else startTab()
 
@@ -166,7 +170,7 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
     headerCell.setScaleFactor(f, f, f, true)
     tabsWrap.translationY = sizeDiff * f - stripRoomTop
     // The cover reaches down behind the top half of the glass strip, so the strip sits on its edge.
-    stripExtension?.color = coverAccent?.let { ColorUtils.setAlphaComponent(it.primaryBigColor, (255 * f).toInt()) } ?: 0
+    stripExtension?.color = if (flat) Expressive.roles().surface else coverAccent?.let { ColorUtils.setAlphaComponent(it.primaryBigColor, (255 * f).toInt()) } ?: 0
     coverAccent?.let { stripBackdrop.top = it.primaryBigColor }
     stripBackdrop.bottom = Theme.getColor(ColorId.background)
     stripBackdrop.edgeY = tabsHeight / 2f
@@ -186,14 +190,14 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
 
   private fun updateButtonsColor() {
     val h = headerView ?: return
-    h.backButton.setColor(ColorUtils.blendARGB(Theme.headerBackColor(), Color.WHITE, headerCell.avatarExpandFactor))
+    h.backButton.setColor(ColorUtils.blendARGB(Theme.headerBackColor(), if (flat) Theme.headerBackColor() else Color.WHITE, headerCell.avatarExpandFactor))
     h.updateButtonsTransform(menuId, this, transformFactor)
   }
 
   override fun applyHeaderMenuTransform(menu: LinearLayout, factor: Float) {
     super.applyHeaderMenuTransform(menu, factor)
     for (i in 0 until menu.childCount) {
-      (menu.getChildAt(i) as? HeaderButton)?.setThemeColorId(ColorId.headerIcon, ColorId.white, headerCell.avatarExpandFactor)
+      (menu.getChildAt(i) as? HeaderButton)?.setThemeColorId(ColorId.headerIcon, if (flat) ColorId.headerIcon else ColorId.white, headerCell.avatarExpandFactor)
     }
   }
 
@@ -264,17 +268,19 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
     if (glassTabs) {
       // A glass capsule 12 dp from the edges, the selected tab a glass thumb 4 dp inside it, tabs in title case.
       val strip = GlassDrawable(GlassDrawable.SHAPE_CAPSULE, Glass.STYLE_DENSE, ColorId.headerBackground)
-      strip.shadow = true
-      strip.backdrop = stripBackdrop
+      strip.shadow = !flat
+      strip.backdrop = if (flat) null else stripBackdrop
       val ext = android.graphics.drawable.ColorDrawable(0)
       stripExtension = ext
       val layers = android.graphics.drawable.LayerDrawable(arrayOf(ext, strip))
-      layers.setLayerInset(0, 0, 0, 0, tabsHeight - tabsHeight / 2 + stripRoomBottom)
-      layers.setLayerInset(1, Screen.dp(12f), stripRoomTop, Screen.dp(12f), stripRoomBottom)
+      val side = Screen.dp(if (flat) Expressive.MARGIN else 12f)
+      val gap = if (flat) tabsHeight - Screen.dp(Expressive.BUTTON_HEIGHT) else 0 // above the strip, between it and the cover
+      layers.setLayerInset(0, 0, 0, 0, if (flat) 0 else tabsHeight - tabsHeight / 2 + stripRoomBottom)
+      layers.setLayerInset(1, side, stripRoomTop + gap, side, stripRoomBottom)
       tabsWrap.background = layers
-      tabs.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, tabsHeight).also {
-        it.topMargin = stripRoomTop
-        it.leftMargin = Screen.dp(16f); it.rightMargin = Screen.dp(16f)
+      tabs.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, tabsHeight - gap).also {
+        it.topMargin = stripRoomTop + gap
+        it.leftMargin = side + Screen.dp(4f); it.rightMargin = side + Screen.dp(4f)
       }
       top.setSuslikGlassThumb(true)
       top.setTextFromToColorId(ColorId.textLight, ColorId.textNeutral)
@@ -492,7 +498,7 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
 
     fun set(rows: List<ListItem>) {
       val items = ArrayList<ListItem>(rows.size + 2)
-      items += ListItem(ListItem.TYPE_PADDING).setHeight(sizeDiff + tabsHeight)
+      items += ListItem(ListItem.TYPE_PADDING).setHeight(sizeDiff + tabsHeight + if (flat) Screen.dp(6f) else 0)
       items += rows
       items += footer
       // A reload in place (a section folded open, a line struck) keeps the reader where they were.

@@ -141,7 +141,7 @@ class SusPersonPicker(context: Context, tdlib: Tdlib) : SusList(context, tdlib),
   }
 
   override fun createRow(): View = BetterChatView(context(), tdlib).apply {
-    layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(72f))
+    layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT))
     Views.setClickable(this)
     RippleSupport.setSimpleWhiteBackground(this, this@SusPersonPicker)
     setOnClickListener(this@SusPersonPicker)
@@ -214,7 +214,7 @@ class SusPersonPicker(context: Context, tdlib: Tdlib) : SusList(context, tdlib),
     searchView.hint = question
     searchView.addTextChangedListener(this)
     searchView.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Size.getHeaderPortraitSize()).also {
-      if (Lang.rtl()) { it.rightMargin = Screen.dp(68f); it.leftMargin = Screen.dp(16f) } else { it.leftMargin = Screen.dp(68f); it.rightMargin = Screen.dp(16f) }
+      if (Lang.rtl()) { it.rightMargin = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START); it.leftMargin = Screen.dp(16f) } else { it.leftMargin = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START); it.rightMargin = Screen.dp(16f) }
     }
     setLockFocusView(searchView)
     super.onCreateView(context, recyclerView)

@@ -26,7 +26,7 @@ import org.thunderdog.challegram.util.text.TextWrapper
 internal fun multiline(view: SettingView, tile: Int, title: String, lines: String, described: String) {
   view.setSuslikIconTile(tile)
   view.setSuslikProgress(-1f)
-  view.setText(TextWrapper(title, Paints.robotoStyleProvider(16f), TextColorSets.Regular.NORMAL))
+  view.setText(me.jagajaga.suslik.ui.glass.ExpressiveRows.title(title))
   view.setAllowMultiLineName(true)
   view.setName(lines)
   // drawn on a canvas: the words for TalkBack and the emulator checks' UI dump

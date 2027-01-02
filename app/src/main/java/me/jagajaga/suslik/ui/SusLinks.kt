@@ -122,8 +122,6 @@ object SusLinks {
 
   private fun routeNow(activity: MainActivity, link: SusLink) {
     if (activity.isFinishing) return
-    // The side menu may be open (Back on a section opens it): a link opens its screen in front of it, not under it.
-    activity.getDrawer()?.takeIf { it.isVisible }?.close(0f, null)
     when (link.kind) {
       SusLink.Kind.CHAT -> activity.suslikOpenChat(link.chatId, if (link.messageId > 0) TdFactory.toTdMessageId(link.messageId) else 0)
       SusLink.Kind.CHATS -> activity.suslikOpenChats()

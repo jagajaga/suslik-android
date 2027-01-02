@@ -49,7 +49,7 @@ abstract class GlassBackdrop {
 
     /** Copies the window now (asynchronously); [host] is redrawn when the blurred copy is ready. */
     fun capture(activity: Activity) {
-      if (capturing || !Glass.on()) return
+      if (capturing || !Glass.blurs()) return
       val decor = activity.window?.decorView ?: return
       val w = decor.width; val h = decor.height
       if (w <= 0 || h <= 0) { android.util.Log.w("SusGlass", "snapshot: window not laid out"); return }

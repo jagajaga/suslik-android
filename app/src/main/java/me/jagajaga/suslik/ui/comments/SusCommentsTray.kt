@@ -56,6 +56,8 @@ class SusCommentsTray(context: Context, private val owner: MessagesController) :
   private var note = false
   private var chatId = 0L
 
+  private val pressMask = GlassComposer.replyCard().also { it.maskOnly = true }
+
   init {
     id = R.id.msg_commentsTray
     background = GlassComposer.replyCard()
@@ -64,8 +66,9 @@ class SusCommentsTray(context: Context, private val owner: MessagesController) :
     val row = LinearLayout(context)
     row.orientation = LinearLayout.HORIZONTAL
     row.gravity = Gravity.CENTER_VERTICAL
-    row.setPadding(Screen.dp(19f), Screen.dp(3f), Screen.dp(11f), 0)
+    row.setPadding(Screen.dp(19f), Screen.dp(3f), Screen.dp(GlassComposer.SIDE_DP + 7f), 0)
 
+    for (v in arrayOf(title, hint, preview)) v.includeFontPadding = false
     val column = LinearLayout(context)
     column.orientation = LinearLayout.VERTICAL
     val top = LinearLayout(context)
@@ -112,13 +115,11 @@ class SusCommentsTray(context: Context, private val owner: MessagesController) :
     preview.ellipsize = TextUtils.TruncateAt.END
     preview.setTextColor(Theme.getColor(ColorId.text))
     owner.addThemeTextColorListener(preview, ColorId.text)
-    column.addView(preview, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = Screen.dp(1f) })
+    column.addView(preview, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = Screen.dp(3f) })
     row.addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also { it.rightMargin = Screen.dp(8f) })
 
-    sendButton.setImageResource(R.drawable.baseline_send_24)
-    sendButton.setColorFilter(0xFFFFFFFF.toInt(), PorterDuff.Mode.SRC_IN)
+    setSendIcon()
     sendButton.scaleType = ImageView.ScaleType.CENTER
-    sendButton.background = GlassDrawable.circleSelector(BUTTON_DP, ColorId.iconActive)
     sendButton.contentDescription = "Send comments"
     sendButton.setOnClickListener { owner.suslikSendComments() }
     row.addView(sendButton, LinearLayout.LayoutParams(Screen.dp(BUTTON_DP), Screen.dp(BUTTON_DP)))
@@ -138,9 +139,28 @@ class SusCommentsTray(context: Context, private val owner: MessagesController) :
 
     // A press shows on the card, not as a bare rectangle round it.
     foreground = RippleDrawable(ColorStateList(arrayOf(StateSet.WILD_CARD), intArrayOf(0x20808080)), null,
-      GlassComposer.replyCard().also { it.maskOnly = true })
+      pressMask)
     setOnClickListener { if (versionsOnly) SusDraftVersions.show(owner) else SusCommentsSheet.show(owner) }
     contentDescription = "Comments"
+  }
+
+  /** The composer's own send mark. */
+  private fun setSendIcon() {
+    sendButton.background = GlassDrawable.circleSelector(BUTTON_DP, if (me.jagajaga.suslik.ui.glass.DeepGlass.on()) ColorId.bubbleOut_background else ColorId.iconActive)
+    if (me.jagajaga.suslik.ui.glass.DeepGlass.on()) {
+      sendButton.clearColorFilter()
+      sendButton.setImageDrawable(me.jagajaga.suslik.ui.glass.SymbolDrawable(me.jagajaga.suslik.ui.glass.Symbols.ARROW_UPWARD, 20f) { it.onPrimary })
+    } else {
+      sendButton.setImageResource(R.drawable.baseline_send_24)
+      sendButton.setColorFilter(GlassComposer.onTintColor(), PorterDuff.Mode.SRC_IN)
+    }
+  }
+
+  /** The theme changed to another look: the card's corners. */
+  fun restyle() {
+    setSendIcon()
+    GlassComposer.restyle(background)
+    GlassComposer.restyle(pressMask)
   }
 
   /** A small glass pill for the chip (the tray's own card material, a step denser). */

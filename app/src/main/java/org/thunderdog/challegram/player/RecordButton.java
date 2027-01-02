@@ -61,7 +61,7 @@ public class RecordButton extends View implements FactorAnimator.Target, ClickHe
         @RequiresApi(Build.VERSION_CODES.LOLLIPOP)
         @Override
         public void getOutline (View view, android.graphics.Outline outline) {
-          if (expand <= 0f) {
+          if (expand <= 0f || me.jagajaga.suslik.ui.glass.DeepGlass.on()) {
             outline.setEmpty();
           } else {
             int radius = (int) (RecordButton.this.radius * expand);
@@ -182,6 +182,16 @@ public class RecordButton extends View implements FactorAnimator.Target, ClickHe
   @Override
   public void onDraw (Canvas c) {
     int color = Theme.getColor(ColorId.circleButtonRegular);
+    if (me.jagajaga.suslik.ui.glass.DeepGlass.on()) {
+      // Suslik: the mic's shape, and the voice as a wider one of the same kind around it.
+      final me.jagajaga.suslik.ui.glass.Expressive.Shape shape = me.jagajaga.suslik.ui.glass.Expressive.Shape.COOKIE;
+      color = me.jagajaga.suslik.ui.glass.Expressive.bubbleOut();
+      if (!me.jagajaga.suslik.ui.glass.Expressive.oneUi()) { // One UI: round, as its send button
+      me.jagajaga.suslik.ui.glass.Expressive.drawShape(c, shape, center, center, (radius + radiusAdd * volume) * expand, color, .3f);
+      me.jagajaga.suslik.ui.glass.Expressive.drawShape(c, shape, center, center, radius * expand, color, 1f);
+      return;
+      }
+    }
     c.drawCircle(center, center, (radius + radiusAdd * volume) * expand, Paints.fillingPaint(ColorUtils.alphaColor(.3f, color)));
     c.drawCircle(center, center, radius * expand, Paints.fillingPaint(color));
   }

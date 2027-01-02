@@ -44,7 +44,9 @@ public class CardSeparatorGuardTest {
     assertTrue("GlassPages.tagRow marks a card's rows", at >= 0);
     String body = code.substring(at, code.indexOf("\n  }\n", at));
     assertTrue("tagRow marks a SeparatorView row clear, as it does the rows' backgrounds",
-      Pattern.compile("\\n    if \\(view is org\\.thunderdog\\.challegram\\.widget\\.SeparatorView\\) view\\.suslikClear = true\\n").matcher(body).find());
+      Pattern.compile("\\n    if \\(view is org\\.thunderdog\\.challegram\\.widget\\.SeparatorView\\) \\{ view\\.suslikClear = true;").matcher(body).find());
+    assertTrue("and hides it in a drawn card: the gap between two rows (or One UI's hairline) is the card's",
+      body.contains("view.suslikClear = true; view.visibility = if (cardsOn()) View.INVISIBLE else View.VISIBLE }"));
   }
 
   @Test

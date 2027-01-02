@@ -43,9 +43,9 @@ public class SimpleHeaderView extends FrameLayoutFix implements ColorSwitchPrepa
     FrameLayoutFix.LayoutParams params = FrameLayoutFix.newParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | (Lang.rtl() ? Gravity.RIGHT : Gravity.LEFT));
     params.setMargins(0, Screen.dp(15f), 0, 0);
     if (Lang.rtl()) {
-      params.rightMargin = Screen.dp(68f);
+      params.rightMargin = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START);
     } else {
-      params.leftMargin = Screen.dp(68f);
+      params.leftMargin = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.TITLE_START);
     }
 
     TextView title = new NoScrollTextView(context);

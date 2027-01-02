@@ -67,6 +67,7 @@ import org.thunderdog.challegram.telegram.TdlibDelegate;
 import org.thunderdog.challegram.theme.ColorId;
 import org.thunderdog.challegram.theme.Theme;
 import org.thunderdog.challegram.tool.Paints;
+import org.thunderdog.challegram.tool.Fonts;
 import org.thunderdog.challegram.tool.Screen;
 import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.tool.Views;
@@ -352,7 +353,8 @@ public class SettingsAdapter extends RecyclerView.Adapter<SettingHolder> impleme
   }
 
   protected void setHeaderText (ListItem item, TextView view, boolean isUpdate) {
-    Views.setMediumText(view, item.getString());
+    view.setText(item.getString()); // Suslik: in the header's own bold face, a quiet line under a header in the regular one
+    view.setTypeface(item.getTextColorId(0) == ColorId.textLight ? Fonts.getRobotoRegular() : Fonts.getRobotoBold());
   }
 
   protected void setHeaderCheckBoxState (ListItem item, CheckBoxView checkBox, boolean isUpdate) {
@@ -1797,7 +1799,7 @@ public class SettingsAdapter extends RecyclerView.Adapter<SettingHolder> impleme
       case ListItem.TYPE_HEADER_PADDED: {
         TextView textView = (TextView) holder.itemView;
         setHeaderText(item, textView, false);
-        textView.setTextColor(Theme.getColor(item.getTextColorId(ColorId.background_textLight)));
+        suslikHeaderColor(item, textView);
         textView.setGravity(Lang.gravity(Gravity.CENTER_VERTICAL));
         break;
       }
@@ -1805,7 +1807,7 @@ public class SettingsAdapter extends RecyclerView.Adapter<SettingHolder> impleme
         TextView textView = ((TextView) ((FrameLayoutFix) holder.itemView).getChildAt(0));
         textView.setGravity(Lang.gravity(Gravity.CENTER_VERTICAL));
         setHeaderText(item, textView, false);
-        textView.setTextColor(Theme.getColor(item.getTextColorId(ColorId.background_textLight)));
+        suslikHeaderColor(item, textView);
         ImageView imageView = (ImageView) ((FrameLayoutFix) holder.itemView).getChildAt(1);
         imageView.setId(item.getId());
         imageView.setImageResource(item.getIconResource());
@@ -1816,7 +1818,7 @@ public class SettingsAdapter extends RecyclerView.Adapter<SettingHolder> impleme
       }
       case ListItem.TYPE_HEADER_WITH_TEXT_BUTTON: {
         TextView textView = holder.itemView.findViewById(android.R.id.text1);
-        textView.setTextColor(Theme.getColor(item.getTextColorId(ColorId.background_textLight)));
+        suslikHeaderColor(item, textView);
         textView.setGravity(Lang.gravity(Gravity.CENTER_VERTICAL));
         setHeaderText(item, textView, false);
 
@@ -1830,7 +1832,7 @@ public class SettingsAdapter extends RecyclerView.Adapter<SettingHolder> impleme
       case ListItem.TYPE_HEADER_WITH_CHECKBOX: {
         TextView textView = (TextView) ((ViewGroup) holder.itemView).getChildAt(0);
         textView.setGravity(Lang.gravity(Gravity.CENTER_VERTICAL));
-        textView.setTextColor(Theme.getColor(item.getTextColorId(ColorId.background_textLight)));
+        suslikHeaderColor(item, textView);
         setHeaderText(item, textView, false);
 
         CheckBoxView checkBox = (CheckBoxView) ((ViewGroup) holder.itemView).getChildAt(1);
@@ -1892,6 +1894,14 @@ public class SettingsAdapter extends RecyclerView.Adapter<SettingHolder> impleme
         break;
       }
     }
+  }
+
+  /** A section header's colour: the accent in Material, grey in One UI (ui/glass/Expressive.header). */
+  private void suslikHeaderColor (ListItem item, TextView view) {
+    int colorId = item.getTextColorId(ColorId.textNeutral);
+    if (colorId == ColorId.textNeutral) colorId = me.jagajaga.suslik.ui.glass.ExpressiveRows.headerColorId();
+    view.setTextColor(Theme.getColor(colorId));
+    if (themeProvider != null) themeProvider.addOrUpdateThemeTextColorListener(view, colorId);
   }
 
   @Override

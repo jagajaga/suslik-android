@@ -1106,6 +1106,7 @@ public class ViewPagerTopView extends FrameLayoutFix implements RtlCheckListener
       if (getItemCount() > 1 && suslikThumb != null && me.jagajaga.suslik.ui.glass.Glass.on()) {
         // Suslik: the selected tab is a glass thumb inside the glass strip (design/mockups/liquid, recording/person).
         int inset = Screen.dp(4f);
+        suslikThumb.shadow = !me.jagajaga.suslik.ui.glass.DeepGlass.on();
         suslikThumb.setBounds(selectionLeft, inset, selectionRight, viewHeight - inset);
         suslikThumb.draw(c);
       } else if (getItemCount() > 1) { // Suslik: a single section is a title, not a tab

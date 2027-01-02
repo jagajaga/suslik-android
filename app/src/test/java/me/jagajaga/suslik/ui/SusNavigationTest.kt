@@ -20,33 +20,33 @@ class SusNavigationTest {
 
   @Test
   fun conversationSwipesBack() {
-    assertEquals(Swipe.BACK, SusNavigation.swipe(conversation = true, usesDrawer = false, popup = false, stackSize = 2))
-    assertEquals(Swipe.BACK, SusNavigation.swipe(conversation = true, usesDrawer = false, popup = false, stackSize = 5))
+    assertEquals(Swipe.BACK, SusNavigation.swipe(conversation = true, popup = false, stackSize = 2))
+    assertEquals(Swipe.BACK, SusNavigation.swipe(conversation = true, popup = false, stackSize = 5))
   }
 
   @Test
   fun pagesInTheStackDoNotSwipe() {
     // A person, a note, a recording's summary, a settings page: back arrow only.
-    assertEquals(Swipe.NONE, SusNavigation.swipe(conversation = false, usesDrawer = false, popup = false, stackSize = 3))
-    assertEquals(Swipe.NONE, SusNavigation.swipe(conversation = false, usesDrawer = false, popup = false, stackSize = 2))
+    assertEquals(Swipe.NONE, SusNavigation.swipe(conversation = false, popup = false, stackSize = 3))
+    assertEquals(Swipe.NONE, SusNavigation.swipe(conversation = false, popup = false, stackSize = 2))
   }
 
   @Test
-  fun topLevelSectionsOpenTheMenu() {
-    // Meetings over the chat list (stack 2) and the chat list itself (stack 1): the swipe opens the side menu.
-    assertEquals(Swipe.DRAWER, SusNavigation.swipe(conversation = false, usesDrawer = true, popup = false, stackSize = 2))
-    assertEquals(Swipe.DRAWER, SusNavigation.swipe(conversation = false, usesDrawer = true, popup = false, stackSize = 1))
+  fun tabsDoNotSwipe() {
+    // Inbox over the chat list (stack 2) and the chat list itself (stack 1): no menu comes out from the side.
+    assertEquals(Swipe.NONE, SusNavigation.swipe(conversation = false, popup = false, stackSize = 2))
+    assertEquals(Swipe.NONE, SusNavigation.swipe(conversation = false, popup = false, stackSize = 1))
   }
 
   @Test
   fun nothingToGoBackTo() {
-    assertEquals(Swipe.NONE, SusNavigation.swipe(conversation = true, usesDrawer = false, popup = false, stackSize = 1))
-    assertEquals(Swipe.NONE, SusNavigation.swipe(conversation = false, usesDrawer = true, popup = false, stackSize = 0))
+    assertEquals(Swipe.NONE, SusNavigation.swipe(conversation = true, popup = false, stackSize = 1))
+    assertEquals(Swipe.NONE, SusNavigation.swipe(conversation = false, popup = false, stackSize = 0))
   }
 
   @Test
   fun popupsKeepTheirDropDown() {
-    assertEquals(Swipe.BACK, SusNavigation.swipe(conversation = false, usesDrawer = false, popup = true, stackSize = 2))
+    assertEquals(Swipe.BACK, SusNavigation.swipe(conversation = false, popup = true, stackSize = 2))
   }
 
   @Test

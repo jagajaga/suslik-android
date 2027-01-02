@@ -32,14 +32,13 @@ import org.thunderdog.challegram.widget.RootFrameLayout;
 public class NavigationGestureController implements GestureDetector.OnGestureListener {
   private GestureDetector gestureDetector;
   private NavigationController navigation;
-  private @Nullable DrawerController drawer;
 
   private boolean isScrolling;
 
   private float startX, startY;
   private int lastScrollX, lastScrollY;
 
-  private boolean listenSlidingBack, slidingVertical, slidingBack, slidingDrawer;
+  private boolean listenSlidingBack, slidingVertical, slidingBack;
   private boolean /*blocked,*/ abortUp;
   //private boolean listenMenuSlide;
 
@@ -50,7 +49,6 @@ public class NavigationGestureController implements GestureDetector.OnGestureLis
     slidingVertical = false;
     // blocked = false;
     slidingBack = false;
-    slidingDrawer = false;
     lastScrollX = -1;
     lastScrollY = -1;
 
@@ -69,10 +67,9 @@ public class NavigationGestureController implements GestureDetector.OnGestureLis
     }
   }
 
-  public NavigationGestureController (Context context, NavigationController navigation, DrawerController drawer) {
+  public NavigationGestureController (Context context, NavigationController navigation) {
     this.gestureDetector = new GestureDetector(context, this);
     this.navigation = navigation;
-    this.drawer = drawer;
     clear(false);
   }
 
@@ -120,7 +117,7 @@ public class NavigationGestureController implements GestureDetector.OnGestureLis
 
     // Suslik: a touch that begins in a live widget page is the page's (a slider, a game): it never starts a back swipe.
     boolean inWidget = me.jagajaga.suslik.ui.widgets.SusWidgetHost.ownsTouch(event.getRawX(), event.getRawY(), c.getValue());
-    listenSlidingBack = !inWidget && ((drawer != null && drawer.isVisible()) || (!isScrolling && canSlideBack(c, startX, startY)));
+    listenSlidingBack = !inWidget && !isScrolling && canSlideBack(c, startX, startY);
     slidingVertical = listenSlidingBack && c.usePopupMode();
     if (me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive() && (inWidget || startX < navigation.getValue().getMeasuredWidth() / 5)) {
       // Suslik, demo only: one line per touch near the left edge, so the CI navigation check can tell why a swipe did (not) act.
@@ -158,8 +155,6 @@ public class NavigationGestureController implements GestureDetector.OnGestureLis
     if (slidingBack) {
       navigation.forceClosePreview();
       navigation.setIsAnimating(false);
-    } else if (slidingDrawer && drawer != null) {
-      drawer.forceDrop();
     }
     clear(true);
   }
@@ -170,17 +165,7 @@ public class NavigationGestureController implements GestureDetector.OnGestureLis
       return abortUp = false;
     }
 
-    if (listenSlidingBack && drawer != null && drawer.isVisible()) {
-      boolean ok;
-      if (Lang.rtl()) {
-        ok = event.getX() < navigation.getValue().getMeasuredWidth() - drawer.getWidth() + drawer.getShadowWidth();
-      } else {
-        ok = event.getX() >= drawer.getWidth();
-      }
-      if (ok) {
-        drawer.close(0f, null);
-      }
-    } else if (slidingBack) {
+    if (slidingBack) {
       // Suslik: the release decides from where the finger let go. Move events can stop reaching here once the preview
       // opens (CI, 2026-11-08: released at x=1076 of 1080 with lastScrollX=345, so a full swipe snapped back).
       onDrag(event);
@@ -207,8 +192,6 @@ public class NavigationGestureController implements GestureDetector.OnGestureLis
       } else {
         navigation.applyPreview(0f);
       }
-    } else if (drawer != null && slidingDrawer) {
-      drawer.drop();
     }
 
     clear(true);
@@ -229,12 +212,6 @@ public class NavigationGestureController implements GestureDetector.OnGestureLis
         } else {
           navigation.applyPreview(abs);
         }
-      } else if (slidingDrawer && drawer != null) {
-        if ((velocityX < 0 && !Lang.rtl()) || (velocityX >= 0 && Lang.rtl())) {
-          drawer.close(abs, null);
-        } else {
-          drawer.open(abs);
-        }
       }
 
       clear(false);
@@ -246,7 +223,7 @@ public class NavigationGestureController implements GestureDetector.OnGestureLis
   }
 
   public boolean onScroll (MotionEvent event, MotionEvent event2, float velocityX, float velocityY) {
-    return slidingBack || slidingDrawer;
+    return slidingBack;
   }
 
   public boolean onDrag (MotionEvent event) {
@@ -256,88 +233,57 @@ public class NavigationGestureController implements GestureDetector.OnGestureLis
     if (slidingBack) {
       navigation.translatePreview(slidingVertical ? lastScrollY : lastScrollX);
       return slidingBack;
-    } else if (slidingDrawer && drawer != null) {
-      if (drawer.isVisible()) {
-        lastScrollX = (int) (event.getX(0) - startX);
-      }
-      drawer.translate(lastScrollX);
-      return false;
     }
 
     if (listenSlidingBack) {
       float diffX = event.getX(0) - startX;
       float diffY = event.getY(0) - startY;
 
-      if (drawer != null && drawer.isVisible() && (Math.abs(diffX) >= Screen.getTouchSlop() /*|| Math.abs(diffY) > Size.TOUCH_SLOP_Y*/)) {
-        startX += diffX;
+      boolean approve;
 
-        if (!canSlideBack()) {
-          listenSlidingBack = false;
-          return false;
-        } listenSlidingBack = false;
-
-        if (!drawer.prepare()) {
-          listenSlidingBack = false;
-          return false;
-        }
-
-        slidingDrawer = true;
+      if (slidingVertical) {
+        approve = diffY >= Screen.getTouchSlopBig() && Math.abs(diffX) <= Screen.getTouchSlopY();
+      } else if (Lang.rtl()) {
+        approve = diffX <= -Screen.getTouchSlopBig() && Math.abs(diffY) <= Screen.getTouchSlopY();
       } else {
-        boolean approve;
-
-        if (slidingVertical) {
-          approve = diffY >= Screen.getTouchSlopBig() && Math.abs(diffX) <= Screen.getTouchSlopY();
-        } else if (Lang.rtl()) {
-          approve = diffX <= -Screen.getTouchSlopBig() && Math.abs(diffY) <= Screen.getTouchSlopY();
-        } else {
-          approve = diffX >= Screen.getTouchSlopBig() && Math.abs(diffY) <= Screen.getTouchSlopY();
-        }
-
-        if (!approve) {
-          return false;
-        }
-
-        if (!canSlideBack()) {
-          listenSlidingBack = false;
-          return false;
-        }
-
-        startX += diffX;
-        startY += diffY;
-
-        listenSlidingBack = false;
-        // Suslik: only a conversation swipes back; a top-level section opens the side menu (SusNavigation).
-        ViewController<?> top = navigation.getCurrentStackItem();
-        slidingBack = top != null && top.suslikSwipe(navigation.getStackSize()) == me.jagajaga.suslik.ui.SusNavigation.Swipe.BACK;
-        if (me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive()) android.util.Log.i("SusNav", "swipe " + (slidingBack ? "back" : "drawer") + " on " + (top != null ? top.getClass().getSimpleName() : null));
-
-        setInputBlocked(true);
-
-        if (slidingBack) {
-          if (!navigation.openPreview(event.getY())) {
-            slidingBack = false;
-            listenSlidingBack = false;
-            return false;
-          }
-        } else {
-          if (drawer == null || !drawer.prepare()) {
-            listenSlidingBack = false;
-            return false;
-          }
-          slidingDrawer = true;
-        }
-
-        onDrag(event);
-
-        return true;
+        approve = diffX >= Screen.getTouchSlopBig() && Math.abs(diffY) <= Screen.getTouchSlopY();
       }
+
+      if (!approve) {
+        return false;
+      }
+
+      if (!canSlideBack()) {
+        listenSlidingBack = false;
+        return false;
+      }
+
+      startX += diffX;
+      startY += diffY;
+
+      listenSlidingBack = false;
+      // Suslik: only a conversation (or a popup) swipes back (SusNavigation); canSlideBack() above asked it.
+      ViewController<?> top = navigation.getCurrentStackItem();
+      slidingBack = top != null && top.suslikSwipe(navigation.getStackSize()) == me.jagajaga.suslik.ui.SusNavigation.Swipe.BACK;
+      if (me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive()) android.util.Log.i("SusNav", "swipe " + (slidingBack ? "back" : "none") + " on " + (top != null ? top.getClass().getSimpleName() : null));
+
+      if (!slidingBack) return false;
+      setInputBlocked(true);
+      if (!navigation.openPreview(event.getY())) {
+        slidingBack = false;
+        return false;
+      }
+
+      onDrag(event);
+
+      return true;
     }
 
     return false;
   }
 
   public boolean isDispatching () {
-    return slidingBack || slidingDrawer;
+    return slidingBack;
   }
 
   public boolean onSingleTapUp (MotionEvent event) {

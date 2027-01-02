@@ -17,6 +17,7 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import me.jagajaga.suslik.cache.SusSync
 import me.jagajaga.suslik.settings.SusDemo
+import me.jagajaga.suslik.settings.addHeader
 import me.jagajaga.suslik.ui.SusApi
 import me.jagajaga.suslik.ui.SusProfilePager
 import org.drinkless.tdlib.TdApi
@@ -403,7 +404,7 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
   /** Text as Telegram X's Instant View blocks (as the notes page draws them): a paragraph, or a bulleted list. */
   private fun ivRows(blocks: List<TdApi.PageBlock>): List<ListItem> = runCatching {
     val page = TdApi.WebPageInstantView(blocks.toTypedArray(), 0, 2, false, true, null)
-    org.thunderdog.challegram.data.PageBlock.parse(this, "suslik://meeting/$recordingId", page, null, null, null)
+    org.thunderdog.challegram.ui.InstantViewController.trimEnd(org.thunderdog.challegram.data.PageBlock.parse(this, "suslik://meeting/$recordingId", page, null, null, null))
       .map { ListItem(it.relatedViewType).setData(it) }
   }.getOrElse { blocks.mapNotNull { b -> ((b as? TdApi.PageBlockParagraph)?.text as? TdApi.RichTextPlain)?.let { ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, it.text, false) } } }
 
@@ -412,21 +413,23 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
   private fun bullets(list: List<String>) = TdApi.PageBlockList(list.map { TdApi.PageBlockListItem("•", arrayOf<TdApi.PageBlock>(paragraph(it)), false, false, 0, "") }.toTypedArray())
 
   private fun summaryRows(d: MeetingData.Detail): List<ListItem> = buildList {
-    val body = d.description.isNotBlank() || d.keyPoints.isNotEmpty() || d.decisions.isNotEmpty()
-    if (body) add(ListItem(ListItem.TYPE_SHADOW_TOP))
-    if (d.description.isNotBlank()) addAll(ivRows(listOf(paragraph(d.description))))
+    fun block(rows: List<ListItem>) {
+      add(ListItem(ListItem.TYPE_SHADOW_TOP))
+      addAll(rows)
+      add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
+    }
+    if (d.description.isNotBlank()) block(ivRows(listOf(paragraph(d.description))))
     if (d.keyPoints.isNotEmpty()) {
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Key points", false).setTextColorId(ColorId.textNeutral))
-      addAll(ivRows(listOf(bullets(d.keyPoints))))
+      addHeader("Key points")
+      block(ivRows(listOf(bullets(d.keyPoints))))
     }
     if (d.decisions.isNotEmpty()) {
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Decisions", false).setTextColorId(ColorId.textNeutral))
-      addAll(ivRows(listOf(bullets(d.decisions))))
+      addHeader("Decisions")
+      block(ivRows(listOf(bullets(d.decisions))))
     }
-    if (body) add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     if (d.actions.isNotEmpty()) {
-      add(ListItem(ListItem.TYPE_SHADOW_TOP))
       add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Action items", false).setTextColorId(ColorId.textNeutral))
+      add(ListItem(ListItem.TYPE_SHADOW_TOP))
       d.actions.forEachIndexed { i, a ->
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
         add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikMeetingAction, R.drawable.baseline_check_24, a.task, false)
@@ -463,8 +466,8 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
     val ownerTalk = mine.sumOf { talk[it.speaker] ?: 0.0 }
     val speakers = (mine.take(1) + d.speakers.filter { !it.owner })
       .sortedWith(compareByDescending<MeetingData.Speaker> { it.owner }.thenByDescending { talk[it.speaker] ?: 0.0 })
-    add(ListItem(ListItem.TYPE_SHADOW_TOP))
     add(ListItem(ListItem.TYPE_HEADER, 0, 0, "In this meeting", false).setTextColorId(ColorId.textNeutral))
+    add(ListItem(ListItem.TYPE_SHADOW_TOP))
     speakers.forEachIndexed { i, sp ->
       if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
       val s = if (sp.owner) ownerTalk else talk[sp.speaker] ?: 0.0
@@ -475,8 +478,8 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
     val heard = (d.speakers.filter { it.named }.map { it.label } + d.speakers.mapNotNull { it.guess?.name }).map { it.lowercase() }.toSet()
     val invited = d.event?.attendees.orEmpty().filter { it.isNotBlank() && it.lowercase() !in heard }
     if (invited.isNotEmpty()) {
-      add(ListItem(ListItem.TYPE_SHADOW_TOP))
       add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Also invited", false).setTextColorId(ColorId.textNeutral))
+      add(ListItem(ListItem.TYPE_SHADOW_TOP))
       invited.forEachIndexed { i, name ->
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
         add(ListItem(ROW_PERSON, R.id.btn_suslikMeetingInvited).setData(Who.Invited(name)))
@@ -521,7 +524,7 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
   // ------------------------------------------------------------------ rows
 
   override fun rowHeight(item: ListItem): Int? = when (item.viewType) {
-    ROW_PERSON -> Screen.dp(72f)
+    ROW_PERSON -> Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT)
     ROW_BAR -> Screen.dp(me.jagajaga.suslik.people.SusNamingBar.RUNNING_DP)
     else -> null
   }
@@ -531,7 +534,7 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
       layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
     else -> BetterChatView(context(), tdlib).apply {
-      layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(72f))
+      layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT))
       Views.setClickable(this)
       RippleSupport.setSimpleWhiteBackground(this, this@SusRecordingController)
       setOnClickListener(this@SusRecordingController)

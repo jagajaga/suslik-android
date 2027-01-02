@@ -1144,11 +1144,26 @@ public class AvatarReceiver implements Receiver, ChatListener, TdlibCache.UserDa
     return 0f;
   }
 
+  private final android.graphics.Path suslikShape = new android.graphics.Path();
+
+  /** Suslik: a picture's shape (ui/glass/Expressive): always the same one for the same chat or person; a plain circle while it grows to full screen. */
+  private @Nullable me.jagajaga.suslik.ui.glass.Expressive.Shape suslikShape () {
+    if (!me.jagajaga.suslik.ui.glass.DeepGlass.on() || isFullScreen.getFloatValue() > 0f || getWidth() != getHeight() || getDisplayRadius() * 2f < getWidth() - 1f) return null;
+    return me.jagajaga.suslik.ui.glass.Expressive.shapeOf(dataId != 0 ? dataId : requestedPlaceholder != null ? requestedPlaceholder.suslikKey() : 0);
+  }
+
   @Override
   public void draw (Canvas c) {
     float displayRadius = getDisplayRadius();
+    final me.jagajaga.suslik.ui.glass.Expressive.Shape shape = suslikShape();
     float alpha = primaryReceiver().getPaintAlpha();
     if (enabledReceivers != 0) {
+      final int shapeSave = shape != null ? c.save() : -1;
+      if (shape != null) {
+        shape.into(suslikShape, centerX(), centerY(), getWidth() / 2f);
+        c.clipPath(suslikShape);
+        displayRadius = 0f;
+      }
       int startReceiverTypeIndex = 0;
       for (int i = RECEIVER_TYPE_COUNT - 1; i >= 0; i--) {
         //noinspection WrongConstant
@@ -1177,6 +1192,9 @@ public class AvatarReceiver implements Receiver, ChatListener, TdlibCache.UserDa
           }
         }
       }
+      if (shapeSave != -1) c.restoreToCount(shapeSave);
+    } else if (requestedPlaceholder != null && shape != null) {
+      requestedPlaceholder.suslikDraw(c, shape, centerX(), centerY(), alpha, getWidth() / 2f);
     } else if (requestedPlaceholder != null) {
       int placeholderColor = ColorUtils.fromToArgb(
         requestedPlaceholder.accentColor.getPrimaryColor(),

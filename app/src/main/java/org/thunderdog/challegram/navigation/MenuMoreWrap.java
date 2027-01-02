@@ -66,7 +66,7 @@ import me.vkryl.core.StringUtils;
 import tgx.td.Td;
 
 public class MenuMoreWrap extends MenuMoreWrapAbstract implements Animated {
-  public static final int ITEM_HEIGHT = 48;
+  public static final int ITEM_HEIGHT = 44;
   public static final int PADDING = 8;
 
   public static final float START_SCALE = .56f;
@@ -129,6 +129,7 @@ public class MenuMoreWrap extends MenuMoreWrapAbstract implements Animated {
         me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling, 0f, 18f);
       int p = Screen.dp(PADDING);
       glass.inset.set(p, p, p, p);
+      glass.raised = true; // it lies over cards of nearly its own colour; drawn by the window: the view is clipped to its shape
       // The items sit inside the shape as they did inside the nine-patch's padding (getItemsWidth/Height count it): without
       // it the first and last items ran past the rounded shape and were clipped at its top and bottom (qa-chat-02-more).
       glass.padding = new android.graphics.Rect(p, p, p, p);
@@ -137,6 +138,7 @@ public class MenuMoreWrap extends MenuMoreWrapAbstract implements Animated {
       glass.overContent = true;
       glass.solid = true; // it opens over the header's own buttons: even 94 % let the ⋮ and the title read through
       drawable = glass;
+      if (me.jagajaga.suslik.ui.glass.DeepGlass.on()) setElevation(Screen.dp(4f));
       setClipToOutline(true); // ripples and the scroll-select highlight stay inside the rounded corners
     } else if (forcedTheme != null) {
       drawable = ViewSupport.getDrawableFilter(getContext(), R.drawable.bg_popup_fixed, new PorterDuffColorFilter(forcedTheme.getColor(ColorId.overlayFilling), PorterDuff.Mode.MULTIPLY));
@@ -307,23 +309,23 @@ public class MenuMoreWrap extends MenuMoreWrapAbstract implements Animated {
     }
     frameLayout.setWillNotDraw(false);
     if (receiver != null) {
-      receiver.setBounds(Screen.dp(19), Screen.dp(ITEM_HEIGHT / 2f - 10), Screen.dp(39), Screen.dp(ITEM_HEIGHT / 2f + 10));
+      receiver.setBounds(Screen.dp(18), Screen.dp(ITEM_HEIGHT / 2f - 10), Screen.dp(38), Screen.dp(ITEM_HEIGHT / 2f + 10));
       receiver.setUpdateListener(r -> frameLayout.invalidate());
     }
 
     TextView titleTextItem = new NoScrollTextView(getContext());
     titleTextItem.setTypeface(Fonts.getRobotoRegular());
-    titleTextItem.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f);
+    titleTextItem.setTextSize(TypedValue.COMPLEX_UNIT_DIP, me.jagajaga.suslik.ui.glass.Expressive.TITLE_SP);
     titleTextItem.setText(menuItem.title);
     titleTextItem.setSingleLine(true);
     titleTextItem.setEllipsize(TextUtils.TruncateAt.END);
     titleTextItem.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(ITEM_HEIGHT)));
     if (!StringUtils.isEmpty(menuItem.subtitle)) {
       titleTextItem.setGravity(Gravity.TOP | Lang.gravity());
-      titleTextItem.setPadding(Screen.dp(59f), Screen.dp(5f), textRightOffset, 0);
+      titleTextItem.setPadding(Screen.dp(54f), Screen.dp(5f), textRightOffset, 0);
     } else {
       titleTextItem.setGravity(Gravity.CENTER_HORIZONTAL | Lang.gravity());
-      titleTextItem.setPadding(Screen.dp(59f), 0, textRightOffset, 0);
+      titleTextItem.setPadding(Screen.dp(54f), 0, textRightOffset, 0);
       titleTextItem.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Lang.gravity()));
     }
     titleTextItem.setMaxWidth(maxWidth);
@@ -332,13 +334,13 @@ public class MenuMoreWrap extends MenuMoreWrapAbstract implements Animated {
     if (!StringUtils.isEmpty(menuItem.subtitle)) {
       subtitleTextItem = new NoScrollTextView(getContext());
       subtitleTextItem.setTypeface(Fonts.getRobotoRegular());
-      subtitleTextItem.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11f);
+      subtitleTextItem.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
       subtitleTextItem.setText(menuItem.subtitle);
       subtitleTextItem.setGravity(Gravity.BOTTOM | Lang.gravity());
       subtitleTextItem.setSingleLine(true);
       subtitleTextItem.setEllipsize(TextUtils.TruncateAt.END);
       subtitleTextItem.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(ITEM_HEIGHT)));
-      subtitleTextItem.setPadding(Screen.dp(59f), 0, textRightOffset, Screen.dp(8f));
+      subtitleTextItem.setPadding(Screen.dp(54f), 0, textRightOffset, Screen.dp(8f));
       subtitleTextItem.setMaxWidth(maxWidth);
 
       if (forcedTheme != null) {
@@ -383,7 +385,7 @@ public class MenuMoreWrap extends MenuMoreWrapAbstract implements Animated {
     TextView menuItem = new NoScrollTextView(getContext());
     menuItem.setId(id);
     menuItem.setTypeface(Fonts.getRobotoRegular());
-    menuItem.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f);
+    menuItem.setTextSize(TypedValue.COMPLEX_UNIT_DIP, me.jagajaga.suslik.ui.glass.Expressive.TITLE_SP);
     if (forcedTheme != null) {
       menuItem.setTextColor(forcedTheme.getColor(ColorId.text));
     } else {
@@ -398,8 +400,8 @@ public class MenuMoreWrap extends MenuMoreWrapAbstract implements Animated {
     menuItem.setEllipsize(TextUtils.TruncateAt.END);
     menuItem.setOnClickListener(listener);
     menuItem.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(ITEM_HEIGHT)));
-    menuItem.setPadding(Screen.dp(17f), 0, Screen.dp(17f), 0);
-    menuItem.setCompoundDrawablePadding(Screen.dp(18f));
+    menuItem.setPadding(Screen.dp(16f), 0, Screen.dp(16f), 0);
+    menuItem.setCompoundDrawablePadding(Screen.dp(14f));
     icon = iconRes != 0 ? Drawables.get(getResources(), iconRes) : icon;
     if (icon != null) {
       if (forcedTheme != null) {

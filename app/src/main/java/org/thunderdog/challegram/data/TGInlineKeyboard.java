@@ -175,11 +175,41 @@ public class TGInlineKeyboard {
   }
 
   public static int getButtonHeight () {
-    return Screen.dp(39f);
+    return Screen.dp(isConnected() ? me.jagajaga.suslik.ui.glass.Expressive.BUTTON_HEIGHT : 39f);
   }
 
   public static int getButtonSpacing () {
     return Screen.dp(4f);
+  }
+
+  // Suslik: in the Deep themes a row of buttons is connected (ExpressiveChat): 2 dp between them, the chosen one a bit wider.
+
+  private static boolean isConnected () {
+    return me.jagajaga.suslik.ui.glass.DeepGlass.on();
+  }
+
+  private static int getColumnSpacing () {
+    return isConnected() ? Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveChat.CONNECTED_GAP) : getButtonSpacing();
+  }
+
+  private static float columnWeight (TdApi.InlineKeyboardButton button) {
+    return isConnected() && Button.isChosen(button) ? 1.2f : 1f;
+  }
+
+  /** Where column {@code index} of {@code row} starts (the one after the last: where a next one would). */
+  private int columnLeft (TdApi.InlineKeyboardButton[] row, int index) {
+    final int spacing = getColumnSpacing();
+    float total = 0f, before = 0f;
+    for (int i = 0; i < row.length; i++) {
+      float weight = columnWeight(row[i]);
+      total += weight;
+      if (i < index) before += weight;
+    }
+    return Math.round((maxWidth - spacing * (row.length - 1)) * before / total) + spacing * index;
+  }
+
+  private int columnWidth (TdApi.InlineKeyboardButton[] row, int index) {
+    return columnLeft(row, index + 1) - getColumnSpacing() - columnLeft(row, index);
   }
 
   private static int getButtonPadding () {
@@ -213,7 +243,7 @@ public class TGInlineKeyboard {
 
     this.maxWidth = maxWidth;
 
-    final int buttonSpacing = getButtonSpacing();
+    final int buttonSpacing = getColumnSpacing();
     final int buttonPadding = getButtonPadding();
     float preferredMinWidth = 0f;
 
@@ -221,9 +251,10 @@ public class TGInlineKeyboard {
     final int preparedButtonCount = buttons.size();
     int buttonTextPadding = Screen.dp(12f);
     for (TdApi.InlineKeyboardButton[] row : keyboard.rows) {
-      final int buttonWidth = (maxWidth - buttonSpacing * (row.length - 1)) / row.length;
-      final int textWidth = Math.max(0, buttonWidth - buttonPadding * 2);
-      for (TdApi.InlineKeyboardButton rawButton : row) {
+      for (int column = 0; column < row.length; column++) {
+        final TdApi.InlineKeyboardButton rawButton = row[column];
+        final int buttonWidth = columnWidth(row, column);
+        final int textWidth = Math.max(0, buttonWidth - buttonPadding * 2 - (isConnected() && Button.isChosen(rawButton) ? Screen.dp(Button.CHECK_ROOM_DP) : 0));
         Button button;
         if (buttonCount >= preparedButtonCount) {
           button = new Button(this, parent, rawButton, textWidth);
@@ -266,7 +297,7 @@ public class TGInlineKeyboard {
     final int strokePadding = getStrokePadding();
 
     if (isCustom) {
-      buttons.get(0).draw(view, c, startX, startY, maxWidth, buttonHeight, disableCustomPadding ? 0 : strokePadding, rounder, 0, 0);
+      buttons.get(0).draw(view, c, startX, startY, maxWidth, buttonHeight, disableCustomPadding ? 0 : strokePadding, rounder, 0, 0, 1);
       return;
     }
 
@@ -278,13 +309,10 @@ public class TGInlineKeyboard {
     int buttonIndex = 0;
     int cy = startY;
     for (TdApi.InlineKeyboardButton[] row : keyboard.rows) {
-      int cx = startX;
-      int buttonWidth = (maxWidth - buttonSpacing * (row.length - 1)) / row.length;
       int buttonColumn = 0;
       for (TdApi.InlineKeyboardButton ignored : row) {
         final Button button = buttons.get(buttonIndex);
-        button.draw(view, c, cx, cy, buttonWidth, buttonHeight, strokePadding, rounder, buttonRow, buttonColumn);
-        cx += buttonWidth + buttonSpacing;
+        button.draw(view, c, startX + columnLeft(row, buttonColumn), cy, columnWidth(row, buttonColumn), buttonHeight, strokePadding, rounder, buttonRow, buttonColumn, row.length);
         buttonIndex++;
         buttonColumn++;
       }
@@ -343,16 +371,12 @@ public class TGInlineKeyboard {
 
     int i = 0;
     for (TdApi.InlineKeyboardButton[] row : keyboard.rows) {
-      final int buttonWidth = (maxWidth - buttonSpacing * (row.length - 1)) / row.length;
-      int cx = 0;
-      for (TdApi.InlineKeyboardButton ignored : row) {
-        if (i++ == index) {
-          activeX = cx;
-          activeY = cy;
-          break;
-        }
-        cx += buttonWidth + buttonSpacing;
+      if (index < i + row.length) {
+        activeX = columnLeft(row, index - i);
+        activeY = cy;
+        return;
       }
+      i += row.length;
       cy += buttonHeight + buttonSpacing;
     }
 
@@ -388,14 +412,12 @@ public class TGInlineKeyboard {
         continue;
       }
 
-      final int buttonWidth = (maxWidth - buttonSpacing * (row.length - 1)) / row.length;
-      int cx = 0;
-      for (TdApi.InlineKeyboardButton ignored : row) {
+      for (int column = 0; column < row.length; column++) {
+        final int cx = columnLeft(row, column);
         if (x < cx) {
           return -1;
         }
-        if (x > cx + buttonWidth) {
-          cx += buttonWidth + buttonSpacing;
+        if (x > cx + columnWidth(row, column)) {
           index++;
           continue;
         }
@@ -448,6 +470,21 @@ public class TGInlineKeyboard {
       return button.type instanceof TdApi.InlineKeyboardButtonTypeCallback && me.jagajaga.suslik.core.CardMarkup.parseData(((TdApi.InlineKeyboardButtonTypeCallback) button.type).data) != null;
     }
 
+    /** The room the chosen answer's check takes before its words. */
+    static final float CHECK_ROOM_DP = 23f;
+    private static final String CHECK_MARK = "✓ ";
+
+    /** The chosen button of an answered card: its text starts with a check (CardMarkup). */
+    static boolean isChosen (TdApi.InlineKeyboardButton button) {
+      return button.style instanceof TdApi.ButtonStylePrimary && button.text.startsWith(CHECK_MARK);
+    }
+
+    private static String textOf (TdApi.InlineKeyboardButton button) {
+      return isConnected() && isChosen(button) ? button.text.substring(CHECK_MARK.length()) : button.text;
+    }
+
+    private boolean suslikChosen;
+
     private static int suslikStyleOf (TdApi.InlineKeyboardButton button) {
       if (me.jagajaga.suslik.core.CardMarkup.isFrozenOther(button)) return SUSLIK_FROZEN_OTHER;
       if (button.style instanceof TdApi.ButtonStylePrimary) return SUSLIK_PRIMARY;
@@ -460,13 +497,14 @@ public class TGInlineKeyboard {
       this.parent = parent;
       this.path = new Path();
       this.dirtyRect = new Rect();
-      String text = uppercase(cleanButtonText(button.text));
+      String text = uppercase(cleanButtonText(textOf(button)));
       this.needFakeBold = Text.needFakeBold(text);
       TextPaint textPaint = Paints.getBoldPaint14(needFakeBold);
       this.wrapper = new EmojiString(text, maxWidth, textPaint);
       this.type = button.type;
       this.suslikStyle = suslikStyleOf(button);
       this.suslikCard = isSuslikCard(button);
+      this.suslikChosen = isChosen(button);
       if (type.getConstructor() == TdApi.InlineKeyboardButtonTypeBuy.CONSTRUCTOR) {
         currencyChar = CurrencyUtils.getCurrencyChar(((TdApi.MessageInvoice) parent.getMessage().content).currency);
         currencyCharWidth = U.measureText(currencyChar, Paints.getBoldTextPaint(CURRENCY_TEXT_SIZE_DP));
@@ -497,7 +535,8 @@ public class TGInlineKeyboard {
       this.type = button.type;
       this.suslikStyle = suslikStyleOf(button);
       this.suslikCard = isSuslikCard(button);
-      String text = uppercase(cleanButtonText(button.text));
+      this.suslikChosen = isChosen(button);
+      String text = uppercase(cleanButtonText(textOf(button)));
       final boolean reset = !wrapper.getText().equals(text);
       if (reset || wrapper.getMaxWidth() != maxWidth) {
         this.needFakeBold = Text.needFakeBold(text);
@@ -539,10 +578,13 @@ public class TGInlineKeyboard {
 
     private static final float CUSTOM_ICON_PADDING = 2f;
 
-    public void draw (MessageView view, Canvas c, int cx, int cy, int buttonWidth, int buttonHeight, int strokePadding, RectF rounder, int row, int column) {
+    public void draw (MessageView view, Canvas c, int cx, int cy, int buttonWidth, int buttonHeight, int strokePadding, RectF rounder, int row, int column, int columnCount) {
       final int right = cx + buttonWidth;
       final int bottom = cy + buttonHeight;
-      final int radius = Screen.dp(context.context.useBubbles() && isCustom ? Theme.getBubbleMergeRadius() : 6f);
+      final boolean connected = useWhiteMode() && isConnected();
+      final boolean roundLeft = column == 0 || suslikChosen, roundRight = column == columnCount - 1 || suslikChosen;
+      final int radius = connected ? 0 : Screen.dp(context.context.useBubbles() && isCustom ? Theme.getBubbleMergeRadius() : 6f);
+      if (connected) strokePadding = 0;
 
       rounder.left = cx + strokePadding; rounder.right = right - strokePadding;
       rounder.top = cy + strokePadding; rounder.bottom = bottom - strokePadding;
@@ -560,7 +602,13 @@ public class TGInlineKeyboard {
         dirtyRect.left = cx; dirtyRect.right = right;
         dirtyRect.top = cy; dirtyRect.bottom = bottom;
         path.reset();
-        path.addRoundRect(rounder, radius, radius, Path.Direction.CCW);
+        if (connected) {
+          final float big = buttonHeight / 2f, small = Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveChat.getCONNECTED_RADIUS());
+          final float l = roundLeft ? big : small, r = roundRight ? big : small;
+          path.addRoundRect(rounder, new float[] {l, l, r, r, r, r, l, l}, Path.Direction.CCW);
+        } else {
+          path.addRoundRect(rounder, radius, radius, Path.Direction.CCW);
+        }
         if (progress != null) {
           setProgressBounds();
         }
@@ -571,7 +619,11 @@ public class TGInlineKeyboard {
       int inlineOutlineColor = customColorId != ColorId.NONE ? Theme.getColor(customColorId) : Theme.inlineOutlineColor(isOutBubble);
       int fillingColor = 0;
 
-      if (useBubbleMode) {
+      if (connected) {
+        final me.jagajaga.suslik.ui.glass.Expressive.Roles roles = me.jagajaga.suslik.ui.glass.Expressive.roles();
+        fillingColor = suslikStyle == SUSLIK_PRIMARY ? me.jagajaga.suslik.ui.glass.Expressive.bubbleOut() : suslikStyle == SUSLIK_DANGER ? me.jagajaga.suslik.ui.glass.ExpressiveChat.danger() : roles.secondaryContainer;
+        me.jagajaga.suslik.ui.glass.ExpressiveChat.drawConnected(c, cx, cy, right, bottom, roundLeft, roundRight, suslikChosen, fillingColor);
+      } else if (useBubbleMode) {
         fillingColor = suslikCard ? Theme.getColor(ColorId.bubbleIn_background) : context.context.getBubbleButtonBackgroundColor();
         if (suslikStyle == SUSLIK_PRIMARY) {
           fillingColor = Theme.getColor(ColorId.iconActive); // the chosen answer (✓ Yes) and the bot's primary option
@@ -592,7 +644,10 @@ public class TGInlineKeyboard {
         selectionColor = ColorUtils.color((int) ((float) Color.alpha(selectionColor) * (1f - fadeFactor)), selectionColor);
       }
 
-      if (selectionFactor != 0f) {
+      if (connected && selectionFactor != 0f) {
+        final int pressedColor = ColorUtils.alphaColor(.12f * (1f - fadeFactor) * selectionFactor, connectedTextColor());
+        me.jagajaga.suslik.ui.glass.ExpressiveChat.drawConnected(c, cx, cy, right, bottom, roundLeft, roundRight, suslikChosen, pressedColor);
+      } else if (selectionFactor != 0f) {
         if (selectionFactor == 1f || path == null) {
           c.drawRoundRect(rounder, radius, radius, Paints.fillingPaint(selectionColor));
         } else {
@@ -619,7 +674,7 @@ public class TGInlineKeyboard {
       //noinspection ConstantConditions
       final float textColorFactor = ALLOW_INVERSE ? (selectionFactor * activeFactor * (1f - fadeFactor)) : ALLOW_ALWAYS_ACTIVE ? selectionFactor * (1f - fadeFactor) : 0f;
       final int textColor0 = useBubbleMode ? (suslikCard ? Theme.getColor(ColorId.bubbleIn_text) : context.context.getBubbleButtonTextColor()) : ColorUtils.fromToArgb(customColorId != ColorId.NONE ? Theme.getColor(customColorId) :Theme.inlineTextColor(isOutBubble), Theme.inlineTextActiveColor(), textColorFactor);
-      final int textColor = suslikStyle == SUSLIK_PRIMARY && useBubbleMode ? 0xffffffff
+      final int textColor = connected ? connectedTextColor() : suslikStyle == SUSLIK_PRIMARY && useBubbleMode ? 0xffffffff
         : suslikStyle == SUSLIK_DANGER ? Theme.getColor(ColorId.textNegative)
         : suslikStyle == SUSLIK_FROZEN_OTHER ? ColorUtils.alphaColor(.5f, textColor0) : textColor0;
 
@@ -642,7 +697,14 @@ public class TGInlineKeyboard {
         Drawables.draw(c, drawable, iconX, cy + buttonHeight / 2 - drawable.getMinimumHeight() / 2, Paints.getPorterDuffPaint(textColor));
       }
       Paints.getBoldPaint14(needFakeBold, Theme.inlineTextColor(isOutBubble));
-      wrapper.draw(c, textX, cy + Screen.dp(12f), textColor, true);
+      if (connected && suslikChosen) {
+        final float check = Screen.dp(18f);
+        final int room = Screen.dp(CHECK_ROOM_DP);
+        final float textLeft = (buttonWidth - wrapper.getTextWidth() - room) / 2f;
+        me.jagajaga.suslik.ui.glass.Expressive.drawSymbol(c, me.jagajaga.suslik.ui.glass.Symbols.CHECK, cx + textLeft + check / 2f, cy + buttonHeight / 2f, check, textColor, false);
+        textX += room;
+      }
+      wrapper.draw(c, textX, cy + (connected ? (buttonHeight - wrapper.getLineHeight()) / 2 : Screen.dp(12f)), textColor, true);
 
       if (type != null) {
         int iconColor = Theme.inlineIconColor(isOutBubble);
@@ -715,9 +777,19 @@ public class TGInlineKeyboard {
       }
     }
 
+    private int connectedTextColor () {
+      final me.jagajaga.suslik.ui.glass.Expressive.Roles roles = me.jagajaga.suslik.ui.glass.Expressive.roles();
+      switch (suslikStyle) {
+        case SUSLIK_PRIMARY: return roles.onPrimary;
+        case SUSLIK_DANGER: return me.jagajaga.suslik.ui.glass.ExpressiveChat.onDanger();
+        case SUSLIK_FROZEN_OTHER: return ColorUtils.alphaColor(.6f, roles.onSecondaryContainer);
+        default: return roles.onSecondaryContainer;
+      }
+    }
+
     private void drawProgress (Canvas c, boolean useBubbleMode, float textColorFactor) {
       if (progress != null) {
-        final int color = useBubbleMode ?  context.context.getBubbleButtonTextColor() : ColorUtils.fromToArgb(customColorId != ColorId.NONE ? Theme.getColor(customColorId) :Theme.inlineIconColor(context.context != null && context.context.isOutgoingBubble()), Theme.inlineTextActiveColor(), textColorFactor);
+        final int color = useBubbleMode && isConnected() ? connectedTextColor() : useBubbleMode ? context.context.getBubbleButtonTextColor() : ColorUtils.fromToArgb(customColorId != ColorId.NONE ? Theme.getColor(customColorId) :Theme.inlineIconColor(context.context != null && context.context.isOutgoingBubble()), Theme.inlineTextActiveColor(), textColorFactor);
         final int progressColor = ColorUtils.color((int) ((float) Color.alpha(color) * progressFactor), color);
         progress.forceColor(progressColor);
         progress.draw(c);

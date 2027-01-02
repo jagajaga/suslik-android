@@ -22,6 +22,8 @@ import org.thunderdog.challegram.loader.ImageGalleryFile
 import org.thunderdog.challegram.mediaview.MediaViewController
 import org.thunderdog.challegram.mediaview.data.MediaItem
 import org.thunderdog.challegram.mediaview.data.MediaStack
+import me.jagajaga.suslik.ui.glass.DeepGlass
+import me.jagajaga.suslik.ui.glass.ExpressiveChat
 import org.thunderdog.challegram.navigation.ViewController
 import org.thunderdog.challegram.tool.Screen
 import java.io.File
@@ -66,6 +68,8 @@ internal class SusGallery(private val entries: List<CardMedia>) {
         main.post { redraw() }
       }
     }
+    val clipped = c.save()
+    if (DeepGlass.on()) ExpressiveChat.clipRound(c, box.left, box.top, box.right, box.bottom, Screen.dp(12f).toFloat())
     paint.color = Color.DKGRAY
     c.drawRect(box, paint)
     if (bitmap != null) {
@@ -76,6 +80,7 @@ internal class SusGallery(private val entries: List<CardMedia>) {
       val dy = (bitmap.height - cropHeight) / 2
       c.drawBitmap(bitmap, android.graphics.Rect(dx, dy, dx + cropWidth, dy + cropHeight), box, paint)
     }
+    c.restoreToCount(clipped)
     val hint = when {
       i == visible - 1 && entries.size > visible -> "+" + (entries.size - visible)
       e.video -> "▶"

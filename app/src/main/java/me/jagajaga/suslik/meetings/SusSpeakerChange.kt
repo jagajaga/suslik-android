@@ -177,7 +177,7 @@ class SusSpeakerChange(context: Context, tdlib: Tdlib) : SusList(context, tdlib)
     TYPE_HEAD -> head()
     TYPE_FIELD -> field()
     else -> BetterChatView(context(), tdlib).apply {
-      layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(72f))
+      layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT))
       Views.setClickable(this)
       RippleSupport.setSimpleWhiteBackground(this, this@SusSpeakerChange)
       setOnClickListener(this@SusSpeakerChange)

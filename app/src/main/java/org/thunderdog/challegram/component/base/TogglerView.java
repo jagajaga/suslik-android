@@ -74,6 +74,7 @@ public class TogglerView extends View implements FactorAnimator.Target, TooltipO
         @RequiresApi(Build.VERSION_CODES.LOLLIPOP)
         public void getOutline (View view, android.graphics.Outline outline) {
           outline.setRoundRect((int) (origX - origRadius), (int) (origY - origRadius), (int) (origX + origRadius), (int) (origY + origRadius), origRadius);
+          if (suslikFlat()) outline.setAlpha(0f);
         }
       });
       setElevation(Math.max(1, Screen.dp(.5f)));
@@ -91,6 +92,7 @@ public class TogglerView extends View implements FactorAnimator.Target, TooltipO
             toBackgroundColor = Theme.togglerActiveFillingColor();
           }
           final boolean isDisabled = !useNegativeState && TogglerView.this.isDisabled();
+          if (suslikFlat()) return; // drawn whole in onDraw
           c.drawRoundRect(fillingRect, fillRadius, fillRadius, Paints.fillingPaint(ColorUtils.fromToArgb(fromBackgroundColor, toBackgroundColor, isDisabled ? 0f : TogglerView.this.isEnabled.getFloatValue())));
         }
 
@@ -188,6 +190,22 @@ public class TogglerView extends View implements FactorAnimator.Target, TooltipO
     return isEnabled.getValue();
   }
 
+  /** Suslik: the switch of the app's own look (ui/glass/ExpressiveRows). */
+  private boolean suslikFlat () {
+    return !useNegativeState && me.jagajaga.suslik.ui.glass.ExpressiveRows.on();
+  }
+
+  private void suslikDraw (Canvas c, float factor, float disabled) {
+    final float w = Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveRows.SWITCH_WIDTH), h = Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveRows.SWITCH_HEIGHT);
+    final float end = Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveRows.END);
+    final float left = Lang.rtl() ? end : getMeasuredWidth() - end - w, top = (getMeasuredHeight() - h) / 2f;
+    me.jagajaga.suslik.ui.glass.ExpressiveRows.drawSwitch(c, left, top, left + w, top + h, factor, Lang.rtl(), disabled, 1f);
+    if (showLock && lockDrawable != null) {
+      float cx = Lang.rtl() == factor < .5f ? left + w - h / 2f : left + h / 2f;
+      Drawables.draw(c, lockDrawable, cx - lockDrawable.getMinimumWidth() / 2f, top + h / 2f - lockDrawable.getMinimumHeight() / 2f, Paints.getPorterDuffPaint(me.jagajaga.suslik.ui.glass.Expressive.roles().surfaceContainerHighest));
+    }
+  }
+
   private RectF fillingRect;
   private float fillRadius;
   private float minX, maxX, diffX, origX, origY, origRadius;
@@ -265,6 +283,10 @@ public class TogglerView extends View implements FactorAnimator.Target, TooltipO
    * [left, top], knob on the right when [on], [alpha] 0..1. Telegram X's toggle colours.
    */
   public static void drawStatic (Canvas c, float left, float top, float width, float height, boolean on, float alpha) {
+    if (me.jagajaga.suslik.ui.glass.ExpressiveRows.on()) {
+      me.jagajaga.suslik.ui.glass.ExpressiveRows.drawSwitch(c, left, top, left + width, top + height, on ? 1f : 0f, false, 0f, alpha);
+      return;
+    }
     float r = height / 2f;
     staticRect.set(left, top, left + width, top + height);
     int track = on ? Theme.togglerActiveFillingColor() : Theme.togglerInactiveFillingColor();
@@ -279,6 +301,10 @@ public class TogglerView extends View implements FactorAnimator.Target, TooltipO
   public void onDraw (Canvas c) {
     final float factor = this.isEnabled.getFloatValue();
     updateOrigX();
+    if (suslikFlat()) {
+      suslikDraw(c, factor, this.isDisabled != null ? this.isDisabled.getFloatValue() : 0f);
+      return;
+    }
     final int fromBackgroundColor, fromColor;
     final int toBackgroundColor, toColor;
     int checkColor;

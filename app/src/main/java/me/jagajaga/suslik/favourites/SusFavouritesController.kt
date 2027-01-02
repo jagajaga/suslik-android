@@ -15,6 +15,7 @@ import me.jagajaga.suslik.core.SusEngine
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.core.TdFactory
 import me.jagajaga.suslik.settings.SusList
+import me.jagajaga.suslik.settings.addCard
 import me.jagajaga.suslik.settings.rowTime
 import me.jagajaga.suslik.ui.SusStrings
 import org.drinkless.tdlib.TdApi
@@ -83,19 +84,15 @@ class SusFavouritesController(context: Context, tdlib: Tdlib) : SusList(context,
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, SusStrings.get(if (query.isEmpty()) SusStrings.FAV_EMPTY else SusStrings.NOTHING_FOUND), false))
     }
-    rows.forEachIndexed { i, f ->
-      if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
-      add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikFavouriteRow).setData(f))
-    }
+    addCard(rows.map { ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikFavouriteRow).setData(it) })
   }
 
   override fun createRow(): View = BetterChatView(context(), tdlib).apply {
     id = R.id.btn_suslikFavouriteRow
-    layoutParams = RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(80f))
+    layoutParams = RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT))
     Views.setClickable(this)
     RippleSupport.setSimpleWhiteBackground(this, this@SusFavouritesController)
     setOnClickListener(this@SusFavouritesController)
-    setSubtitleLines(2)
     attach()
   }
 

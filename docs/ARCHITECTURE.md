@@ -183,14 +183,23 @@ object model. Suslik keeps both interfaces and replaces what is behind them:
   `scripts/check-native.sh` (run by the build server before Gradle and on the APK, and by CI) fails when Compose or
   `:meetingsync-ui` come back, when Suslik code adds its own list adapter or toolbar, or a custom View that is not
   in `scripts/native-views.txt`.
-- Side menu (`ui/SusDrawer.kt`, Telegram X's `DrawerController`): Suslik's picture, name and account; Chats,
-  Meetings, People, Graphs, Memory (a "!" badge when something there needs him), Notes, Inbox (unread count),
-  Favourites, Files, Settings, Night Mode. A new item is one line in `SusDrawer.items` and `onClick`, its id in
-  `DrawerController`'s click list, and its name in the smoke's `nav` list. Sections open right over the chat list
-  (`SusDrawer.openSection`), the one on screen is highlighted (`SusSection` or by package). A row's counter is
-  `SusDrawer.unreadCount` (Telegram X's counter: a number, or its failed-message "!"), its TalkBack words
-  `SusDrawer.describe`.
-- Memory (`memory/SusMemoryController`, side menu; suslik://memory, also `graphs/health` and
+- Bottom bar (`ui/SusTabBar.kt`, over `ui/SusDrawer.kt`): four tabs, Chats, Inbox (how many items wait), Agents and More, and a
+  round button that starts a chat (on Agents a new agent; a tab can give its own with `SusTabAction`). NavigationController
+  puts it into each tab's own view and adds its height to the tab's bottom inset, so lists scroll clear of it; it goes
+  while a tab searches or selects. More (`ui/SusMoreController`) has everything else: tiles for Memory (a "!" when
+  something there needs its owner), Meetings, People, Notes, Graphs and Files, the newest favourites, meetings and people,
+  the account, night mode and the lock. A new section is one line in `SusDrawer.onClick` and a tile or row on More.
+  `SusDrawer` also keeps the counts: `SusDrawer.inbox` (sus `InboxNeeds`; `needs`, how many items wait for an answer, is the one
+  number on the badge, the strip, More and the Inbox's title) is read again when the app or a tab shows and when an item changes; `SusDrawer.listen` tells who shows them.
+- Chat list (`MainController` + `ChatsController`, `ui/glass/ExpressiveChats.kt`): a search field with the user's picture
+  (opens More) and a microphone (a new chat, already recording), the folders as chips over Telegram X's own pager, and a
+  strip "N things need you" while the Inbox has such items; under it the same strip (`ExpressiveStrip`) for the folder
+  suggestions, Tidy up and the organiser (`ui/SusFolderSuggestionsBanner.kt`), so nothing but the bar floats over chats. Rows stand in groups, Pinned, Today and Earlier (sus
+  `ChatGroups`, `ChatGroupRows` draws them); a group never changes the order the server and the pins give. A folder's
+  long-press menu has "Show only…" (Telegram X's filters).
+- One UI's bar is frosted (`ui/glass/ExpressiveFrost.kt`): the page under it blurred by a RenderNode, only on Android 12+
+  and never in power saving; elsewhere it is a nearly opaque sheet.
+- Memory (`memory/SusMemoryController`, a tile on More; suslik://memory, also `graphs/health` and
   `settings/memory-import`, the places its parts had before): one `SusList` page over three answers, each part shown
   when its server has it. The memory import (GET /api/v1/memory-import, `memory/SusMemoryImport`: the status row with
   progress, backlog and pauses, the AI use against the cap, the cap itself set here: `memory/SusMemoryCap`, sus
@@ -209,7 +218,7 @@ object model. Suslik keeps both interfaces and replaces what is behind them:
   something goes in, "Waiting for the next run at 19:00" between runs, "Stalled since 26 Nov" in red with why) and
   four live rows (going in now, last added, speed, next run; values change in place, rows never come or go while it
   runs) from the answer's `live`, `last_episode_at`, `next_run` and `stalled_since` (jagajaga/suslik #11); the
-  side menu asks the four again when it opens, at most once a minute (`memory/SusMemoryBadge`), and the page hands it
+  app asks the four again when a tab shows, at most once a minute (`memory/SusMemoryBadge`), and the page hands it
   what it loads. The badge is on exactly when the page shows a source row under "Needs you" (sus `MemoryHome.badge`
   over `MemoryHome.sourceNeeds`, the rows' own rule; `MemoryHomeTest` guards it): never for the import's pause or
   stall or a source behind only because of it. Demo: `settings/demo-memory-calm` (no badge),
@@ -272,13 +281,13 @@ object model. Suslik keeps both interfaces and replaces what is behind them:
   page stays. The six built-in connections keep their own pages until their migrations. Demo:
   `settings/demo-every-kind` (`-built`, `-off`). Tests: `ExtensionsTest`, `DemoConnectTest`, `ExtensionSheetModelTest`,
   `ConnectScreensGuardTest`.
-- Navigation (`ui/SusNavigation.kt`): a section opened by `SusDrawer.openSection` (drawer rows, section links, Settings)
-  is *top-level* (`ViewController.setSuslikTopLevel`): menu button, side menu, and Back opens the side menu instead of
-  returning to Chats. Pages below it have a back arrow. A horizontal swipe goes back only in a conversation
-  (`MessagesController`, and the recording page while its transcript tab is on screen); on a top-level section it
-  opens the side menu, elsewhere it does nothing (Telegram X's `NavigationGestureController` asks `suslikSwipe`). The
-  list is pinned by `SusNavigationTest`; `scripts/check-native.sh` fails if Suslik code hard-codes the menu button or
-  the Telegram X hooks go. The system Back gesture still goes back on pages in the stack.
+- Navigation (`ui/SusNavigation.kt`): `SusDrawer.openSection` opens every section. A tab is *top-level*
+  (`ViewController.setSuslikTopLevel`): the bottom bar, no back button, a fade instead of a slide, and Back returns to
+  Chats; on Chats Back leaves the app. Every other page has a back arrow. A horizontal swipe goes back only in a conversation
+  (`MessagesController`, and the recording page while its transcript tab is on screen); elsewhere it does nothing
+  (Telegram X's `NavigationGestureController` asks `suslikSwipe`). The list is pinned by `SusNavigationTest`;
+  `scripts/check-native.sh` fails if Suslik code brings a menu button back or the Telegram X hooks go. The system Back
+  gesture still goes back on pages in the stack.
 - Offline first (`cache/`, feature `cache.offline`; the contract shared with the Mac app and the gateway): every screen
   draws what the phone saved at once and refreshes in the background. `SusCache` keeps each answer per account
   (48 MB, newest kept) with the server's ETag; `SusGet` is a section's GET: the copy first, then `SusFunctions.ApiGet`
@@ -335,21 +344,25 @@ object model. Suslik keeps both interfaces and replaces what is behind them:
   scrolls with the messages; no extra views). The chat list and header say "thinking…" instead of "typing…" meanwhile
   (`TdlibStatusManager` asks `ThinkingSteps.isThinking`). Never messages, never notifications. Demo:
   `suslik://settings/demo-thinking[-expanded][-sheet][-reconnect][-at-<ms>]` (live, or frozen at ms into the 10.8 s demo turn; `-reconnect`: the stream reconnects 9 s later and the turn is gone).
-- Deep glass (`ui/glass/DeepGlass`), the default look: four built-in themes (`Deep Green`,
-  `Deep Green Light`, `Deep Blue`, `Deep Blue Light`, picked as a pair in Settings → Themes; the classic themes stay in the
-  same list). An account moves once on update (`TdlibSettingsManager.suslikMigrateToDeepGlass`), keeping light or dark; a
-  custom theme stays. `GlassWallpaper` draws one opaque ARGB_8888 bitmap at the screen's real pixels, rendered once on a
-  background thread (`WallpaperPixels`: lobes in floats, ±½-level interleaved-gradient dither; JVM-tested for rings, one
-  level of noise and 4.5:1 text), then a textured quad a frame; the first draw waits for a render in progress, so no blank
-  first frame. `GlassPages` connects it: `FillingDrawable` page backgrounds are the wallpaper, rows of cards paint nothing,
-  and cards, the chat list's sheet and bubbles are real panels with `GlassShadow.drawNine` shadows. With glass off the
-  wallpaper stays and rows, bars and the composer are opaque in the theme's colours. Bot text (`TGMessage.isSuslikPlain`:
+- The look (`ui/glass/Expressive`) is flat and compact, in two designs: Material 3 Expressive (the default, green or blue) and
+  One UI. Each has a light and a dark theme (`Deep Green`, `Deep Blue`, `Deep One` and their `Light` halves in
+  `app/src/main/other/themes/`, picked as a pair in Settings → Themes). `Expressive` is the one place for colour roles, the
+  seven tones of icons and cards, shapes, symbols and sizes; what differs between the designs is a getter that is read when
+  drawing (`Expressive.oneUi()` follows the theme), never kept. `SusLook.set(oneUi)` switches the design at once, keeps light
+  or dark, sets the day and night themes, and lays out every open screen again; `LookRow` is the switch (Settings →
+  Interface). "Use wallpaper colours" (`SusLook`, Android 12 and later, Material only, off by default) swaps the theme's twelve
+  roles for ones made from Android's palettes (`WallpaperColors` in `sus`, JVM-tested for contrast); `ThemeSet` wraps the
+  Material themes so every theme colour goes through it. `ExpressiveRows` draws the rows of `SettingView` and
+  `BetterChatView`, their icons and the switch; `GlassPages.drawCards` the groups under them; `ExpressiveCover` a profile's or
+  recording's cover. An account moves to these themes once on update (`TdlibSettingsManager.suslikMigrateToDeepGlass`),
+  keeping light or dark; a custom theme stays, and with one the app keeps the older blurred surfaces (`Glass`,
+  `GlassBackdrop`, `GlassWallpaper`), which the two designs never use (`Glass.blurs()`). Bot text (`TGMessage.isSuslikPlain`:
   every `TGMessageText` from the bot except a forward) keeps all of the bubble's layout and draws no fill, with reading
   typography (`Text.FLAG_SUSLIK_READING`: taller lines, a blank line is an 8 dp gap, inline code a chip); `ui/SusAnswerRow`
   on the answer's last message carries copy, reply, read aloud (Android TTS), share, ⋮, Sources and the time, and waits for
   the reply to finish (`TdFactory.isStreaming`). `ui/SusSources`: `[title](suslik://meeting|inbox|note|person/…)` links
   become chips; the gateway sends no list of sources. The composer has two levels (`GlassComposer(twoLevel)`).
-  Demo: `suslik://settings/demo-reading`, `settings/theme-blue-night`, `theme-blue-light`, `theme-classic-night`.
+  Demo: `suslik://settings/demo-reading`, `settings/theme-blue-night`, `theme-blue-light`, `theme-one-night`, `theme-one-light`, `theme-classic-night`.
 - Interactive cards (the gateway's `suslik/docs/API.md` "Interactive cards"): a bot message's `card` is
   parsed into sus `Card` and kept on the message; `CardMarkup` turns it into the message's reply markup, so it travels
   through Telegram X with the message and an answered card arrives as an ordinary edit. `buttons` is Telegram X's own
@@ -379,7 +392,7 @@ object model. Suslik keeps both interfaces and replaces what is behind them:
   Sections: account, server, passkeys, devices; notifications (push status); chats appearance;
   meetings (owner only: recordings folder, upload network, shrink — meetingsync-core `Prefs`);
   storage (cache, auto-download); updates (version, check, automatic mode); sign out. There are no
-  other settings screens; the drawer only links here. The memory import is on the side menu's Memory page, not here.
+  other settings screens; More only links here. The memory import is on the Memory page, not here.
 - Widgets, mini-apps in chat (the gateway's `suslik/docs/API.md` "Widgets"; OpenClaw's own `show_widget` only renders in its own UIs): a bot
   message's `widget` is parsed into sus `Widget` and travels as its reply markup, one marker button, like a card;
   `TGMessage` draws `ui/widgets/SusWidgetBlock` under the bubble (glass card, title, full-screen button, the page's area)

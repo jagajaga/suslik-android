@@ -97,11 +97,12 @@ object SusVoiceNaming {
     fun items(): List<ListItem> = buildList {
       add(ListItem(ListItem.TYPE_HEADER_PADDED, R.id.btn_suslikVoiceTitle, 0, "Who is %s?".format(label), false).setTextColorId(ColorId.text))
       add(ListItem(ListItem.TYPE_HEADER_MULTILINE, R.id.btn_suslikVoiceHeard, 0, heard, false).setTextColorId(ColorId.textLight))
+      add(ListItem(ListItem.TYPE_SHADOW_TOP))
       add(rowSample)
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
+      if (suggestions.isNotEmpty()) add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Suggestions", false).setTextColorId(ColorId.textNeutral))
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
       if (suggestions.isNotEmpty()) {
-        add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Suggestions", false).setTextColorId(ColorId.textNeutral))
         suggestions.forEach { sug ->
           add(ListItem(ListItem.TYPE_CUSTOM - TYPE_PERSON, R.id.btn_suslikVoiceSuggestion).setData(sug))
           add(ListItem(ListItem.TYPE_SEPARATOR))
@@ -114,6 +115,7 @@ object SusVoiceNaming {
         add(ListItem(ListItem.TYPE_SEPARATOR))
         add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikVoiceSkip, R.drawable.baseline_close_24, "Skip for now", false))
       }
+      add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     }
 
     val click = View.OnClickListener { v ->
@@ -140,26 +142,22 @@ object SusVoiceNaming {
         owner.addOrUpdateThemeTextColorListener(view, item.getTextColorId(ColorId.textNeutral))
         when (item.id) {
           R.id.btn_suslikVoiceTitle -> {
-            view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 20f)
-            view.setPadding(Screen.dp(20f), Screen.dp(14f), Screen.dp(20f), 0)
-            view.layoutParams?.height = Screen.dp(52f)
+            me.jagajaga.suslik.ui.glass.GlassSheet.title(view)
           }
           R.id.btn_suslikVoiceHeard -> {
-            view.typeface = org.thunderdog.challegram.tool.Fonts.getRobotoRegular()
-            view.setPadding(Screen.dp(20f), 0, Screen.dp(20f), Screen.dp(4f))
+            me.jagajaga.suslik.ui.glass.GlassSheet.note(view)
           }
-          else -> view.setPadding(Screen.dp(20f), Screen.dp(8f), Screen.dp(20f), 0)
         }
       }
 
       override fun initCustom(parent: ViewGroup, customViewType: Int): SettingHolder = SettingHolder(when (customViewType) {
         TYPE_SAMPLE -> me.jagajaga.suslik.people.VoiceSampleView(ctx).apply {
-          layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(76f))
+          layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(me.jagajaga.suslik.people.VoiceSampleView.HEIGHT))
           org.thunderdog.challegram.support.ViewSupport.setThemedBackground(this, ColorId.filling, owner)
           sampleView = this
         }
         else -> BetterChatView(ctx, tdlib).apply {
-          layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(72f))
+          layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT))
           Views.setClickable(this)
           RippleSupport.setSimpleWhiteBackground(this, owner)
           setOnClickListener(click)
@@ -213,8 +211,9 @@ object SusVoiceNaming {
       FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(24f), Gravity.BOTTOM))
     root.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
     me.jagajaga.suslik.ui.glass.GlassSheet.apply(root, list, shadow, filler) // liquid: a floating glass card
-    fun height(n: Int) = Screen.dp(7f) + Screen.dp(52f) + Screen.dp(56f) + Screen.dp(76f) + Screen.dp(12f) + n * Screen.dp(73f) + (if (n > 0) Screen.dp(40f) else 0) +
-      Screen.dp(57f) * (if (voiceOrNull != null) 3 else 2) + Screen.dp(24f)
+    val row = me.jagajaga.suslik.ui.glass.Expressive.ROW_HEIGHT + 1f
+    fun height(n: Int) = Screen.dp(7f + me.jagajaga.suslik.ui.glass.GlassSheet.TITLE_HEIGHT + 40f + me.jagajaga.suslik.people.VoiceSampleView.HEIGHT + 24f +
+      n * row + (if (n > 0) 27f else 0f) + row * (if (voiceOrNull != null) 3 else 2) + 24f)
     me.jagajaga.suslik.ui.glass.SheetWidth.cap(root) // the option sheets' width on a wide screen
     popup.showSimplePopupView(root, minOf(height(2), Screen.currentHeight() * 17 / 20))
 

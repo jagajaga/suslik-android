@@ -94,6 +94,20 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
   public static final int TYPE_INFO_COMPACT = 0x07;
   public static final int TYPE_INFO_SUPERCOMPACT = 0x08;
 
+  // Suslik: a compact row (ui/glass/ExpressiveRows): 48 dp, a 36 dp icon, a 15 dp title over a 13 dp line
+  private static final float SUSLIK_ROW = me.jagajaga.suslik.ui.glass.ExpressiveRows.HEIGHT;
+  private static final float SUSLIK_TITLE = me.jagajaga.suslik.ui.glass.Expressive.TITLE_SP;
+  private static final float SUSLIK_LINE = me.jagajaga.suslik.ui.glass.Expressive.LINE_SP;
+  private static final float SUSLIK_END = me.jagajaga.suslik.ui.glass.ExpressiveRows.END;
+
+  private static TextPaint suslikTitlePaint () {
+    return Paints.getMediumTextPaint(SUSLIK_TITLE, false);
+  }
+
+  private static TextPaint suslikTitlePaint (int color) {
+    return Paints.getMediumTextPaint(SUSLIK_TITLE, color, false);
+  }
+
   private static final int FLAG_CENTER_ICON = 1 << 3;
   private static final int FLAG_DATA_SUBTITLE = 1 << 5;
   private static final int FLAG_ATTACHED = 1 << 6;
@@ -155,11 +169,11 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
 
     switch (type) {
       case TYPE_INFO: {
-        setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(76f)));
+        setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(SUSLIK_ROW)));
         break;
       }
       case TYPE_INFO_COMPACT: {
-        setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(64f)));
+        setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(SUSLIK_ROW)));
         break;
       }
       case TYPE_INFO_MULTILINE: {
@@ -168,13 +182,13 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
       }
       case TYPE_RADIO: {
         addToggler();
-        setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(55f)));
+        setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(SUSLIK_ROW)));
         break;
       }
       case TYPE_SETTING:
       case TYPE_SETTING_INACTIVE:
       case TYPE_INFO_SUPERCOMPACT: {
-        setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(55f)));
+        setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(SUSLIK_ROW)));
         break;
       }
       default: {
@@ -189,7 +203,6 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
       togglerView.init(isEnabled());
       FrameLayout.LayoutParams params = FrameLayoutFix.newParams(Screen.dp(66f), Screen.dp(48f), (Lang.rtl() ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL);
       params.leftMargin = Screen.dp(4f);
-      params.bottomMargin = Screen.dp(3f);
       togglerView.setLayoutParams(params);
 
       addView(togglerView);
@@ -317,7 +330,7 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
   }
 
   private int measurePaddingLeft () {
-    return forcedPaddingLeft != 0 ? forcedPaddingLeft : Screen.dp(icon == null ? 16f : 73f);
+    return forcedPaddingLeft != 0 ? forcedPaddingLeft : Screen.dp(icon == null ? me.jagajaga.suslik.ui.glass.ExpressiveRows.PLAIN_START : me.jagajaga.suslik.ui.glass.Expressive.TEXT_START);
   }
 
   @SuppressWarnings ("Range")
@@ -326,7 +339,7 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
     if (type == TYPE_INFO_MULTILINE) {
       if (text != null) {
         int paddingLeft = measurePaddingLeft();
-        int paddingRight = Screen.dp(17f);
+        int paddingRight = Screen.dp(SUSLIK_END);
         text.get(MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight - suslikEndSpace());
       }
       if (lastMeasuredWidth != MeasureSpec.getSize(widthMeasureSpec) || lastMeasuredHeight != getCurrentHeight()) {
@@ -374,12 +387,12 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
 
   /** The room that word takes from the text beside it. */
   private int suslikEndSpace () {
-    return StringUtils.isEmpty(suslikEnd) ? 0 : (int) Math.ceil(U.measureText(suslikEnd, Paints.getRegularTextPaint(13f))) + Screen.dp(12f);
+    return StringUtils.isEmpty(suslikEnd) ? 0 : (int) Math.ceil(U.measureText(suslikEnd, Paints.getRegularTextPaint(SUSLIK_LINE))) + Screen.dp(12f);
   }
 
   private int suslikIconTile;
 
-  /** Suslik: draw the icon in white on a rounded tile of [color] while glass is on (0 = Telegram X's grey icon). */
+  /** Suslik: the page's own colour for the icon's shape: its tone is the one nearest to [color] (0: the icon's usual one, ui/glass/ExpressiveRows). */
   public void setSuslikIconTile (int color) {
     if (this.suslikIconTile != color) {
       this.suslikIconTile = color;
@@ -396,6 +409,10 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
   }
 
   private int lastIconResource;
+
+  public boolean suslikHasIcon () {
+    return icon != null;
+  }
 
   public void setIcon (@DrawableRes int rawResource) {
     if (lastIconResource != rawResource) {
@@ -423,7 +440,7 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
       if (rebuild) {
         buildLayout();
         invalidate();
-        if (wrapsName()) requestLayout();
+        if (wrapsName() || type == TYPE_INFO_MULTILINE) requestLayout(); // Suslik: its height counts the grey line
       }
     }
   }
@@ -457,21 +474,35 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
 
   private static final float SUSLIK_BAR_GAP_TOP = 8f, SUSLIK_BAR_HEIGHT = 4f, SUSLIK_BAR_GAP_BOTTOM = 6f;
 
+  private static int suslikBlockTop () {
+    return Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveRows.BLOCK_TOP);
+  }
+
+  /** Suslik: where a TYPE_INFO_MULTILINE row's text starts: centred on the icon when it is a title alone. */
+  private int suslikTextTop () {
+    if (text == null) return suslikBlockTop();
+    if (icon == null && StringUtils.isEmpty(itemName)) return suslikBlockTop() + Screen.dp(3.5f);
+    if (StringUtils.isEmpty(itemName) && text.getHeight() + suslikBlockTop() * 2 < Screen.dp(SUSLIK_ROW)) return (Screen.dp(SUSLIK_ROW) - text.getHeight()) / 2;
+    return suslikBlockTop();
+  }
+
   private int getCurrentHeight () {
     int height;
     if (text != null && icon == null && StringUtils.isEmpty(itemName)) {
       // Suslik (feature: memory.cards): a row of words alone keeps no room for the grey line it does not have
-      return text.getHeight() + (int) pDataTop - Screen.dp(13f) + Screen.dp(19f) + suslikProgressSpace();
+      return text.getHeight() + suslikBlockTop() * 2 + Screen.dp(7f) + suslikProgressSpace();
     }
     if (text != null) {
-      height = Math.max(text.getHeight() + (int) pDataTop - Screen.dp(13f) + Screen.dp(12f) + Screen.dp(25), Screen.dp(76f));
-    } else {
-      height = Screen.dp(76f);
+      // the title block, the grey text under it when there is one, the same room above and below
+      height = suslikTextTop() + text.getHeight() + suslikProgressSpace() + suslikBlockTop();
+      if (displayItemNameText != null) height += displayItemNameText.getHeight();
+      else if (!StringUtils.isEmpty(itemName)) height += Screen.dp(17f); // one line, drawn without a Text
+      return Math.max(height, Screen.dp(SUSLIK_ROW));
     }
+    height = Screen.dp(SUSLIK_ROW);
     if (displayItemNameText != null) {
       height += displayItemNameText.getHeight() - displayItemNameText.getLineHeight();
     }
-    height += suslikProgressSpace();
     return height;
   }
 
@@ -599,7 +630,7 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
       displayItemNameLayout = null;
       displayItemNameWidth = 0;
       displayItemNameText = new Text.Builder(tdlib, str, null, (int) availWidth, Paints.robotoStyleProvider(textSize), this, null)
-        .textFlags(Text.FLAG_CUSTOM_LONG_PRESS)
+        .textFlags(wrapsSubtitle() || type == TYPE_INFO_MULTILINE ? Text.FLAG_CUSTOM_LONG_PRESS : Text.FLAG_CUSTOM_LONG_PRESS | Text.FLAG_ALL_BOLD)
         .singleLine(false)
         .maxLineCount(suslikNameLines > 0 ? suslikNameLines : -1)
         .view(this)
@@ -663,14 +694,14 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
     lastMeasuredHeight = totalHeight;
 
     int paddingLeft = measurePaddingLeft();
-    int paddingRight = Screen.dp(17f) + forcedPaddingRight;
+    int paddingRight = Screen.dp(SUSLIK_END) + forcedPaddingRight;
 
     pLeft = paddingLeft;
 
     float availWidth;
 
     if (type == TYPE_RADIO) {
-      availWidth = totalWidth - paddingLeft - paddingRight - paddingRight - Screen.dp(38f);
+      availWidth = totalWidth - paddingLeft - paddingRight - Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveRows.SWITCH_WIDTH + 10f);
     } else {
       availWidth = totalWidth - paddingLeft - paddingRight;
     }
@@ -689,14 +720,10 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
 
     availWidth -= emojiStatusHelper.getWidth(Screen.dp(6));
 
-    if (type == TYPE_INFO_SUPERCOMPACT) {
-      boolean hasName = !StringUtils.isEmpty(swapDataAndName ? itemData : itemName);
-      pTop = Screen.dp((hasName ? 10f : 21f) + 13f);
-    } else if (type == TYPE_INFO_COMPACT) {
-      pTop = Screen.dp(15f + 13f);
-    } else {
-      pTop = Screen.dp(21f + 13f);
-    }
+    boolean suslikTwoLines = type == TYPE_INFO || type == TYPE_INFO_COMPACT || type == TYPE_INFO_SUPERCOMPACT || type == TYPE_INFO_MULTILINE;
+    boolean suslikHasLine = !StringUtils.isEmpty(swapDataAndName ? itemData : itemName);
+    // a row whose grey line is empty keeps its title in the middle
+    pTop = Screen.dp(suslikTwoLines && suslikHasLine ? me.jagajaga.suslik.ui.glass.ExpressiveRows.TITLE_Y : me.jagajaga.suslik.ui.glass.ExpressiveRows.SINGLE_Y);
 
     if (swapDataAndName) {
       displayItemData = itemName;
@@ -709,9 +736,9 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
     if (type == TYPE_INFO || type == TYPE_INFO_COMPACT || type == TYPE_INFO_SUPERCOMPACT || type == TYPE_INFO_MULTILINE) {
       pDataLeft = pLeft;
       pDataTop = pTop;
-      pTop = pTop + Screen.dp(20f);
+      pTop = Screen.dp(me.jagajaga.suslik.ui.glass.ExpressiveRows.LINE_Y);
       if (displayItemData != null) {
-        setDisplayItemData(displayItemData, availWidth, Paints.getTextPaint16());
+        setDisplayItemData(displayItemData, availWidth, suslikTitlePaint());
       }
       if (text != null) {
         text.get(lastTextAvailWidth = (int) availWidth - suslikEndSpace());
@@ -719,23 +746,23 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
         lastTextAvailWidth = 0;
       }
       if (displayItemName != null) {
-        setDisplayItemName(displayItemName, availWidth, Paints.getRegularTextPaint(13f), 13f);
+        setDisplayItemName(displayItemName, availWidth, Paints.getRegularTextPaint(SUSLIK_LINE), SUSLIK_LINE);
       } else {
         displayItemNameText = null; // a row bound again without its grey text does not keep that text's height
       }
     } else {
       if (displayItemData != null) {
-        setDisplayItemData(displayItemData, availWidth, Paints.getTextPaint16());
+        setDisplayItemData(displayItemData, availWidth, suslikTitlePaint());
         pDataLeft = totalWidth - paddingRight - displayItemDataWidth;
         pDataTop = pTop;
       }
       if (displayItemName != null) {
-        setDisplayItemName(displayItemName, availWidth, Paints.getTextPaint16(), 16f);
+        setDisplayItemName(displayItemName, availWidth, suslikTitlePaint(), SUSLIK_TITLE);
       }
     }
 
-    pIconTop = (flags & FLAG_CENTER_ICON) != 0 && icon != null ?  (totalHeight / 2f - icon.getMinimumHeight() / 2f) : Screen.dp(type == TYPE_INFO || type == TYPE_INFO_COMPACT || type == TYPE_INFO_MULTILINE ? 20f : 16f);
-    pIconLeft = Screen.dp(18f);
+    pIconTop = icon == null ? 0 : ((flags & FLAG_CENTER_ICON) != 0 ? totalHeight : Screen.dp(SUSLIK_ROW)) / 2f - icon.getMinimumHeight() / 2f;
+    pIconLeft = Screen.dp(me.jagajaga.suslik.ui.glass.Expressive.ROW_PAD + me.jagajaga.suslik.ui.glass.Expressive.ICON / 2f) - Screen.dp(24f) / 2;
   }
 
   private boolean subscribedToEmojiUpdates;
@@ -893,8 +920,8 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
     }
     if (type == TYPE_INFO || type == TYPE_INFO_COMPACT || type == TYPE_INFO_SUPERCOMPACT || (type == TYPE_INFO_MULTILINE && text == null)) {
       if (itemData != null) {
-        int dataTop = (int) (pDataTop - Screen.dp(13f));
-        Paint.FontMetricsInt fm = Paints.getTextPaint16().getFontMetricsInt();
+        int dataTop = (int) (pDataTop - Screen.dp(14f));
+        Paint.FontMetricsInt fm = suslikTitlePaint().getFontMetricsInt();
         int dataBottom = dataTop + U.getLineHeight(fm);
         outRect.set((int) pDataLeft, dataTop, (int) (pDataLeft + displayItemDataWidth), dataBottom);
       }
@@ -976,18 +1003,12 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
         c.save();
         c.rotate(MathUtils.fromTo(0, 90, iconRotated.getFloatValue()), cx, cy);
       }
-      boolean tile = suslikIconTile != 0 && me.jagajaga.suslik.ui.glass.Glass.on();
-      if (tile) {
-        // Suslik (design/mockups/liquid, settings): the icon in white on a coloured rounded tile.
-        float cx = x + icon.getMinimumWidth() / 2f, cy = y + icon.getMinimumHeight() / 2f, h = Screen.dp(15f);
-        Paints.getRectF().set(cx - h, cy - h, cx + h, cy + h);
-        c.drawRoundRect(Paints.getRectF(), Screen.dp(9f), Screen.dp(9f), Paints.fillingPaint(suslikIconTile));
-        c.save();
-        c.scale(.8f, .8f, cx, cy);
-      }
-      Drawables.draw(c, icon, x, y, tile ? PorterDuffPaint.get(ColorId.white, iconAlpha) : lastIconResource == 0 ? Paints.getBitmapPaint() : iconColorId != 0 ? PorterDuffPaint.get(iconColorId, iconAlpha) : Paints.getIconGrayPorterDuffPaint());
-      if (tile) {
-        c.restore();
+      if (me.jagajaga.suslik.ui.glass.ExpressiveRows.on() && lastIconResource != 0) {
+        // Suslik: the icon in its coloured shape.
+        me.jagajaga.suslik.ui.glass.ExpressiveRows.drawIcon(c, icon, lastIconResource, x + icon.getMinimumWidth() / 2f, y + icon.getMinimumHeight() / 2f,
+          me.jagajaga.suslik.ui.glass.Expressive.dp(me.jagajaga.suslik.ui.glass.Expressive.ICON) / 2f, suslikIconTile, iconColorId, iconAlpha);
+      } else {
+        Drawables.draw(c, icon, x, y, lastIconResource == 0 ? Paints.getBitmapPaint() : iconColorId != 0 ? PorterDuffPaint.get(iconColorId, iconAlpha) : Paints.getIconGrayPorterDuffPaint());
       }
       if (needRotateIcon) {
         c.restore();
@@ -1018,10 +1039,10 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
         if ((flags & FLAG_DATA_SUBTITLE) != 0) {
           subtitleColor = ColorUtils.alphaColor(Theme.getSubtitleAlpha(), subtitleColor);
         }
-        drawText(c, displayItemName, displayItemNameLayout, pLeft, pTop, (int) (pTop - Screen.dp(12f)), Paints.getRegularTextPaint(13f, subtitleColor), rtl, width, displayItemNameWidth, displayItemNameText, subtitleColorSet, emojiStatusHelper);
+        drawText(c, displayItemName, displayItemNameLayout, pLeft, pTop, (int) (pTop - Screen.dp(13f)), Paints.getRegularTextPaint(SUSLIK_LINE, subtitleColor), rtl, width, displayItemNameWidth, displayItemNameText, subtitleColorSet, emojiStatusHelper);
       }
       if (displayItemData != null) {
-        drawText(c, displayItemData, displayItemDataLayout, pDataLeft, pDataTop,  (int) (pDataTop - Screen.dp(15f)), Paints.getTextPaint16(dataColor), rtl, width, displayItemDataWidth, null, null, emojiStatusHelper);
+        drawText(c, displayItemData, displayItemDataLayout, pDataLeft, pDataTop,  (int) (pDataTop - Screen.dp(14.5f)), suslikTitlePaint(dataColor), rtl, width, displayItemDataWidth, null, null, emojiStatusHelper);
       }
     } else if (type == TYPE_INFO_MULTILINE) {
       if (displayItemName != null) {
@@ -1030,15 +1051,15 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
           subtitleColor = ColorUtils.alphaColor(Theme.getSubtitleAlpha(), subtitleColor);
         }
         int bar = suslikProgressSpace();
-        float top = (int) pDataTop - Screen.dp(13f) + text.getHeight() + Screen.dp(17f) + bar;
-        drawText(c, displayItemName, displayItemNameLayout, pLeft, (int) pDataTop - Screen.dp(13f) + text.getHeight() + Screen.dp(15f) + bar, (int) (top - Screen.dp(12f)), Paints.getRegularTextPaint(13f, subtitleColor), rtl, width, displayItemNameWidth, displayItemNameText, subtitleColorSet, emojiStatusHelper);
+        int top = suslikTextTop() + text.getHeight() + bar;
+        drawText(c, displayItemName, displayItemNameLayout, pLeft, top + Screen.dp(13f), top, Paints.getRegularTextPaint(SUSLIK_LINE, subtitleColor), rtl, width, displayItemNameWidth, displayItemNameText, subtitleColorSet, emojiStatusHelper);
       }
       if (text != null && suslikProgressSpace() > 0) {
         // Suslik: the determinate bar under the text, as wide as the text column, rounded ends.
-        float barTop = (int) pDataTop - Screen.dp(13f) + text.getHeight() + Screen.dp(SUSLIK_BAR_GAP_TOP);
+        float barTop = suslikTextTop() + text.getHeight() + Screen.dp(SUSLIK_BAR_GAP_TOP);
         float h = Screen.dp(SUSLIK_BAR_HEIGHT), r = h / 2f;
-        float left = rtl ? Screen.dp(17f) + forcedPaddingRight : pLeft;
-        float right = rtl ? width - pLeft : width - Screen.dp(17f) - forcedPaddingRight;
+        float left = rtl ? Screen.dp(SUSLIK_END) + forcedPaddingRight : pLeft;
+        float right = rtl ? width - pLeft : width - Screen.dp(SUSLIK_END) - forcedPaddingRight;
         RectF rect = Paints.getRectF();
         rect.set(left, barTop, right, barTop + h);
         int done = Theme.getColor(ColorId.seekDone);
@@ -1056,24 +1077,24 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
       }
       if (text != null) {
         if (rtl) {
-          text.draw(c, (int) (width - pLeft - text.getWidth()), (int) (width - pLeft), 0, (int) pDataTop - Screen.dp(13f), this, 1f);
+          text.draw(c, (int) (width - pLeft - text.getWidth()), (int) (width - pLeft), 0, suslikTextTop(), this, 1f);
         } else {
-          text.draw(c, (int) pLeft, (int) (pLeft + text.getWidth()), 0, (int) pDataTop - Screen.dp(13f), this, 1f);
+          text.draw(c, (int) pLeft, (int) (pLeft + text.getWidth()), 0, suslikTextTop(), this, 1f);
         }
         if (!StringUtils.isEmpty(suslikEnd)) {
-          TextPaint paint = Paints.getRegularTextPaint(13f, Theme.getColor(ColorId.textLight));
+          TextPaint paint = Paints.getRegularTextPaint(SUSLIK_LINE, Theme.getColor(ColorId.textLight));
           // the first line's own baseline, as Text draws it
-          int baseline = (int) pDataTop - Screen.dp(13f) - Paints.robotoStyleProvider(16f).getTextPaint().getFontMetricsInt().ascent;
-          float end = Screen.dp(17f) + forcedPaddingRight;
+          int baseline = suslikTextTop() - Paints.robotoStyleProvider(SUSLIK_TITLE).getTextPaint().getFontMetricsInt().ascent;
+          float end = Screen.dp(SUSLIK_END) + forcedPaddingRight;
           c.drawText(suslikEnd, rtl ? end : width - end - U.measureText(suslikEnd, paint), baseline, paint);
         }
       }
     } else {
       if (displayItemData != null) {
-        drawText(c, displayItemData, displayItemDataLayout, pDataLeft, pDataTop, (int) (pDataTop - Screen.dp(15)), Paints.getTextPaint16(dataColor), rtl, width, displayItemDataWidth, null, null, emojiStatusHelper);
+        drawText(c, displayItemData, displayItemDataLayout, pDataLeft, pDataTop, (int) (pDataTop - Screen.dp(14.5f)), suslikTitlePaint(dataColor), rtl, width, displayItemDataWidth, null, null, emojiStatusHelper);
       }
       if (displayItemName != null) {
-        drawText(c, displayItemName, displayItemNameLayout, pLeft, pTop, (int) (pTop - Screen.dp(15f)), Paints.getTextPaint16(dataColor), rtl, width, displayItemNameWidth, displayItemNameText, this, emojiStatusHelper);
+        drawText(c, displayItemName, displayItemNameLayout, pLeft, pTop, (int) (pTop - Screen.dp(14.5f)), suslikTitlePaint(dataColor), rtl, width, displayItemNameWidth, displayItemNameText, this, emojiStatusHelper);
       }
     }
     if (progressComponent != null) {
@@ -1085,7 +1106,7 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
       }
     }
     if (counter != null)
-      counter.draw(c, rtl ? Screen.dp(24f) : width - Screen.dp(24f), getMeasuredHeight() / 2f, Lang.rtl() ? Gravity.LEFT : Gravity.RIGHT, 1f);
+      counter.draw(c, rtl ? Screen.dp(21f) : width - Screen.dp(21f), getMeasuredHeight() / 2f, Lang.rtl() ? Gravity.LEFT : Gravity.RIGHT, 1f);
   }
 
   // touch delegate

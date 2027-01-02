@@ -170,6 +170,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
 
   public MainController (Context context, Tdlib tdlib) {
     super(context, tdlib);
+    setSuslikTopLevel(true);
   }
 
   @Override
@@ -183,7 +184,6 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
 
   @Override
   protected View onCreateView (Context context) {
-    suslikGlassBar = me.jagajaga.suslik.ui.glass.GlassLiveBlur.LIVE && me.jagajaga.suslik.ui.glass.Glass.liveBarOn(); // Suslik
     initPagerSections();
     return super.onCreateView(context);
   }
@@ -215,15 +215,12 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
 
     pagerWrap = new FrameLayoutFix(context);
     pagerWrap.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-    pagerWrap.addView(pager);
+    pagerWrap.addView(suslikCreateTop(pager)); // Suslik: the folders' chips and the "needs you" line over the pages
 
     mainWrap = new FrameLayoutFix(context);
     mainWrap.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     mainWrap.addView(pagerWrap);
-    final RecyclerView searchList = generateChatSearchView(mainWrap);
-    // Suslik: the search results start under the frosted bar as the chat list does, padded by its height: without it
-    // their first rows (universal search's top hit, "Recent searches") lay hidden behind the bar.
-    searchList.post(() -> suslikScrollUnder(searchList));
+    generateChatSearchView(mainWrap);
 
     contentView.addView(mainWrap);
 
@@ -266,11 +263,11 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       }, false);
     composeWrap.setCallback(this);
     // Suslik: the way to the AI's folder suggestions, a glass pill left of the compose button (shown while some wait).
-    suslikSuggestionsBanner = me.jagajaga.suslik.ui.SusFolderSuggestionsBanner.create(this);
-    contentView.addView(suslikSuggestionsBanner);
     // Suslik (feature cache.offline): how old the chats on screen are, when they are the phone's copy.
-    suslikFreshness = new me.jagajaga.suslik.cache.SusChatsFreshness(this, contentView, suslikSuggestionsBanner);
+    suslikRefreshSuggestionsBanner();
+    suslikFreshness = new me.jagajaga.suslik.cache.SusChatsFreshness(this, contentView);
     checkComposeWrapPaddings();
+    composeWrap.setVisibility(View.GONE); // Suslik: the button beside the bottom bar starts a chat (ui/SusTabBar)
     contentView.addView(composeWrap);
 
     makeStartupChecks();
@@ -398,47 +395,135 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
 
   private @Nullable ToggleHeaderView2 toggleHeaderView;
 
+  // Suslik: the chat list's header, the folders' chips and the "needs you" line (ui/glass ExpressiveChats.kt)
+
+  private @Nullable me.jagajaga.suslik.ui.glass.ExpressiveChatsHeader suslikHeader;
+  private me.jagajaga.suslik.ui.glass.ExpressiveFolders suslikFolders;
+  private me.jagajaga.suslik.ui.glass.ExpressiveStrip suslikNeeds;
+  private final kotlin.jvm.functions.Function0<kotlin.Unit> suslikOnCounts = () -> {
+    suslikUpdateNeeds();
+    return kotlin.Unit.INSTANCE;
+  };
+
   @Override
   public View getCustomHeaderCell () {
-    if (displayTabsAtBottom()) {
-      if (useGlobalFilter()) {
-        if (toggleHeaderView == null) {
-          toggleHeaderView = new ToggleHeaderView2(context);
-          toggleHeaderView.setTextTop(17f);
-          toggleHeaderView.setTriangleTop(16f);
-          toggleHeaderView.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(56f), Gravity.TOP, Screen.dp(56f), 0, Screen.dp(68f), 0));
-          toggleHeaderView.setOnClickListener(v -> showGlobalFilter());
-          toggleHeaderView.setOnLongClickListener(v -> applyGlobalFilter(FILTER_NONE));
-          toggleHeaderView.setTitle(Lang.getString(getGlobalFilterName(globalFilter)), /* animated */ false);
-          toggleHeaderView.setColorSet(new ToggleHeaderView2.ColorSet() {
-            @Override
-            public int titleColor () {
-              return getHeaderTextColor();
-            }
+    if (suslikHeader == null) {
+      suslikHeader = new me.jagajaga.suslik.ui.glass.ExpressiveChatsHeader(context);
+      suslikHeader.getField().setId(R.id.menu_btn_search);
+      suslikHeader.getField().setOnClickListener(v -> onMenuItemPressed(R.id.menu_btn_search, v));
+      suslikHeader.getPicture().setId(R.id.btn_suslikMore);
+      suslikHeader.getPicture().setOnClickListener(v -> suslikOpenTab(R.id.btn_suslikMore));
+      suslikHeader.getMic().setId(R.id.btn_suslikSpeak);
+      suslikHeader.getMic().setOnClickListener(v -> {
+        if (navigationController != null && !navigationController.isAnimating()) me.jagajaga.suslik.ui.SusActions.speak(this);
+      });
+      addThemeInvalidateListener(suslikHeader);
+      for (int i = 0; i < suslikHeader.getChildCount(); i++) addThemeInvalidateListener(suslikHeader.getChildAt(i));
+    }
+    return suslikHeader;
+  }
 
-            @SuppressLint("WrongConstant")
-            @Override
-            public int iconColorId () {
-              return getHeaderIconColorId();
-            }
-          });
-          addThemeInvalidateListener(toggleHeaderView);
-        }
-        return toggleHeaderView;
+  private void suslikOpenTab (int id) {
+    if (navigationController != null && !navigationController.isAnimating()) me.jagajaga.suslik.ui.SusDrawer.INSTANCE.onClick(context(), id);
+  }
+
+  private View suslikCreateTop (View pages) {
+    suslikFolders = new me.jagajaga.suslik.ui.glass.ExpressiveFolders(context, i -> {
+      if (!inSelectMode()) onPagerItemClick(i);
+      return kotlin.Unit.INSTANCE;
+    }, i -> {
+      if (!inSelectMode()) onPagerItemLongClick(i);
+      return kotlin.Unit.INSTANCE;
+    }, v -> {
+      if (!inSelectMode()) suslikShowFoldersDropdown();
+      return kotlin.Unit.INSTANCE;
+    });
+    suslikNeeds = new me.jagajaga.suslik.ui.glass.ExpressiveStrip(context, null);
+    suslikNeeds.setId(R.id.btn_suslikNeedsYou);
+    suslikNeeds.setOnClickListener(v -> suslikOpenTab(R.id.btn_suslikInbox));
+    suslikSuggestionsBanner = me.jagajaga.suslik.ui.SusFolderSuggestionsBanner.create(this);
+    me.jagajaga.suslik.ui.SusDrawer.listen(suslikOnCounts);
+    suslikUpdateFolders();
+    suslikUpdateNeeds();
+    return new me.jagajaga.suslik.ui.glass.ExpressiveChatsTop(context, suslikFolders, suslikNeeds, suslikSuggestionsBanner, pages);
+  }
+
+  private void suslikUpdateNeeds () {
+    if (suslikNeeds == null) return;
+    String text = me.jagajaga.suslik.core.InboxNeeds.text(me.jagajaga.suslik.ui.SusDrawer.getInbox().needs);
+    suslikNeeds.set(text == null ? null : new me.jagajaga.suslik.ui.glass.ExpressiveStrip.Content(java.util.Collections.singletonList(text), text + ", open the Inbox",
+      me.jagajaga.suslik.ui.glass.Symbols.NOTIFICATIONS_ACTIVE, me.jagajaga.suslik.ui.glass.Expressive.Tone.AMBER, "Open", false));
+  }
+
+  /** The chips say what the folders are called and how many unread chats each has. */
+  // feature: chats.folders
+  private void suslikUpdateFolders () {
+    if (suslikFolders == null) return;
+    List<me.jagajaga.suslik.ui.glass.FolderChip> chips = new ArrayList<>();
+    if (hasFolders()) for (TdApi.ChatList list : pagerChatLists) {
+      long itemId = getPagerItemId(list);
+      int symbol;
+      String name;
+      if (TD.isChatListFolder(list)) {
+        TdApi.ChatFolderInfo info = tdlib.chatFolderInfo(((TdApi.ChatListFolder) list).chatFolderId);
+        String[] parts = me.jagajaga.suslik.core.ChatGroups.folderName(info != null ? TD.toCharSequence(info.name).toString() : "");
+        symbol = parts[0].isEmpty() ? me.jagajaga.suslik.ui.glass.Symbols.FOLDER : me.jagajaga.suslik.ui.glass.Symbols.of(parts[0]);
+        name = symbol != 0 ? parts[1] : parts[0] + " " + parts[1];
+      } else if (TD.isChatListArchive(list) || menuNeedArchive) {
+        symbol = me.jagajaga.suslik.ui.glass.Symbols.ARCHIVE;
+        name = Lang.getString(R.string.CategoryArchive);
+      } else {
+        symbol = me.jagajaga.suslik.ui.glass.Symbols.CHAT_BUBBLE;
+        name = "All";
       }
-      return null;
+      int filter = getSelectedFilter(itemId);
+      if (filter != FILTER_NONE) name += " · " + Lang.getString(getFilterName(filter)).toLowerCase(java.util.Locale.ROOT);
+      chips.add(new me.jagajaga.suslik.ui.glass.FolderChip(name, symbol, filter == FILTER_NONE ? suslikUnread(list) : 0));
     }
-    if (headerCell != null && !hasFolders() && me.jagajaga.suslik.ui.glass.Glass.on()) {
-      return null; // Suslik (design/mockups/liquid): one list, so the large "Chats" title instead of a one-tab strip
+    suslikFolders.set(chips);
+    suslikFolders.setVisibility(chips.isEmpty() ? View.GONE : View.VISIBLE);
+  }
+
+  /** What {@link #updateCounter} shows for a list. */
+  private int suslikUnread (TdApi.ChatList list) {
+    int flags = tdlib.settings().getChatFolderBadgeFlags();
+    boolean messages = BitwiseUtils.hasFlag(flags, Settings.BADGE_FLAG_MESSAGES), muted = BitwiseUtils.hasFlag(flags, Settings.BADGE_FLAG_MUTED);
+    int count = suslikUnread(tdlib.getCounter(list), messages, muted);
+    if (BitwiseUtils.hasFlag(flags, Settings.BADGE_FLAG_ARCHIVED) && TD.isChatListMain(list)) count += suslikUnread(tdlib.getCounter(ChatPosition.CHAT_LIST_ARCHIVE), messages, muted);
+    return count;
+  }
+
+  private static int suslikUnread (TdlibCounter c, boolean messages, boolean muted) {
+    return Math.max(0, messages ? (muted ? c.messageCount : c.messageUnmutedCount) : (muted ? c.chatCount : c.chatUnmutedCount));
+  }
+
+  /** "Show only…": unread chats, groups and so on in the folder of a chip. */
+  private void suslikShowFilters (long pagerItemId) {
+    int selected = getSelectedFilter(pagerItemId);
+    IntList ids = new IntList(FILTERS.length), icons = new IntList(FILTERS.length);
+    StringList names = new StringList(FILTERS.length);
+    for (int filter : FILTERS) {
+      if (filter == FILTER_ARCHIVE || filter == FILTER_NONE && selected == FILTER_NONE) continue;
+      ids.append(filter + 1);
+      names.append(filter == FILTER_NONE ? "Every chat" : Lang.getString(getFilterName(filter)));
+      icons.append(filter == selected ? R.drawable.baseline_check_24 : getFilterIcon(filter, false));
     }
-    if (headerCell != null) {
-      View headerCellView = headerCell.getView();
-      if (bottomBar != null && headerCellView.getParent() == bottomBar) {
-        return null;
-      }
-      return headerCellView;
-    }
-    return null;
+    showOptions("Show only", ids.get(), names.get(), null, icons.get(), (v, id) -> {
+      requestChatsFilter(id - 1, pagerItemId);
+      return true;
+    });
+  }
+
+  @Override
+  protected void onEnterSelectMode () {
+    super.onEnterSelectMode();
+    if (suslikFolders != null) suslikFolders.setAlpha(.38f); // the selection stays in its list
+  }
+
+  @Override
+  public void onLeaveSelectMode () {
+    super.onLeaveSelectMode();
+    if (suslikFolders != null) suslikFolders.setAlpha(1f);
   }
 
   // Menu
@@ -509,6 +594,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   }
 
   private void replaceSectionItem (long pagerItemId, int pagerItemPosition) {
+    suslikUpdateFolders();
     if (headerCell == null) {
       return;
     }
@@ -808,7 +894,6 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   protected void onEnterSearchMode () {
     super.onEnterSearchMode();
     composeWrap.forceHide();
-    suslikSearching = true; // Suslik: the suggestions pill belongs to the chat list, not over the search results
     suslikRefreshSuggestionsBanner();
   }
 
@@ -816,18 +901,13 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   protected void onLeaveSearchMode () {
     super.onLeaveSearchMode();
     composeWrap.showIfWasHidden();
-    suslikSearching = false;
     suslikRefreshSuggestionsBanner();
   }
 
-  private boolean suslikSearching;
 
   /** Suslik: the folder suggestions pill with the current count; hidden with the compose button while searching. */
   private void suslikRefreshSuggestionsBanner () {
-    if (suslikSuggestionsBanner == null) return;
-    if (suslikSearching) suslikSuggestionsBanner.setVisibility(View.GONE);
-    else me.jagajaga.suslik.ui.SusFolderSuggestionsBanner.refresh(suslikSuggestionsBanner);
-    checkComposeWrapPaddings(); // the freshness capsule sits above the pill while it shows
+    if (suslikSuggestionsBanner != null) me.jagajaga.suslik.ui.SusFolderSuggestionsBanner.refresh(suslikSuggestionsBanner);
   }
 
   /*@Override
@@ -891,6 +971,11 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       return ChatPosition.CHAT_LIST_ARCHIVE;
     }
     return null;
+  }
+
+  /** Suslik: the Chats tab pressed while it is open: its list goes to the top. */
+  public void onPagerItemClickToTop () {
+    onPagerItemClick(getCurrentPagerItemPosition());
   }
 
   @Nullable
@@ -1005,6 +1090,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   @Override
   public void onPageScrolled (int position, int actualPosition, float actualPositionOffset, int actualPositionOffsetPixels) {
     super.onPageScrolled(position, actualPosition, actualPositionOffset, actualPositionOffsetPixels);
+    if (suslikFolders != null) suslikFolders.select(position == actualPosition ? position + actualPositionOffset : position - actualPositionOffset);
     if (Config.CHAT_FOLDERS_HIDE_BOTTOM_BAR_ON_SCROLL && displayTabsAtBottom()) {
       showBottomBar();
     }
@@ -1051,9 +1137,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
         );
       }
     }
-    if (headerView != null) {
-      headerView.updateLockButton(getMenuId());
-    }
+    suslikUpdateFolders();
     checkTabs();
     checkMenu();
     checkMargins();
@@ -1065,21 +1149,13 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     checkComposeWrapPaddings();
   }
 
-  private @Nullable View suslikSuggestionsBanner;
+  private @Nullable me.jagajaga.suslik.ui.glass.ExpressiveStrip suslikSuggestionsBanner;
   private @Nullable me.jagajaga.suslik.cache.SusChatsFreshness suslikFreshness;
 
   private void checkComposeWrapPaddings () {
     if (composeWrap != null) {
       int paddingBottom = (displayTabsAtBottom() ? getHeaderHeight() : 0) + extraBottomInsetWithoutIme;
-      if (suslikSuggestionsBanner != null) {
-        // Centred on the compose button (56 dp, 16 dp from the edges), never under it.
-        FrameLayoutFix.LayoutParams lp = (FrameLayoutFix.LayoutParams) suslikSuggestionsBanner.getLayoutParams();
-        lp.leftMargin = Screen.dp(16f);
-        lp.rightMargin = Screen.dp(16f + 56f + 12f);
-        lp.bottomMargin = paddingBottom + Screen.dp(16f + 28f) - Screen.dp(me.jagajaga.suslik.ui.SusFolderSuggestionsBanner.HEIGHT_DP / 2f);
-        suslikSuggestionsBanner.setLayoutParams(lp);
-        if (suslikFreshness != null) suslikFreshness.place(lp.bottomMargin);
-      }
+      if (suslikFreshness != null) suslikFreshness.place(paddingBottom);
       composeWrap.setPadding(composeWrap.getPaddingLeft(), composeWrap.getPaddingTop(), composeWrap.getPaddingRight(), paddingBottom);
       composeWrap.setClipToPadding(paddingBottom == 0);
     }
@@ -1117,8 +1193,6 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       // their margin): the folder tab strip stops before them instead of scrolling underneath ("Work" cut by search).
       float side = me.jagajaga.suslik.ui.glass.Glass.on() ? 50f : 44f;
       int menuWidth = Screen.dp(side);
-      if (hasFolders()) menuWidth += Screen.dp(side); // Suslik: the folders dropdown button sits left of search
-      if (suslikMoreButton != null && suslikMoreButton.getVisibility() == View.VISIBLE) menuWidth += Screen.dp(side); // Suslik: ⋮ right of search
       if (Passcode.instance().isEnabled()) {
         menuWidth += Screen.dp(48f);
       }
@@ -1194,7 +1268,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   public void destroy () {
     super.destroy();
     if (suslikFreshness != null) suslikFreshness.destroy();
-    if (suslikOrganiserListener != null) me.jagajaga.suslik.ui.SusChatOrganiser.INSTANCE.removeListener(suslikOrganiserListener);
+    me.jagajaga.suslik.ui.SusDrawer.unlisten(suslikOnCounts);
     tdlib.listeners().removeOptionListener(this);
     context().appUpdater().removeListener(this);
     tdlib.context().global().removeCountersListener(this);
@@ -1442,12 +1516,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
 
   @Override
   protected int getBackButton () {
-    return BackHeaderButton.TYPE_MENU;
-  }
-
-  @Override
-  protected boolean useDrawer () {
-    return true;
+    return BackHeaderButton.TYPE_NONE; // Suslik: the bottom bar's first tab
   }
 
   @Override
@@ -1619,19 +1688,6 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       }
     }
     return false;
-  }
-
-  /** Suslik: decided when the screen is built (the header takes its colours then); the list joins once laid out. */
-  private boolean suslikGlassBar;
-
-  @Override
-  public boolean isSuslikGlassBar () {
-    return suslikGlassBar && me.jagajaga.suslik.ui.glass.Glass.on();
-  }
-
-  /** Suslik: the chat list scrolls under the frosted glass bar. */
-  public void suslikScrollUnder (androidx.recyclerview.widget.RecyclerView list) {
-    if (!isDestroyed() && getWrapUnchecked() != null) setSuslikScrollUnder(getWrapUnchecked(), list); // never builds the view
   }
 
   private ChatsController newChatsController (TdApi.ChatList chatList, @Filter int filter) {
@@ -1958,54 +2014,26 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
 
   @Override
   protected List<ViewPagerTopView.Item> getPagerSectionItems () {
-    return hasFolders() ? pagerSections : getDefaultSectionItems();
+    return null; // Suslik: no tab strip, the folders are chips (suslikUpdateFolders)
   }
 
   // Menu
 
   @Override
   protected int getMenuId () {
-    return R.id.menu_main;
+    return 0; // Suslik: the header's field and picture do what its buttons did, the lock is on More
   }
 
   @Override
   public void fillMenuItems (int id, HeaderView header, LinearLayout menu) {
-    if (id == R.id.menu_main) {
-      header.addLockButton(menu);
-      // Suslik: every folder in one list (owner: "in tabs where there are folders, I need a dropdown list
-      // with them"), a round glass button between the tab strip and search; shown while there are folders.
-      suslikFoldersButton = header.addButton(menu, R.id.menu_btn_suslikFolders, R.drawable.baseline_keyboard_arrow_down_24, 49f, this, getHeaderIconColorId());
-      suslikFoldersButton.setContentDescription("All folders");
-      suslikFoldersButton.setVisibility(hasFolders() ? View.VISIBLE : View.GONE);
-      header.addSearchButton(menu, this);
-      // Suslik (feature chats.tidy_now): ⋮ with "Tidy chats now", on a server that can tidy (its organiser has levels).
-      suslikMoreButton = header.addMoreButton(menu, this);
-      suslikMoreButton.setContentDescription("More options");
-      suslikMoreButton.setVisibility(me.jagajaga.suslik.ui.SusChatOrganiser.INSTANCE.view().canTidy() ? View.VISIBLE : View.GONE);
-      if (suslikOrganiserListener == null) {
-        suslikOrganiserListener = () -> {
-          boolean show = me.jagajaga.suslik.ui.SusChatOrganiser.INSTANCE.view().canTidy();
-          if (suslikMoreButton != null && (suslikMoreButton.getVisibility() == View.VISIBLE) != show) {
-            suslikMoreButton.setVisibility(show ? View.VISIBLE : View.GONE);
-            checkHeaderMargins();
-          }
-          return kotlin.Unit.INSTANCE;
-        };
-        me.jagajaga.suslik.ui.SusChatOrganiser.install();
-        me.jagajaga.suslik.ui.SusChatOrganiser.INSTANCE.addListener(suslikOrganiserListener);
-      }
-    } else if (id == R.id.menu_clear) {
+    if (id == R.id.menu_clear) {
       header.addClearButton(menu, getSearchHeaderIconColorId(), getSearchBackButtonResource());
     } else {
       super.fillMenuItems(id, header, menu);
     }
   }
 
-  private @Nullable View suslikFoldersButton;
-  private @Nullable View suslikMoreButton;
-  private @Nullable kotlin.jvm.functions.Function0<kotlin.Unit> suslikOrganiserListener;
-
-  /** Suslik: the chat list's ⋮: "Tidy chats now" (feature chats.tidy_now). */
+  /** Suslik: "Tidy chats now" by itself (the demo's link); More has it as a row (feature chats.tidy_now). */
   public void suslikShowMore () {
     IntList ids = new IntList(1);
     List<String> strings = new ArrayList<>(1);
@@ -2067,14 +2095,6 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
 
   @Override
   public void onMenuItemPressed (int id, View view) {
-    if (id == R.id.menu_btn_suslikFolders) {
-      suslikShowFoldersDropdown();
-      return;
-    }
-    if (id == R.id.menu_btn_more) {
-      suslikShowMore();
-      return;
-    }
     if (id == R.id.menu_btn_search) {
       tdlib.checkDeadlocks(() -> runOnUiThreadOptional(() -> {
         if (isFocused()) {
@@ -2603,6 +2623,9 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     if (isFolder) {
       options.item(new OptionItem(R.id.btn_removeFolder, Lang.getString(R.string.RemoveFolder), OptionColor.RED, R.drawable.baseline_delete_24));
     }
+    if (hasFolders()) {
+      options.item(new OptionItem(R.id.btn_filter, "Show only…", OptionColor.NORMAL, R.drawable.baseline_filter_variant_remove_24));
+    }
     if (options.itemCount() > 0) {
       options.item(OptionItem.SEPARATOR);
     }
@@ -2614,7 +2637,9 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     options.item(new OptionItem(R.id.btn_suslikFoldersRebuild, "Re-sort chats with AI", OptionColor.NORMAL, R.drawable.baseline_refresh_24));
     options.item(new OptionItem(R.id.btn_chatFolders, Lang.getString(R.string.EditFolders), OptionColor.NORMAL, R.drawable.baseline_edit_folders_24));
     showOptions(options.build(), (v, id) -> {
-      if (id == R.id.btn_suslikFolderSimilar) {
+      if (id == R.id.btn_filter) {
+        suslikShowFilters(getPagerItemId(chatList));
+      } else if (id == R.id.btn_suslikFolderSimilar) {
         me.jagajaga.suslik.ui.SusFolderReview.findSimilar(this, chatFolderId);
       } else if (id == R.id.btn_suslikFolderSuggestions) {
         me.jagajaga.suslik.ui.SusFolderSuggestions.show(this);
@@ -2632,14 +2657,13 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
         }));
       } else if (id == R.id.btn_hideFolder) {
         tdlib.settings().setChatListEnabled(chatList, false);
-        if (headerCell != null && !StringUtils.isEmptyOrBlank(title)) {
+        if (suslikHeader != null && !StringUtils.isEmptyOrBlank(title)) {
           CharSequence text = TD.isChatListArchive(chatList) ?
             Lang.getString(R.string.HideArchiveFolderInfo) :
             Lang.getString(R.string.HideFolderInfo2, title);
           context()
             .tooltipManager()
-            .builder(headerCell.getTopView())
-            .locate((targetView, outRect) -> outRect.left = outRect.right = Screen.dp(56f) - (int) targetView.getX())
+            .builder(suslikHeader.getPicture()) // the way to Settings
             .controller(this)
             .show(tdlib, text)
             .hideDelayed(3500, TimeUnit.MILLISECONDS);
@@ -2810,10 +2834,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       runOnUiThreadOptional(() -> {
         CharSequence message = Lang.getMarkdownString(this, R.string.ChatFolderInviteLinkChatTypesNotSupported);
         if (showFolderTooltip(chatFolderId, message)) {
-          View topView = headerCell != null ? headerCell.getTopView() : null;
-          if (topView != null) {
-            UI.forceVibrateError(topView);
-          }
+          UI.forceVibrateError(suslikFolders);
         } else {
           UI.showCustomToast(message, Toast.LENGTH_LONG, 0);
         }
@@ -2890,29 +2911,20 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   }
 
   private boolean showFolderTooltip (TdApi.ChatList chatList, CharSequence message) {
-    if (headerCell == null) {
-      return false;
-    }
     int index = indexOfChatList(chatList);
-    if (index == -1) {
-      return false;
-    }
-    ViewPagerTopView topView = headerCell.getTopView();
     Rect itemRect = new Rect();
-    if (topView == null || !topView.getItemRect(index, itemRect)) {
+    if (suslikFolders == null || index == -1 || !suslikFolders.boundsOf(index, itemRect)) {
       return false;
     }
-    int topViewX = Math.round(topView.getX());
-    int topViewParentWidth = ((View) topView.getParent()).getWidth();
     int horizontalInset = Screen.dp(16f);
-    itemRect.left = Math.max(itemRect.left, horizontalInset - topViewX);
-    itemRect.right = Math.min(itemRect.right, topViewParentWidth - topViewX - horizontalInset);
+    itemRect.left = Math.max(itemRect.left, horizontalInset);
+    itemRect.right = Math.min(itemRect.right, suslikFolders.getWidth() - horizontalInset);
     if (itemRect.isEmpty()) {
       return false;
     }
     context()
       .tooltipManager()
-      .builder(topView)
+      .builder(suslikFolders)
       .locate((targetView, outRect) -> outRect.set(itemRect))
       .controller(this)
       .show(tdlib, message)
@@ -3033,7 +3045,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   }
 
   private boolean displayTabsAtBottom () {
-    return hasFolders() && !tdlib.settings().displayFoldersAtTop();
+    return false; // Suslik: the bottom is the app's own bar's (ui/SusTabBar)
   }
 
   private void initPagerSections () {
@@ -3117,7 +3129,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
         chatListUnreadCountListener = null;
       }
     }
-    if (suslikFoldersButton != null) suslikFoldersButton.setVisibility(hasFolders() ? View.VISIBLE : View.GONE);
+    suslikUpdateFolders();
     notifyPagerItemPositionsChanged();
     ViewPager pager = getViewPager();
     if (pager != null) {
@@ -3125,11 +3137,6 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     }
     if (oldHasFolders != hasFolders() && pagerWrap != null) {
       checkTabs();
-      // Suslik: with glass the header shows the "Chats" title while there are no folders (getCustomHeaderCell): when
-      // folders come (they load after the screen, e.g. at app start) the header asks again and shows the tab strip.
-      if (me.jagajaga.suslik.ui.glass.Glass.on() && headerView != null && isFocused() && !inTransformMode()) {
-        headerView.setTitle(this);
-      }
       checkMenu();
       checkMargins();
       showSuggestions(); // Suslik: through the one gate (the folders sheet opened past it when folders came late)
@@ -3375,6 +3382,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     }
 
     private void dispatchCounter (TdApi.ChatList chatList, TdlibCounter counter) {
+      suslikUpdateFolders();
       long itemId = getPagerItemId(chatList);
       int positionToUpdate = getPagerItemPosition(itemId);
       // Suslik: a counter change posted before the folders went (the tabs are rebuilt with none) arrives after:
@@ -3389,6 +3397,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   }
 
   private void updatePagerCounters () {
+    suslikUpdateFolders();
     for (int i = 0; i < pagerSections.size(); i++) {
       TdApi.ChatList chatList = pagerChatLists.get(i);
       ViewPagerTopView.Item section = pagerSections.get(i);
@@ -3539,12 +3548,11 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       }
     }
     StringBuilder at = new StringBuilder();
-    if (headerCell != null) {
-      ViewPagerTopView top = headerCell.getTopView();
+    if (suslikFolders != null) {
       int[] loc = new int[2];
-      top.getLocationOnScreen(loc);
-      int y = loc[1] + top.getMeasuredHeight() / 2;
-      for (int[] r : top.suslikItemBounds()) at.append(at.length() > 0 ? ";" : "").append(loc[0] + (r[0] + r[1]) / 2).append(',').append(y);
+      suslikFolders.getLocationOnScreen(loc);
+      Rect r = new Rect();
+      for (int i = 0; suslikFolders.boundsOf(i, r); i++) at.append(at.length() > 0 ? ";" : "").append(loc[0] + r.centerX()).append(',').append(loc[1] + r.centerY());
     }
     android.util.Log.i("Suslik", "folders tabs: " + b + " current=" + getCurrentPagerItemPosition() + " at=" + at);
   }

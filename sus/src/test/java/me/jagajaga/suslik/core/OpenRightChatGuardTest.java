@@ -141,7 +141,7 @@ public class OpenRightChatGuardTest {
   }
 
   /**
-   * One style (owner, item 5 review): the notice is the app's glass pill, the chat list's own (GlassPill), centred
+   * One style (owner, item 5 review): the notice is the app's glass pill, GlassPill, centred
    * above the message field, its title on up to two lines; never a SnackBar or a pill of its own.
    */
   @Test public void theNoticeIsTheAppsOnePill () {
@@ -158,8 +158,8 @@ public class OpenRightChatGuardTest {
     assertTrue("the title wraps to two lines before it is cut", notice.contains("words.maxLines = 2"));
     assertTrue("as wide as the message field at most", notice.contains("val cap = minOf(MeasureSpec.getSize(widthSpec), widest)"));
     assertTrue("Open in normal case", !notice.contains("uppercase") && notice.contains("SusStrings.get(if (o is Opening.Web) SusStrings.OPEN_LINK else SusStrings.OPEN)"));
-    assertTrue("the chat list's pill is the same one",
-      code(SUS.resolve("ui/SusFolderSuggestionsBanner.kt")).contains("pill.background = me.jagajaga.suslik.ui.glass.GlassPill.background()"));
+    String offer = code(SUS.resolve("ui/SusFolderSuggestionsBanner.kt"));
+    assertTrue("the chat list's offers are a strip over the chats, never a pill on them", offer.contains("ExpressiveStrip(ctx)") && !offer.contains("GlassPill"));
     assertTrue(code(SUS.resolve("ui/glass/GlassPill.kt")).contains("GlassDrawable(GlassDrawable.SHAPE_CAPSULE, Glass.STYLE_DENSE, ColorId.filling)"));
   }
 

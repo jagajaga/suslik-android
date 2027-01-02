@@ -72,6 +72,7 @@ public class SendButton extends View implements FactorAnimator.Target, TooltipOv
   public SendButton (Context context, int sendIconRes) {
     super(context);
     avatarReceiver = new AvatarReceiver(this);
+    suslikSymbol = sendIconRes == org.thunderdog.challegram.R.drawable.baseline_arrow_upward_24 ? me.jagajaga.suslik.ui.glass.Symbols.ARROW_UPWARD : 0;
     sendIcon = Drawables.get(getResources(), sendIconRes);
     sendIconBg = Drawables.get(getResources(), sendIconRes);
     if (strokePaint == null) {
@@ -122,6 +123,7 @@ public class SendButton extends View implements FactorAnimator.Target, TooltipOv
 
   // Suslik (design/mockups/liquid): on the composer's tinted glass circle (ui/glass/GlassComposer) the icons are white.
   private boolean suslikOnTint;
+  private final int suslikSymbol;
   private Paint suslikWhite;
   private int suslikWhiteColor;
 
@@ -177,7 +179,10 @@ public class SendButton extends View implements FactorAnimator.Target, TooltipOv
         final float slowModeDelayProgress = slowModeCounterController != null ?
           slowModeCounterController.getSlowModeDelayProgress() : 1f;
 
-        if (slowModeDelayProgress == 1f) {
+        if (slowModeDelayProgress == 1f && suslikSymbol != 0 && me.jagajaga.suslik.ui.glass.DeepGlass.on()) {
+          final float shown = (1f - editFactor) * sendScale;
+          me.jagajaga.suslik.ui.glass.Expressive.drawSymbol(c, suslikSymbol, cx, cy, Screen.dp(22f), ColorUtils.alphaColor(shown, me.jagajaga.suslik.ui.glass.GlassComposer.onTintColor()), false);
+        } else if (slowModeDelayProgress == 1f) {
           Drawables.draw(c, sendIcon, iconX, iconY, paint);
         } else {
           int s = Views.save(c);
@@ -229,8 +234,8 @@ public class SendButton extends View implements FactorAnimator.Target, TooltipOv
           c.drawRect(left, top2, right2, cy, Paints.fillingPaint(color));
         } else {
           final boolean white = suslikOnTint && me.jagajaga.suslik.ui.glass.GlassComposer.onTint();
-          final int inactiveColor = ColorUtils.color((int) (255f * editScaleFactor * (white ? .55f : 1f)), white ? 0xffffffff : Theme.iconLightColor());
-          final int activeColor = ColorUtils.color((int) (255f * editScaleFactor), white ? 0xffffffff : Theme.chatSendButtonColor());
+          final int inactiveColor = ColorUtils.color((int) (255f * editScaleFactor * (white ? .55f : 1f)), white ? me.jagajaga.suslik.ui.glass.GlassComposer.onTintColor() : Theme.iconLightColor());
+          final int activeColor = ColorUtils.color((int) (255f * editScaleFactor), white ? me.jagajaga.suslik.ui.glass.GlassComposer.onTintColor() : Theme.chatSendButtonColor());
 
           int diff1x = right1 - left;
           int diff2y = cy - top2;

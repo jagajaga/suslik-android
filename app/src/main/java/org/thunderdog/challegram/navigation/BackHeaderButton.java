@@ -132,13 +132,7 @@ public class BackHeaderButton extends HeaderButton implements View.OnClickListen
     }
     BaseActivity context = UI.getContext(getContext());
     if (context != null) {
-      if (this.factor == 0f) { // Menu button
-        if (context.getDrawer() != null && !context.getDrawer().isVisible()) {
-          context.getDrawer().open();
-        }
-      } else {
-        context.performBackPress(true);
-      }
+      context.performBackPress(true); // Suslik: no side menu, so no menu button
     }
   }
 

@@ -11,7 +11,7 @@ import org.thunderdog.challegram.MainActivity
 import org.thunderdog.challegram.R
 
 /**
- * Demo-only pages for the emulator captures (suslik://settings/demo-…): the side menu open over Chats, the sample
+ * Demo-only pages for the emulator captures (suslik://settings/demo-…): the More tab, the sample
  * notifications of design 13, the meeting chat of design 18. Nothing here runs outside the offline demo.
  */
 object SusDemoLinks {
@@ -311,8 +311,7 @@ object SusDemoLinks {
         list?.suslikDemoRows() ?: android.util.Log.i("Suslik", "menus rows end list=none")
       }
       "demo-menu" -> {
-        SusDrawer.openChats(activity)
-        activity.getDrawer()?.let { d -> org.thunderdog.challegram.tool.UI.post({ d.open() }, 600) }
+        SusDrawer.onClick(activity, R.id.btn_suslikMore)
       }
       // feature: deeplinks
       // A late answer: he is in "Chat A" when an Inbox item's chat comes back 1.7 s after the tap (a notification's,
@@ -403,7 +402,9 @@ object SusDemoLinks {
       // days of messages, two unread): reply/edit bar, selection, search, emoji panel, attach menu, chat actions sheet,
       // the "hold to record" tooltip, scrolled up (scroll-to-bottom button, date pills); and the app-wide ones.
       "demo-surface-searchhere" -> (activity.navigation().currentStackItem ?: return false).suslikDemoOpenSearch()
-      "demo-surface-toast" -> org.thunderdog.challegram.tool.UI.showToast("Copied to the clipboard", android.widget.Toast.LENGTH_LONG)
+      "demo-surface-toast" -> org.thunderdog.challegram.tool.UI.post({ // once the app is in front again: only then is the toast the app's own
+        org.thunderdog.challegram.tool.UI.showToast("Copied to the clipboard", android.widget.Toast.LENGTH_LONG)
+      }, 700)
       "demo-surface-alert" -> (activity.navigation().currentStackItem ?: return false).openAlert(R.string.Confirm,
         "Sign out of Suslik on this phone? Your chats stay on the server.", { _, _ -> })
       "demo-surface-rename" -> chatIdByTitle(activity, "Trip to Varmond").takeIf { it != 0L }?.let { SusActions.rename(activity.navigation().currentStackItem ?: return false, it) }

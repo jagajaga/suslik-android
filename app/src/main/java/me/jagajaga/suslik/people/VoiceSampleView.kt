@@ -4,6 +4,7 @@
  */
 package me.jagajaga.suslik.people
 
+import me.jagajaga.suslik.ui.glass.Expressive
 import android.content.Context
 import android.graphics.Canvas
 import android.media.AudioAttributes
@@ -60,8 +61,14 @@ class VoiceSampleView(context: Context) : View(context) {
     invalidate()
   }
 
-  private val rowHeight get() = Screen.dp(if (title != null) 84f else 76f)
-  private val centerY get() = Screen.dp(if (title != null) 42f else 34f)
+  companion object {
+    /** The row with the sound and its caption, and the one with a title over them. */
+    const val HEIGHT = 50f
+    const val HEIGHT_TITLED = 68f
+  }
+
+  private val rowHeight get() = Screen.dp(if (title != null) HEIGHT_TITLED else HEIGHT)
+  private val centerY get() = Screen.dp((if (title != null) HEIGHT_TITLED else HEIGHT) / 2f)
 
   fun bind(voiceId: String, caption: String, source: () -> Pair<String, Map<String, String>>?) {
     if (this.caption != caption) this.caption = caption
@@ -98,8 +105,8 @@ class VoiceSampleView(context: Context) : View(context) {
     return super.onTouchEvent(event)
   }
 
-  private val radius get() = Screen.dp(23f)
-  private val textLeft get() = Screen.dp(74f)
+  private val radius get() = Screen.dp(Expressive.ICON / 2f)
+  private val textLeft get() = Screen.dp(Expressive.TEXT_START)
 
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
     super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(rowHeight, MeasureSpec.EXACTLY))
@@ -107,23 +114,26 @@ class VoiceSampleView(context: Context) : View(context) {
   }
 
   override fun onDraw(c: Canvas) {
-    val cx = Screen.dp(16f) + radius
+    val cx = Screen.dp(Expressive.ROW_PAD) + radius
     val cy = centerY
     c.drawCircle(cx.toFloat(), cy.toFloat(), radius.toFloat(), Paints.fillingPaint(Theme.getColor(if (playable) ColorId.file else ColorId.avatarInactive)))
+    val shrink = c.save()
+    c.scale(.72f, .72f, cx.toFloat(), cy.toFloat())
     val icon = Drawables.get(resources, if (!playable) R.drawable.baseline_mic_24 else if (playing) R.drawable.baseline_pause_36_white else R.drawable.baseline_play_arrow_36_white)
     Drawables.draw(c, icon, cx - icon.minimumWidth / 2f, cy - icon.minimumHeight / 2f, Paints.getPorterDuffPaint(Theme.getColor(ColorId.fileContent)))
+    c.restoreToCount(shrink)
     val p = player
     val progress = if (p != null && playing && prepared) runCatching { p.currentPosition.toFloat() / p.duration.coerceAtLeast(1) }.getOrDefault(0f) else 0f
     val t = title
     if (t != null) {
       val paint = Paints.getMediumTextPaint(15f, Theme.getColor(ColorId.text), false)
-      c.drawText(ellipsize(t, paint), textLeft.toFloat(), Screen.dp(26f).toFloat(), paint)
-      waveform.draw(c, progress.coerceIn(0f, 1f), textLeft, Screen.dp(44f))
-      c.drawText(ellipsize(caption, Paints.getRegularTextPaint(13f, Theme.getColor(ColorId.textLight))), textLeft.toFloat(), Screen.dp(71f).toFloat(),
+      c.drawText(ellipsize(t, paint), textLeft.toFloat(), Screen.dp(21f).toFloat(), paint)
+      waveform.draw(c, progress.coerceIn(0f, 1f), textLeft, Screen.dp(30f))
+      c.drawText(ellipsize(caption, Paints.getRegularTextPaint(13f, Theme.getColor(ColorId.textLight))), textLeft.toFloat(), Screen.dp(59f).toFloat(),
         Paints.getRegularTextPaint(13f, Theme.getColor(ColorId.textLight)))
     } else {
-      waveform.draw(c, progress.coerceIn(0f, 1f), textLeft, Screen.dp(26f))
-      c.drawText(ellipsize(caption, Paints.getRegularTextPaint(13f, Theme.getColor(ColorId.textLight))), textLeft.toFloat(), Screen.dp(56f).toFloat(),
+      waveform.draw(c, progress.coerceIn(0f, 1f), textLeft, Screen.dp(10f))
+      c.drawText(ellipsize(caption, Paints.getRegularTextPaint(13f, Theme.getColor(ColorId.textLight))), textLeft.toFloat(), Screen.dp(40f).toFloat(),
         Paints.getRegularTextPaint(13f, Theme.getColor(ColorId.textLight)))
     }
     if (playing) postInvalidateOnAnimation()
